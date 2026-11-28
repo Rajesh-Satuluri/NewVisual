@@ -85,6 +85,11 @@ import { renderPartitioningForScaleScene } from './db/partitioning-for-scale-sce
 import { renderStarSchemaScene } from './db/star-schema-scene.js';
 import { renderNormalizationLabScene } from './db/normalization-lab-scene.js';
 import { renderScdLabScene } from './db/scd-lab-scene.js';
+import { renderSingleTableLabScene } from './db/single-table-lab-scene.js';
+import { renderStarSchemaQueryLabScene } from './db/star-schema-query-lab-scene.js';
+import { renderErBuilderLabScene } from './db/er-builder-lab-scene.js';
+import { renderEndToEndModelSimulatorScene } from './db/end-to-end-model-simulator-scene.js';
+import { renderSchemaEvolutionLabScene } from './db/schema-evolution-lab-scene.js';
 import { renderHud, renderLegend } from './db/hud.js';
 import { icon } from './engine/icons.js';
 import { dataModelBasicsLesson } from './content/data-model-basics.js';
@@ -166,6 +171,11 @@ import { partitioningForScaleLesson } from './content/partitioning-for-scale.js'
 import { starSchemaLesson } from './content/star-schema.js';
 import { normalizationLabLesson } from './content/normalization-lab.js';
 import { scdLabLesson } from './content/scd-lab.js';
+import { singleTableLesson } from './content/single-table-lab.js';
+import { starSchemaQueryLesson } from './content/star-schema-query-lab.js';
+import { erBuilderLesson } from './content/er-builder-lab.js';
+import { endToEndModelLesson } from './content/end-to-end-model-simulator.js';
+import { schemaEvolutionLesson } from './content/schema-evolution-lab.js';
 import { CATALOG, TOTAL, BUILT_COUNT } from './content/catalog.js';
 
 const LESSONS = {
@@ -248,6 +258,11 @@ const LESSONS = {
   'star-schema': starSchemaLesson,
   'normalization-lab': normalizationLabLesson,
   'scd-lab': scdLabLesson,
+  'single-table-lab': singleTableLesson,
+  'star-schema-query-lab': starSchemaQueryLesson,
+  'er-builder-lab': erBuilderLesson,
+  'end-to-end-model-simulator': endToEndModelLesson,
+  'schema-evolution-lab': schemaEvolutionLesson,
 };
 // per-lesson scene renderer (Foundations lessons share the schema2d canvas)
 const SCENES = {
@@ -330,6 +345,11 @@ const SCENES = {
   'star-schema': renderStarSchemaScene,
   'normalization-lab': renderNormalizationLabScene,
   'scd-lab': renderScdLabScene,
+  'single-table-lab': renderSingleTableLabScene,
+  'star-schema-query-lab': renderStarSchemaQueryLabScene,
+  'er-builder-lab': renderErBuilderLabScene,
+  'end-to-end-model-simulator': renderEndToEndModelSimulatorScene,
+  'schema-evolution-lab': renderSchemaEvolutionLabScene,
 };
 const TABS = ['Learn', 'Practice', 'Design Lab', 'Cheatsheets'];
 const TAB_ICON = { 'Learn': 'book', 'Practice': 'target', 'Design Lab': 'sliders', 'Cheatsheets': 'grid' };
