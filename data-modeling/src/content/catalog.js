@@ -562,53 +562,53 @@ export const CATALOG = [
         "slug": "modeling-roadmap",
         "title": "Data Modeling Roadmap",
         "icon": "🧭",
-        "built": false
+        "built": true
       },
       {
         "slug": "kimball-inmon-vault",
         "title": "Kimball · Inmon · Data Vault",
         "icon": "⚖️",
-        "built": false
+        "built": true
       },
       {
         "slug": "modeling-cheat-sheet",
         "title": "Cheat Sheet",
         "icon": "📝",
-        "built": false
+        "built": true
       },
       {
         "slug": "interview-center",
         "title": "Interview Center",
         "icon": "🎤",
-        "built": false
+        "built": true
       },
       {
         "slug": "mock-modeling-interview",
         "title": "Mock Modeling Interview",
         "icon": "🗣️",
-        "built": false
+        "built": true
       },
       {
         "slug": "modeling-quiz",
         "title": "Quiz",
         "icon": "❓",
-        "built": false
+        "built": true
       },
       {
         "slug": "modeling-glossary",
         "title": "Glossary",
         "icon": "📖",
-        "built": false
+        "built": true
       },
       {
         "slug": "normal-forms-reference",
         "title": "Normal Forms Reference",
         "icon": "🔢",
-        "built": false
+        "built": true
       }
     ]
   }
 ];
 
 export const TOTAL = 93;
-export const BUILT_COUNT = 84;
+export const BUILT_COUNT = 93;
