@@ -60,6 +60,16 @@ import { renderWriteVsReadOptimizationScene } from './db/write-vs-read-optimizat
 import { renderPolyglotPersistenceScene } from './db/polyglot-persistence-scene.js';
 import { renderHotKeyHandlingScene } from './db/hot-key-handling-scene.js';
 import { renderTimeSeriesModelingScene } from './db/time-series-modeling-scene.js';
+import { renderPropertyGraphsScene } from './db/property-graphs-scene.js';
+import { renderGraphVsRelationalScene } from './db/graph-vs-relational-scene.js';
+import { renderNodesEdgesPropertiesScene } from './db/nodes-edges-properties-scene.js';
+import { renderRdfTriplesScene } from './db/rdf-triples-scene.js';
+import { renderRelationshipsFirstClassScene } from './db/relationships-first-class-scene.js';
+import { renderOntologiesScene } from './db/ontologies-scene.js';
+import { renderSemanticLayerScene } from './db/semantic-layer-scene.js';
+import { renderEntityResolutionScene } from './db/entity-resolution-scene.js';
+import { renderKnowledgeGraphsScene } from './db/knowledge-graphs-scene.js';
+import { renderHierarchiesTreesScene } from './db/hierarchies-trees-scene.js';
 import { renderStarSchemaScene } from './db/star-schema-scene.js';
 import { renderNormalizationLabScene } from './db/normalization-lab-scene.js';
 import { renderHud, renderLegend } from './db/hud.js';
@@ -118,6 +128,16 @@ import { writeVsReadOptimizationLesson } from './content/write-vs-read-optimizat
 import { polyglotPersistenceLesson } from './content/polyglot-persistence.js';
 import { hotKeyHandlingLesson } from './content/hot-key-handling.js';
 import { timeSeriesModelingLesson } from './content/time-series-modeling.js';
+import { propertyGraphsLesson } from './content/property-graphs.js';
+import { graphVsRelationalLesson } from './content/graph-vs-relational.js';
+import { nodesEdgesPropertiesLesson } from './content/nodes-edges-properties.js';
+import { rdfTriplesLesson } from './content/rdf-triples.js';
+import { relationshipsFirstClassLesson } from './content/relationships-first-class.js';
+import { ontologiesLesson } from './content/ontologies.js';
+import { semanticLayerLesson } from './content/semantic-layer.js';
+import { entityResolutionLesson } from './content/entity-resolution.js';
+import { knowledgeGraphsLesson } from './content/knowledge-graphs.js';
+import { hierarchiesTreesLesson } from './content/hierarchies-trees.js';
 import { starSchemaLesson } from './content/star-schema.js';
 import { normalizationLabLesson } from './content/normalization-lab.js';
 import { CATALOG, TOTAL, BUILT_COUNT } from './content/catalog.js';
@@ -177,6 +197,16 @@ const LESSONS = {
   'polyglot-persistence': polyglotPersistenceLesson,
   'hot-key-handling': hotKeyHandlingLesson,
   'time-series-modeling': timeSeriesModelingLesson,
+  'property-graphs': propertyGraphsLesson,
+  'graph-vs-relational': graphVsRelationalLesson,
+  'nodes-edges-properties': nodesEdgesPropertiesLesson,
+  'rdf-triples': rdfTriplesLesson,
+  'relationships-first-class': relationshipsFirstClassLesson,
+  'ontologies': ontologiesLesson,
+  'semantic-layer': semanticLayerLesson,
+  'entity-resolution': entityResolutionLesson,
+  'knowledge-graphs': knowledgeGraphsLesson,
+  'hierarchies-trees': hierarchiesTreesLesson,
   'star-schema': starSchemaLesson,
   'normalization-lab': normalizationLabLesson,
 };
@@ -236,6 +266,16 @@ const SCENES = {
   'polyglot-persistence': renderPolyglotPersistenceScene,
   'hot-key-handling': renderHotKeyHandlingScene,
   'time-series-modeling': renderTimeSeriesModelingScene,
+  'property-graphs': renderPropertyGraphsScene,
+  'graph-vs-relational': renderGraphVsRelationalScene,
+  'nodes-edges-properties': renderNodesEdgesPropertiesScene,
+  'rdf-triples': renderRdfTriplesScene,
+  'relationships-first-class': renderRelationshipsFirstClassScene,
+  'ontologies': renderOntologiesScene,
+  'semantic-layer': renderSemanticLayerScene,
+  'entity-resolution': renderEntityResolutionScene,
+  'knowledge-graphs': renderKnowledgeGraphsScene,
+  'hierarchies-trees': renderHierarchiesTreesScene,
   'star-schema': renderStarSchemaScene,
   'normalization-lab': renderNormalizationLabScene,
 };

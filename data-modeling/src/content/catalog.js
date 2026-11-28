@@ -364,61 +364,61 @@ export const CATALOG = [
         "slug": "property-graphs",
         "title": "Property Graphs",
         "icon": "🕸️",
-        "built": false
+        "built": true
       },
       {
         "slug": "nodes-edges-properties",
         "title": "Nodes · Edges · Properties",
         "icon": "🔵",
-        "built": false
+        "built": true
       },
       {
         "slug": "rdf-triples",
         "title": "RDF & Triples",
         "icon": "🔺",
-        "built": false
+        "built": true
       },
       {
         "slug": "relationships-first-class",
         "title": "Relationships as First-Class",
         "icon": "🔗",
-        "built": false
+        "built": true
       },
       {
         "slug": "graph-vs-relational",
         "title": "Graph vs Relational Traversal",
         "icon": "🧭",
-        "built": false
+        "built": true
       },
       {
         "slug": "ontologies",
         "title": "Ontologies & Taxonomies",
         "icon": "🧠",
-        "built": false
+        "built": true
       },
       {
         "slug": "semantic-layer",
         "title": "Semantic / Metrics Layer",
         "icon": "📐",
-        "built": false
+        "built": true
       },
       {
         "slug": "entity-resolution",
         "title": "Entity Resolution",
         "icon": "🧩",
-        "built": false
+        "built": true
       },
       {
         "slug": "knowledge-graphs",
         "title": "Knowledge Graphs",
         "icon": "🌐",
-        "built": false
+        "built": true
       },
       {
         "slug": "hierarchies-trees",
         "title": "Modeling Hierarchies & Trees",
         "icon": "🌳",
-        "built": false
+        "built": true
       }
     ]
   },
@@ -611,4 +611,4 @@ export const CATALOG = [
 ];
 
 export const TOTAL = 93;
-export const BUILT_COUNT = 56;
+export const BUILT_COUNT = 66;
