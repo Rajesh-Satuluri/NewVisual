@@ -430,73 +430,73 @@ export const CATALOG = [
         "slug": "schema-migration",
         "title": "Schema Migration Patterns",
         "icon": "🚜",
-        "built": false
+        "built": true
       },
       {
         "slug": "expand-contract",
         "title": "Expand / Contract Migration",
         "icon": "↔️",
-        "built": false
+        "built": true
       },
       {
         "slug": "schema-compatibility",
         "title": "Backward / Forward Compatibility",
         "icon": "🔄",
-        "built": false
+        "built": true
       },
       {
         "slug": "schema-versioning",
         "title": "Schema Versioning & Registry",
         "icon": "🏷️",
-        "built": false
+        "built": true
       },
       {
         "slug": "temporal-tables",
         "title": "Temporal Tables",
         "icon": "⏳",
-        "built": false
+        "built": true
       },
       {
         "slug": "bitemporal-modeling",
         "title": "Bitemporal Modeling",
         "icon": "⌛",
-        "built": false
+        "built": true
       },
       {
         "slug": "event-modeling",
         "title": "Event / Append-Only Modeling",
         "icon": "📜",
-        "built": false
+        "built": true
       },
       {
         "slug": "data-vault",
         "title": "Data Vault",
         "icon": "🏦",
-        "built": false
+        "built": true
       },
       {
         "slug": "inmon-vs-kimball",
         "title": "Inmon vs Kimball",
         "icon": "🏗️",
-        "built": false
+        "built": true
       },
       {
         "slug": "medallion-architecture",
         "title": "Medallion Architecture",
         "icon": "🥇",
-        "built": false
+        "built": true
       },
       {
         "slug": "partitioning-for-scale",
         "title": "Partitioning for Scale",
         "icon": "🪓",
-        "built": false
+        "built": true
       },
       {
         "slug": "cdc-modeling",
         "title": "Change Data Capture Modeling",
         "icon": "🔁",
-        "built": false
+        "built": true
       }
     ]
   },
@@ -611,4 +611,4 @@ export const CATALOG = [
 ];
 
 export const TOTAL = 93;
-export const BUILT_COUNT = 66;
+export const BUILT_COUNT = 78;

@@ -123,6 +123,18 @@ export const METRICS = {
   paths:         { label: 'Paths', fmt: v => v, ic: 'target' },
   classes:       { label: 'Classes', fmt: v => v, ic: 'folder' },
   matches:       { label: 'Matches', fmt: v => v, ic: 'check' },
+  // ── evolution, time & scale ──
+  schemaVer:     { label: 'Schema version', fmt: v => v, ic: 'layers' },
+  compat:        { label: 'Compatibility', fmt: v => v, ic: 'check' },
+  phases:        { label: 'Rollout phases', fmt: v => v, ic: 'listOrdered' },
+  downtime:      { label: 'Downtime', fmt: v => typeof v === 'number' ? v + ' s' : v, good: 'low', ic: 'clock' },
+  breaking:      { label: 'Breaking changes', fmt: v => v, good: 'low', ic: 'alert' },
+  asOf:          { label: 'As-of', fmt: v => v, ic: 'clock' },
+  history:       { label: 'History rows', fmt: v => typeof v === 'number' ? v.toLocaleString() : v, ic: 'layers' },
+  timeAxes:      { label: 'Time axes', fmt: v => v, ic: 'grid' },
+  hubs:          { label: 'Hubs', fmt: v => v, ic: 'target' },
+  linksV:        { label: 'Links', fmt: v => v, ic: 'merge' },
+  satellites:    { label: 'Satellites', fmt: v => v, ic: 'layers' },
 };
 
 export function renderHud(metrics, show, prev) {
