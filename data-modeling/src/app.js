@@ -90,6 +90,15 @@ import { renderStarSchemaQueryLabScene } from './db/star-schema-query-lab-scene.
 import { renderErBuilderLabScene } from './db/er-builder-lab-scene.js';
 import { renderEndToEndModelSimulatorScene } from './db/end-to-end-model-simulator-scene.js';
 import { renderSchemaEvolutionLabScene } from './db/schema-evolution-lab-scene.js';
+import { renderConceptMapScene } from './db/concept-map-scene.js';
+import { renderModelingRoadmapScene } from './db/modeling-roadmap-scene.js';
+import { renderNormalFormsReferenceScene } from './db/normal-forms-reference-scene.js';
+import { renderKimballInmonVaultScene } from './db/kimball-inmon-vault-scene.js';
+import { renderModelingCheatSheetScene } from './db/modeling-cheat-sheet-scene.js';
+import { renderModelingGlossaryScene } from './db/modeling-glossary-scene.js';
+import { renderModelingQuizScene } from './db/modeling-quiz-scene.js';
+import { renderInterviewCenterScene } from './db/interview-center-scene.js';
+import { renderMockModelingInterviewScene } from './db/mock-modeling-interview-scene.js';
 import { renderHud, renderLegend } from './db/hud.js';
 import { icon } from './engine/icons.js';
 import { dataModelBasicsLesson } from './content/data-model-basics.js';
@@ -176,6 +185,15 @@ import { starSchemaQueryLesson } from './content/star-schema-query-lab.js';
 import { erBuilderLesson } from './content/er-builder-lab.js';
 import { endToEndModelLesson } from './content/end-to-end-model-simulator.js';
 import { schemaEvolutionLesson } from './content/schema-evolution-lab.js';
+import { conceptMapLesson } from './content/concept-map.js';
+import { modelingRoadmapLesson } from './content/modeling-roadmap.js';
+import { normalFormsReferenceLesson } from './content/normal-forms-reference.js';
+import { kimballInmonVaultLesson } from './content/kimball-inmon-vault.js';
+import { modelingCheatSheetLesson } from './content/modeling-cheat-sheet.js';
+import { modelingGlossaryLesson } from './content/modeling-glossary.js';
+import { modelingQuizLesson } from './content/modeling-quiz.js';
+import { interviewCenterLesson } from './content/interview-center.js';
+import { mockModelingInterviewLesson } from './content/mock-modeling-interview.js';
 import { CATALOG, TOTAL, BUILT_COUNT } from './content/catalog.js';
 
 const LESSONS = {
@@ -263,6 +281,15 @@ const LESSONS = {
   'er-builder-lab': erBuilderLesson,
   'end-to-end-model-simulator': endToEndModelLesson,
   'schema-evolution-lab': schemaEvolutionLesson,
+  'concept-map': conceptMapLesson,
+  'modeling-roadmap': modelingRoadmapLesson,
+  'normal-forms-reference': normalFormsReferenceLesson,
+  'kimball-inmon-vault': kimballInmonVaultLesson,
+  'modeling-cheat-sheet': modelingCheatSheetLesson,
+  'modeling-glossary': modelingGlossaryLesson,
+  'modeling-quiz': modelingQuizLesson,
+  'interview-center': interviewCenterLesson,
+  'mock-modeling-interview': mockModelingInterviewLesson,
 };
 // per-lesson scene renderer (Foundations lessons share the schema2d canvas)
 const SCENES = {
@@ -350,6 +377,15 @@ const SCENES = {
   'er-builder-lab': renderErBuilderLabScene,
   'end-to-end-model-simulator': renderEndToEndModelSimulatorScene,
   'schema-evolution-lab': renderSchemaEvolutionLabScene,
+  'concept-map': renderConceptMapScene,
+  'modeling-roadmap': renderModelingRoadmapScene,
+  'normal-forms-reference': renderNormalFormsReferenceScene,
+  'kimball-inmon-vault': renderKimballInmonVaultScene,
+  'modeling-cheat-sheet': renderModelingCheatSheetScene,
+  'modeling-glossary': renderModelingGlossaryScene,
+  'modeling-quiz': renderModelingQuizScene,
+  'interview-center': renderInterviewCenterScene,
+  'mock-modeling-interview': renderMockModelingInterviewScene,
 };
 const TABS = ['Learn', 'Practice', 'Design Lab', 'Cheatsheets'];
 const TAB_ICON = { 'Learn': 'book', 'Practice': 'target', 'Design Lab': 'sliders', 'Cheatsheets': 'grid' };
