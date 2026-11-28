@@ -514,7 +514,7 @@ export const CATALOG = [
         "slug": "scd-lab",
         "title": "Slowly-Changing Dimension Lab",
         "icon": "🕰️",
-        "built": false
+        "built": true
       },
       {
         "slug": "single-table-lab",
@@ -611,4 +611,4 @@ export const CATALOG = [
 ];
 
 export const TOTAL = 93;
-export const BUILT_COUNT = 78;
+export const BUILT_COUNT = 79;
