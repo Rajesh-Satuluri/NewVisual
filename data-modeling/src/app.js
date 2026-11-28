@@ -84,6 +84,7 @@ import { renderMedallionArchitectureScene } from './db/medallion-architecture-sc
 import { renderPartitioningForScaleScene } from './db/partitioning-for-scale-scene.js';
 import { renderStarSchemaScene } from './db/star-schema-scene.js';
 import { renderNormalizationLabScene } from './db/normalization-lab-scene.js';
+import { renderScdLabScene } from './db/scd-lab-scene.js';
 import { renderHud, renderLegend } from './db/hud.js';
 import { icon } from './engine/icons.js';
 import { dataModelBasicsLesson } from './content/data-model-basics.js';
@@ -164,6 +165,7 @@ import { medallionArchitectureLesson } from './content/medallion-architecture.js
 import { partitioningForScaleLesson } from './content/partitioning-for-scale.js';
 import { starSchemaLesson } from './content/star-schema.js';
 import { normalizationLabLesson } from './content/normalization-lab.js';
+import { scdLabLesson } from './content/scd-lab.js';
 import { CATALOG, TOTAL, BUILT_COUNT } from './content/catalog.js';
 
 const LESSONS = {
@@ -245,6 +247,7 @@ const LESSONS = {
   'partitioning-for-scale': partitioningForScaleLesson,
   'star-schema': starSchemaLesson,
   'normalization-lab': normalizationLabLesson,
+  'scd-lab': scdLabLesson,
 };
 // per-lesson scene renderer (Foundations lessons share the schema2d canvas)
 const SCENES = {
@@ -326,6 +329,7 @@ const SCENES = {
   'partitioning-for-scale': renderPartitioningForScaleScene,
   'star-schema': renderStarSchemaScene,
   'normalization-lab': renderNormalizationLabScene,
+  'scd-lab': renderScdLabScene,
 };
 const TABS = ['Learn', 'Practice', 'Design Lab', 'Cheatsheets'];
 const TAB_ICON = { 'Learn': 'book', 'Practice': 'target', 'Design Lab': 'sliders', 'Cheatsheets': 'grid' };
