@@ -70,6 +70,18 @@ import { renderSemanticLayerScene } from './db/semantic-layer-scene.js';
 import { renderEntityResolutionScene } from './db/entity-resolution-scene.js';
 import { renderKnowledgeGraphsScene } from './db/knowledge-graphs-scene.js';
 import { renderHierarchiesTreesScene } from './db/hierarchies-trees-scene.js';
+import { renderSchemaMigrationScene } from './db/schema-migration-scene.js';
+import { renderTemporalTablesScene } from './db/temporal-tables-scene.js';
+import { renderCdcModelingScene } from './db/cdc-modeling-scene.js';
+import { renderExpandContractScene } from './db/expand-contract-scene.js';
+import { renderSchemaCompatibilityScene } from './db/schema-compatibility-scene.js';
+import { renderSchemaVersioningScene } from './db/schema-versioning-scene.js';
+import { renderBitemporalModelingScene } from './db/bitemporal-modeling-scene.js';
+import { renderEventModelingScene } from './db/event-modeling-scene.js';
+import { renderDataVaultScene } from './db/data-vault-scene.js';
+import { renderInmonVsKimballScene } from './db/inmon-vs-kimball-scene.js';
+import { renderMedallionArchitectureScene } from './db/medallion-architecture-scene.js';
+import { renderPartitioningForScaleScene } from './db/partitioning-for-scale-scene.js';
 import { renderStarSchemaScene } from './db/star-schema-scene.js';
 import { renderNormalizationLabScene } from './db/normalization-lab-scene.js';
 import { renderHud, renderLegend } from './db/hud.js';
@@ -138,6 +150,18 @@ import { semanticLayerLesson } from './content/semantic-layer.js';
 import { entityResolutionLesson } from './content/entity-resolution.js';
 import { knowledgeGraphsLesson } from './content/knowledge-graphs.js';
 import { hierarchiesTreesLesson } from './content/hierarchies-trees.js';
+import { schemaMigrationLesson } from './content/schema-migration.js';
+import { temporalTablesLesson } from './content/temporal-tables.js';
+import { cdcModelingLesson } from './content/cdc-modeling.js';
+import { expandContractLesson } from './content/expand-contract.js';
+import { schemaCompatibilityLesson } from './content/schema-compatibility.js';
+import { schemaVersioningLesson } from './content/schema-versioning.js';
+import { bitemporalModelingLesson } from './content/bitemporal-modeling.js';
+import { eventModelingLesson } from './content/event-modeling.js';
+import { dataVaultLesson } from './content/data-vault.js';
+import { inmonVsKimballLesson } from './content/inmon-vs-kimball.js';
+import { medallionArchitectureLesson } from './content/medallion-architecture.js';
+import { partitioningForScaleLesson } from './content/partitioning-for-scale.js';
 import { starSchemaLesson } from './content/star-schema.js';
 import { normalizationLabLesson } from './content/normalization-lab.js';
 import { CATALOG, TOTAL, BUILT_COUNT } from './content/catalog.js';
@@ -207,6 +231,18 @@ const LESSONS = {
   'entity-resolution': entityResolutionLesson,
   'knowledge-graphs': knowledgeGraphsLesson,
   'hierarchies-trees': hierarchiesTreesLesson,
+  'schema-migration': schemaMigrationLesson,
+  'temporal-tables': temporalTablesLesson,
+  'cdc-modeling': cdcModelingLesson,
+  'expand-contract': expandContractLesson,
+  'schema-compatibility': schemaCompatibilityLesson,
+  'schema-versioning': schemaVersioningLesson,
+  'bitemporal-modeling': bitemporalModelingLesson,
+  'event-modeling': eventModelingLesson,
+  'data-vault': dataVaultLesson,
+  'inmon-vs-kimball': inmonVsKimballLesson,
+  'medallion-architecture': medallionArchitectureLesson,
+  'partitioning-for-scale': partitioningForScaleLesson,
   'star-schema': starSchemaLesson,
   'normalization-lab': normalizationLabLesson,
 };
@@ -276,6 +312,18 @@ const SCENES = {
   'entity-resolution': renderEntityResolutionScene,
   'knowledge-graphs': renderKnowledgeGraphsScene,
   'hierarchies-trees': renderHierarchiesTreesScene,
+  'schema-migration': renderSchemaMigrationScene,
+  'temporal-tables': renderTemporalTablesScene,
+  'cdc-modeling': renderCdcModelingScene,
+  'expand-contract': renderExpandContractScene,
+  'schema-compatibility': renderSchemaCompatibilityScene,
+  'schema-versioning': renderSchemaVersioningScene,
+  'bitemporal-modeling': renderBitemporalModelingScene,
+  'event-modeling': renderEventModelingScene,
+  'data-vault': renderDataVaultScene,
+  'inmon-vs-kimball': renderInmonVsKimballScene,
+  'medallion-architecture': renderMedallionArchitectureScene,
+  'partitioning-for-scale': renderPartitioningForScaleScene,
   'star-schema': renderStarSchemaScene,
   'normalization-lab': renderNormalizationLabScene,
 };
