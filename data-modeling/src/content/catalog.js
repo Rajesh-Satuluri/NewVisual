@@ -520,31 +520,31 @@ export const CATALOG = [
         "slug": "single-table-lab",
         "title": "Single-Table Design Lab",
         "icon": "🍱",
-        "built": false
+        "built": true
       },
       {
         "slug": "er-builder-lab",
         "title": "ER Builder Lab",
         "icon": "🧩",
-        "built": false
+        "built": true
       },
       {
         "slug": "star-schema-query-lab",
         "title": "Star-Schema Query Lab",
         "icon": "⭐",
-        "built": false
+        "built": true
       },
       {
         "slug": "schema-evolution-lab",
         "title": "Schema Evolution Lab",
         "icon": "🚜",
-        "built": false
+        "built": true
       },
       {
         "slug": "end-to-end-model-simulator",
         "title": "End-to-End Model Simulator",
         "icon": "🎛️",
-        "built": false
+        "built": true
       }
     ]
   },
@@ -556,7 +556,7 @@ export const CATALOG = [
         "slug": "concept-map",
         "title": "Concept Map",
         "icon": "🗺️",
-        "built": false
+        "built": true
       },
       {
         "slug": "modeling-roadmap",
@@ -611,4 +611,4 @@ export const CATALOG = [
 ];
 
 export const TOTAL = 93;
-export const BUILT_COUNT = 79;
+export const BUILT_COUNT = 84;
