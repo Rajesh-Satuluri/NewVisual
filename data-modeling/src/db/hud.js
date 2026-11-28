@@ -114,6 +114,15 @@ export const METRICS = {
   copies:        { label: 'Copies / write', fmt: v => v, good: 'low', ic: 'merge' },
   requests:      { label: 'Round-trips', fmt: v => v, good: 'low', ic: 'bolt' },
   nesting:       { label: 'Nesting depth', fmt: v => v, ic: 'layers' },
+  // ── graph & semantic models ──
+  vertices:      { label: 'Nodes', fmt: v => typeof v === 'number' ? v.toLocaleString() : v, ic: 'target' },
+  edges:         { label: 'Relationships', fmt: v => typeof v === 'number' ? v.toLocaleString() : v, ic: 'merge' },
+  triples:       { label: 'Triples', fmt: v => typeof v === 'number' ? v.toLocaleString() : v, ic: 'layers' },
+  depth:         { label: 'Traversal depth', fmt: v => v, good: 'low', ic: 'layers' },
+  degree:        { label: 'Degree', fmt: v => v, ic: 'merge' },
+  paths:         { label: 'Paths', fmt: v => v, ic: 'target' },
+  classes:       { label: 'Classes', fmt: v => v, ic: 'folder' },
+  matches:       { label: 'Matches', fmt: v => v, ic: 'check' },
 };
 
 export function renderHud(metrics, show, prev) {
