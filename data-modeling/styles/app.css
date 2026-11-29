@@ -253,9 +253,12 @@ svg .rail { fill: none; stroke: none; }
 .nav-hint kbd { font: 10.5px var(--mono); color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--line);
   border-radius: 4px; padding: 1px 5px; min-width: 16px; text-align: center; }
 .nav-hint__dot { opacity: .5; margin: 0 2px; }
-.youll { border-top: 1px solid var(--line); padding-top: 16px; }
-.youll__label { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 8px; }
-.youll__item { display: flex; gap: 8px; align-items: baseline; width: 100%; text-align: left; background: none; border: 0; color: var(--ink); font-size: 12.5px; line-height: 1.45; padding: 4px 0; cursor: pointer; }
+/* two columns so the goal list is half as tall — the footer is auto-height and the
+   narrative content is flex:1, so the reclaimed space expands the content pane */
+.youll { border-top: 1px solid var(--line); padding-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 20px; align-content: start; }
+.youll__label { grid-column: 1 / -1; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 6px; }
+.youll__item { display: flex; gap: 8px; align-items: baseline; width: 100%; min-width: 0; text-align: left; background: none; border: 0; color: var(--ink); font-size: 12.5px; line-height: 1.4; padding: 4px 0; cursor: pointer; }
+@media (max-width: 1180px) { .youll { grid-template-columns: 1fr; } }
 .youll__item:hover { color: var(--accent); }
 .youll__item.is-done { color: var(--ink-2); }
 .youll__box { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px;
