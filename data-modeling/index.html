@@ -10,6 +10,7 @@
   <script>
     // pre-paint: dark theme + layout mode, before first paint (no flash)
     try { if (JSON.parse(localStorage.getItem('dbs:theme')) === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (e) {}
+    try { if (JSON.parse(localStorage.getItem('dbs:sidebar')) === 'collapsed') document.documentElement.dataset.sidebar = 'collapsed'; } catch (e) {}
     (function () {
       var w = innerWidth, hgt = innerHeight;
       document.documentElement.dataset.layout = w >= 1100 && hgt >= 560 ? 'desktop' : w >= 820 ? 'tablet' : 'stack';
