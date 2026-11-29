@@ -45,14 +45,35 @@ button { font-family: inherit; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ic-moon { display: none !important; }
   :root:not([data-theme="light"]) .ic-sun { display: inline-flex !important; } }
 
+/* ── Sidebar toggle (topbar) ── */
+.sidebar-toggle { padding: 7px; }
+.sidebar-toggle__ic { display: inline-flex; color: var(--ink-2); }
+.sidebar-toggle__ic .ic { width: 17px; height: 17px; display: block; transition: color .15s; }
+.sidebar-toggle:hover .sidebar-toggle__ic { color: var(--ink); }
+:root[data-sidebar="collapsed"] .sidebar-toggle { background: color-mix(in srgb, var(--accent) 12%, var(--surface-2)); border-color: var(--accent); }
+:root[data-sidebar="collapsed"] .sidebar-toggle__ic { color: var(--accent); }
+@media (max-width: 820px) { .sidebar-toggle { display: none; } }
+
 /* ── Layout ── */
-.layout { display: grid; grid-template-columns: 278px 1fr 372px; flex: 1; min-height: 0; }
+.layout { display: grid; grid-template-columns: 278px 1fr 372px; flex: 1; min-height: 0;
+  transition: grid-template-columns .32s cubic-bezier(.4, 0, .2, 1); }
 @media (max-width: 1180px) { .layout { grid-template-columns: 240px 1fr; } .rail { display: none; } }
 @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } .sidebar { display: none; } }
 
+/* collapsed: the first (sidebar) track slides to zero; the sidebar clips and fades.
+   the reclaimed width goes to the narrative rail (372 + 278 = 650px) so the middle
+   1fr track keeps its width and the diagram doesn't shift */
+:root[data-sidebar="collapsed"] .layout { grid-template-columns: 0 1fr 650px; }
+@media (max-width: 1180px) { :root[data-sidebar="collapsed"] .layout { grid-template-columns: 0 1fr; } }
+:root[data-sidebar="collapsed"] .sidebar { border-right-color: transparent; padding-left: 0; padding-right: 0; }
+:root[data-sidebar="collapsed"] .sidebar > .course { opacity: 0; transform: translateX(-10px); }
+
 .sidebar { background: var(--surface); border-right: 1px solid var(--line);
-  position: sticky; top: 56px; align-self: start; height: calc(100vh - 56px); overflow-y: auto;
-  padding: 14px 10px 0; display: flex; flex-direction: column; }
+  position: sticky; top: 56px; align-self: start; height: calc(100vh - 56px); overflow-y: auto; overflow-x: hidden;
+  padding: 14px 10px 0; display: flex; flex-direction: column; transition: border-color .32s, padding .32s cubic-bezier(.4, 0, .2, 1); }
+/* fixed inner width so the content clips cleanly instead of reflowing as the track shrinks */
+.sidebar > .course { width: 258px; flex: 1; display: flex; flex-direction: column;
+  transition: opacity .22s ease, transform .32s cubic-bezier(.4, 0, .2, 1); }
 .workspace { padding: 22px 26px; min-width: 0; display: flex; flex-direction: column; }
 .workspace > div { display: flex; flex-direction: column; gap: 14px; }
 .layout > .rail { background: var(--surface); border-left: 1px solid var(--line);
@@ -194,11 +215,13 @@ svg .rail { fill: none; stroke: none; }
 
 /* ── Narrative rail ── */
 .rail__inner { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.rail__scroll { flex: 1 1 0; min-height: 120px; overflow-y: auto; padding: 24px 22px 14px; }
-.rail__foot { flex: 0 0 auto; min-height: 0; max-height: 52%; display: flex; flex-direction: column;
+/* the footer grows to fit its content (buttons + the full "You will learn"
+   list, never scrolled); the narrative content takes whatever height is left */
+.rail__scroll { flex: 1 1 auto; min-height: 120px; overflow-y: auto; padding: 24px 22px 14px; }
+.rail__foot { flex: 0 0 auto; display: flex; flex-direction: column;
   padding: 12px 22px 16px; border-top: 1px solid var(--line); background: var(--surface); }
-.rail__foot .nav, .rail__foot .nav-hint { flex: none; }
-.rail__foot .youll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.rail__foot .nav, .rail__foot .nav-hint, .rail__foot .youll { flex: none; }
+.rail__foot .youll { overflow: visible; }
 .rail__top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .rail__stepno { font: 11px var(--mono); color: var(--ink-2); }
 .rail__chaptag { margin-left: auto; font-size: 10px; font-weight: 700; letter-spacing: .07em; padding: 3px 8px; border-radius: 5px; background: var(--surface-2); }
@@ -218,8 +241,14 @@ svg .rail { fill: none; stroke: none; }
 .nav { display: flex; gap: 10px; margin: 6px 0 8px; }
 .nav__btn { flex: 1; background: var(--surface); border: 1px solid var(--line-2); color: var(--ink); font-size: 13px; padding: 10px; border-radius: var(--radius-sm); cursor: pointer; }
 .nav__btn:disabled { opacity: .4; cursor: default; }
-.nav__btn--primary { flex: 1.6; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.nav__btn--primary { flex: 1; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 .nav__btn--primary:not(:disabled):hover { filter: brightness(1.05); }
+/* a bit smaller than Back/Next, jumps to the next concept */
+.nav__btn--concept { flex: 0.72; display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 6px 8px; background: var(--surface-2); border-color: var(--line-2); overflow: hidden; }
+.nav__btn--concept:hover { background: color-mix(in srgb, var(--accent) 8%, var(--surface-2)); border-color: var(--accent); }
+.nav__btn-sub { font-size: 9.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-2); }
+.nav__btn-main { font-size: 11.5px; font-weight: 600; color: var(--ink); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-hint { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--gray); margin: 0 0 10px; }
 .nav-hint kbd { font: 10.5px var(--mono); color: var(--ink-2); background: var(--surface-2); border: 1px solid var(--line);
   border-radius: 4px; padding: 1px 5px; min-width: 16px; text-align: center; }
