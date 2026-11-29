@@ -587,6 +587,9 @@ function boot() {
 /* ── Top bar ── */
 function renderTopbar() {
   return h('header.topbar', [
+    h('button.chip-btn.chip-btn--icon.sidebar-toggle', { id: 'sidebarToggle', title: 'Toggle sidebar', 'aria-label': 'Toggle sidebar' }, [
+      h('span.sidebar-toggle__ic', { html: icon('sidebar') }),
+    ]),
     h('div.topbar__brand', [
       h('span.brand__dot'),
       h('div.courseswitch', { 'aria-label': 'Course' }, [
@@ -816,11 +819,17 @@ function renderPlaceholder(slug) {
 
 function wireTheme() {
   document.addEventListener('click', e => {
-    const btn = e.target && e.target.closest && e.target.closest('#themeToggle2');
-    if (btn) {
+    const t = e.target && e.target.closest && e.target.closest('#themeToggle2, #sidebarToggle');
+    if (!t) return;
+    if (t.id === 'themeToggle2') {
       const dark = document.documentElement.dataset.theme === 'dark';
       document.documentElement.dataset.theme = dark ? 'light' : 'dark';
       try { localStorage.setItem('dbs:theme', JSON.stringify(dark ? 'light' : 'dark')); } catch {}
+    } else if (t.id === 'sidebarToggle') {
+      const collapsed = document.documentElement.dataset.sidebar === 'collapsed';
+      document.documentElement.dataset.sidebar = collapsed ? 'open' : 'collapsed';
+      t.setAttribute('aria-expanded', String(collapsed));
+      try { localStorage.setItem('dbs:sidebar', JSON.stringify(collapsed ? 'open' : 'collapsed')); } catch {}
     }
   });
 }
