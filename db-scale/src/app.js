@@ -747,10 +747,10 @@ function renderNarrative(L, step) {
       st.callout ? h('div.callout.callout--' + st.callout.kind, [
         h('span.callout__icon', { html: icon(CALLOUT_ICON[st.callout.kind] || 'check') }), h('span', { html: st.callout.text }),
       ]) : null,
-      st.aside ? h('div.aside.aside--' + st.aside.kind, [
-        h('div.aside__label', [h('span.aside__ic', { html: icon(ASIDE_ICON[st.aside.kind] || 'server') }), h('span', ASIDE_LABEL[st.aside.kind] || 'In practice')]),
-        h('div.aside__text', { html: st.aside.text }),
-      ]) : null,
+      ...(st.aside ? (Array.isArray(st.aside) ? st.aside : [st.aside]).map(a => h('div.aside.aside--' + a.kind, [
+        h('div.aside__label', [h('span.aside__ic', { html: icon(ASIDE_ICON[a.kind] || 'server') }), h('span', ASIDE_LABEL[a.kind] || 'In practice')]),
+        h('div.aside__text', { html: a.text }),
+      ])) : []),
     ]),
     h('div.rail__foot', [
       (() => {
