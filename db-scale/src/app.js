@@ -562,6 +562,12 @@ function catalogItem(slug) {
   for (const s of CATALOG) { const it = s.items.find(i => i.slug === slug); if (it) return { ...it, section: s }; }
   return null;
 }
+// flat catalog order, for stepping to the next concept
+const FLAT = CATALOG.flatMap(s => s.items);
+function nextConcept(slug) {
+  const i = FLAT.findIndex(it => it.slug === slug);
+  return i >= 0 && i < FLAT.length - 1 ? FLAT[i + 1] : null;
+}
 
 const store = createStore({ slug: 'lsm-tree', step: 0, expanded: new Set([sectionOf('lsm-tree')]) });
 let flows = null;
@@ -741,13 +747,15 @@ function renderNarrative(L, step) {
       ]) : null,
     ]),
     h('div.rail__foot', [
-      h('div.nav', [
+      (() => { const nc = nextConcept(L.id); return h('div.nav', [
         h('button.nav__btn', { disabled: step === 0, onClick: () => go({ lesson: L.id, step: step - 1 }) }, '← Back'),
         (step === L.steps.length - 1
           ? h('button.nav__btn.nav__btn--primary', { disabled: true }, 'Finish ✓')
           : h('button.nav__btn.nav__btn--primary', { onClick: () => go({ lesson: L.id, step: step + 1 }) },
             `Next: ${L.steps[step + 1].short} →`)),
-      ]),
+        nc ? h('button.nav__btn.nav__btn--concept', { title: `Next concept: ${nc.title}`, onClick: () => go({ lesson: nc.slug, step: 0 }) },
+          [h('span.nav__btn-sub', 'Next concept'), h('span.nav__btn-main', `${nc.title} ⇥`)]) : null,
+      ]); })(),
       h('div.nav-hint', [
         h('kbd', '←'), h('kbd', '→'), h('span', 'step'),
         h('span.nav-hint__dot', '·'), h('kbd', 'Home'), h('span', 'restart'),
