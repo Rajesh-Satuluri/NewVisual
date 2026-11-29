@@ -551,6 +551,8 @@ const TABS = ['Learn', 'Practice', 'Design Lab', 'Cheatsheets'];
 const TAB_ICON = { 'Learn': 'book', 'Practice': 'target', 'Design Lab': 'sliders', 'Cheatsheets': 'grid' };
 const SECTION_ICON_COLORS = ['#c98a3e', '#2f8a43', '#6b4fbb', '#2a7a6b', '#c0392b', '#3b82c9', '#b5892b', '#7a8290', '#5a6b8c'];
 const CALLOUT_ICON = { warn: 'alert', insight: 'gauge', tip: 'check' };
+const ASIDE_ICON = { practice: 'server', gotcha: 'alert', tryit: 'bolt' };
+const ASIDE_LABEL = { practice: 'In practice', gotcha: 'Watch out', tryit: 'Try it' };
 const CHAPTER_LABEL = { setup: 'Setup', problem: 'Problem', solution: 'Solution', technique: 'How it works', tradeoff: 'Trade-off', recap: 'Recap', insight: 'Insight' };
 
 // section index that contains a given slug (for auto-expand)
@@ -744,6 +746,10 @@ function renderNarrative(L, step) {
       })) : null,
       st.callout ? h('div.callout.callout--' + st.callout.kind, [
         h('span.callout__icon', { html: icon(CALLOUT_ICON[st.callout.kind] || 'check') }), h('span', { html: st.callout.text }),
+      ]) : null,
+      st.aside ? h('div.aside.aside--' + st.aside.kind, [
+        h('div.aside__label', [h('span.aside__ic', { html: icon(ASIDE_ICON[st.aside.kind] || 'server') }), h('span', ASIDE_LABEL[st.aside.kind] || 'In practice')]),
+        h('div.aside__text', { html: st.aside.text }),
       ]) : null,
     ]),
     h('div.rail__foot', [

@@ -238,6 +238,19 @@ svg .rail { fill: none; stroke: none; }
 .callout--insight { background: var(--violet-bg); border-color: var(--violet); color: color-mix(in srgb, var(--violet) 65%, var(--ink)); }
 .callout--tip { background: var(--green-bg); border-color: var(--green); color: color-mix(in srgb, var(--green) 65%, var(--ink)); }
 .callout b { color: var(--ink); }
+
+/* ── In-practice / gotcha / try-it aside — real-world grounding below the callout ── */
+.aside { background: var(--surface-2); border: 1px solid var(--line); border-left: 3px solid var(--aside-c, var(--accent));
+  border-radius: var(--radius-sm); padding: 11px 14px; margin-bottom: 18px; }
+.aside--practice { --aside-c: var(--accent); }
+.aside--gotcha { --aside-c: var(--amber); }
+.aside--tryit { --aside-c: var(--violet); }
+.aside__label { display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; letter-spacing: .07em;
+  text-transform: uppercase; color: var(--aside-c, var(--accent)); margin-bottom: 6px; }
+.aside__ic { display: inline-flex; } .aside__ic .ic { width: 13px; height: 13px; }
+.aside__text { font-size: 12.5px; line-height: 1.55; color: var(--ink-2); }
+.aside__text b, .aside__text em { color: var(--ink); }
+.aside__text code { font: 11.5px var(--mono); background: var(--surface); padding: 1px 5px; border-radius: 4px; }
 .nav { display: flex; gap: 10px; margin: 6px 0 8px; }
 .nav__btn { flex: 1; background: var(--surface); border: 1px solid var(--line-2); color: var(--ink); font-size: 13px; padding: 10px; border-radius: var(--radius-sm); cursor: pointer; }
 .nav__btn:disabled { opacity: .4; cursor: default; }
