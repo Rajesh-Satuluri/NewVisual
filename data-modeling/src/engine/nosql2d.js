@@ -78,13 +78,13 @@ export function nosqlDefs() {
       .ns-arrowhead { fill: none; stroke: var(--accent, #1f9d72); stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
       .ns-glyph { width: 15px; height: 15px; }
 
-      .ns-unfold { opacity: 0; animation: ns-unfold .42s cubic-bezier(.2,.7,.3,1) forwards; }
-      .ns-rise  { opacity: 0; animation: ns-rise .5s cubic-bezier(.2,.7,.3,1) forwards; }
-      .ns-drop  { opacity: 0; animation: ns-drop .5s cubic-bezier(.25,.9,.3,1) forwards; }
-      .ns-pop   { opacity: 0; transform-box: fill-box; transform-origin: center; animation: ns-pop .5s cubic-bezier(.2,1.5,.4,1) forwards; }
-      .ns-fade  { opacity: 0; animation: ns-fade .5s ease forwards; }
-      .ns-drawn { stroke-dasharray: 1600; stroke-dashoffset: 1600; animation: ns-draw .85s ease forwards; }
-      .ns-reveal { opacity: 0; transform-box: fill-box; transform-origin: left center; animation: ns-reveal .6s cubic-bezier(.2,.7,.3,1) forwards; }
+      .ns-unfold { opacity: 0; animation: ns-unfold .3s cubic-bezier(.2,.7,.3,1) forwards; }
+      .ns-rise  { opacity: 0; animation: ns-rise .36s cubic-bezier(.2,.7,.3,1) forwards; }
+      .ns-drop  { opacity: 0; animation: ns-drop .36s cubic-bezier(.25,.9,.3,1) forwards; }
+      .ns-pop   { opacity: 0; transform-box: fill-box; transform-origin: center; animation: ns-pop .36s cubic-bezier(.2,1.5,.4,1) forwards; }
+      .ns-fade  { opacity: 0; animation: ns-fade .36s ease forwards; }
+      .ns-drawn { stroke-dasharray: 1600; stroke-dashoffset: 1600; animation: ns-draw .6s ease forwards; }
+      .ns-reveal { opacity: 0; transform-box: fill-box; transform-origin: left center; animation: ns-reveal .42s cubic-bezier(.2,.7,.3,1) forwards; }
       .ns-hot   { animation: ns-pulse 1.3s ease-in-out infinite; }
       @keyframes ns-unfold { from { opacity: 0; transform: translateY(-7px); } to { opacity: 1; transform: none; } }
       @keyframes ns-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
@@ -316,7 +316,7 @@ export function sweep(x, y, w, h, opts = {}) {
   let s = `<g class="ns-reveal" style="animation-delay:${delay}s">`;
   s += `<rect class="ns-sweep" x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>`;
   s += `</g>`;
-  if (opts.label) s += tag(x + w / 2, y - 2, opts.label, { tone: 'accent', delay: delay + 0.35 });
+  if (opts.label) s += tag(x + w / 2, y - 2, opts.label, { tone: 'accent', delay: delay + 0.22 });
   return s;
 }
 
@@ -330,7 +330,7 @@ export function arrow(a, b, opts = {}) {
   const cls = `ns-conn ns-drawn${opts.ghost ? ' ns-conn--ghost' : ''}`;
   let s = `<path class="${cls}" d="${d}" marker-end="url(#ns-arrow)" style="animation-delay:${delay}s"/>`;
   let mid = null;
-  if (opts.label) { const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; s += chip(mx, my, opts.label, { delay: delay + 0.45 }); mid = { x: mx, y: my }; }
+  if (opts.label) { const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; s += chip(mx, my, opts.label, { delay: delay + 0.28 }); mid = { x: mx, y: my }; }
   return { svg: s, d, mid };
 }
 

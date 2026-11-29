@@ -747,15 +747,28 @@ function renderNarrative(L, step) {
       ]) : null,
     ]),
     h('div.rail__foot', [
-      (() => { const nc = nextConcept(L.id); return h('div.nav', [
-        h('button.nav__btn', { disabled: step === 0, onClick: () => go({ lesson: L.id, step: step - 1 }) }, '← Back'),
-        (step === L.steps.length - 1
-          ? h('button.nav__btn.nav__btn--primary', { disabled: true }, 'Finish ✓')
-          : h('button.nav__btn.nav__btn--primary', { onClick: () => go({ lesson: L.id, step: step + 1 }) },
-            `Next: ${L.steps[step + 1].short} →`)),
-        nc ? h('button.nav__btn.nav__btn--concept', { title: `Next concept: ${nc.title}`, onClick: () => go({ lesson: nc.slug, step: 0 }) },
-          [h('span.nav__btn-sub', 'Next concept'), h('span.nav__btn-main', `${nc.title} ⇥`)]) : null,
-      ]); })(),
+      (() => {
+        const nc = nextConcept(L.id);
+        const last = step === L.steps.length - 1;
+        return [
+          last ? h('div.lesson-done', { key: 'done-' + L.id }, [
+            h('span.lesson-done__badge', { html: icon('check') }),
+            h('span.lesson-done__body', [
+              h('span.lesson-done__ttl', 'Lesson complete'),
+              h('span.lesson-done__sub', `${L.goals.length} key ideas covered — ${L.title}`),
+            ]),
+            nc
+              ? h('button.lesson-done__cta', { title: `Next concept: ${nc.title}`, onClick: () => go({ lesson: nc.slug, step: 0 }) }, 'Next concept →')
+              : h('button.lesson-done__cta', { onClick: () => go({ lesson: L.id, step: 0 }) }, 'Restart ↻'),
+          ]) : null,
+          h('div.nav', [
+            h('button.nav__btn', { disabled: step === 0, onClick: () => go({ lesson: L.id, step: step - 1 }) }, '← Back'),
+            last ? null : h('button.nav__btn.nav__btn--primary', { onClick: () => go({ lesson: L.id, step: step + 1 }) }, `Next: ${L.steps[step + 1].short} →`),
+            (!last && nc) ? h('button.nav__btn.nav__btn--concept', { title: `Next concept: ${nc.title}`, onClick: () => go({ lesson: nc.slug, step: 0 }) },
+              [h('span.nav__btn-sub', 'Next concept'), h('span.nav__btn-main', `${nc.title} ⇥`)]) : null,
+          ]),
+        ];
+      })(),
       h('div.nav-hint', [
         h('kbd', '←'), h('kbd', '→'), h('span', 'step'),
         h('span.nav-hint__dot', '·'), h('kbd', 'Home'), h('span', 'restart'),

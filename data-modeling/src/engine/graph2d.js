@@ -71,9 +71,9 @@ export function graphDefs() {
       .gr-band__t { fill: var(--ink, #15202b); font: 700 13px var(--sans, system-ui); letter-spacing: .04em; text-transform: uppercase; }
       .gr-band__s { fill: var(--ink-2, #6b7682); font: 500 12px var(--sans, system-ui); }
 
-      .gr-pop   { opacity: 0; transform-box: fill-box; transform-origin: center; animation: gr-pop .5s cubic-bezier(.2,1.5,.5,1) forwards; }
-      .gr-fade  { opacity: 0; animation: gr-fade .5s ease forwards; }
-      .gr-drawn { stroke-dasharray: 2000; stroke-dashoffset: 2000; animation: gr-draw .7s ease forwards; }
+      .gr-pop   { opacity: 0; transform-box: fill-box; transform-origin: center; animation: gr-pop .36s cubic-bezier(.2,1.5,.5,1) forwards; }
+      .gr-fade  { opacity: 0; animation: gr-fade .36s ease forwards; }
+      .gr-drawn { stroke-dasharray: 2000; stroke-dashoffset: 2000; animation: gr-draw .5s ease forwards; }
       .gr-pulse { animation: gr-pulse 1.4s ease-in-out infinite; }
       .gr-travel-dot { opacity: 0; animation: gr-travel-move 1.8s cubic-bezier(.4,.1,.5,1) forwards; }
       .gr-merge-l { animation: gr-merge-l 1.4s cubic-bezier(.5,.1,.4,1) forwards; }
@@ -150,7 +150,7 @@ export function edge(a, b, opts = {}) {
   const ly = curve ? (0.25 * sy + 0.5 * cyp + 0.25 * ey) : my;
   if (opts.label) {
     const w = esc(opts.label).length * 6.6 + 14;
-    s += `<g class="gr-fade" style="animation-delay:${(delay + 0.4)}s">`;
+    s += `<g class="gr-fade" style="animation-delay:${(delay + 0.22)}s">`;
     s += `<rect class="gr-elabel__bg" x="${lx - w / 2}" y="${ly - 9}" width="${w}" height="18" rx="5"/>`;
     s += `<text class="gr-elabel" x="${lx}" y="${ly + 4}" text-anchor="middle">${esc(opts.label)}</text>`;
     s += `</g>`;
@@ -171,11 +171,11 @@ export function traversal(points, opts = {}) {
   const delay = opts.delay || 0;
   let s = `<path class="gr-path gr-drawn" d="${d}" style="animation-delay:${delay}s"/>`;
   // a glowing dot traveling the whole path
-  s += `<circle class="gr-travel-dot" r="6" cx="0" cy="0" fill="var(--accent)" style="offset-path:path('${d}');animation-delay:${(delay + 0.2)}s"/>`;
+  s += `<circle class="gr-travel-dot" r="6" cx="0" cy="0" fill="var(--accent)" style="offset-path:path('${d}');animation-delay:${(delay + 0.12)}s"/>`;
   if (opts.label) {
     const p0 = points[0], p1 = points[1];
     const lx = (p0.cx + p1.cx) / 2, ly = (p0.cy + p1.cy) / 2 - 22;
-    s += chip(lx, ly, opts.label, { icon: 'target', iconVar: '--accent', delay: delay + 0.5 });
+    s += chip(lx, ly, opts.label, { icon: 'target', iconVar: '--accent', delay: delay + 0.3 });
   }
   return { svg: s, d };
 }
