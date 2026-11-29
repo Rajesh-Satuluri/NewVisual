@@ -61,7 +61,9 @@ button { font-family: inherit; }
 @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } .sidebar { display: none; } }
 
 /* collapsed: the first (sidebar) track slides to zero; the sidebar clips and fades */
-:root[data-sidebar="collapsed"] .layout { grid-template-columns: 0 1fr 372px; }
+/* the reclaimed sidebar width goes to the narrative rail (372 + 278 = 650px);
+   the middle 1fr track keeps the same width so the diagram doesn't shift */
+:root[data-sidebar="collapsed"] .layout { grid-template-columns: 0 1fr 650px; }
 @media (max-width: 1180px) { :root[data-sidebar="collapsed"] .layout { grid-template-columns: 0 1fr; } }
 :root[data-sidebar="collapsed"] .sidebar { border-right-color: transparent; padding-left: 0; padding-right: 0; }
 :root[data-sidebar="collapsed"] .sidebar > .course { opacity: 0; transform: translateX(-10px); }
