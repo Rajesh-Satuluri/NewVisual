@@ -91,15 +91,15 @@ export function timeDefs() {
       .tm-bands { fill: var(--ink-2, #6b7682); font: 500 12px var(--sans, system-ui); }
       .tm-pillt { font: 700 10.5px var(--sans, system-ui); }
 
-      .tm-rise  { opacity: 0; animation: tm-rise .5s cubic-bezier(.2,.7,.3,1) forwards; }
-      .tm-drop  { opacity: 0; animation: tm-drop .52s cubic-bezier(.25,.9,.3,1) forwards; }
-      .tm-pop   { opacity: 0; transform-box: fill-box; transform-origin: center; animation: tm-pop .5s cubic-bezier(.2,1.5,.4,1) forwards; }
-      .tm-fade  { opacity: 0; animation: tm-fade .5s ease forwards; }
-      .tm-unfold{ opacity: 0; animation: tm-unfold .42s cubic-bezier(.2,.7,.3,1) forwards; }
-      .tm-slide { opacity: 0; animation: tm-slide .5s cubic-bezier(.2,.8,.3,1) forwards; }
-      .tm-growx { opacity: 0; transform-box: fill-box; transform-origin: left center; animation: tm-growx .6s cubic-bezier(.2,.7,.3,1) forwards; }
-      .tm-drawn { stroke-dasharray: 1600; stroke-dashoffset: 1600; animation: tm-draw .8s ease forwards; }
-      .tm-sweep { opacity: 0; animation: tm-sweep 1s cubic-bezier(.3,.6,.4,1) forwards; }
+      .tm-rise  { opacity: 0; animation: tm-rise .36s cubic-bezier(.2,.7,.3,1) forwards; }
+      .tm-drop  { opacity: 0; animation: tm-drop .38s cubic-bezier(.25,.9,.3,1) forwards; }
+      .tm-pop   { opacity: 0; transform-box: fill-box; transform-origin: center; animation: tm-pop .36s cubic-bezier(.2,1.5,.4,1) forwards; }
+      .tm-fade  { opacity: 0; animation: tm-fade .36s ease forwards; }
+      .tm-unfold{ opacity: 0; animation: tm-unfold .3s cubic-bezier(.2,.7,.3,1) forwards; }
+      .tm-slide { opacity: 0; animation: tm-slide .36s cubic-bezier(.2,.8,.3,1) forwards; }
+      .tm-growx { opacity: 0; transform-box: fill-box; transform-origin: left center; animation: tm-growx .42s cubic-bezier(.2,.7,.3,1) forwards; }
+      .tm-drawn { stroke-dasharray: 1600; stroke-dashoffset: 1600; animation: tm-draw .55s ease forwards; }
+      .tm-sweep { opacity: 0; animation: tm-sweep .7s cubic-bezier(.3,.6,.4,1) forwards; }
       .tm-pulse { animation: tm-pulse 1.5s ease-in-out infinite; }
       .tm-travel{ opacity: 0; animation: tm-travel 1.9s cubic-bezier(.4,.1,.5,1) forwards; }
       @keyframes tm-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }

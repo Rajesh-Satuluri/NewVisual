@@ -61,11 +61,11 @@ export function schema2dDefs() {
       .sc-band__t { fill: var(--ink, #15202b); font: 700 13px var(--sans, system-ui); letter-spacing: .04em; text-transform: uppercase; }
       .sc-band__s { fill: var(--ink-2, #6b7682); font: 500 12px var(--sans, system-ui); }
 
-      .sc-rise { opacity: 0; animation: sc-rise .5s cubic-bezier(.2,.7,.3,1) forwards; }
-      .sc-row { opacity: 0; animation: sc-rowin .4s ease forwards; }
-      .sc-pop { opacity: 0; transform-box: fill-box; transform-origin: center; animation: sc-pop .5s cubic-bezier(.2,1.5,.4,1) forwards; }
-      .sc-drawn { stroke-dasharray: 1400; stroke-dashoffset: 1400; animation: sc-draw .8s ease forwards; }
-      .sc-fade { opacity: 0; animation: sc-fade .5s ease forwards; }
+      .sc-rise { opacity: 0; animation: sc-rise .36s cubic-bezier(.2,.7,.3,1) forwards; }
+      .sc-row { opacity: 0; animation: sc-rowin .3s ease forwards; }
+      .sc-pop { opacity: 0; transform-box: fill-box; transform-origin: center; animation: sc-pop .36s cubic-bezier(.2,1.5,.4,1) forwards; }
+      .sc-drawn { stroke-dasharray: 1400; stroke-dashoffset: 1400; animation: sc-draw .55s ease forwards; }
+      .sc-fade { opacity: 0; animation: sc-fade .36s ease forwards; }
       @keyframes sc-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
       @keyframes sc-rowin { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
       @keyframes sc-pop { 0% { opacity: 0; transform: scale(.5); } 100% { opacity: 1; transform: scale(1); } }
