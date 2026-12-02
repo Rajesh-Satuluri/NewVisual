@@ -704,8 +704,18 @@ function renderBuilt(L, step) {
     const r = renderScene(st.scene, { hiKey: st.scene.hiKey, pulse: st.scene.pulse, probe: st.probe || [] });
     sceneBox = h('div.scene-box', [r.svg, h('div.scene-note', { text: r.note })]);
     flows = createFlowSystem(r.layer);
-    (r.flows || []).forEach(f => { const p = r.rail(f.id); if (p) flows.add({ path: p, kind: f.kind, speed: f.speed, size: f.size }); });
-    legendEl = renderLegend(L.legend);
+    // emit several phased dots per rail so traffic reads as a continuous stream;
+    // track which kinds actually render (their rail path resolved on this step).
+    const renderedKinds = new Set();
+    (r.flows || []).forEach(f => {
+      const p = r.rail(f.id); if (!p) return;
+      renderedKinds.add(f.kind);
+      const n = f.count || 3;
+      for (let i = 0; i < n; i++) flows.add({ path: p, kind: f.kind, speed: f.speed, size: f.size, offset: i / n });
+    });
+    // legend labels only the particle kinds actually moving in THIS step
+    const legendKinds = L.legend || (renderedKinds.size ? [...renderedKinds] : null);
+    legendEl = legendKinds ? renderLegend(legendKinds) : null;
   }
 
   mount(ws, h('div', [

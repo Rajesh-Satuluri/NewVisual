@@ -18,10 +18,12 @@ export function createFlowSystem(layer) {
     return c;
   }
 
-  function add({ path, kind = 'read', speed = 220, size = 4, loop = true, onArrive }) {
+  function add({ path, kind = 'read', speed = 220, size = 4, loop = true, onArrive, offset = 0 }) {
     if (!path) return;
     const total = path.getTotalLength();
-    const f = { path, kind, speed, size, total, t: 0, el: dot(kind, size), loop, onArrive, dead: false };
+    // offset (0..1) staggers a dot's start along the path, so several dots on
+    // one rail read as a continuous stream rather than a single blip.
+    const f = { path, kind, speed, size, total, t: total * (offset || 0), el: dot(kind, size), loop, onArrive, dead: false };
     flows.push(f);
     place(f);
     start();
