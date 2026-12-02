@@ -32,6 +32,10 @@ const P = {
   sidebar: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
   folder: '<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2.2h8A1.5 1.5 0 0 1 20.5 9.7V18A1.5 1.5 0 0 1 19 19.5H4.5A1.5 1.5 0 0 1 3 18Z"/>',
   bolt: '<path d="M13 2 4.5 13.5H10l-1 8.5L19 10.5h-5.5Z"/>',
+  // ── scene transport ──
+  play: '<path d="M7 4.5v15l12-7.5Z"/>',
+  pause: '<path d="M8 4.5v15M16 4.5v15"/>',
+  replay: '<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M3 4v4h4"/>',
   scale: '<path d="M12 3v18M6 21h12M7 6h10M7 6 4 13h6ZM17 6l-3 7h6Z"/>',
 };
 

@@ -139,7 +139,7 @@ import { renderInterviewCenterScene } from './db/interview-center-scene.js';
 import { renderMockInterviewScene } from './db/mock-interview-scene.js';
 import { renderQuizScene } from './db/quiz-scene.js';
 import { renderGlossaryScene } from './db/glossary-scene.js';
-import { renderHud, renderLegend } from './db/hud.js';
+import { renderHud, renderLegend, renderWhatChanged } from './db/hud.js';
 import { icon } from './engine/icons.js';
 import { lsmLesson } from './content/lsm.js';
 import { dbmsLesson } from './content/dbms.js';
@@ -574,6 +574,26 @@ function nextConcept(slug) {
 
 const store = createStore({ slug: 'lsm-tree', step: 0, expanded: new Set([sectionOf('lsm-tree')]) });
 let flows = null;
+let _paused = false;
+
+/* scene transport: Pause/Play (halts particles + CSS motion) and Replay. */
+function renderTransport() {
+  return h('div.scene-transport', [
+    h('button.transport-btn', { id: 'btnPlayPause', title: 'Pause / play animation', 'aria-label': 'Pause or play animation', onClick: togglePause },
+      [h('span.transport-btn__ic', { html: icon('pause') }), h('span.transport-btn__t', 'Pause')]),
+    h('button.transport-btn', { title: 'Replay this step', 'aria-label': 'Replay this step', onClick: () => render() },
+      [h('span.transport-btn__ic', { html: icon('replay') }), h('span.transport-btn__t', 'Replay')]),
+  ]);
+}
+function togglePause() {
+  _paused = !_paused;
+  const box = document.querySelector('.scene-box');
+  const btn = document.getElementById('btnPlayPause');
+  if (_paused) { if (flows) flows.pause(); if (box) box.classList.add('is-paused'); }
+  else { if (flows) flows.resume(); if (box) box.classList.remove('is-paused'); }
+  if (btn) btn.innerHTML = `<span class="transport-btn__ic">${icon(_paused ? 'play' : 'pause')}</span>`
+    + `<span class="transport-btn__t">${_paused ? 'Play' : 'Pause'}</span>`;
+}
 
 function boot() {
   const app = document.getElementById('app');
@@ -675,6 +695,7 @@ function toggleSection(i) {
 function renderBuilt(L, step) {
   step = Math.min(Math.max(0, step), L.steps.length - 1);
   const st = L.steps[step];
+  _paused = false;   // a fresh render always starts playing
   const ws = document.getElementById('workspace');
   // FLIP: capture keyed cube positions from the OUTGOING render, but only when
   // staying within the same lesson (cross-lesson glides would be nonsense).
@@ -718,10 +739,13 @@ function renderBuilt(L, step) {
     legendEl = legendKinds ? renderLegend(legendKinds) : null;
   }
 
+  const prevMetrics = step > 0 ? L.steps[step - 1].metrics : null;
+  const isLab = !!(st.scene && st.scene.lab);
   mount(ws, h('div', [
     header,
-    st.metrics ? h('div.hud-row', [renderHud(st.metrics, L.metrics, step > 0 ? L.steps[step - 1].metrics : null)]) : h('div'),
-    sceneBox,
+    st.metrics ? h('div.hud-row', [renderHud(st.metrics, L.metrics, prevMetrics)]) : h('div'),
+    st.metrics ? (renderWhatChanged(st.metrics, L.metrics, prevMetrics) || h('div')) : h('div'),
+    h('div.scene-wrap', [isLab ? null : renderTransport(), sceneBox]),
     legendEl || h('div'),
     renderStepRail(L, step),
   ]));

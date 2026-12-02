@@ -167,6 +167,34 @@ button { font-family: inherit; }
   .hud__tile.is-flash, .hud__tile.is-flash .hud__val { animation: none !important; }
 }
 
+/* ── M4: scene transport (Replay / Pause) + "What changed" delta chips ── */
+.scene-wrap { position: relative; }
+.scene-transport { position: absolute; top: 12px; right: 14px; z-index: 3; display: flex; gap: 6px; }
+.transport-btn { display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+  font: 600 11.5px var(--sans, system-ui); padding: 5px 10px; border-radius: 8px;
+  border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--ink-2); box-shadow: var(--shadow); backdrop-filter: blur(3px);
+  transition: background .15s, color .15s, border-color .15s; }
+.transport-btn:hover { color: var(--ink); border-color: var(--accent); }
+.transport-btn__ic { display: inline-flex; } .transport-btn__ic .ic { width: 13px; height: 13px; display: block; }
+/* Pause freezes every CSS animation inside the scene; particles stop via flows.pause() */
+.scene-box.is-paused, .scene-box.is-paused * { animation-play-state: paused !important; }
+
+.whatchanged { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 10px; }
+.whatchanged__lbl { font: 700 10px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+.whatchanged__chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); font: 12px var(--mono); animation: chip-in .4s ease both; }
+.whatchanged__k { color: var(--ink-2); }
+.whatchanged__was { color: var(--gray); text-decoration: line-through; opacity: .72; }
+.whatchanged__arr { color: var(--gray); }
+.whatchanged__now { color: var(--ink); font-weight: 700; }
+.whatchanged__chip.is-good { border-color: color-mix(in srgb, var(--green) 40%, var(--line)); }
+.whatchanged__chip.is-good .whatchanged__now { color: var(--green); }
+.whatchanged__chip.is-bad { border-color: color-mix(in srgb, var(--red) 40%, var(--line)); }
+.whatchanged__chip.is-bad .whatchanged__now { color: var(--red); }
+.whatchanged__chip.is-mod .whatchanged__now { color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .whatchanged__chip { animation: none !important; } }
+
 /* pill badges */
 .iso-pill rect { fill: var(--surface); stroke: var(--iso-line); stroke-width: 1.5; }
 .iso-pill__t { fill: var(--ink); font: 600 13px var(--sans); }
