@@ -145,6 +145,28 @@ button { font-family: inherit; }
 .iso-cube.is-pulse { animation: solidPulse 1.2s ease-in-out 2; transform-box: fill-box; transform-origin: center; }
 @keyframes solidPulse { 0%,100% { filter: none; } 50% { filter: brightness(1.06) drop-shadow(0 5px 10px rgba(0,0,0,.22)); } }
 
+/* ── M-series motion vocabulary (pure CSS; JS in engine/motion.js) ── */
+@keyframes scene-in  { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fresh-in  { from { opacity: 0; transform: translateY(9px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes chip-in   { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes value-in  { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes chip-flash {
+  0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 48%, transparent); }
+  100% { box-shadow: 0 0 0 7px transparent; }
+}
+/* every scene fades in on mount (M1) */
+.scene-box { animation: scene-in .40s ease both; }
+/* solids cascade in; JS (motion.js stagger) sets per-shape animation-delay */
+.scene .solids > g.is-enter { animation: fresh-in .5s cubic-bezier(.2,.9,.3,1) both;
+  transform-box: fill-box; transform-origin: center; }
+/* a HUD value that moved between steps rolls (JS count-up) + the tile flashes */
+.hud__tile.is-flash { animation: chip-flash .62s ease-out; }
+.hud__tile.is-flash .hud__val { animation: value-in .5s cubic-bezier(.2,.9,.3,1); }
+@media (prefers-reduced-motion: reduce) {
+  .scene-box, .scene .solids > g.is-enter,
+  .hud__tile.is-flash, .hud__tile.is-flash .hud__val { animation: none !important; }
+}
+
 /* pill badges */
 .iso-pill rect { fill: var(--surface); stroke: var(--iso-line); stroke-width: 1.5; }
 .iso-pill__t { fill: var(--ink); font: 600 13px var(--sans); }
