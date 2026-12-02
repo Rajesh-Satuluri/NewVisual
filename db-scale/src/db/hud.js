@@ -3,6 +3,7 @@
 
 import { h } from '../engine/h.js';
 import { icon } from '../engine/icons.js';
+import { countUp } from '../engine/motion.js';
 
 /* metric display config: key -> { label, fmt, good: 'low'|'high'|null, ic } */
 export const METRICS = {
@@ -101,13 +102,18 @@ export function renderHud(metrics, show, prev) {
     const val = metrics[k];
     const was = prev ? prev[k] : undefined;
     let dir = '';
-    if (was != null && typeof val === 'number' && val !== was) {
+    const animate = was != null && typeof val === 'number' && typeof was === 'number' && val !== was;
+    if (animate) {
       const better = cfg.good === 'low' ? val < was : cfg.good === 'high' ? val > was : null;
       dir = better == null ? 'is-changed' : better ? 'is-good' : 'is-bad';
     }
-    return h('div.hud__tile.' + (dir || 'is-flat'), [
+    // when a value moved between steps, roll it from the previous number and
+    // flash the tile; the tween honours reduced-motion inside motion.js.
+    const valEl = h('div.hud__val', { text: cfg.fmt(animate ? was : val) });
+    if (animate) countUp(valEl, was, val, cfg.fmt);
+    return h('div.hud__tile.' + (dir || 'is-flat') + (animate ? '.is-flash' : ''), [
       h('div.hud__label', [h('span.hud__ic', { html: icon(cfg.ic || 'gauge') }), h('span', { text: cfg.label })]),
-      h('div.hud__val', { text: cfg.fmt(val) }),
+      valEl,
     ]);
   }).filter(Boolean));
 }

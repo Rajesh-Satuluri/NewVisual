@@ -5,6 +5,7 @@ import { h, mount } from './engine/h.js';
 import { createStore } from './engine/store.js';
 import { onRoute, go } from './engine/router.js';
 import { createFlowSystem } from './engine/flows.js';
+import { enterScene } from './engine/motion.js';
 import { renderLsmScene } from './db/lsm-scene.js';
 import { renderDbmsScene } from './db/dbms-scene.js';
 import { renderWhyDatabasesScene } from './db/why-databases-scene.js';
@@ -713,6 +714,7 @@ function renderBuilt(L, step) {
   ]));
 
   if (st.scene && st.scene.lab) mountLab(document.getElementById('labmount'), L, step);
+  else enterScene(ws);
   renderNarrative(L, step);
 }
 
@@ -816,6 +818,7 @@ function mountLab(host, L, step) {
     ]));
     flows = createFlowSystem(r.layer);
     const wr = r.rail('write'); if (wr) flows.add({ path: wr, kind: 'write', speed: 160, size: 5 });
+    enterScene(host);
   }
   paint();
 }
