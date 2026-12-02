@@ -175,7 +175,8 @@ export function edge(pts, opts = {}) {
   const d = rpolyline(pts, opts.r || 16);
   const cls = 'iso-edge' + (opts.dashed ? ' is-dashed' : '') + (opts.cls ? ' ' + opts.cls : '');
   const marker = opts.arrow ? ' marker-end="url(#arrow)"' : '';
-  return { guide: `<path class="${cls}" d="${d}"${marker}/>`, d };
+  // pathLength="1" normalises the path so CSS can draw it in via stroke-dashoffset (M5 guide-draw)
+  return { guide: `<path class="${cls}" pathLength="1" d="${d}"${marker}/>`, d };
 }
 
 /* ── dashed logical region with an optional (rotatable) label ───────────── */

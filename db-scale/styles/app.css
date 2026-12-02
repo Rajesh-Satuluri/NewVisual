@@ -195,6 +195,28 @@ button { font-family: inherit; }
 .whatchanged__chip.is-mod .whatchanged__now { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .whatchanged__chip { animation: none !important; } }
 
+/* ── M5: effect flourishes — guide-draw, spot focus, fx-pop ── */
+@keyframes guide-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes spot {
+  0%, 100% { filter: none; }
+  45% { filter: drop-shadow(0 0 7px color-mix(in srgb, var(--accent) 70%, transparent)); }
+}
+@keyframes fx-pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+
+/* solid connectors draw themselves in on each step (dashed sibling/pointer
+   links keep their dash pattern and are left alone) */
+.scene .iso-edge:not(.is-dashed) { stroke-dasharray: 1; stroke-dashoffset: 1;
+  animation: guide-draw .55s ease .1s forwards; }
+/* a spotlight pulse on the active node, drawing the eye to where the action is */
+.iso-cube.is-pulse .iso-outline { animation: spot 1.3s ease-in-out .1s 2; }
+/* the highlighted "action" pills pop in */
+.scene .iso-pill.pill--sst { animation: fx-pop .44s cubic-bezier(.2,1.6,.4,1) both;
+  transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: reduce) {
+  .scene .iso-edge:not(.is-dashed) { stroke-dasharray: none; stroke-dashoffset: 0; animation: none !important; }
+  .iso-cube.is-pulse .iso-outline, .scene .iso-pill.pill--sst { animation: none !important; }
+}
+
 /* pill badges */
 .iso-pill rect { fill: var(--surface); stroke: var(--iso-line); stroke-width: 1.5; }
 .iso-pill__t { fill: var(--ink); font: 600 13px var(--sans); }
