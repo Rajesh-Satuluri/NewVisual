@@ -119,10 +119,10 @@ export function renderHud(metrics, show, prev) {
 }
 
 const LEGEND = {
-  write:   ['Write', 'PUT/DELETE → WAL + MemTable'],
-  flush:   ['Flush', 'MemTable → SSTable (L0)'],
-  compact: ['Compaction', 'merge SSTables downward'],
-  read:    ['Read', 'probe MemTable → L0 → Ln'],
+  read:    ['Read', 'a read / lookup moving through'],
+  write:   ['Write', 'a write / insert being applied'],
+  flush:   ['Flush', 'buffered data written to disk'],
+  compact: ['Compaction', 'data merged and reorganized'],
 };
 export function renderLegend(kinds) {
   return h('div.legend', (kinds || Object.keys(LEGEND)).map(k => {
