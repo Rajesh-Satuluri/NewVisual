@@ -78,6 +78,7 @@
       items: [
         { id: "lab-query-opt", label: "Query Optimization Lab", icon: "🔎" },
         { id: "lab-cost", label: "Cost Decision Lab", icon: "💸" },
+        { id: "observability", label: "Observability & Diagnosis", icon: "🩺" },
       ],
     },
     {
@@ -105,6 +106,7 @@
         { id: "lab-answers", label: "Bad → Good → Senior", icon: "🌟" },
         { id: "lab-case", label: "E2E Case Study", icon: "🎬" },
         { id: "lab-mock", label: "Mock Interview", icon: "🎙️" },
+        { id: "project-stories", label: "Project Stories (STAR)", icon: "📦" },
       ],
     },
     {
