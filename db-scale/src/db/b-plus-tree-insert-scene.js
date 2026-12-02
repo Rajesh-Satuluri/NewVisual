@@ -25,6 +25,10 @@ function bnode(cx, cy, rx, mat, keys, opts = {}) {
     sub: opts.sub || '',
     halo: opts.halo, pulse: opts.pulse, ghost: opts.ghost,
     iconSize: opts.iconSize,
+    // key a node by its sorted-key label: unique within any one view, and
+    // stable across steps, so a leaf that survives a split glides to its new
+    // slot (FLIP) instead of re-fading in (M2).
+    key: opts.key != null ? opts.key : (keys != null ? 'bn:' + keys : undefined),
   });
 }
 

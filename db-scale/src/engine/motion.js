@@ -51,10 +51,12 @@ export function stagger(nodes, { cls = 'is-enter', step = 38, base = 0, max = 60
 }
 
 /* stagger the solid shapes of a freshly-mounted scene (progressive: a no-op
-   when the scene has no `.solids > g`, so it is safe on every lesson). */
+   when the scene has no `.solids > g`, so it is safe on every lesson). Nodes
+   already handled by FLIP (class `is-flipped`) are skipped so a persistent
+   cube glides to its new spot instead of also fading/rising in. */
 export function enterScene(root) {
   if (!root || REDUCED) return;
-  const solids = root.querySelectorAll('.scene .solids > g');
+  const solids = [...root.querySelectorAll('.scene .solids > g')].filter(n => !n.classList.contains('is-flipped'));
   stagger(solids, { cls: 'is-enter', step: 34 });
 }
 
@@ -72,20 +74,37 @@ export function captureRects(root, selector = '[data-key]') {
   return map;
 }
 
-export function playFlip(root, prevRects, { selector = '[data-key]', dur = 460 } = {}) {
-  if (!root || REDUCED || !prevRects || !prevRects.size) return;
+export function playFlip(root, prevRects, { selector = '[data-key]', dur = 480 } = {}) {
+  if (!root || REDUCED || !prevRects || !prevRects.size) return 0;
+  let moved = 0;
   root.querySelectorAll(selector).forEach(el => {
     const k = el.getAttribute('data-key');
     const first = prevRects.get(k);
     if (!first) return;
+    // a key present in both renders is "persistent": mark it so the entrance
+    // stagger skips it, even when it did not move.
+    el.classList.add('is-flipped');
     const last = el.getBoundingClientRect();
-    const dx = first.left - last.left, dy = first.top - last.top;
-    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+    const dxPx = first.left - last.left, dyPx = first.top - last.top;
+    if (Math.abs(dxPx) < 0.5 && Math.abs(dyPx) < 0.5) return;
+    // SVG children transform in viewBox user units, but getBoundingClientRect
+    // reports screen px. Convert the px delta to user units via the owning
+    // SVG's scale, or the glide would over/undershoot on scaled scenes.
+    const svg = el.ownerSVGElement;
+    let sx = 1, sy = 1;
+    if (svg && svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width) {
+      const bb = svg.getBoundingClientRect();
+      sx = bb.width / svg.viewBox.baseVal.width || 1;
+      sy = bb.height / svg.viewBox.baseVal.height || 1;
+    }
+    const dx = dxPx / sx, dy = dyPx / sy;
     el.style.transition = 'none';
     el.style.transform = `translate(${dx}px, ${dy}px)`;
+    moved++;
     requestAnimationFrame(() => {
       el.style.transition = `transform ${dur}ms cubic-bezier(.2,.9,.3,1)`;
       el.style.transform = '';
     });
   });
+  return moved;
 }

@@ -138,7 +138,8 @@ export function isoCube(cx, cy, rx, bodyH, matName, opts = {}) {
   const bodyMid = bandMid;
 
   const cls = 'iso-cube' + (opts.ghost ? ' is-ghost' : '') + (opts.pulse ? ' is-pulse' : '');
-  const g = `<g class="${cls}"><defs><clipPath id="${uid}"><path d="${clip}"/></clipPath></defs>${faces}${seam}${outline}${glyph}${label}</g>`;
+  const keyAttr = opts.key != null ? ` data-key="${esc(opts.key)}"` : '';
+  const g = `<g class="${cls}"${keyAttr}><defs><clipPath id="${uid}"><path d="${clip}"/></clipPath></defs>${faces}${seam}${outline}${glyph}${label}</g>`;
 
   return {
     shadow, halo, g,
@@ -151,7 +152,7 @@ export function isoCube(cx, cy, rx, bodyH, matName, opts = {}) {
 export function isoTile(cx, cy, rx, matName, opts = {}) {
   return isoCube(cx, cy, rx, opts.h != null ? opts.h : rx * 0.34, matName, {
     r: opts.r != null ? opts.r : Math.min(11, rx * 0.2),
-    ghost: opts.ghost, pulse: opts.pulse, halo: opts.halo,
+    ghost: opts.ghost, pulse: opts.pulse, halo: opts.halo, key: opts.key,
   });
 }
 
