@@ -118,6 +118,29 @@ export function renderHud(metrics, show, prev) {
   }).filter(Boolean));
 }
 
+/* a compact "What changed" row: the metric deltas between the previous step
+   and this one (prev → current), coloured good/bad/neutral like the HUD. */
+export function renderWhatChanged(metrics, show, prev) {
+  if (!prev) return null;
+  const keys = (show || Object.keys(metrics)).filter(k =>
+    METRICS[k] && typeof metrics[k] === 'number' && typeof prev[k] === 'number' && metrics[k] !== prev[k]);
+  if (!keys.length) return null;
+  return h('div.whatchanged', [
+    h('span.whatchanged__lbl', 'What changed'),
+    ...keys.map(k => {
+      const c = METRICS[k];
+      const better = c.good === 'low' ? metrics[k] < prev[k] : c.good === 'high' ? metrics[k] > prev[k] : null;
+      const dir = better == null ? 'mod' : better ? 'good' : 'bad';
+      return h('span.whatchanged__chip.is-' + dir, [
+        h('span.whatchanged__k', { text: c.label }),
+        h('span.whatchanged__was', { text: c.fmt(prev[k]) }),
+        h('span.whatchanged__arr', { text: '→' }),
+        h('b.whatchanged__now', { text: c.fmt(metrics[k]) }),
+      ]);
+    }),
+  ]);
+}
+
 const LEGEND = {
   read:    ['Read', 'a read / lookup moving through'],
   write:   ['Write', 'a write / insert being applied'],

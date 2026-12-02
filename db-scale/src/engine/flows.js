@@ -7,7 +7,7 @@ const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion:
 export function createFlowSystem(layer) {
   // layer: an SVG <g> to hold particle dots
   let flows = [];          // { path, kind, speed, from, size, t, el, loop }
-  let raf = null, last = 0;
+  let raf = null, last = 0, paused = false;
 
   function dot(kind, size) {
     const ns = 'http://www.w3.org/2000/svg';
@@ -58,8 +58,18 @@ export function createFlowSystem(layer) {
   }
 
   function start() {
-    if (REDUCED) { flows.forEach(place); return; }   // settle, don't loop
+    if (REDUCED || paused) { flows.forEach(place); return; }   // settle, don't loop
     if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+  }
+
+  function pause() {
+    paused = true;
+    if (raf) { cancelAnimationFrame(raf); raf = null; }
+  }
+  function resume() {
+    if (!paused) return;
+    paused = false;
+    start();
   }
 
   function clear() {
@@ -69,5 +79,5 @@ export function createFlowSystem(layer) {
     while (layer.firstChild) layer.removeChild(layer.firstChild);
   }
 
-  return { add, clear, get count() { return flows.length; } };
+  return { add, clear, pause, resume, get paused() { return paused; }, get count() { return flows.length; } };
 }
