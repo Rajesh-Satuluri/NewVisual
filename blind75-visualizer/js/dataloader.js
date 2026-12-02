@@ -76,13 +76,13 @@
       "data/pyspark/cdc_versioning_recovery.js",
       "data/pyspark/schema_drift_dq.js",
       "data/pyspark/perf_oom_diagnosis.js",
-      "data/pyspark/interview_qa.js?v=20261118deepanswers",
+      "data/pyspark/interview_qa.js?v=20261119scenarios2",
       "data/spark/cheatsheet.js?v=20261027useall"
     ],
     sparklearn: [
       "data/pyspark/concepts_foundations.js?v=20261027sparksubmit",
       "data/pyspark/concepts_shuffle.js",
-      "data/pyspark/concepts_transformations.js",
+      "data/pyspark/concepts_transformations.js?v=20261121joinlab",
       "data/pyspark/concepts_performance.js",
       "data/pyspark/concepts_advanced.js",
       "data/pyspark/concepts_modern.js",
