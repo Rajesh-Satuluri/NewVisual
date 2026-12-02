@@ -73,7 +73,7 @@ export function renderBPlusTreeSearchScene(snap, opts = {}) {
     else if (pathSet.has(id)) { mat = 'amber'; halo = true; }
     else if (id[0] === 'l') mat = 'blue';
     else mat = 'lilac';
-    const c = isoCube(d.cx, d.cy, d.rx, d.h, mat, { label: d.keys, sub: d.sub, r: 10, halo });
+    const c = isoCube(d.cx, d.cy, d.rx, d.h, mat, { label: d.keys, sub: d.sub, r: 10, halo, key: id });
     C[id] = c;
     shadows.push(c.shadow); if (halo) halos.push(c.halo); solids.push(c.g);
   }

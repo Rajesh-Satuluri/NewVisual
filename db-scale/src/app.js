@@ -5,7 +5,7 @@ import { h, mount } from './engine/h.js';
 import { createStore } from './engine/store.js';
 import { onRoute, go } from './engine/router.js';
 import { createFlowSystem } from './engine/flows.js';
-import { enterScene } from './engine/motion.js';
+import { enterScene, captureRects, playFlip } from './engine/motion.js';
 import { renderLsmScene } from './db/lsm-scene.js';
 import { renderDbmsScene } from './db/dbms-scene.js';
 import { renderWhyDatabasesScene } from './db/why-databases-scene.js';
@@ -676,6 +676,9 @@ function renderBuilt(L, step) {
   step = Math.min(Math.max(0, step), L.steps.length - 1);
   const st = L.steps[step];
   const ws = document.getElementById('workspace');
+  // FLIP: capture keyed cube positions from the OUTGOING render, but only when
+  // staying within the same lesson (cross-lesson glides would be nonsense).
+  const flipPrev = ws.dataset.lesson === L.id ? captureRects(ws) : null;
   if (flows) { flows.clear(); flows = null; }
 
   const header = h('div.ws-head', [
@@ -712,9 +715,14 @@ function renderBuilt(L, step) {
     legendEl || h('div'),
     renderStepRail(L, step),
   ]));
+  ws.dataset.lesson = L.id;
 
   if (st.scene && st.scene.lab) mountLab(document.getElementById('labmount'), L, step);
-  else enterScene(ws);
+  else {
+    // persistent keyed cubes glide to their new spot (FLIP); the rest cascade in.
+    if (flipPrev) playFlip(ws, flipPrev);
+    enterScene(ws);
+  }
   renderNarrative(L, step);
 }
 
