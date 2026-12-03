@@ -1056,6 +1056,189 @@
       ] },
   ]);
 
+  /* ── sql: SQL scenarios (even more; 4 additional runnable playgrounds) ─
+     Brings the number of rs-sql scenarios carrying a runnable step.run to
+     seven. Each runnable spec executes in the sql.js/SQLite engine (no
+     QUALIFY/MERGE/DATEDIFF in the runnable form — subquery+ROW_NUMBER,
+     julianday, DELETE+INSERT), then reveals the idiomatic Redshift form. */
+  SE.register('rs-sql', [
+    {
+      id: 'rs-sql-topn-run', area: 'rs-sql', category: 'Top-N', difficulty: 'intermediate',
+      title: 'Top 3 titles per country (runnable)',
+      scenario: 'Rank titles within each country and keep the top 3 by total minutes watched. Run it live, then see the idiomatic Redshift QUALIFY form.',
+      steps: [
+        { q: 'Return the top 3 titles per country by total minutes.',
+          run: {
+            setup:
+              "CREATE TABLE watch_events (country TEXT, title_id INTEGER, minutes INTEGER);\n" +
+              "INSERT INTO watch_events VALUES\n" +
+              " ('US',10,500),('US',10,300),('US',11,600),('US',12,250),('US',13,900),('US',14,120),\n" +
+              " ('GB',10,200),('GB',20,800),('GB',21,450),('GB',22,150);",
+            task: 'For each country return the top 3 title_id by total minutes. Columns: country, title_id, total_minutes. Order by country, then total_minutes DESC, then title_id.',
+            ordered: true,
+            starter:
+              "WITH agg AS (\n" +
+              "  SELECT country, title_id, SUM(minutes) AS total_minutes\n" +
+              "  FROM watch_events\n" +
+              "  GROUP BY country, title_id\n" +
+              ")\n" +
+              "SELECT country, title_id, total_minutes\nFROM (\n" +
+              "  SELECT country, title_id, total_minutes,\n" +
+              "    ROW_NUMBER() OVER (PARTITION BY country ORDER BY total_minutes DESC, title_id) AS rn\n" +
+              "  FROM agg\n" +
+              ")\n-- keep the top 3 per country\n;",
+            solution:
+              "WITH agg AS (\n" +
+              "  SELECT country, title_id, SUM(minutes) AS total_minutes\n" +
+              "  FROM watch_events\n" +
+              "  GROUP BY country, title_id\n" +
+              ")\n" +
+              "SELECT country, title_id, total_minutes FROM (\n" +
+              "  SELECT country, title_id, total_minutes,\n" +
+              "    ROW_NUMBER() OVER (PARTITION BY country ORDER BY total_minutes DESC, title_id) AS rn\n" +
+              "  FROM agg\n" +
+              ") WHERE rn <= 3\n" +
+              "ORDER BY country, total_minutes DESC, title_id;",
+            note: 'This engine is SQLite, which has no QUALIFY — so you aggregate first, number rows per country newest-first, then filter rn <= 3. Redshift supports QUALIFY (since 2023), which compiles to exactly this.',
+            hint: 'Aggregate to (country, title_id, total_minutes) first, then ROW_NUMBER() OVER (PARTITION BY country ORDER BY total_minutes DESC) and keep rn <= 3.',
+          },
+          sql: "SELECT country, title_id, SUM(minutes) AS total_minutes\nFROM watch_events\nGROUP BY country, title_id\nQUALIFY RANK() OVER (PARTITION BY country\n                    ORDER BY SUM(minutes) DESC) <= 3\nORDER BY country, total_minutes DESC, title_id;",
+          a: 'In Redshift you keep the top-N in one statement with QUALIFY (GA 2023) — no outer subquery. Use RANK() if ties should share a rank (may return >3 rows on ties) or ROW_NUMBER() for exactly 3. The subquery + WHERE rn <= 3 form you ran here is the portable equivalent.' },
+      ] },
+    {
+      id: 'rs-sql-upsert-run', area: 'rs-sql', category: 'Upsert', difficulty: 'intermediate',
+      title: 'Idempotent upsert into a clean table (runnable)',
+      scenario: 'Apply deduped staging rows into a clean table so re-running is safe (no duplicates). Run the portable DELETE+INSERT form live, then see the native Redshift MERGE.',
+      steps: [
+        { q: 'Upsert stg_latest into users_clean, then return the final table state.',
+          run: {
+            setup:
+              "CREATE TABLE users_clean (user_id INTEGER, email TEXT, updated_at TEXT);\n" +
+              "INSERT INTO users_clean VALUES\n" +
+              " (1,'old1@x.com','2026-01-01'),(2,'keep2@x.com','2026-01-02');\n" +
+              "CREATE TABLE stg_latest (user_id INTEGER, email TEXT, updated_at TEXT);\n" +
+              "INSERT INTO stg_latest VALUES\n" +
+              " (1,'new1@x.com','2026-03-01'),(3,'new3@x.com','2026-02-15');",
+            task: 'Upsert stg_latest into users_clean (update matched user_ids, insert new ones), then SELECT the final users_clean as user_id, email, updated_at ordered by user_id. User 1 should be updated, user 2 unchanged, user 3 inserted.',
+            ordered: true,
+            starter:
+              "-- Portable upsert: delete the keys we're about to (re)insert, then insert\n" +
+              "DELETE FROM users_clean\nWHERE user_id IN (SELECT user_id FROM stg_latest);\n\n" +
+              "INSERT INTO users_clean (user_id, email, updated_at)\nSELECT user_id, email, updated_at FROM stg_latest;\n\n" +
+              "-- show the final state\nSELECT user_id, email, updated_at FROM users_clean ORDER BY user_id;",
+            solution:
+              "DELETE FROM users_clean\nWHERE user_id IN (SELECT user_id FROM stg_latest);\n" +
+              "INSERT INTO users_clean (user_id, email, updated_at)\nSELECT user_id, email, updated_at FROM stg_latest;\n" +
+              "SELECT user_id, email, updated_at FROM users_clean ORDER BY user_id;",
+            note: 'This engine is SQLite — the portable DELETE-then-INSERT is the pre-MERGE Redshift pattern (wrap it in a transaction in production). Re-running it is idempotent: the DELETE clears the keys before re-inserting, so the row count never grows.',
+            hint: 'DELETE the user_ids present in stg_latest, INSERT all of stg_latest, then SELECT the table ordered by user_id. The final SELECT is what gets checked.',
+          },
+          sql: "MERGE INTO users_clean AS t\nUSING stg_latest AS s        -- staging, deduped to latest per user_id\n  ON t.user_id = s.user_id\nWHEN MATCHED THEN\n  UPDATE SET email = s.email, updated_at = s.updated_at\nWHEN NOT MATCHED THEN\n  INSERT (user_id, email, updated_at)\n  VALUES (s.user_id, s.email, s.updated_at);",
+          a: 'Native MERGE (GA 2023) is the idiomatic, idempotent upsert: matched keys update, unmatched insert, same result on every re-run. The transactional DELETE-then-INSERT you ran here converges to the same state and runs on pre-2023 clusters. Dedup staging to one row per key first, or the match is non-deterministic.' },
+      ] },
+    {
+      id: 'rs-sql-sessionize-run', area: 'rs-sql', category: 'Sessionization', difficulty: 'advanced',
+      title: 'Sessionize events by inactivity gap (runnable)',
+      scenario: 'Group each user\'s events into sessions, starting a new session after >30 minutes of inactivity. Run the live SQLite form, then see the Redshift DATEDIFF form.',
+      steps: [
+        { q: 'Assign a per-user session sequence number, new session when the gap exceeds 30 minutes.',
+          run: {
+            setup:
+              "CREATE TABLE events (user_id INTEGER, event_ts TEXT);\n" +
+              "INSERT INTO events VALUES\n" +
+              " (1,'2026-01-01 10:00:00'),(1,'2026-01-01 10:10:00'),\n" +
+              " (1,'2026-01-01 10:50:00'),(1,'2026-01-01 11:00:00'),\n" +
+              " (2,'2026-01-01 09:00:00'),(2,'2026-01-01 09:05:00');",
+            task: 'Return user_id, event_ts, and session_seq — a 1-based session number per user that increments whenever the gap from the previous event exceeds 30 minutes (the first event starts session 1). Order by user_id, event_ts.',
+            ordered: true,
+            starter:
+              "SELECT user_id, event_ts,\n" +
+              "  SUM(is_new) OVER (PARTITION BY user_id ORDER BY event_ts\n" +
+              "                    ROWS UNBOUNDED PRECEDING) AS session_seq\n" +
+              "FROM (\n" +
+              "  SELECT user_id, event_ts,\n" +
+              "    CASE WHEN (julianday(event_ts) - julianday(\n" +
+              "           LAG(event_ts) OVER (PARTITION BY user_id ORDER BY event_ts))) * 24 * 60 > 30\n" +
+              "         OR LAG(event_ts) OVER (PARTITION BY user_id ORDER BY event_ts) IS NULL\n" +
+              "      THEN 1 ELSE 0 END AS is_new\n" +
+              "  FROM events\n" +
+              ")\n-- order the output\n;",
+            solution:
+              "SELECT user_id, event_ts,\n" +
+              "  SUM(is_new) OVER (PARTITION BY user_id ORDER BY event_ts ROWS UNBOUNDED PRECEDING) AS session_seq\n" +
+              "FROM (\n" +
+              "  SELECT user_id, event_ts,\n" +
+              "    CASE WHEN (julianday(event_ts) - julianday(\n" +
+              "           LAG(event_ts) OVER (PARTITION BY user_id ORDER BY event_ts))) * 24 * 60 > 30\n" +
+              "         OR LAG(event_ts) OVER (PARTITION BY user_id ORDER BY event_ts) IS NULL\n" +
+              "      THEN 1 ELSE 0 END AS is_new\n" +
+              "  FROM events\n" +
+              ")\nORDER BY user_id, event_ts;",
+            note: 'SQLite has no DATEDIFF, so this computes the gap with julianday()*24*60 (minutes). The pattern — flag a new session, then a running SUM of that flag — is identical in Redshift; only the date-diff function changes.',
+            hint: 'Inner query: flag is_new = 1 when the LAG gap > 30 min or there is no previous row. Outer query: a running SUM of is_new per user is the session number.',
+          },
+          sql: "SELECT user_id, event_ts,\n" +
+            "  SUM(CASE WHEN DATEDIFF(minute,\n" +
+            "        LAG(event_ts) OVER (PARTITION BY user_id ORDER BY event_ts), event_ts) > 30\n" +
+            "       OR LAG(event_ts) OVER (PARTITION BY user_id ORDER BY event_ts) IS NULL\n" +
+            "      THEN 1 ELSE 0 END)\n" +
+            "    OVER (PARTITION BY user_id ORDER BY event_ts ROWS UNBOUNDED PRECEDING) AS session_seq\n" +
+            "FROM events\nORDER BY user_id, event_ts;",
+          a: 'Redshift uses DATEDIFF(minute, prev, current) for the gap; the two-step idea — LAG to measure inactivity, flag a new session, then a running SUM of the flag — is identical. This is the standard sessionization pattern.' },
+      ] },
+    {
+      id: 'rs-sql-islands-run', area: 'rs-sql', category: 'Gaps & Islands', difficulty: 'advanced',
+      title: 'Consecutive-day streaks per user (runnable)',
+      scenario: 'Collapse consecutive active days into streaks (islands) using the date-minus-row-number trick. Run it live, then see the Redshift form.',
+      steps: [
+        { q: 'For each user, return each streak of consecutive active days: start, end and length.',
+          run: {
+            setup:
+              "CREATE TABLE activity (user_id INTEGER, activity_date TEXT);\n" +
+              "INSERT INTO activity VALUES\n" +
+              " (1,'2026-01-01'),(1,'2026-01-02'),(1,'2026-01-03'),\n" +
+              " (1,'2026-01-05'),(1,'2026-01-06'),\n" +
+              " (2,'2026-02-10'),(2,'2026-02-12'),(2,'2026-02-13');",
+            task: 'Return one row per streak of consecutive calendar days per user: user_id, streak_start (MIN date), streak_end (MAX date), streak_len (count of days). Order by user_id, streak_start.',
+            ordered: true,
+            starter:
+              "SELECT user_id,\n" +
+              "  MIN(activity_date) AS streak_start,\n" +
+              "  MAX(activity_date) AS streak_end,\n" +
+              "  COUNT(*) AS streak_len\n" +
+              "FROM (\n" +
+              "  SELECT user_id, activity_date,\n" +
+              "    julianday(activity_date)\n" +
+              "      - ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY activity_date) AS grp\n" +
+              "  FROM activity\n" +
+              ")\n-- group each streak and order the output\n;",
+            solution:
+              "SELECT user_id,\n" +
+              "  MIN(activity_date) AS streak_start,\n" +
+              "  MAX(activity_date) AS streak_end,\n" +
+              "  COUNT(*) AS streak_len\n" +
+              "FROM (\n" +
+              "  SELECT user_id, activity_date,\n" +
+              "    julianday(activity_date)\n" +
+              "      - ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY activity_date) AS grp\n" +
+              "  FROM activity\n" +
+              ")\nGROUP BY user_id, grp\nORDER BY user_id, streak_start;",
+            note: 'The gaps-and-islands trick: for consecutive dates, (date − row_number) is constant, so it becomes the streak key. SQLite needs julianday() to subtract an integer from a date; Redshift subtracts the integer from a DATE directly.',
+            hint: 'Inner query: grp = julianday(activity_date) − ROW_NUMBER() per user. Consecutive days share the same grp. Then GROUP BY user_id, grp.',
+          },
+          sql: "SELECT user_id,\n" +
+            "  MIN(activity_date) AS streak_start,\n" +
+            "  MAX(activity_date) AS streak_end,\n" +
+            "  COUNT(*) AS streak_len\n" +
+            "FROM (\n" +
+            "  SELECT user_id, activity_date,\n" +
+            "    activity_date - ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY activity_date) AS grp\n" +
+            "  FROM activity\n" +
+            ")\nGROUP BY user_id, grp\nORDER BY user_id, streak_start;",
+          a: 'In Redshift, DATE − INTEGER returns a DATE, so activity_date − ROW_NUMBER() is the island key directly (no julianday). Consecutive days collapse into one group; GROUP BY the key to get each streak\'s start, end and length.' },
+      ] },
+  ]);
+
   /* ── traps: Interview traps (more) ──────────────────────── */
   (function () {
     const mk = (id, category, difficulty, title, myth, whyWrong, correct, interviewSafe) =>

@@ -35,6 +35,13 @@
       ],
     },
     {
+      label: "🚀 Projects",
+      items: [
+        { id: "project-medallion", label: "Medallion Lakehouse", icon: "🥇" },
+        { id: "project-scd2", label: "SCD Type 2 (Warehouse)", icon: "🕰️" },
+      ],
+    },
+    {
       label: "🏗️ Platform & Orchestration",
       items: [
         { id: "workspaces-domains", label: "Workspaces & Domains", icon: "🗂️" },

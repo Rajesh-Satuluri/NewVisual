@@ -65,13 +65,13 @@
           body: 'Fabric bursts to absorb short spikes and smooths consumption over a window, effectively borrowing against future capacity so occasional peaks don\'t immediately throttle.',
           facts: ['Bursting absorbs spikes', 'Smoothing averages over time', 'Interactive vs background differ'] },
         { label: 'Throttle', title: 'Sustained overload throttles', on: { spot: ['throttle'], flow: ['delay', 'reject'], conn: ['smooth'] },
-          body: 'If you stay over 100% too long, throttling kicks in progressively: first interactive delays, then rejection of requests. Diagnose with the Capacity Metrics app and scale, schedule, or optimize the offenders.',
-          facts: ['Delay → then reject', 'Capacity Metrics app to diagnose', 'Scale / isolate / optimize'] },
+          body: 'If you stay over 100% too long, the accumulated <strong>carryforward/overage</strong> grows and throttling escalates in <strong>tiers</strong>: first <em>interactive delay</em> (requests wait), then <em>interactive rejection</em> (users get errors), and only under severe sustained overload <em>background rejection</em> too. So interactive users feel it first while batch jobs keep running. Diagnose with the Capacity Metrics app and scale, schedule, or optimize the offenders; throttling lifts once smoothing drains the overage.',
+          facts: ['Tiered: interactive delay → interactive rejection → background rejection', 'Driven by accumulated carryforward/overage, not a single spike', 'Capacity Metrics app to find the CU driver', 'Fix: scale / isolate / reschedule / optimize'] },
       ],
       takeaways: [
         'One capacity is shared by all Fabric workloads; consumption is smoothed over time and bursts for spikes.',
-        'Sustained over-consumption throttles progressively — interactive delays first, then request rejection.',
-        'Use the Microsoft Fabric Capacity Metrics app to find heavy items, then scale the F-SKU, isolate workloads, or optimize them.',
+        'Sustained over-consumption builds carryforward and throttles in tiers — interactive delay, then interactive rejection, then background rejection — so interactive users feel it first.',
+        'Use the Microsoft Fabric Capacity Metrics app to find heavy items, then scale the F-SKU, isolate workloads, reschedule, or optimize them; throttling clears once the overage drains.',
       ],
     },
 
@@ -80,13 +80,13 @@
       id: 'warehouse-ingestion',
       eyebrow: 'Learn — Internals & Data',
       title: 'Warehouse Ingestion & Maintenance',
-      subtitle: 'Load the Fabric Warehouse with COPY INTO (bulk from files) or CTAS/INSERT, and keep Delta healthy with OPTIMIZE and VACUUM. Press Play.',
+      subtitle: 'Load the Fabric Warehouse with COPY INTO (bulk from files) or CTAS/INSERT; the Warehouse then compacts its Delta automatically in the background (OPTIMIZE/VACUUM are the Lakehouse\'s Spark equivalents). Press Play.',
       doc: 'https://learn.microsoft.com/en-us/fabric/data-warehouse/ingest-data',
       stage: { caption: 'Files → COPY INTO / CTAS → Delta → maintain',
         groups: [
           { id: 'src', label: 'Source files', sub: 'Parquet / CSV in OneLake or ADLS', nodes: [{ id: 'files', label: 'Staged files' }], connectorAfter: 'bulk load' },
           { id: 'load', label: 'Load into Warehouse', sub: 'COPY INTO · CTAS · INSERT', nodes: [{ id: 'copy', label: 'COPY INTO' }, { id: 'ctas', label: 'CREATE TABLE AS' }], connectorAfter: 'stored as' },
-          { id: 'maint', label: 'Delta tables + maintenance', nodes: [{ id: 'tbl', label: 'Delta tables' }, { id: 'opt', label: 'OPTIMIZE / VACUUM' }] },
+          { id: 'maint', label: 'Delta tables + maintenance', nodes: [{ id: 'tbl', label: 'Delta tables' }, { id: 'opt', label: 'Auto-compaction' }] },
         ] },
       steps: [
         { label: 'Stage', title: 'Point at source files', on: { spot: ['src'], flow: ['files'] },
@@ -96,15 +96,15 @@
           body: 'COPY INTO bulk-loads files into a table; CREATE TABLE AS SELECT builds a table from a query; INSERT…SELECT appends. All write open Delta under the covers.',
           facts: ['COPY INTO = bulk from files', 'CTAS = from a query', 'INSERT…SELECT to append'] },
         { label: 'Maintain', title: 'Keep Delta healthy', on: { spot: ['maint'], flow: ['tbl', 'opt'], conn: ['load'] },
-          body: 'Over time many small files slow reads. OPTIMIZE compacts them (with V-Order); VACUUM removes files no longer referenced by the Delta log, reclaiming storage within the retention window.',
-          facts: ['OPTIMIZE compacts small files', 'VACUUM reclaims old files', 'V-Order for fast reads/BI'] },
+          body: 'Over time many small files slow reads. The Fabric <strong>Warehouse compacts its Delta automatically</strong> in the background (and checkpoints the log) — there is no user-run OPTIMIZE/VACUUM in Warehouse T-SQL. In a <strong>Lakehouse</strong> you run that maintenance yourself with Spark: <code>OPTIMIZE</code> (compact small files, V-Order) and <code>VACUUM</code> (remove files outside the retention window).',
+          facts: ['Warehouse: automatic background compaction + checkpointing', 'Lakehouse: run OPTIMIZE / VACUUM yourself via Spark', 'V-Order is applied on write for fast reads/BI'] },
       ],
-      code: { lang: 'sql', title: 'COPY INTO + CTAS', src:
-        "-- bulk load Parquet from a OneLake/ADLS path\nCOPY INTO dbo.orders\nFROM 'https://onelake.../Files/orders/*.parquet'\nWITH (FILE_TYPE = 'PARQUET');\n\n-- build a curated Gold table from a query\nCREATE TABLE dbo.sales_by_region AS\nSELECT region, SUM(amount) AS total\nFROM   dbo.orders GROUP BY region;" },
+      code: { lang: 'sql', title: 'COPY INTO + CTAS (Warehouse T-SQL)', src:
+        "-- bulk load Parquet from a OneLake/ADLS path\nCOPY INTO dbo.orders\nFROM 'https://onelake.../Files/orders/*.parquet'\nWITH (FILE_TYPE = 'PARQUET');\n\n-- build a curated Gold table from a query (CTAS)\nCREATE TABLE dbo.sales_by_region AS\nSELECT region, SUM(amount) AS total\nFROM   dbo.orders GROUP BY region;\n\n-- Warehouse Delta maintenance is automatic (background compaction).\n-- In a Lakehouse you'd run it in Spark:  OPTIMIZE orders;  VACUUM orders RETAIN 168 HOURS;" },
       takeaways: [
         'COPY INTO bulk-loads Parquet/CSV into the Warehouse; CTAS and INSERT…SELECT build/append from queries.',
         'Everything persists as open Delta in OneLake — instantly shared with the SQL endpoint and Direct Lake.',
-        'Maintain Delta with OPTIMIZE (compact small files, V-Order) and VACUUM (remove unreferenced files) to keep reads fast.',
+        'The Warehouse auto-compacts its Delta in the background; in a Lakehouse you run OPTIMIZE (compact + V-Order) and VACUUM (remove unreferenced files) via Spark.',
       ],
     },
 

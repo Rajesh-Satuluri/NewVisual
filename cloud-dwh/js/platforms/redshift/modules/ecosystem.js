@@ -29,6 +29,9 @@
         { label: 'Join', title: 'Join lake data with local tables', on: { spot: ['rs'], flow: ['join'] },
           body: 'Results flow back and join seamlessly with local Redshift tables — hot data local, cold/historical in S3.',
           facts: ['One query spans local + lake data', 'Materialized views on Spectrum tables boost cost/perf', 'Updates to S3 files are immediately queryable'] },
+        { label: 'Prune', title: 'Partition pruning controls cost', on: { spot: ['spectrum', 's3'], flow: ['filter', 'parquet'] },
+          body: 'Spectrum is billed by <strong>bytes scanned</strong>, and it prunes by <strong>partition</strong> — not by arbitrary predicate. Unpartitioned data (or a filter not on a partition column) makes it scan the whole dataset and bill all of it. Partition the lake by common filters (e.g. date) and register the partitions so filters skip files.',
+          facts: ['Pruning is by partition column, not any WHERE clause', 'Unpartitioned → scans (and bills) everything', 'Check bytes scanned in SVL_S3QUERY_SUMMARY'] },
       ],
       code: { title: 'External schema + table', lang: 'sql', src:
 `CREATE EXTERNAL SCHEMA lake
@@ -40,11 +43,22 @@ CREATE EXTERNAL TABLE lake.watch_archive (
 )
 PARTITIONED BY (watch_year INT)
 STORED AS PARQUET
-LOCATION 's3://netflix-lake/watch/';` },
+LOCATION 's3://netflix-lake/watch/';
+
+-- Register partitions so a watch_year filter prunes files:
+ALTER TABLE lake.watch_archive
+  ADD PARTITION (watch_year=2024)
+  LOCATION 's3://netflix-lake/watch/watch_year=2024/';
+
+-- How many S3 bytes did a Spectrum query actually scan?
+SELECT query, s3_scanned_bytes, s3_scanned_rows
+FROM   svl_s3query_summary
+ORDER  BY query DESC LIMIT 10;` },
       takeaways: [
         'Spectrum queries S3 in place via external tables — no loading',
         'A separate elastic fleet scans in parallel; billed by S3 data scanned',
         'Partition + use columnar formats; MVs on Spectrum tables improve cost/perf',
+        'Pruning is by partition, not arbitrary predicate — unpartitioned data scans (and bills) everything',
       ],
     },
 

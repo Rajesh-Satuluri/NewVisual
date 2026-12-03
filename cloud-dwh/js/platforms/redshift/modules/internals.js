@@ -38,8 +38,14 @@
           body: 'With <strong>AUTO</strong> (the default), Redshift starts small tables as ALL and switches to EVEN/KEY as they grow, adjusting automatically.',
           facts: ['AUTO is the default distribution style', 'Redshift changes the style in the background as tables grow'] },
         { label: 'Skew', title: 'Avoid distribution skew', on: { spot: ['slices'], flow: ['s0'], dim: ['s1', 's2', 's3'] },
-          body: 'If a KEY column is lopsided, one slice holds far more rows — <strong>skew</strong> — and that slice becomes the bottleneck for the whole query.',
-          facts: ['Skew makes one slice do most of the work', 'Pick a high-cardinality, evenly-distributed join key'] },
+          body: 'If a KEY column is lopsided, one slice holds far more rows — <strong>skew</strong> — and that slice becomes the bottleneck for the whole query. MPP finishes a step only when its slowest slice does, so one hot slice makes a big cluster behave like a single node.',
+          facts: ['Skew makes one slice do most of the work', 'Pick a high-cardinality, evenly-distributed join key', 'Check skew with SVV_TABLE_INFO.skew_rows / skew_sortkey'] },
+        { label: 'EXPLAIN', title: 'Read data movement in EXPLAIN', on: { spot: ['slices'], flow: ['s0', 's1', 's2', 's3'] },
+          body: 'EXPLAIN labels how a join moves data: <strong>DS_DIST_NONE</strong> (co-located, best), <strong>DS_DIST_INNER / DS_DIST_OUTER</strong> (one side redistributed), <strong>DS_DIST_BOTH</strong> (both sides redistributed), and <strong>DS_BCAST_INNER</strong> (inner table broadcast to every node). Broadcast is fine for a small dimension — that is exactly what DISTSTYLE ALL formalizes — but disastrous for a large table.',
+          facts: ['DS_DIST_NONE = co-located join (goal)', 'DS_DIST_BOTH = both sides shuffled (fix the DISTKEY)', 'DS_BCAST_INNER on a large table ≈ use ALL only for small dims'] },
+        { label: 'Choose', title: 'Choosing the right DISTKEY', on: { spot: ['key'] },
+          body: 'Pick the column used in the <strong>largest / most frequent join</strong>, with high cardinality and even spread. Replicate small dimensions with ALL; fall back to AUTO/EVEN when no single join key dominates. A table has only one DISTKEY, so optimize it for the dominant join.',
+          facts: ['One DISTKEY per table — spend it on the biggest join', 'High cardinality + even spread avoids skew', 'ALL for small dims; AUTO when unsure'] },
       ],
       code: { title: 'Setting a distribution style', lang: 'sql', src:
 `CREATE TABLE watch_events (
@@ -54,11 +60,20 @@ DISTSTYLE KEY
 DISTKEY (user_id);   -- co-locate with users on user_id
 
 -- Small dimension replicated to every node:
-CREATE TABLE dim_title (...) DISTSTYLE ALL;` },
+CREATE TABLE dim_title (...) DISTSTYLE ALL;
+
+-- Let Redshift manage it (default) — starts ALL, grows to EVEN/KEY:
+CREATE TABLE staging_events (...) DISTSTYLE AUTO;
+
+-- Inspect distribution + skew after loading:
+SELECT "table", diststyle, skew_rows, skew_sortkey1
+FROM   svv_table_info
+ORDER  BY skew_rows DESC;` },
       takeaways: [
         'KEY co-locates join partners; EVEN balances; ALL replicates small dims; AUTO adapts',
-        'Distribute large fact & dimension tables on their common join key',
-        'Choose a high-cardinality key to avoid slice skew',
+        'Distribute large fact & dimension tables on their common join key (one DISTKEY per table)',
+        'Choose a high-cardinality key to avoid slice skew; confirm with SVV_TABLE_INFO',
+        'EXPLAIN: DS_DIST_NONE is co-located (good); DS_DIST_BOTH / DS_BCAST_INNER on a big table signal a distribution fix',
       ],
     },
 
@@ -88,6 +103,12 @@ CREATE TABLE dim_title (...) DISTSTYLE ALL;` },
         { label: 'Maintenance', title: 'Interleaved needs REINDEX', on: { spot: ['interleaved'] },
           body: 'As data grows, interleaved keys <strong>skew</strong> (especially on date/timestamp). Restore performance with <code>VACUUM REINDEX</code> — which is slower than a normal vacuum.',
           facts: ['VACUUM REINDEX re-analyzes interleaved keys (extra pass, slower)', 'Skew builds up on date/timestamp columns', 'Prefer compound unless secondary-column filtering truly matters'] },
+        { label: 'Sargable', title: 'Keep predicates sargable', on: { spot: ['blocks'], flow: ['bk3'], dim: ['bk1', 'bk2', 'bk4'] },
+          body: 'Wrapping the sort column in a function hides it from zone maps — <code>WHERE DATE_TRUNC(\'day\', ts) = \'2026-11-18\'</code> scans everything. Rewrite as a <strong>range on the raw column</strong> (<code>ts &gt;= \'2026-11-18\' AND ts &lt; \'2026-11-19\'</code>) so per-block min/max can prune.',
+          facts: ['func(sort_col) in a filter defeats zone-map pruning', 'Rewrite to a sargable range on the raw column', 'Same lesson applies to implicit casts on the sort column'] },
+        { label: 'AUTO', title: 'Automatic Table Optimization', on: { spot: ['types'] },
+          body: 'With <strong>SORTKEY AUTO</strong> (part of Automatic Table Optimization), Redshift observes the workload and applies a sort key for you, adjusting it in the background — a safe default when the dominant filter is not obvious up front.',
+          facts: ['SORTKEY AUTO lets ATO choose/adjust the key', 'Good default when access patterns are still emerging', 'You can still set an explicit key when you know the dominant filter'] },
       ],
       code: { title: 'Defining sort keys', lang: 'sql', src:
 `-- Compound (default): great for prefix range filters
@@ -98,12 +119,20 @@ CREATE TABLE watch_events (...)
 CREATE TABLE watch_events (...)
   INTERLEAVED SORTKEY (watch_date, country, title_id);
 
+-- Let Redshift manage the sort key (Automatic Table Optimization):
+CREATE TABLE watch_events (...) SORTKEY AUTO;
+
 -- Restore an interleaved table's performance:
-VACUUM REINDEX watch_events;` },
+VACUUM REINDEX watch_events;
+
+-- Sargable filter (prunes) vs non-sargable (full scan):
+--   GOOD: WHERE watch_date >= '2026-01-01' AND watch_date < '2026-01-08'
+--   BAD : WHERE DATE_TRUNC('day', watch_date) = '2026-01-01'` },
       takeaways: [
         'Sort keys set physical order so zone maps skip more blocks',
         'Compound (default) favors prefix filters; interleaved weights columns equally (≤ 8)',
         'Interleaved tables need VACUUM REINDEX as they skew',
+        'Keep filters sargable — func(sort_col) defeats pruning; SORTKEY AUTO can manage the key for you',
       ],
     },
 
@@ -175,18 +204,28 @@ ANALYZE COMPRESSION watch_events;` },
           body: 'Interleaved sort keys need <code>VACUUM REINDEX</code> — an extra analysis pass that makes it slower than VACUUM FULL.',
           facts: ['Required to restore interleaved-key performance', 'Slower than FULL due to the reindex pass'] },
         { label: 'ANALYZE', title: 'ANALYZE refreshes statistics', on: { spot: ['ana'], flow: ['stats'] },
-          body: '<code>ANALYZE</code> updates table statistics (row counts, value distribution) so the query planner picks good join orders and methods.',
-          facts: ['Stale stats → bad plans', 'COPY can analyze automatically; Redshift also auto-analyzes', 'Run ANALYZE after big data changes'] },
+          body: '<code>ANALYZE</code> updates table statistics (row counts, value distribution) so the query planner picks good join orders and methods. Stale stats after a big load are a top cause of sudden plan regressions (e.g. a nested-loop join that never finishes).',
+          facts: ['Stale stats → bad plans', 'COPY can analyze automatically; Redshift also auto-analyzes', 'Run ANALYZE after big data changes', 'STL_ALERT_EVENT_LOG flags "missing statistics"'] },
+        { label: 'Monitor', title: 'Know when to run it', on: { spot: ['vac', 'ana'] },
+          body: 'Check <code>SVV_TABLE_INFO</code>: high <strong>unsorted %</strong> means range scans are not pruning (VACUUM), and high <strong>stats_off</strong> means the planner is working from stale statistics (ANALYZE). Minimize vacuuming by loading in sort-key order and dropping/truncating time-series partitions instead of deleting rows.',
+          facts: ['SVV_TABLE_INFO: unsorted % → VACUUM, stats_off → ANALYZE', 'Load pre-sorted and drop partitions to avoid vacuuming', 'Auto-vacuum/auto-analyze + ATO handle much of this in the background'] },
       ],
       code: { title: 'Maintenance commands', lang: 'sql', src:
 `VACUUM FULL watch_events;        -- reclaim + re-sort
 VACUUM REINDEX watch_events;     -- interleaved sort keys
 VACUUM DELETE ONLY watch_events; -- just reclaim space
-ANALYZE watch_events;            -- refresh planner stats` },
+VACUUM SORT ONLY watch_events;   -- just restore sort order
+ANALYZE watch_events;            -- refresh planner stats
+
+-- When does a table need maintenance?
+SELECT "table", unsorted, stats_off, tbl_rows
+FROM   svv_table_info
+ORDER  BY unsorted DESC;` },
       takeaways: [
         'VACUUM reclaims deleted space and restores sort order (FULL / SORT ONLY / DELETE ONLY)',
         'Interleaved sort keys need VACUUM REINDEX (slower, extra pass)',
-        'ANALYZE keeps planner statistics fresh; auto-maintenance helps but run manually after big changes',
+        'ANALYZE keeps planner statistics fresh; stale stats are a top cause of plan regressions',
+        'SVV_TABLE_INFO (unsorted %, stats_off) tells you exactly when to VACUUM vs ANALYZE',
       ],
     },
 
@@ -215,6 +254,9 @@ ANALYZE watch_events;            -- refresh planner stats` },
         { label: 'Return', title: 'Leader merges and returns', on: { spot: ['lead'], flow: ['merge'] },
           body: 'Intermediate results flow back to the leader for final aggregation/sort, then rows are returned to the client.',
           facts: ['Final merge happens on the leader', 'Good dist/sort keys reduce what must be shuffled'] },
+        { label: 'Watch for', title: 'Join methods & alerts', on: { spot: ['exec'], flow: ['seg2'] },
+          body: 'In the plan, a <strong>Hash Join</strong> is the healthy method; a <strong>Nested Loop</strong> almost always means a missing equijoin predicate (a near-Cartesian join) — Redshift even flags it in STL_ALERT_EVENT_LOG along with missing statistics and large distributions. Fix the join/ON clause rather than the hardware.',
+          facts: ['Hash Join good; Nested Loop = missing equijoin (near-Cartesian)', 'STL_ALERT_EVENT_LOG surfaces nested loops, missing stats, big distributions', 'A correct plan that is truly compute-bound is the only case for more nodes'] },
       ],
       code: { title: 'Inspecting a plan', lang: 'sql', src:
 `EXPLAIN
@@ -222,11 +264,19 @@ SELECT country, SUM(minutes)
 FROM   watch_events
 WHERE  watch_date >= '2024-01-01'
 GROUP  BY country;
--- Look for DS_DIST_NONE (good) vs DS_DIST_BOTH (redistribution).` },
+-- Look for DS_DIST_NONE (good) vs DS_DIST_BOTH / DS_BCAST_INNER (shuffle),
+-- and Hash Join (good) vs Nested Loop (missing equijoin).
+
+-- What the optimizer flagged on recent queries:
+SELECT query, event
+FROM   stl_alert_event_log
+ORDER  BY event_time DESC
+LIMIT  20;` },
       takeaways: [
         'Lifecycle: parse → plan → compile (C++) → execute on slices → aggregate on leader',
         'Compiled code is cached; first-run compile is a one-time cost',
         'EXPLAIN reveals redistribution (DS_DIST_*) — minimize it with good dist/sort keys',
+        'Nested Loop in the plan = missing equijoin; STL_ALERT_EVENT_LOG surfaces the worst offenders',
       ],
     },
 
@@ -281,6 +331,12 @@ GROUP  BY country;
         { label: 'Rewrite', title: 'Automatic query rewrite', on: { spot: ['users', 'mv'], conn: ['mv'], flow: ['dash'] },
           body: 'Redshift can <strong>automatically rewrite</strong> queries against the base tables to use a matching MV — speeding up queries that never named the view.',
           facts: ['Queries can benefit without referencing the MV', 'Also works over Spectrum external tables'] },
+        { label: 'vs cache', title: 'MV vs result cache', on: { spot: ['mv', 'users'] },
+          body: 'A <strong>result cache</strong> only helps byte-identical repeat queries; change a filter or parameter and it misses and recomputes. An MV <strong>precomputes the heavy aggregate once</strong> so many different dashboard queries read the small result — the right tool when the same expensive GROUP BY runs all morning with varied filters.',
+          facts: ['Result cache: only exact-match repeats', 'MV: precompute once, serve many varied queries', 'MVs also back streaming ingestion (stream → MV)'] },
+        { label: 'Limits', title: 'When incremental refresh can\'t apply', on: { spot: ['mv'] },
+          body: 'Incremental refresh needs an MV-friendly definition. Some constructs force a <strong>full recompute</strong> on refresh (e.g. certain outer joins, some aggregates/window functions, or non-deterministic functions). Keep the definition simple to preserve cheap incremental refresh.',
+          facts: ['Not every MV can refresh incrementally — some fall back to full recompute', 'Simpler aggregate/join definitions refresh incrementally', 'Check STV_MV_INFO / SVL_MV_REFRESH_STATUS for refresh type'] },
       ],
       code: { title: 'Materialized view with auto refresh', lang: 'sql', src:
 `CREATE MATERIALIZED VIEW daily_country_minutes
@@ -291,11 +347,17 @@ FROM   watch_events
 GROUP  BY watch_date, country;
 
 -- Manual refresh when needed:
-REFRESH MATERIALIZED VIEW daily_country_minutes;` },
+REFRESH MATERIALIZED VIEW daily_country_minutes;
+
+-- Was the last refresh incremental or a full recompute?
+SELECT name, refresh_type, status, last_refresh_time
+FROM   svl_mv_refresh_status
+ORDER  BY last_refresh_time DESC;` },
       takeaways: [
         'MVs store precomputed results so dashboards skip heavy recomputation',
         'AUTO REFRESH keeps them current, incrementally when possible',
         'Automatic query rewrite lets base-table queries use a matching MV',
+        'Prefer an MV over result caching when the same heavy aggregate runs with varied filters',
       ],
     },
   };

@@ -53,7 +53,7 @@
           wrongAssumption: 'That Direct Lake performance is independent of capacity size.' },
       ],
       rootCause: 'Table growth pushed the model past the Direct Lake guardrails for the current F-SKU, causing DirectQuery fallback and slower queries.',
-      resolution: 'Reduce model footprint (V-Order/compaction, partition, trim columns) or move to a larger capacity so the guardrails lift (e.g. model-size cap is removed at F64+).',
+      resolution: 'Reduce model footprint (V-Order/compaction, partition, trim columns) or move to a larger capacity so the guardrails rise (row, Parquet-file and model-size limits all scale with the SKU).',
       prevention: 'Monitor capacity metrics for fallback, keep files compacted/V-Ordered, and size the SKU to the model.',
       interviewAnswer: 'Direct Lake has per-SKU guardrails; when a growing table exceeds them it falls back to DirectQuery, which is slower. I would confirm fallback in the capacity metrics, then either shrink the model (compaction, V-Order, fewer columns, partitioning) or move to a larger SKU where the guardrails lift.' },
   ]);
@@ -406,7 +406,7 @@
           insight: 'Direct Lake fallback is silent and per-query — the model keeps working, just slower.',
           wrongAssumption: 'That Direct Lake performance is fixed regardless of data size or SKU.' },
         { prompt: 'How do you bring it back to Direct Lake?', choices: [
-            { text: 'Shrink the model footprint or move to a larger SKU where guardrails lift', correct: true, why: 'Compact/V-Order the Delta, trim unused columns, partition, or move to a bigger F-SKU (e.g. the model-size cap lifts at higher SKUs) so the model stays within guardrails.' },
+            { text: 'Shrink the model footprint or move to a larger SKU where guardrails lift', correct: true, why: 'Compact/V-Order the Delta, trim unused columns, partition, or move to a bigger F-SKU (the row, Parquet-file and model-size guardrails all scale up with the SKU) so the model stays within guardrails.' },
             { text: 'Rebuild every visual', correct: false, why: 'Does not address the guardrail that caused fallback.' },
             { text: 'Convert the model to Import', correct: false, why: 'Gives up freshness and duplicates data; it is a workaround, not a fix.' } ],
           evidence: 'After compaction/column trimming (or a larger SKU), diagnostics show queries served by Direct Lake again.',
@@ -1033,6 +1033,101 @@
           a: 'CTAS (CREATE TABLE AS SELECT) materializes a Gold mart from Silver. It writes Delta in OneLake like any Warehouse table.' },
         { q: 'What T-SQL surface limitations should you keep in mind in the Warehouse?',
           a: 'The Fabric Warehouse is T-SQL but not full SQL Server: notably no QUALIFY (use a derived table with ROW_NUMBER), and some T-SQL features/constraints differ or are unsupported (e.g. certain constraint enforcement, identity/sequence behaviors, and some data types). It stores Delta in OneLake and shares the engine with the Lakehouse SQL endpoint, which is read-only. Prefer standard set-based T-SQL and verify feature support in docs rather than assuming full parity.' },
+      ] },
+    {
+      id: 'fb-sql-topn', area: 'fb-sql', category: 'Windowing', difficulty: 'intermediate',
+      title: 'Top-N per group (runnable)',
+      scenario: 'Return the top 2 products by revenue within each category — the classic top-N-per-group.',
+      steps: [
+        { q: 'Return the top 2 products (by revenue) per category.',
+          run: {
+            title: 'Top 2 products per category',
+            setup:
+"CREATE TABLE product_sales (category TEXT, product TEXT, revenue INTEGER);\n" +
+"INSERT INTO product_sales VALUES\n" +
+" ('Electronics','Earbuds',500),('Electronics','Hub',300),('Electronics','Keyboard',450),\n" +
+" ('Home','Lamp',200),('Home','Thermostat',350),('Home','Plug',150);",
+            task: 'Return category, product, revenue for the top 2 products by revenue in each category. Order by category, then revenue DESC.',
+            starter: '-- ROW_NUMBER() partitioned by category, revenue DESC; keep rn <= 2\nSELECT ...',
+            solution:
+"SELECT category, product, revenue\nFROM (\n  SELECT category, product, revenue,\n         ROW_NUMBER() OVER (PARTITION BY category ORDER BY revenue DESC) AS rn\n  FROM product_sales\n) t\nWHERE rn <= 2\nORDER BY category, revenue DESC;",
+            ordered: true,
+            note: 'This runnable engine is generic SQLite. Fabric Warehouse T-SQL is identical except it has no QUALIFY, so you keep the derived-table + WHERE rn <= 2 form (you cannot write QUALIFY rn <= 2).',
+          },
+          a: 'Rank within each category with ROW_NUMBER() OVER (PARTITION BY category ORDER BY revenue DESC), then keep rn <= 2 in an outer query. In Fabric Warehouse T-SQL there is no QUALIFY, so the derived-table form is the idiomatic top-N-per-group.' },
+      ] },
+    {
+      id: 'fb-sql-islands', area: 'fb-sql', category: 'Windowing', difficulty: 'advanced',
+      title: 'Gaps and islands: consecutive-day streaks (runnable)',
+      scenario: 'Each user has login dates; find each run of consecutive days (an "island") with its start, end, and length.',
+      steps: [
+        { q: 'Return each consecutive-day login streak per user.',
+          run: {
+            title: 'Consecutive login streaks',
+            setup:
+"CREATE TABLE logins (user_id INTEGER, login_date TEXT);\n" +
+"INSERT INTO logins VALUES\n" +
+" (1,'2024-01-01'),(1,'2024-01-02'),(1,'2024-01-03'),(1,'2024-01-05'),(1,'2024-01-06'),\n" +
+" (2,'2024-01-01'),(2,'2024-01-03');",
+            task: 'For each user, return one row per consecutive-day streak: user_id, streak_start (MIN date), streak_end (MAX date), days (count). Order by user_id, streak_start.',
+            starter: '-- Trick: (day number) minus ROW_NUMBER() is constant within a consecutive run\nSELECT ...',
+            solution:
+"SELECT user_id,\n       MIN(login_date) AS streak_start,\n       MAX(login_date) AS streak_end,\n       COUNT(*) AS days\nFROM (\n  SELECT user_id, login_date,\n         CAST(julianday(login_date) AS INTEGER)\n           - ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY login_date) AS grp\n  FROM logins\n) t\nGROUP BY user_id, grp\nORDER BY user_id, streak_start;",
+            ordered: true,
+            note: 'This runnable engine is generic SQLite, so it uses julianday() for the day number. In Fabric Warehouse T-SQL you would use DATEDIFF(day, 0, login_date) - ROW_NUMBER() OVER (...) — same gaps-and-islands trick, and still no QUALIFY.',
+          },
+          a: 'The gaps-and-islands trick: within a run of consecutive days, (day number) - (row number ordered by date) is constant, so you group by that difference. Each group is one island; MIN/MAX/COUNT give its start, end and length. In Fabric use DATEDIFF(day, 0, date) for the day number.' },
+      ] },
+    {
+      id: 'fb-sql-upsert-run', area: 'fb-sql', category: 'Upsert', difficulty: 'advanced',
+      title: 'Compute the merged (upsert) state (runnable)',
+      scenario: 'Given a target dimension and an incoming staging batch, compute the state AFTER an upsert where the source wins for matched keys and new keys are inserted.',
+      steps: [
+        { q: 'Return the merged state: source rows for matched/new keys, plus unchanged target rows.',
+          run: {
+            title: 'Merged state after upsert',
+            setup:
+"CREATE TABLE dim_users (user_id INTEGER, plan TEXT, updated_at TEXT);\n" +
+"INSERT INTO dim_users VALUES\n" +
+" (1,'free','2024-01-01'),(2,'pro','2024-01-01'),(3,'free','2024-01-01');\n" +
+"CREATE TABLE stg_users (user_id INTEGER, plan TEXT, updated_at TEXT);\n" +
+"INSERT INTO stg_users VALUES\n" +
+" (1,'pro','2024-02-01'),(3,'free','2024-02-01'),(4,'pro','2024-02-01');",
+            task: 'Return user_id, plan, updated_at as it would look AFTER upserting stg_users into dim_users (source wins for matched keys; new keys inserted; untouched target rows kept). Order by user_id.',
+            starter: '-- Source rows UNION ALL target rows whose key is not in the source\nSELECT ...',
+            solution:
+"SELECT user_id, plan, updated_at FROM stg_users\nUNION ALL\nSELECT user_id, plan, updated_at FROM dim_users\nWHERE user_id NOT IN (SELECT user_id FROM stg_users)\nORDER BY user_id;",
+            ordered: true,
+            note: 'The bundled playground is a generic SQLite engine with no MERGE, so this computes the post-upsert state with UNION ALL + an anti-join. In the Fabric Warehouse you would do this directly with T-SQL MERGE (see the reveal) — Fabric supports MERGE.',
+          },
+          a: 'Portably, the merged state = all source rows UNION ALL the target rows whose key is not in the source. In the Fabric Warehouse you write this as a single T-SQL MERGE: WHEN MATCHED THEN UPDATE, WHEN NOT MATCHED THEN INSERT. Dedup the source to one row per key first, or the MERGE is non-deterministic.' },
+        { q: 'What is the equivalent Fabric Warehouse T-SQL?',
+          sql:
+"MERGE dbo.dim_users AS tgt\nUSING stg_users AS src\n  ON tgt.user_id = src.user_id\nWHEN MATCHED AND src.updated_at >= tgt.updated_at\n  THEN UPDATE SET tgt.plan = src.plan, tgt.updated_at = src.updated_at\nWHEN NOT MATCHED THEN\n  INSERT (user_id, plan, updated_at)\n  VALUES (src.user_id, src.plan, src.updated_at);",
+          a: 'Fabric Warehouse supports T-SQL MERGE for an idempotent upsert. Ensure the source has at most one row per key (dedup first), since a MERGE against duplicate keys is non-deterministic.' },
+      ] },
+    {
+      id: 'fb-sql-lag', area: 'fb-sql', category: 'Windowing', difficulty: 'intermediate',
+      title: 'Day-over-day change with LAG (runnable)',
+      scenario: 'Compute daily revenue and the change versus the previous day.',
+      steps: [
+        { q: 'Return each day\'s revenue and the day-over-day change.',
+          run: {
+            title: 'Day-over-day change',
+            setup:
+"CREATE TABLE sales (sale_date TEXT, amount INTEGER);\n" +
+"INSERT INTO sales VALUES\n" +
+" ('2024-01-01',100),('2024-01-01',50),\n" +
+" ('2024-01-02',200),\n" +
+" ('2024-01-03',120);",
+            task: 'Return sale_date, day_rev (that day\'s total), and dod_change (day_rev minus the previous day\'s day_rev; NULL for the first day). Order by sale_date.',
+            starter: '-- GROUP BY the date, then LAG(day_rev) OVER (ORDER BY sale_date)\nSELECT ...',
+            solution:
+"SELECT sale_date, day_rev,\n       day_rev - LAG(day_rev) OVER (ORDER BY sale_date) AS dod_change\nFROM (\n  SELECT sale_date, SUM(amount) AS day_rev\n  FROM sales\n  GROUP BY sale_date\n) t\nORDER BY sale_date;",
+            ordered: true,
+            note: 'LAG() OVER (ORDER BY ...) works the same in Fabric Warehouse T-SQL; the runnable engine is generic SQLite.',
+          },
+          a: 'Aggregate to per-day totals first, then LAG(day_rev) OVER (ORDER BY sale_date) gives the previous day\'s value; subtract for the day-over-day delta (NULL on the first day). Identical syntax in Fabric Warehouse T-SQL.' },
       ] },
   ]);
 

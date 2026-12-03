@@ -31,8 +31,10 @@
           facts: ['Loads Delta columns on demand into memory', 'No data import; the model reframes to the latest Delta version (no duplicate copy)', 'V-Order makes the Parquet reads fast'] },
         { label: 'Guardrails', title: 'Capacity guardrails & fallback', on: { spot: ['report'], conn: ['lake'], flow: ['viz'] },
           body: 'Direct Lake needs a Fabric <strong>capacity</strong>; guardrails (rows, file counts, model size) scale with the F-SKU, and queries can fall back to DirectQuery if exceeded.',
-          facts: ['Requires a Fabric capacity (not Free/Pro alone)', 'Guardrails grow with the SKU (e.g. model-size cap lifts at F64+)', 'Falls back to DirectQuery beyond limits', 'Model must be in the same region as its data'] },
+          facts: ['Requires a Fabric capacity (not Free/Pro alone)', 'Guardrails grow with the SKU (larger SKUs allow more rows/Parquet files and a bigger model)', 'Falls back to DirectQuery beyond limits', 'Model must be in the same region as its data'] },
       ],
+      code: { lang: 'sql', title: 'Keep Direct Lake fast (Lakehouse maintenance)', src:
+        "-- Direct Lake reads V-Ordered, compacted Delta fastest.\n-- Run maintenance in the Lakehouse (Spark) so files stay large and read-efficient:\nOPTIMIZE gold_sales;              -- compact small files (V-Order applied on write in Fabric)\nVACUUM  gold_sales RETAIN 168 HOURS;\n\n-- Then bind a semantic model to the Delta table with storage mode = Direct Lake\n-- (no import, no scheduled refresh). It falls back to DirectQuery only past SKU guardrails." },
       takeaways: [
         'Direct Lake reads Delta in OneLake directly — import speed + DirectQuery freshness',
         'No data duplication; the model reframes to the newest Delta version instead of importing; V-Order keeps reads fast',
@@ -89,6 +91,8 @@
           body: 'Spark, T-SQL, and Direct Lake all query the shortcut data in place — great for cross-cloud analytics without ETL.',
           facts: ['Query with Spark, T-SQL, Direct Lake', 'Cross-cloud (e.g. S3) without copying', 'Combine with local data in one query'] },
       ],
+      code: { lang: 'sql', title: 'Query a shortcut in place (no copy)', src:
+        "-- A shortcut to an S3 (or ADLS/GCS) folder appears as a normal table/folder in the\n-- Lakehouse. The data stays in S3 — you query it in place, with no duplication:\nSELECT region, COUNT(*) AS events\nFROM   SalesLakehouse.dbo.s3_events_shortcut   -- virtualized; physically in S3\nGROUP BY region;\n-- Combine it with local Delta in the same query — cross-cloud analytics, no ETL." },
       takeaways: [
         'Shortcuts virtualize external data (S3/ADLS/GCS/Dataverse/OneLake) into OneLake — no copy',
         'Virtualized data appears like native tables; Delta shortcuts show in the SQL endpoint',
@@ -117,6 +121,8 @@
           body: 'Join the mirrored data with warehouses/lakehouses via cross-database queries, and report on it with Direct Lake — all on fresh data.',
           facts: ['Cross-database joins with other Fabric data', 'Direct Lake BI on the replica', 'Analytics without touching the source system'] },
       ],
+      code: { lang: 'sql', title: 'Join a mirrored replica to warehouse data', src:
+        "-- The mirrored database lands in OneLake as Delta; query its replica by three-part name\n-- and join it to a warehouse — all in one T-SQL query, no ETL, near-real-time:\nSELECT c.customer_id, c.segment, SUM(s.amount) AS revenue\nFROM   mirrored_crm.dbo.customers AS c          -- CDC replica of an operational DB\nJOIN   sales_wh.dbo.sales         AS s ON s.customer_id = c.customer_id\nGROUP BY c.customer_id, c.segment;" },
       takeaways: [
         'Mirroring continuously replicates external DBs (Snowflake/Cosmos/SQL/PostgreSQL) into OneLake as Delta',
         'Near-real-time CDC with no ETL; sync compute is free of your CUs',

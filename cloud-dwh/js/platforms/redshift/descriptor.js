@@ -66,6 +66,13 @@
       ],
     },
     {
+      label: "🚀 Projects",
+      items: [
+        { id: "project-dw-s3", label: "DW from S3 Raw Files", icon: "🏗️" },
+        { id: "project-scd2", label: "SCD Type 2 (MERGE)", icon: "🕰️" },
+      ],
+    },
+    {
       label: "🚨 Troubleshoot",
       items: [
         { id: "lab-troubleshooting", label: "Troubleshooting Lab", icon: "🔥" },

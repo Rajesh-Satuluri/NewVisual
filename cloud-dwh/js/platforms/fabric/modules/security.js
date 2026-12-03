@@ -29,6 +29,8 @@
           body: '<strong>Masking</strong> changes how values <em>appear</em> in results (e.g. <code>j***@…</code>) without changing stored data. Users with <strong>UNMASK</strong> see real values.',
           facts: ['Masks query results, not stored data', 'UNMASK permission reveals originals', 'Pair with CLS/RLS — masking alone is not full protection'] },
       ],
+      code: { lang: 'sql', title: 'RLS + CLS + masking in the Warehouse', src:
+        "-- RLS: a predicate function + security policy filter rows by the caller\nCREATE FUNCTION dbo.fn_region_filter(@region AS VARCHAR(2))\n  RETURNS TABLE WITH SCHEMABINDING AS\n  RETURN SELECT 1 AS ok\n         WHERE @region = USER_NAME() OR IS_ROLEMEMBER('RegionAdmin') = 1;\nCREATE SECURITY POLICY dbo.region_policy\n  ADD FILTER PREDICATE dbo.fn_region_filter(region) ON dbo.sales\n  WITH (STATE = ON);\n\n-- CLS: block a sensitive column for a role\nDENY SELECT ON dbo.customers(ssn) TO analysts;\n\n-- Dynamic data masking: obscure values in results (UNMASK sees originals)\nALTER TABLE dbo.customers\n  ALTER COLUMN email ADD MASKED WITH (FUNCTION = 'email()');" },
       takeaways: [
         'RLS = which rows, CLS = which columns, DDM = how values appear',
         'Masking changes results only (not storage); UNMASK sees originals',
@@ -85,6 +87,8 @@
           body: '<strong>Gold</strong> holds curated, aggregated, business-ready marts (often star schemas) that Direct Lake semantic models and reports consume.',
           facts: ['Curated star-schema marts', 'Feeds Direct Lake semantic models', 'What business users actually query'] },
       ],
+      code: { lang: 'sql', title: 'Bronze → Silver → Gold, all Delta in OneLake', src:
+        "-- Silver: clean + conform the raw Bronze events (Lakehouse Spark SQL)\nCREATE OR REPLACE TABLE silver_plays AS\nSELECT DISTINCT event_id, user_id, title_id,\n       CAST(event_ts AS DATE) AS watch_date,\n       ms_watched / 60000     AS watch_minutes\nFROM bronze_plays\nWHERE event_type = 'play' AND ms_watched > 0;\n\n-- Gold: curated, business-ready mart for Direct Lake\nCREATE OR REPLACE TABLE gold_watch_by_category AS\nSELECT s.watch_date, t.category, SUM(s.watch_minutes) AS watch_minutes\nFROM   silver_plays s JOIN titles t ON t.title_id = s.title_id\nGROUP BY s.watch_date, t.category;" },
       takeaways: [
         'Medallion = Bronze (raw) → Silver (cleaned/conformed) → Gold (business-ready)',
         'All layers are Delta tables in OneLake; each adds quality and structure',

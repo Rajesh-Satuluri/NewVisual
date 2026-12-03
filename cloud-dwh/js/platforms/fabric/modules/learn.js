@@ -91,6 +91,8 @@
           body: 'Because it is one lake, Spark, T-SQL, KQL, and Power BI all access the same data without copying — and external tools can reach it via ADLS/OneLake APIs.',
           facts: ['Spark, T-SQL, KQL, Power BI over one copy', 'Reachable via ADLS Gen2 APIs & OneLake file explorer', 'Shortcuts bring external data in without copying'] },
       ],
+      code: { lang: 'python', title: 'One namespace, read by any engine', src:
+        "# OneLake uses ADLS Gen2 paths, so the same Delta table is reachable everywhere:\n#   abfss://<workspace>@onelake.dfs.fabric.microsoft.com/<item>.Lakehouse/Tables/<table>\n\n# Spark reads a table another item wrote — one copy, no export/import:\ndf = spark.read.format('delta').load('Tables/silver_orders')\n\n# The same Delta is queryable by T-SQL (SQL endpoint / Warehouse) and Direct Lake." },
       takeaways: [
         'OneLake = one automatic, tenant-wide logical lake on ADLS Gen2',
         'Everything is stored as open Delta/Parquet — one copy, all engines',
@@ -119,6 +121,8 @@
           body: 'The <strong>Warehouse</strong> is T-SQL-first with full read/write and <strong>multi-table transactions</strong> — the familiar data-warehouse experience over the same lake.',
           facts: ['Full T-SQL, read and write', 'Multi-table transactions (Lakehouse endpoint is read-only)', 'Best for structured, SQL-centric teams'] },
       ],
+      code: { lang: 'sql', title: 'The capability line: writes & transactions', src:
+        "-- Warehouse: full read/write T-SQL with multi-table transactions\nBEGIN TRAN;\n  INSERT INTO dbo.dim_region (region_id, region) VALUES (5, 'EMEA');\n  UPDATE dbo.fact_sales SET region_id = 5 WHERE region_id = 2;\nCOMMIT;\n\n-- Lakehouse SQL analytics endpoint: READ-ONLY — SELECT/views only.\n-- INSERT/UPDATE/DELETE here would fail; use the Warehouse (or Spark) to write." },
       takeaways: [
         'Both store Delta in OneLake and share the SQL engine',
         'Lakehouse = Spark-first, all data types, read-only SQL endpoint',
@@ -147,6 +151,8 @@
           body: 'Unlike a read-only endpoint, the Warehouse engine supports <strong>multi-table ACID transactions</strong> written back as Delta.',
           facts: ['Multi-table ACID transactions', 'Commits land as Delta in OneLake', 'Scales with the capacity (CUs), not fixed nodes'] },
       ],
+      code: { lang: 'sql', title: 'MPP T-SQL with transactions over Delta', src:
+        "-- One T-SQL statement is parsed, distributed across elastic compute, and reads\n-- the Delta/Parquet files in parallel (MPP) — no cluster to size:\nSELECT region, DATE_BUCKET(month, 1, order_date) AS mth, SUM(amount) AS revenue\nFROM   dbo.fact_sales\nGROUP BY region, DATE_BUCKET(month, 1, order_date);\n\n-- Multi-table ACID transaction, committed back as Delta in OneLake:\nBEGIN TRAN;\n  UPDATE dbo.inventory SET qty = qty - 1 WHERE sku = 'A1';\n  INSERT INTO dbo.orders (sku, qty) VALUES ('A1', 1);\nCOMMIT;" },
       takeaways: [
         'Fabric Warehouse uses a distributed, serverless T-SQL engine (Polaris lineage)',
         'Compute is separated from OneLake storage and transaction state',
@@ -175,6 +181,8 @@
           body: 'Because it is open Delta, Spark, T-SQL, and Direct Lake all read the same files — no conversions, no duplicate copies.',
           facts: ['Spark + T-SQL + Direct Lake over one copy', 'V-Order stays compatible with the open Delta spec', 'External Delta readers work too'] },
       ],
+      code: { lang: 'sql', title: 'Delta superpowers: time travel + history', src:
+        "-- Delta = Parquet + a transaction log (_delta_log), which gives ACID + time travel.\n-- Read an earlier version (Lakehouse Spark SQL):\nSELECT * FROM silver_orders VERSION AS OF 3;\nSELECT * FROM silver_orders TIMESTAMP AS OF '2025-03-01';\n\n-- Inspect the commit history, then compact (V-Order applied on write in Fabric):\nDESCRIBE HISTORY silver_orders;\nOPTIMIZE silver_orders;" },
       takeaways: [
         'All Fabric tabular data is open Delta Lake (Parquet + _delta_log)',
         'V-Order optimizes Parquet at write time for fast reads (great for BI)',
@@ -203,6 +211,8 @@
           body: 'Apply RLS/CLS/masking at the endpoint and connect Power BI and other tools — including via Direct Lake.',
           facts: ['RLS, CLS, and dynamic data masking apply here', 'Power BI connects (import, DirectQuery, or Direct Lake)'] },
       ],
+      code: { lang: 'sql', title: 'Read-only T-SQL over the Lakehouse', src:
+        "-- The SQL analytics endpoint supports SELECT, views, and functions over Delta tables:\nCREATE VIEW dbo.v_active_orders AS\nSELECT order_id, customer_id, order_date\nFROM   dbo.orders\nWHERE  status = 'active';\n\n-- Writes are NOT allowed here — this would fail:\n--   INSERT INTO dbo.orders (...) VALUES (...);   -- use a Warehouse (or Spark) instead\n-- RLS/CLS/dynamic data masking can be applied at the endpoint." },
       takeaways: [
         'Each Lakehouse auto-provisions a read-only T-SQL SQL analytics endpoint',
         'Only Delta tables are exposed; use a Warehouse for writes/transactions',
