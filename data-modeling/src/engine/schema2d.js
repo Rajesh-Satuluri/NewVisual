@@ -31,8 +31,8 @@ export function schema2dDefs() {
     <filter id="sc-shadow" x="-20%" y="-20%" width="140%" height="160%">
       <feDropShadow dx="0" dy="6" stdDeviation="9" flood-color="var(--shadow, rgba(16,24,40,.14))" flood-opacity="1"/>
     </filter>
-    <marker id="sc-many" viewBox="0 0 12 14" refX="11" refY="7" markerWidth="12" markerHeight="14" orient="auto-start-reverse">
-      <path d="M1 1 L11 7 L1 13" class="sc-foot"/>
+    <marker id="sc-many" viewBox="0 0 12 14" refX="11" refY="7" markerWidth="13" markerHeight="15" orient="auto-start-reverse">
+      <path d="M1 7 L11 1 M1 7 L11 7 M1 7 L11 13" class="sc-foot"/>
     </marker>
     <marker id="sc-one" viewBox="0 0 10 14" refX="7" refY="7" markerWidth="10" markerHeight="14" orient="auto-start-reverse">
       <path d="M5 2 V12" class="sc-foot"/>
