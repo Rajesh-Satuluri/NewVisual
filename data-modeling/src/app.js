@@ -4,7 +4,7 @@
    Shares the Designed-to-Scale isometric engine with the db-scale course verbatim. */
 import { h, mount } from './engine/h.js';
 import { createStore } from './engine/store.js';
-import { onRoute, go } from './engine/router.js';
+import { onRoute, go, parseHash } from './engine/router.js';
 import { createFlowSystem } from './engine/flows.js';
 import { renderDataModelBasicsScene } from './db/data-model-basics-scene.js';
 import { renderConceptualLogicalPhysicalScene } from './db/conceptual-logical-physical-scene.js';
@@ -414,6 +414,17 @@ function nextConcept(slug) {
 const store = createStore({ slug: 'data-model-basics', step: 0, expanded: new Set([sectionOf('data-model-basics')]) });
 let flows = null;
 
+/* Remember the last lesson + step the user had open, so a bare visit reopens it.
+   Keyed per-app (db-scale and data-modeling share an origin). */
+const LAST_KEY = 'dm:last';
+function loadLast() {
+  try { const v = JSON.parse(localStorage.getItem(LAST_KEY) || 'null');
+    return v && typeof v.slug === 'string' ? v : null; } catch { return null; }
+}
+function saveLast(slug, step) {
+  try { localStorage.setItem(LAST_KEY, JSON.stringify({ slug, step: step || 0 })); } catch {}
+}
+
 function boot() {
   const app = document.getElementById('app');
   mount(app, h('div.shell', [
@@ -424,10 +435,16 @@ function boot() {
       h('section.rail', { id: 'rail' }),
     ]),
   ]));
+  // No explicit lesson in the URL → reopen the last lesson/step the user left off at.
+  if (!parseHash().lesson) {
+    const last = loadLast();
+    if (last && (LESSONS[last.slug] || catalogItem(last.slug))) go({ lesson: last.slug, step: last.step || 0 });
+  }
   onRoute(({ lesson, step }) => {
     const slug = lesson || store.get().slug;
     const exp = store.get().expanded; exp.add(sectionOf(slug));
     store.set({ slug, step: step || 0, expanded: exp });
+    saveLast(slug, step || 0);
     render();
   });
 }
