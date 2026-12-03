@@ -32,11 +32,28 @@
         { label: 'QMR', title: 'Query monitoring rules & priority', on: { spot: ['queues'] },
           body: 'Assign a <strong>priority</strong> per queue and add <strong>query monitoring rules</strong> (QMR) to log, abort, or hop runaway queries (e.g. cap <code>query_execution_time</code>).',
           facts: ['Priorities order work under contention', 'QMR replaces the old WLM timeout under Auto WLM', 'Rules can log / hop / abort offending queries'] },
+        { label: 'Diagnose', title: 'Queue time vs execution time', on: { spot: ['run'], flow: ['slots'] },
+          body: 'The signature of a WLM problem is <strong>queue time ≫ execution time</strong>: queries are fast but wait for a slot. Compare them in <code>STL_WLM_QUERY</code> / <code>SYS_QUERY_HISTORY</code>, then isolate workloads into separate queues and turn on concurrency scaling for the bursty one — scale OUT for concurrency, not UP.',
+          facts: ['Queue time ≫ exec time → a concurrency/slot problem, not slow SQL', 'STL_WLM_QUERY and SYS_QUERY_HISTORY expose queue vs exec time', 'Fix with queue isolation + concurrency scaling, not a bigger node'] },
       ],
+      code: { title: 'Auto WLM + a query monitoring rule', lang: 'json', src:
+`// WLM configuration (parameter group) — Automatic WLM with priorities
+[
+  { "query_group": ["etl"],  "auto_wlm": true, "priority": "low"    },
+  { "query_group": ["bi"],   "auto_wlm": true, "priority": "high",
+    "rules": [
+      { "rule_name": "abort_long_bi",
+        "predicate": [{ "metric_name": "query_execution_time",
+                        "operator": ">", "value": 120 }],
+        "action": "abort" }
+    ] },
+  { "auto_wlm": true, "priority": "normal" }   // default queue
+]` },
       takeaways: [
         'WLM queues isolate workloads with their own memory & concurrency (up to 8 queues)',
         'Automatic WLM dynamically sets memory and concurrency per query — the recommended default',
         'Use priorities + query monitoring rules (QMR) to tame runaway queries',
+        'Queue time ≫ execution time means a concurrency problem — isolate queues and scale out, not up',
       ],
     },
 
@@ -64,11 +81,28 @@
         { label: 'Cost', title: 'Credits, then pay-as-you-go', on: { spot: ['scaling'], dim: ['sc2'] },
           body: 'Each day of main-cluster use earns up to one hour of free concurrency-scaling credits; beyond that it\'s billed per second.',
           facts: ['Free credits accrue with normal usage', 'Billed per-second beyond credits', 'Does not support queries on temp tables'] },
+        { label: 'Control', title: 'Keep the bill inside the credits', on: { spot: ['scaling'], dim: ['sc1', 'sc2'] },
+          body: 'If overflow regularly exceeds the free hour, <strong>reduce the peak</strong> that triggers it (materialized views, result cache, WLM limits) and set a <strong>usage limit</strong> so most bursts fit the free tier — rather than disabling scaling (queues return) or permanently resizing (you pay for peak all day).',
+          facts: ['~1 free hour of credits per active day', 'Set a usage limit to cap overflow spend', 'Cut the peak with MVs + result cache before paying for more'] },
       ],
+      code: { title: 'Enable concurrency scaling + check usage', lang: 'sql', src:
+`-- Enable per WLM queue (parameter group): "concurrency_scaling": "auto".
+-- Cap spend with a Usage Limit (console, or the CLI below) so overflow
+-- beyond the free credits stays bounded — there is no ALTER SYSTEM for it:
+--   aws redshift create-usage-limit \\
+--     --cluster-identifier prod --feature-type concurrency-scaling \\
+--     --limit-type time --amount 60 --breach-action log
+
+-- Which queries ran on a concurrency-scaling cluster?
+SELECT query, concurrency_scaling_status   -- 1 = ran on a scaling cluster
+FROM   stl_query
+WHERE  concurrency_scaling_status = 1
+ORDER  BY starttime DESC;` },
       takeaways: [
         'Concurrency scaling adds transient clusters to absorb query bursts automatically',
         'Enabled per WLM queue (mode = auto); scales reads and supported write operations (COPY/INSERT/UPDATE/DELETE)',
-        'Free credits accrue daily; usage beyond that is billed per second',
+        'Free credits accrue daily (≈1 hour/active day); usage beyond that is billed per second',
+        'If you overflow the credits, cut the peak (MVs, cache, WLM) and set a usage limit before resizing',
       ],
     },
 

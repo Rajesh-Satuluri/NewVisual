@@ -34,11 +34,15 @@
         { label: 'Analyze', title: 'Query seconds-fresh data', on: { spot: ['rs'], flow: ['tbl', 'q'], conn: ['zetl'] },
           body: 'The replicated tables are queryable in Redshift almost immediately, so you run analytics and joins on fresh operational data without moving it yourself.',
           facts: ['Seconds-fresh in Redshift', 'Join with existing warehouse data', 'No copy jobs'] },
+        { label: 'Fit', title: 'When Zero-ETL vs other paths', on: { spot: ['src', 'rs'] },
+          body: 'Zero-ETL is scoped to <strong>supported operational sources</strong> (Aurora MySQL/PostgreSQL, RDS MySQL/PostgreSQL, DynamoDB) and does straight replication — it is not a general transform tool. Choose <strong>federated query</strong> for small live lookups without any replication, <strong>COPY</strong> for bulk files in S3, and <strong>streaming ingestion</strong> for Kinesis/MSK event streams.',
+          facts: ['Zero-ETL: continuous replication from supported OLTP sources', 'Federated query: small, live lookups with no copy', 'COPY/Spectrum for files & lakes; streaming ingestion for Kinesis/MSK'] },
       ],
       takeaways: [
         'Zero-ETL auto-replicates from Aurora, RDS MySQL/PostgreSQL, and DynamoDB into Redshift — no pipeline to build or operate.',
         'Data lands near real-time, so you analyze operational data within seconds of the source change.',
         'Use it to retire hand-built CDC/ETL for supported sources; still use COPY/Spectrum for files and lakes.',
+        'Pick by shape: Zero-ETL (replicate OLTP), federated query (live lookups), COPY (bulk files), streaming ingestion (Kinesis/MSK).',
       ],
     },
 

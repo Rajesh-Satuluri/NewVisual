@@ -35,6 +35,13 @@
       ],
     },
     {
+      label: "🚀 Projects",
+      items: [
+        { id: "project-medallion", label: "Medallion Lakehouse", icon: "🥇" },
+        { id: "project-scd2", label: "SCD Type 2 (Warehouse)", icon: "🕰️" },
+      ],
+    },
+    {
       label: "🏗️ Platform & Orchestration",
       items: [
         { id: "workspaces-domains", label: "Workspaces & Domains", icon: "🗂️" },
@@ -67,6 +74,7 @@
       items: [
         { id: "lab-perf-opt", label: "Performance Optimization", icon: "🔎" },
         { id: "lab-cost", label: "Cost Decision Lab", icon: "💸" },
+        { id: "observability", label: "Observability & Diagnosis", icon: "🩺" },
       ],
     },
     {
@@ -94,6 +102,7 @@
         { id: "lab-answers", label: "Bad → Good → Senior", icon: "🌟" },
         { id: "lab-case", label: "E2E Case Study", icon: "🎬" },
         { id: "lab-mock", label: "Mock Interview", icon: "🎙️" },
+        { id: "project-stories", label: "Project Stories (STAR)", icon: "🗣️" },
       ],
     },
     {

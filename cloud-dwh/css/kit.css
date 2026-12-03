@@ -75,6 +75,7 @@
 :root[data-platform="compare"]{ --blue:#8b7ff0; --blue-dim:#6b5fd0; --blue-rgb:139,127,240; }
 .cmp-page { max-width: 1060px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
 .cmp-h1 { font-size: clamp(1.4rem,3.2vw,2rem); font-weight: 800; letter-spacing: -.02em; margin: 0 0 .5rem; }
+.cmp-h2 { font-size: clamp(1.05rem,2vw,1.3rem); font-weight: 700; letter-spacing: -.01em; margin: 1.75rem 0 .6rem; }
 .cmp-lead { font-size: .95rem; color: var(--text-secondary); line-height: 1.7; margin: 0 0 1.5rem; max-width: 860px; }
 .cmp-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: .85rem; }
 @media (max-width: 920px){ .cmp-cols { grid-template-columns: 1fr; } }

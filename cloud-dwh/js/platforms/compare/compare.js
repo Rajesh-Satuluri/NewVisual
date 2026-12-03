@@ -190,4 +190,157 @@
       ],
     });
   }
+
+  /* ============================================================
+     ⚖️ Decide — decision heuristics, scenario drills, traps
+     ============================================================ */
+  const HEURISTICS = [
+    ['Power BI is the primary consumption layer', 'Fabric', 'Direct Lake = import speed + near-live freshness, native; no import-refresh pipeline'],
+    ['All-in on AWS (S3, Glue, SageMaker)', 'Redshift', 'Native integration — Spectrum, zero-ETL, datashares, Redshift ML; no new vendor or egress'],
+    ['Multi-cloud, or share data across orgs/clouds', 'Snowflake', 'Truly cross-cloud with first-class secure data sharing + Marketplace (no copies)'],
+    ['Hard isolation between ELT and BI, spiky concurrency', 'Snowflake', 'Separate virtual warehouses per workload; multi-cluster scale-out then auto-suspend'],
+    ['One open copy for Spark + SQL + BI, no format lock-in', 'Fabric / Snowflake Iceberg', 'OneLake Delta read by every engine; Snowflake reads/writes open Iceberg'],
+    ['Predictable flat monthly bill, steady usage', 'Fabric capacity / Redshift reserved RA3', 'Fixed capacity or reserved pricing is cheapest at steady high utilization'],
+    ['Intermittent / bursty, pay-per-use, no admin', 'Snowflake / Redshift Serverless', 'Per-second credits or RPU-seconds; nothing to size, pay only while running'],
+    ['Query cold object-store history occasionally', 'Redshift Spectrum / Snowflake external', 'Query in place, pay per TB scanned, keep only hot data in the warehouse'],
+    ['Replicate operational DBs to analytics in minutes', 'Fabric Mirroring / Redshift zero-ETL', 'Managed CDC — no hand-built pipeline; pick by ecosystem (Aurora→zero-ETL)'],
+    ['Heavy in-warehouse Python / ML', 'Snowflake Snowpark·Cortex / Fabric Spark', 'In-platform compute for data science without exporting data'],
+  ];
+
+  const DECISIONS = [
+    { difficulty: 'intermediate',
+      q: 'Microsoft 365 shop, Power BI everywhere; analysts want fresh dashboards without babysitting import refreshes. Which platform?',
+      a: '**Pick: Fabric.** Direct Lake reads Delta tables in OneLake directly — you get near-import performance with near-DirectQuery freshness, and it is native to Power BI, so there is no import-refresh pipeline to maintain.\n\n**Runner-up:** Snowflake behind the Power BI connector (import or DirectQuery) if cross-cloud matters more than native freshness.\n\n**Flip if:** you are not a Microsoft shop, or you need cross-cloud external sharing → Snowflake.' },
+    { difficulty: 'intermediate',
+      q: 'Series-B startup already on AWS: data lands in S3, cataloged in Glue, data science on SageMaker, engineers know Postgres. Which platform?',
+      a: '**Pick: Redshift.** Native AWS fit — Spectrum over S3, zero-ETL, Redshift ML via SageMaker, datashares — plus Postgres-flavored SQL your team already knows, and no new vendor or cross-cloud egress.\n\n**Runner-up:** Snowflake on AWS if you expect to go multi-cloud or do heavy external data sharing soon.\n\n**Flip if:** Power BI becomes the BI standard → Fabric.' },
+    { difficulty: 'advanced',
+      q: 'Global enterprise on AWS + Azure + GCP; must share governed, live datasets with external partners as data products. Which platform?',
+      a: '**Pick: Snowflake.** It is the only one that is genuinely cross-cloud with first-class secure data sharing and a Marketplace — partners query live data with no copies and no egress ETL, under usage governance.\n\n**Runner-up:** Fabric OneLake sharing, but only cleanly within Microsoft tenants.\n\n**Flip if:** everything is one cloud and all consumers are internal → the cheaper native option.' },
+    { difficulty: 'advanced',
+      q: '9am dashboard rush spikes concurrency 10x then goes quiet; ELT must never starve BI. Which platform and design?',
+      a: '**Pick: Snowflake.** Put ELT and BI on **separate virtual warehouses** (true isolation) and let the BI warehouse **multi-cluster scale out** for the burst, then auto-suspend when quiet.\n\n**Runner-up:** Redshift — concurrency scaling + WLM queues handle it well, but queues still share one cluster.\n\n**Flip if:** you are capacity-budget-bound and Microsoft-centric → Fabric, but watch shared-capacity contention (it is not isolation).' },
+    { difficulty: 'advanced',
+      q: 'Platform team wants ONE open copy of data queried by Spark notebooks, T-SQL, and BI, with no proprietary format lock-in. Which platform?',
+      a: '**Pick: Fabric.** OneLake stores open Delta/Parquet; the Warehouse (T-SQL), Lakehouse (Spark), and Direct Lake all read the *same* copy — no duplication.\n\n**Runner-up:** Snowflake Iceberg tables — open format, but the engine is still Snowflake-centric.\n\n**Flip if:** you also need cross-cloud + external sharing → Snowflake with Iceberg.' },
+    { difficulty: 'intermediate',
+      q: 'Finance wants a flat, predictable monthly data-platform bill and usage is steady. Which pricing model?',
+      a: '**Pick: Fabric fixed F-SKU capacity, or Redshift reserved RA3.** Capacity/reserved pricing is predictable, and steady high utilization is cheapest there rather than on per-second billing.\n\n**Runner-up:** Snowflake with resource monitors + reserved capacity.\n\n**Flip if:** usage is actually spiky/intermittent → per-second (Snowflake) or Serverless (Redshift) will beat always-on capacity.' },
+    { difficulty: 'intermediate',
+      q: 'Analysts occasionally query 5 years of cold events sitting in S3; you do not want to pay to store them in the warehouse. What do you do?',
+      a: '**Use query-in-place:** Redshift **Spectrum** (or Snowflake external / Iceberg tables). Pay per TB scanned, keep only hot data in the DW, and partition + use columnar formats to cut the scan.\n\n**Flip if:** those queries become frequent or latency-sensitive → load the hot slice into native storage.' },
+    { difficulty: 'advanced',
+      q: 'Operational Aurora Postgres must feed analytics within minutes with minimal ETL to maintain. Which approach?',
+      a: '**Pick managed CDC:** Redshift **zero-ETL** (from Aurora) or Fabric **Mirroring** — both replicate the source in near-real-time with no hand-built pipeline. Choose by ecosystem: AWS → zero-ETL, Microsoft → Mirroring.\n\n**Runner-up:** if already on Snowflake, a connector + Streams/Tasks.' },
+    { difficulty: 'advanced',
+      q: 'You must expose live, governed data to 50 external customers across different clouds, as a product. Which platform?',
+      a: '**Pick: Snowflake.** Secure data sharing + Marketplace serve live data with no copies or egress, across clouds, with usage governance built in — the cleanest fit for data-as-a-product to external consumers.\n\n**Flip if:** every consumer lives in your Microsoft tenant → OneLake sharing can do it.' },
+    { difficulty: 'intermediate',
+      q: 'Tiny team, intermittent workload, nobody wants to manage clusters or capacity. Which platform?',
+      a: '**Pick: Snowflake (auto-suspend/resume) or Redshift Serverless.** No infrastructure to size, and you pay only while queries run.\n\n**Flip if:** you need a hard budget ceiling → Fabric capacity (predictable, but always-on unless you pause it).' },
+  ];
+
+  const TRAPS = [
+    { q: '"Fabric is just Power BI with extra steps."',
+      a: 'Wrong. Fabric is a full lakehouse + warehouse platform — **OneLake**, a Spark **Lakehouse**, a T-SQL **Warehouse**, Data Factory pipelines, Real-Time Intelligence. Power BI is one consumption surface on top. A senior answer names OneLake and the Warehouse/Lakehouse engines, not just reports.' },
+    { q: '"Redshift can\'t separate compute and storage like Snowflake."',
+      a: 'Outdated. **RA3** nodes + **Redshift Managed Storage** separate compute from S3-backed storage, and **Serverless** removes clusters entirely. The separation is real; the difference is the compute *unit*, not whether it is separated.' },
+    { q: '"Snowflake is always the most expensive."',
+      a: 'It depends on utilization. **Auto-suspend** means you pay nothing when idle, which can beat always-on capacity for spiky workloads; a steady 24/7 load may be cheaper on reserved/capacity. Cost is a utilization question, not a sticker-price one.' },
+    { q: '"Fabric\'s single capacity isolates workloads."',
+      a: 'No. Every workload shares one **capacity (CUs)** — heavy ELT can throttle BI. Smoothing spreads spikes but is **not** isolation. Snowflake isolates via separate warehouses; Redshift via WLM queues + concurrency scaling.' },
+    { q: '"Just pick whichever engine benchmarks fastest."',
+      a: 'At this tier they are comparable and all tunable; raw speed rarely decides. **Ecosystem fit, BI integration, format openness, sharing model, and cost structure** do. Leading with a benchmark number signals junior thinking.' },
+    { q: '"Open format (Iceberg/Delta) means zero lock-in."',
+      a: 'The *storage* is portable, but engines, SQL dialects, security models, and proprietary features (Snowpark, Direct Lake, Spectrum, materialized views) are not. Open formats **reduce** lock-in; they do not eliminate it.' },
+  ];
+
+  function decideJump(current) {
+    const items = [
+      ['overview', '↩ At a Glance'],
+      ['cmp-decisions', '⚖️ Decision Lab'],
+      ['cmp-migration', '🔁 Migrate & Lock-in'],
+      ['cmp-watch', '🎬 Same Query, 3 Engines'],
+    ].filter(x => x[0] !== current);
+    return '<div class="cmp-jump"><span class="cmp-jump__label">More</span>' +
+      items.map(x => '<a data-go="' + x[0] + '">' + esc(x[1]) + '</a>').join('') + '</div>';
+  }
+
+  B.cmpDecisions = { render(canvas) {
+    canvas.innerHTML = '';
+    const page = document.createElement('div'); page.className = 'cmp-page';
+    const hrows = HEURISTICS.map(r =>
+      '<tr><td class="rk-td-dim">' + esc(r[0]) + '</td><td><b>' + esc(r[1]) + '</b></td><td>' + esc(r[2]) + '</td></tr>').join('');
+    page.innerHTML =
+      '<div class="cmp-hero-badge">⚖️ Decide · when would you pick X over Y</div>' +
+      '<h1 class="cmp-h1">Decision Lab — Choosing the Right Warehouse</h1>' +
+      '<p class="cmp-lead">The senior skill is not reciting features — it is mapping <b>requirements → platform</b> and defending the call, including when you would flip. Start with the heuristics, then drill the scenarios, then avoid the traps.</p>' +
+      '<h2 class="cmp-h2">Fast heuristics</h2>' +
+      '<div class="rk-table-wrap"><table class="rk-table"><thead><tr><th class="rk-td-dim">If you hear…</th><th>Lean toward</th><th>Because</th></tr></thead><tbody>' + hrows + '</tbody></table></div>' +
+      '<h2 class="cmp-h2">Scenario drills</h2>' +
+      '<p class="cmp-lead">Read the requirements, decide out loud, then reveal a strong answer with the runner-up and the flip condition.</p>' +
+      '<div id="cmp-dec-acc"></div>' +
+      '<h2 class="cmp-h2">Pick-the-platform traps</h2>' +
+      '<p class="cmp-lead">Common instincts that sound right and get you marked down.</p>' +
+      '<div id="cmp-trap-acc"></div>' +
+      decideJump('cmp-decisions');
+    canvas.appendChild(page);
+    if (viz.QAAccordion) {
+      page.querySelector('#cmp-dec-acc').appendChild(
+        viz.QAAccordion.create(DECISIONS.map(d => ({ q: d.q, a: d.a, difficulty: d.difficulty })), { editPrefix: 'cmp-dec' }));
+      page.querySelector('#cmp-trap-acc').appendChild(
+        viz.QAAccordion.create(TRAPS.map(t => ({ q: t.q, a: t.a })), { editPrefix: 'cmp-trap' }));
+    }
+    wire(page);
+    return { destroy() {} };
+  }};
+
+  /* ============================================================
+     🔁 Migrate & Lock-in
+     ============================================================ */
+  const PORTABILITY = [
+    ['Table data', 'High (open) / Low (proprietary)', 'Delta/Iceberg/Parquet move cleanly; micro-partitions & zone-map blocks must be re-exported'],
+    ['SQL dialect', 'Partial', 'Core ANSI ports; QUALIFY, MERGE, data types, IDENTITY and semi-structured syntax differ'],
+    ['Stored procs / UDFs', 'Low', 'Rewrite: Snowflake JS/Snowpark ↔ Redshift PL/pgSQL ↔ Fabric T-SQL'],
+    ['Security model', 'Low', 'Remap RBAC roles ↔ IAM + DB roles ↔ Purview/workspace roles; re-author masking & RLS'],
+    ['Workload management', 'Low', 'Virtual warehouses ↔ WLM queues ↔ shared capacity (CUs) are different models'],
+    ['BI / semantic layer', 'Partial', 'Re-point connections; Direct Lake & semantic models are Fabric-specific'],
+    ['Cost model', 'N/A — re-baseline', 'Per-second credits ↔ node-hours/RPU-seconds ↔ capacity CUs'],
+  ];
+  const PATHS = [
+    ['Redshift → Snowflake', 'Common when multi-cloud or external data sharing becomes the driver. UNLOAD to S3 Parquet → COPY (or register as Iceberg); rewrite WLM into warehouses and PL/pgSQL into JS/Snowpark; remap IAM/Lake Formation to RBAC + policies.'],
+    ['On-prem / Teradata → any cloud DW', 'Land raw extracts in object storage as Parquet, re-model into the target\'s star/medallion pattern, then rebuild transforms and security from scratch — treat SQL as a partial port, not a copy.'],
+    ['Any → Fabric (Microsoft consolidation)', 'Land data as Delta in OneLake (or Mirror the operational source for CDC), then rebuild semantic models for Direct Lake. Warehouse T-SQL differs (no IDENTITY, NOT ENFORCED constraints, no QUALIFY) so re-test DDL/DML.'],
+    ['Snowflake ↔ open lake', 'Use Iceberg tables so the same data stays readable by Spark/Trino/Fabric — the pragmatic hedge against engine lock-in without a full migration.'],
+  ];
+  const GOTCHAS = [
+    'SQL dialect drift: QUALIFY exists on Snowflake & Redshift but not Fabric Warehouse; MERGE, IDENTITY, sequences and semi-structured (VARIANT vs SUPER vs OPENJSON) all differ.',
+    'Generated/auto keys: IDENTITY semantics and surrogate-key patterns are not identical — validate SCD loads after moving.',
+    'Performance knobs do not port: clustering keys ↔ sort keys ↔ V-Order are different tools; re-tune, do not translate.',
+    'Security must be re-authored: roles, masking, RLS and catalog/lineage (Lake Formation vs Horizon vs Purview) are platform-specific.',
+    'Cost re-baselining: a workload cheap on one model can be expensive on another — re-estimate before committing, not after.',
+  ];
+
+  B.cmpMigration = { render(canvas) {
+    canvas.innerHTML = '';
+    const page = document.createElement('div'); page.className = 'cmp-page';
+    const prows = PORTABILITY.map(r =>
+      '<tr><td class="rk-td-dim">' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td>' + esc(r[2]) + '</td></tr>').join('');
+    const paths = PATHS.map(p =>
+      '<div class="cmp-takeaway"><span class="cmp-takeaway__icon">🔁</span><span class="cmp-takeaway__txt"><b>' + esc(p[0]) + ' — </b>' + esc(p[1]) + '</span></div>').join('');
+    const gotchas = '<ul class="cmp-points">' + GOTCHAS.map(g => '<li>' + esc(g) + '</li>').join('') + '</ul>';
+    page.innerHTML =
+      '<div class="cmp-hero-badge">🔁 Migrate · what moves, what gets rebuilt</div>' +
+      '<h1 class="cmp-h1">Migration & Lock-in</h1>' +
+      '<p class="cmp-lead">Migrations rarely fail on the data — they fail on everything around it. Know what is portable (open formats) and what you rebuild (SQL, procs, security, cost model), and you can answer the lock-in question like someone who has done it.</p>' +
+      '<h2 class="cmp-h2">What actually ports?</h2>' +
+      '<div class="rk-table-wrap"><table class="rk-table"><thead><tr><th class="rk-td-dim">Layer</th><th>Portable?</th><th>Notes</th></tr></thead><tbody>' + prows + '</tbody></table></div>' +
+      '<h2 class="cmp-h2">Common migration paths</h2>' + paths +
+      '<h2 class="cmp-h2">Gotchas that bite</h2>' + gotchas +
+      '<div class="cmp-takeaway"><span class="cmp-takeaway__icon">💡</span><span class="cmp-takeaway__txt"><b>Lock-in checklist — </b> before committing, weigh: storage openness (Delta/Iceberg vs proprietary), egress cost, reliance on proprietary features (Snowpark, Direct Lake, Spectrum), SQL portability, and the security re-authoring effort. Open formats reduce lock-in; they do not remove it.</span></div>' +
+      decideJump('cmp-migration');
+    canvas.appendChild(page);
+    wire(page);
+    return { destroy() {} };
+  }};
 })();

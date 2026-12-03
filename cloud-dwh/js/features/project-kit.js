@@ -206,11 +206,19 @@
     root.appendChild(sec);
   }
 
+  // Active-platform display name, so labels aren't hard-coded to one vendor.
+  function platName(short) {
+    try {
+      const m = ((viz.P || {})[viz.activePlatform] || {}).meta || {};
+      return (short ? (m.short || m.label) : m.label) || 'SQL';
+    } catch (e) { return 'SQL'; }
+  }
+
   function renderDatasets(root, spec) {
     if (!spec.datasets || !spec.datasets.length) return;
     const sec = el('section', 'pk-section');
     sec.innerHTML = sectionTitle('2', 'Sample data',
-      spec.seedNote || 'Download the raw files to follow along in your own Snowflake account, or just read the previews — the same rows seed the runnable steps below.');
+      spec.seedNote || ('Download the raw files to follow along in your own ' + platName(false) + ' account, or just read the previews — the same rows seed the runnable steps below.'));
 
     // Download-all convenience.
     const bar = el('div', 'pk-data-actions');
@@ -244,7 +252,7 @@
     if (!spec.build || !spec.build.length) return;
     const sec = el('section', 'pk-section');
     sec.innerHTML = sectionTitle('3', 'Build it, step by step',
-      'Authentic Snowflake SQL for each stage. Steps marked <span class="pk-run-tag">▶ runnable</span> execute in your browser and check your result against the expected output.');
+      'Authentic ' + platName(true) + ' SQL for each stage. Steps marked <span class="pk-run-tag">▶ runnable</span> execute in your browser and check your result against the expected output.');
 
     spec.build.forEach(function (step, i) {
       const card = el('div', 'pk-step');
@@ -252,14 +260,14 @@
       card.innerHTML =
         '<div class="pk-step-head"><span class="pk-step-n">Step ' + (i + 1) + '</span>' +
         '<h3 class="pk-step-title">' + esc(step.title) + '</h3>' +
-        (runnable ? '<span class="pk-run-tag">▶ runnable</span>' : '<span class="pk-ddl-tag">Snowflake DDL/DML</span>') +
+        (runnable ? '<span class="pk-run-tag">▶ runnable</span>' : '<span class="pk-ddl-tag">' + esc(platName(true)) + ' DDL/DML</span>') +
         '</div>';
       if (step.explain) {
         card.appendChild(el('div', 'pk-step-explain', step.html ? step.explain : '<p>' + esc(step.explain) + '</p>'));
       }
       if (step.code && viz.CodeViewer) {
         card.appendChild(viz.CodeViewer.create(step.code, step.lang || 'sql',
-          step.codeTitle || 'Snowflake SQL', { editable: false }));
+          step.codeTitle || (platName(true) + ' SQL'), { editable: false }));
       }
       if (step.dialectNote) {
         card.appendChild(el('p', 'pk-dialect-note', 'ℹ️ ' + step.dialectNote));
