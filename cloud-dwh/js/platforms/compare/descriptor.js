@@ -22,6 +22,10 @@
       { id: 'cmp-governance',   label: 'Governance & Security', icon: '🔐' },
       { id: 'cmp-ecosystem',    label: 'Ecosystem & Cost',      icon: '🔌' },
     ] },
+    { label: '⚖️ Decide', items: [
+      { id: 'cmp-decisions', label: 'Decision Lab',       icon: '⚖️' },
+      { id: 'cmp-migration', label: 'Migrate & Lock-in',  icon: '🔁' },
+    ] },
     { label: '🎬 Watch It Run', items: [
       { id: 'cmp-watch', label: 'Same Query, 3 Engines', icon: '🎬' },
     ] },
