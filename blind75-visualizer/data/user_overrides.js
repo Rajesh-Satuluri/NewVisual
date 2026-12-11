@@ -3,8 +3,8 @@
    user's in-tool edits (logic / description / code onto problems; interview
    Q&A question/answer edits under OV.iqa) at load, so edits render for everyone
    and are captured in the Backup (.zip).
-   generatedAt: 2026-12-11T01:18:55.864Z
-   edits: logic=76 desc=0 code=42 iqa=114 */
+   generatedAt: 2026-12-11T16:33:53.503Z
+   edits: logic=76 desc=0 code=43 iqa=114 */
 (function () {
   "use strict";
   var B = window.BLIND75 || (window.BLIND75 = {});
@@ -324,6 +324,9 @@
     },
     "product-of-array-except-self": {
       "1:plain": "class Solution:\n    def productExceptSelf(self, nums: List[int]) -> List[int]:\n        n = len(nums)\n        answer = [1] * n  # Create an Answer array\n        prefix = 1\n        for i in range(n):  # Iterate from begining of array\n            answer[i] = prefix  #just assign\n            prefix *= nums[i]   #Same for prefix and suffix\n        suffix = 1\n        for i in range(n - 1, -1, -1):  # Iterate from end of an array\n            answer[i] *= suffix  #Multiply and assign\n            suffix *= nums[i]\n        return answer"
+    },
+    "spark:scd-type-2-delta-merge": {
+      "0:primary": "from delta.tables import DeltaTable\nfrom pyspark.sql.functions import col, current_date, lit\n\ndim = DeltaTable.forName(spark, 'customers_dim')            # Load the existing Delta table named customers_dim.\n# dim is not a normal Spark DataFrame. It is a DeltaTable object.A regular Spark DataFrame doesn't provide the Delta Lake MERGE API\ncurrent = dim.toDF().filter(col('is_current') == True) # Convert the Delta table into a Spark DataFrame and filter only \n                                                            # currently active customer records.\n                        # Because we only want to compare incoming data against the latest version of each customer.\n\n# 1) Which incoming customers actually changed a tracked attribute?\nupdates = (incoming.alias('i')\n    .join(current.alias('c'), 'customer_id')\n    .filter(col('i.city') != col('c.city'))                # tracked-attribute diff\n    .select('i.*'))    # selects all columns from the incoming DataFrame.\n\n# 2) Stage: null mergeKey forces the INSERT branch (the new version),\n#    real mergeKey drives the UPDATE branch (expire the old row).\nstaged_inserts = updates.withColumn('mergeKey', lit(None))  # Creates a column named mergeKey and assigns NULL to every row.\nstaged_keyed = incoming.withColumn('mergeKey', col('customer_id'))\nstaged = staged_keyed.unionByName(staged_inserts)\n\n# 3) One atomic MERGE does both sides of the SCD2 transition.\n(dim.alias('t')\n    .merge(staged.alias('s'),\n           't.customer_id = s.mergeKey AND t.is_current = true')\n    .whenMatchedUpdate(                                     # attribute changed -> expire\n        condition='t.city <> s.city',\n        set={'end_date': current_date(), 'is_current': lit(False)})\n    .whenNotMatchedInsert(                                  # new version -> insert current\n        values={'customer_id': 's.customer_id',\n                'city': 's.city',\n                'effective_date': current_date(),\n                'end_date': lit(None),\n                'is_current': lit(True)})\n    .execute())"
     },
     "spark:array-row-sum-avg-min-max": {
       "0:primary": "from pyspark.sql.functions import col, explode, sum, avg, min, max\n\nexploded = readings.withColumn(\n    \"num\",\n    explode(col(\"nums\"))\n)\n\nresult = exploded.groupBy(\"id\").agg(\n    sum(\"num\").alias(\"sum\"),\n    avg(\"num\").alias(\"avg\"),\n    min(\"num\").alias(\"min\"),\n    max(\"num\").alias(\"max\")\n)"
@@ -710,7 +713,7 @@
     }
   }
 };
-  OV.generatedAt = "2026-12-11T01:18:55.864Z";
+  OV.generatedAt = "2026-12-11T16:33:53.503Z";
   B.USER_OVERRIDES = OV;
 
   // Every problem registry the unified app exposes an .all() on.
