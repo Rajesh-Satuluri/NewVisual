@@ -164,6 +164,112 @@
 .study-a p { font-size: var(--text-sm); color: var(--text-secondary); line-height: 1.55; }
 .study-empty { text-align: center; color: var(--text-muted); padding: var(--space-8); font-size: var(--text-sm); }
 
+/* ── Editable Interview Q&A cards (interview.js) ───────────────── */
+.afiv-card-head {
+  display: flex;
+  align-items: stretch;
+}
+.afiv-card-head .study-q {
+  flex: 1;
+  min-width: 0;
+}
+.afiv-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding-right: var(--space-4);
+  background: transparent;
+}
+.afiv-card.afiv-edited .study-q { border-left: 2px solid var(--airflow); }
+.afiv-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--airflow) 45%, transparent);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--airflow) 10%, transparent);
+  color: var(--airflow);
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.afiv-edit {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-3);
+  color: var(--text-muted);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.78rem;
+}
+.afiv-edit:hover {
+  border-color: var(--airflow);
+  color: var(--airflow);
+  background: var(--bg-1);
+}
+.afiv-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 2px;
+}
+.afiv-label {
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.afiv-field {
+  min-height: 2.4em;
+  padding: 10px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-3);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  outline: none;
+}
+.afiv-answer-field { min-height: 5.5em; }
+.afiv-field:focus {
+  border-color: var(--airflow);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--airflow) 12%, transparent);
+}
+.afiv-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.afiv-btn {
+  min-height: 32px;
+  padding: 7px 13px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-3);
+  color: var(--text-primary);
+  cursor: pointer;
+  font: 600 0.78rem/1 inherit;
+}
+.afiv-btn:hover { border-color: var(--airflow); }
+.afiv-save {
+  border-color: var(--airflow);
+  background: var(--airflow);
+  color: #07111a;
+}
+.afiv-reset { color: var(--red); }
+
 /* ── Cheat Sheet (cheat-sheet.js) ───────────────────────────── */
 .cheat-print { margin-left: var(--space-3); font-size: var(--text-sm); padding: 6px 14px; }
 .cheat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--space-5); }

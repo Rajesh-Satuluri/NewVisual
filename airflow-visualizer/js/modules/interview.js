@@ -115,6 +115,40 @@
 
   function escAttr(s) { return s.replace(/"/g, ""); }
 
+  var EDIT_PREFIX = "afviz_iqedit_";
+
+  function editKey(index) { return EDIT_PREFIX + index; }
+
+  function loadEdit(index) {
+    try {
+      var raw = localStorage.getItem(editKey(index));
+      if (!raw) return null;
+      var edit = JSON.parse(raw);
+      return edit && typeof edit === "object" ? edit : null;
+    } catch (e) { return null; }
+  }
+
+  function saveEdit(index, edit) {
+    try {
+      if (edit && (typeof edit.q === "string" || typeof edit.a === "string")) {
+        localStorage.setItem(editKey(index), JSON.stringify(edit));
+      } else {
+        localStorage.removeItem(editKey(index));
+      }
+    } catch (e) {}
+  }
+
+  function applyEdit(index, row) {
+    var edit = loadEdit(index);
+    return {
+      topic: row[0],
+      q: edit && typeof edit.q === "string" ? edit.q : row[1],
+      a: edit && typeof edit.a === "string" ? edit.a : row[2],
+      diff: row[3],
+      edited: !!edit
+    };
+  }
+
   var module = {
     id: "interview",
     title: "Interview Q&A",
@@ -153,21 +187,116 @@
       var diffSel = container.querySelector("#iv-diff");
       this._root = container;
 
-      function cardHTML(row) {
-        var topic = row[0], q = row[1], a = row[2], diff = row[3];
+      function cardHTML(row, index) {
+        var current = applyEdit(index, row);
+        var topic = current.topic, q = current.q, a = current.a, diff = current.diff;
         var label = TOPIC_LABEL[topic] || topic;
         var hay = escAttr((q + " " + a + " " + label).toLowerCase());
-        return '<div class="study-card" data-hay="' + hay + '" data-topic="' + topic + '" data-diff="' + diff + '">' +
-          '<button class="study-q" aria-expanded="false">' +
-            '<span class="study-q-text">' + q + "</span>" +
-            '<span class="study-tags"><span class="study-mod-tag">' + label + '</span><span class="ty-diff ty-' + diff + '">' + diff + "</span></span>" +
-          "</button>" +
-          '<div class="study-a" hidden><p>' + a + "</p></div>" +
+        return '<div class="study-card afiv-card' + (current.edited ? " afiv-edited" : "") + '" data-index="' + index + '" data-hay="' + hay + '" data-topic="' + topic + '" data-diff="' + diff + '">' +
+          '<div class="afiv-card-head">' +
+            '<button class="study-q" aria-expanded="false">' +
+              '<span class="study-q-text">' + q + "</span>" +
+              '<span class="study-tags">' +
+                '<span class="study-mod-tag">' + label + '</span><span class="ty-diff ty-' + diff + '">' + diff + "</span>" +
+              "</span>" +
+            "</button>" +
+            '<span class="afiv-tools">' +
+              '<span class="afiv-badge"' + (current.edited ? "" : " hidden") + '>edited</span>' +
+              '<button type="button" class="afiv-edit" aria-label="Edit this question" title="Edit question and answer">✎</button>' +
+            "</span>" +
+          "</div>" +
+          '<div class="study-a" hidden><p class="afiv-answer">' + a + "</p></div>" +
         "</div>";
       }
 
       listEl.innerHTML = QA.map(cardHTML).join("");
       var cards = Array.prototype.slice.call(listEl.querySelectorAll(".study-card"));
+
+      function refreshCard(card, row) {
+        var index = Number(card.getAttribute("data-index"));
+        var current = applyEdit(index, row);
+        var label = TOPIC_LABEL[current.topic] || current.topic;
+        var qText = card.querySelector(".study-q-text");
+        var answer = card.querySelector(".afiv-answer");
+        var badge = card.querySelector(".afiv-badge");
+        if (qText) qText.innerHTML = current.q;
+        if (answer) answer.innerHTML = current.a;
+        card.classList.toggle("afiv-edited", current.edited);
+        if (badge) {
+          badge.hidden = !current.edited;
+          badge.style.display = current.edited ? "inline-flex" : "none";
+        }
+        card.setAttribute("data-hay", escAttr((current.q + " " + current.a + " " + label).toLowerCase()));
+      }
+
+      function enterEdit(card, row) {
+        var index = Number(card.getAttribute("data-index"));
+        var current = applyEdit(index, row);
+        var button = card.querySelector(".study-q");
+        var answer = card.querySelector(".study-a");
+        if (card.classList.contains("afiv-editing")) return;
+
+        card.classList.add("afiv-editing");
+        button.setAttribute("aria-expanded", "true");
+        answer.hidden = false;
+        answer.innerHTML =
+          '<div class="afiv-editor">' +
+            '<label class="afiv-label">Question</label>' +
+            '<div class="afiv-field afiv-question-field" contenteditable="true" role="textbox" aria-label="Edit question">' + current.q + '</div>' +
+            '<label class="afiv-label">Answer</label>' +
+            '<div class="afiv-field afiv-answer-field" contenteditable="true" role="textbox" aria-label="Edit answer">' + current.a + '</div>' +
+            '<div class="afiv-actions">' +
+              '<button type="button" class="afiv-btn afiv-save">Save</button>' +
+              '<button type="button" class="afiv-btn afiv-cancel">Cancel</button>' +
+              '<button type="button" class="afiv-btn afiv-reset"' + (current.edited ? "" : " hidden") + '>Reset to original</button>' +
+            '</div>' +
+          '</div>';
+
+        var qField = answer.querySelector(".afiv-question-field");
+        var aField = answer.querySelector(".afiv-answer-field");
+        qField.focus();
+
+        function finish() {
+          card.classList.remove("afiv-editing");
+          answer.innerHTML = '<p class="afiv-answer">' + applyEdit(index, row).a + "</p>";
+          refreshCard(card, row);
+        }
+
+        answer.querySelector(".afiv-save").addEventListener("click", function () {
+          var q = (qField.innerHTML || "").trim();
+          var a = (aField.innerHTML || "").trim();
+          var next = {};
+          if (q && q !== row[1].trim()) next.q = q;
+          if (a && a !== row[2].trim()) next.a = a;
+          saveEdit(index, next);
+          finish();
+        });
+        answer.querySelector(".afiv-cancel").addEventListener("click", finish);
+        answer.querySelector(".afiv-reset").addEventListener("click", function () {
+          saveEdit(index, null);
+          finish();
+        });
+        answer.addEventListener("keydown", function (e) {
+          if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+            e.preventDefault();
+            answer.querySelector(".afiv-save").click();
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            finish();
+          }
+        });
+      }
+
+      cards.forEach(function (card) {
+        var index = Number(card.getAttribute("data-index"));
+        var editButton = card.querySelector(".afiv-edit");
+        editButton.addEventListener("click", function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          enterEdit(card, QA[index]);
+        });
+      });
 
       function apply() {
         var qv = search.value.trim().toLowerCase();
@@ -186,7 +315,7 @@
       function onClick(e) {
         var btn = e.target.closest(".study-q");
         if (!btn) return;
-        var card = btn.parentNode;
+        var card = btn.closest(".study-card");
         var ans = card.querySelector(".study-a");
         var open = btn.getAttribute("aria-expanded") === "true";
         btn.setAttribute("aria-expanded", String(!open));
