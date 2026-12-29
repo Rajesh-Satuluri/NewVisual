@@ -23,6 +23,7 @@ const EXTRA = [
   { id: 'mock-interview', label: 'Mock Interview', icon: '🎤', group: 'Practice' },
   { id: 'decisions', label: 'Decision Drills', icon: '🧭', group: 'Practice' },
   { id: 'rca-clinic', label: 'RCA Clinic', icon: '🚑', group: 'Practice' },
+  { id: 'explain-plan', label: 'Explain This Plan', icon: '🔎', group: 'Practice' },
   { id: 'interview', label: 'Interview Q&A', icon: '🎯', group: 'Practice' },
   { id: 'dashboard', label: 'Dashboard', icon: '📊', group: 'Review' },
   { id: 'review', label: 'Review Center', icon: '🔁', group: 'Review' },
