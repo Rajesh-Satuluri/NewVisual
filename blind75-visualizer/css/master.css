@@ -719,6 +719,54 @@ body.sidebar-open .ham i:nth-child(3) { top: 6px; transform: rotate(-45deg); }
 .cat-family-divider::after { content: ""; flex: 1 1 auto; height: 1px;
   background: linear-gradient(to right, var(--border), transparent); }
 
+/* ===== 35-pattern explainer page (problemlab.js renderPatternExplainer) ===== */
+.p35-header .ph-lc { background: var(--brand); color: #fff; }
+.p35-grain { margin: 10px 0 0; font-size: 15px; line-height: 1.55; color: var(--text-2); max-width: 760px; }
+.p35-badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 4px; }
+.p35-badge { font-size: 12px; color: var(--text-2); background: var(--bg-1); border: 1px solid var(--border);
+  border-radius: 999px; padding: 4px 11px; font-family: var(--mono); }
+.p35-badge b { color: var(--muted); font-weight: 700; font-family: inherit; margin-right: 4px; text-transform: uppercase; font-size: 10px; letter-spacing: .5px; }
+.p35-badge.api { color: var(--brand-2); }
+.p35-badge.ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 40%, var(--border)); }
+
+.p35-sec { margin: 22px 0 0; }
+.p35-h { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px;
+  color: var(--brand-2); margin: 0 0 10px; }
+.p35-body { font-size: 14px; line-height: 1.6; color: var(--text); }
+.p35-body p { margin: 0 0 8px; }
+.p35-body b { color: var(--text); }
+.p35-returns { margin-top: 8px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+
+.p35-list { margin: 0; padding-left: 20px; }
+.p35-list li { font-size: 14px; line-height: 1.55; color: var(--text); margin-bottom: 6px; }
+
+.p35-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.p35-col .p35-h3 { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; margin: 0 0 8px; }
+.p35-h3.sig { color: var(--green); }
+.p35-h3.trap { color: var(--amber); }
+
+.p35-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.p35-table th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .5px;
+  color: var(--muted); font-weight: 700; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.p35-table td { padding: 7px 10px; border-bottom: 1px solid var(--border-soft); color: var(--text-2); vertical-align: top; line-height: 1.45; }
+.p35-table td.k { color: var(--text); font-weight: 650; white-space: nowrap; }
+.p35-table tbody tr:last-child td { border-bottom: none; }
+
+.p35-hood-divider { display: flex; align-items: center; gap: 12px; margin: 30px 0 4px; }
+.p35-hood-divider span { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: var(--brand); white-space: nowrap; }
+.p35-hood-divider::before, .p35-hood-divider::after { content: ""; flex: 1; height: 2px; background: var(--border); }
+
+.p35-sayit { margin: 22px 0 0; background: color-mix(in srgb, var(--brand) 8%, var(--bg-1));
+  border-left: 3px solid var(--brand); border-radius: var(--radius-sm); padding: 12px 16px; }
+.p35-sayit-lbl { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px; color: var(--brand-2); }
+.p35-sayit p { margin: 6px 0 0; font-size: 14.5px; font-style: italic; color: var(--text); line-height: 1.5; }
+
+.p35-qa { margin-bottom: 12px; }
+.p35-qa b { display: block; font-size: 14px; color: var(--text); margin-bottom: 2px; }
+.p35-qa span { font-size: 13.5px; color: var(--text-2); line-height: 1.55; }
+
+@media (max-width: 640px) { .p35-cols { grid-template-columns: 1fr; gap: 12px; } }
+
 /* ---- Interview Postmortem modal ------------------------------------------- */
 /* Reuses the Rosetta overlay shell (.ros/.ros-box/.ros-head/.ros-body); these
  * are the postmortem-specific card internals. */
