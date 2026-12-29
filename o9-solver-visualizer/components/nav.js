@@ -61,6 +61,8 @@ export const MODULES = [
 
 const GROUP_ORDER = ['Foundations','Network & Data Model','Solver Inputs','How It Solves','Outputs & Diagnostics','Invocation','Models Supported','Optimization & Ops'];
 const PLAYGROUND = [
+  { id:'replay',     label:'Solver Replay',     icon:'🎬' },
+  { id:'what-if',    label:'What-If Lab',       icon:'🔀' },
   { id:'playground', label:'Solver Playground', icon:'🎮' },
   { id:'sim-lab',    label:'Scenario Lab',      icon:'🧪' },
 ];

@@ -164,3 +164,35 @@ test('determinism: the worked example solves byte-identically twice', () => {
   const b = new ScsSolver({ network: WORKED }); b.solve();
   assert.deepEqual(a.snapshot(), b.snapshot());
 });
+
+test('What-If Lab: every guided experiment does what its description says', async () => {
+  const { EXPERIMENTS } = await import('../modules/what-if.js');
+  const run = (label) => {
+    const n = JSON.parse(JSON.stringify(WORKED));
+    EXPERIMENTS.worked.find((e) => e.label === label).apply(n);
+    const p = solveNetwork(n);
+    return { d: (id) => p.delivery.find((x) => x.demand === id), r: (id) => p.rca.find((x) => x.demand === id), order: p.meta.demandOrder };
+  };
+  let x = run('LINE-1 +20 capacity/day');
+  assert.deepEqual([x.d('D3').onTime, x.d('D3').late], [70, 0]); assert.equal(x.r('D5').problemType, PROBLEM.MATERIAL);
+  x = run('Raise D5 to priority 1');
+  assert.equal(x.order[1], 'D5'); assert.equal(x.d('D5').onTime, 60); assert.ok(x.d('D3').short > 0);
+  x = run('Wheel receipt +40');
+  assert.equal(x.d('D5').onTime, 60); assert.ok(x.d('D3').late > 0);
+  x = run('Build-Late Limit 0');
+  assert.deepEqual([x.d('D3').late, x.d('D3').short], [0, 10]); assert.equal(x.d('D5').onTime, 30);
+  x = run('Build-Ahead Limit 0');
+  assert.equal(x.d('D2').late, 30);
+  x = run('MOVE-B lead time 1');
+  assert.equal(x.d('D4').short, 30); assert.equal(x.r('D4').at, 'WELD-F');
+});
+
+test('a rolled-back attempt keeps its failure events, so every RCA has a matching event in the trace', () => {
+  const MATCH = { CapacityShort: 'capacity-limit', LeadTimePlanBeforeCurrent: 'leadtime-fail', MaterialShort: 'no-source' };
+  for (const net of Object.values(NETWORKS)) {
+    const p = solveNetwork(net);
+    for (const r of p.rca) {
+      assert.ok(p.trace.some((e) => e.demand === r.demand && e.type === MATCH[r.problemType]), `${net.id}/${r.demand} ${r.problemType}`);
+    }
+  }
+});

@@ -31,7 +31,7 @@ export function mount(container) {
           <div class="section-desc">Same learning architecture as the Kafka visualizer — grouped curriculum, per-module quizzes, spaced-repetition review, and a progress dashboard.</div>
         </div>
         <div class="prose">
-          <p><strong>Learn by doing.</strong> Every concept module has a live, animated canvas you can drive. The Solver Playground and Scenario Lab run the solver’s real building blocks — net requirement, lot-size rounding, lead-time offset and demand sorting — as tested, deterministic functions, so the numbers you see are computed, not drawn.</p>
+          <p><strong>Learn by doing.</strong> Every concept module has a live, animated canvas you can drive. The <a href="#replay">Solver Replay</a> runs a full, tested solver engine in your browser and lets you step through every decision it makes — sorting, netting, sourcing, lot sizing, capacity, pegging and root cause — and the <a href="#what-if">What-If Lab</a> re-plans the network when you change an input. The numbers you see are computed, not drawn.</p>
           <p><strong>Honest progress.</strong> Opening a page counts as <em>visited</em>; a module is <em>mastered</em> only when you pass its quiz. Your progress, quiz scores and review schedule are saved locally (and can optionally sync across devices).</p>
           <p><strong>Grounded in reality.</strong> The content mirrors how the solver actually behaves in a production o9 tenant — demand sorting, lead-time offset, lot sizing, sourcing splits, pegging and RCA — using clear, illustrative examples.</p>
         </div>

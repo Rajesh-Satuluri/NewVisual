@@ -112,6 +112,8 @@ export function offsetByLeadTime(dueDay, calendar = [], leadTime = 0) {
 // ORL relaxation is fixed to the default order (Band, Lot, ActivityMarker, Late),
 // so lateness is the first soft constraint given up and lot sizes are kept.
 
+const DIAGNOSTIC = new Set(['leadtime-fail', 'capacity-limit', 'no-source', 'component-short']);
+
 export const PROBLEM = {
   MATERIAL: 'MaterialShort',
   CAPACITY: 'CapacityShort',
@@ -256,7 +258,11 @@ export class ScsSolver {
           feasible = Math.min(feasible, Math.floor(got / (inp.qtyPer || 1) + 1e-9));
         }
         if (feasible >= order) break;
+        // Roll back the attempt, but keep its failure diagnostics in the trace so
+        // the reason behind a shortfall is never lost.
+        const lost = st.trace.slice(snap.trace.length).filter((e) => DIAGNOSTIC.has(e.type));
         st = snap;
+        for (const e of lost) ev(e.type, { ...e, rolledBack: true });
         const smaller = lotFloor(feasible, src.lot || {});
         ev('component-short', { demand: ctx.demand.id, depth: ctx.depth, source: src.id, wanted: order, feasible, retry: smaller });
         if (smaller <= 0) return 0;
