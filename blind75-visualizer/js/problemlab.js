@@ -777,6 +777,46 @@
     items.forEach(function (it) { ul.appendChild(h("li", {}, esc(it))); });
     return ul;
   }
+  // Visual-mechanics DataFrame flow: mini input/output tables with operator
+  // arrows between them (mirrors the PDF's "visual mechanics" diagram). Rows in
+  // `drop` are greyed/struck (filtered out); rows in `warn` are tinted (bad
+  // records); `hi` maps a column index to a highlight class; a "null" cell is
+  // auto-muted.
+  function p35Frame(fr) {
+    var wrap = h("div", { class: "p35-fr" });
+    if (fr.df) wrap.appendChild(h("div", { class: "p35-fr-name" }, esc(fr.df)));
+    var tbl = h("table", { class: "p35-fr-tbl" });
+    var thead = h("thead"), htr = h("tr");
+    (fr.cols || []).forEach(function (c) { htr.appendChild(h("th", {}, esc(c))); });
+    thead.appendChild(htr); tbl.appendChild(thead);
+    var tb = h("tbody");
+    (fr.rows || []).forEach(function (r, ri) {
+      var cls = "";
+      if (fr.drop && fr.drop.indexOf(ri) !== -1) cls = "drop";
+      else if (fr.warn && fr.warn.indexOf(ri) !== -1) cls = "warn";
+      var tr = h("tr", { class: cls });
+      r.forEach(function (cell, ci) {
+        var cc = "";
+        if (String(cell).toLowerCase() === "null") cc = "nul";
+        if (fr.hi && fr.hi[ci] != null) cc += " hi-" + fr.hi[ci];
+        tr.appendChild(h("td", { class: cc }, esc(String(cell))));
+      });
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb); wrap.appendChild(tbl);
+    return wrap;
+  }
+  function renderVisualFlow(v) {
+    var box = h("div", {});
+    var flow = h("div", { class: "p35-flow" });
+    (v.flow || []).forEach(function (fr) {
+      if (fr.op) flow.appendChild(h("div", { class: "p35-op" }, esc(fr.op).replace(/\n/g, "<br>")));
+      else flow.appendChild(p35Frame(fr));
+    });
+    box.appendChild(flow);
+    if (v.note) box.appendChild(h("div", { class: "p35-flow-note" }, esc(v.note)));
+    return box;
+  }
   function renderPatternExplainer(rec, main) {
     var t = rec.theory;
     main.innerHTML = "";
@@ -807,7 +847,12 @@
       (t.verified ? '<span class="p35-badge ok">✓ ' + esc(t.verified) + '</span>' : '');
     main.appendChild(badges);
 
-    if (t.visualMechanics) sec("Visual mechanics", "<p>" + esc(t.visualMechanics) + "</p>");
+    if (t.visualMechanics || t.visual) {
+      var vm = h("div", {});
+      if (t.visualMechanics) vm.appendChild(h("p", { class: "p35-vm-text" }, esc(t.visualMechanics)));
+      if (t.visual) vm.appendChild(renderVisualFlow(t.visual));
+      sec("Visual mechanics", vm);
+    }
     if (t.vizType && window.PYVIZ) {
       try { var v = window.PYVIZ.build({ type: t.vizType, data: t.vizData || {} }); if (v) { var vw = h("div", {}); vw.appendChild(v); sec("Visualization", vw); } } catch (e) {}
     }

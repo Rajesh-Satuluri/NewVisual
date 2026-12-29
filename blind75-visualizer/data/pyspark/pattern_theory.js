@@ -31,6 +31,20 @@
     shuffles: 1, broadcasts: 0, verified: "Spark 4.0.1 · 2/2 checks pass",
     keyApi: "filter · withColumn · when",
     visualMechanics: "7 employees in, 4 out. Filters drop rows, withColumn adds columns, nothing moves between partitions until orderBy.",
+    visual: {
+      note: "employees: 7 rows → result: 4 rows",
+      flow: [
+        { df: "employees", cols: ["name", "dept", "salary"], rows: [
+          ["Asha", "Eng", "165000"], ["Ravi", "Eng", "128000"], ["Mei", "DS", "142000"],
+          ["Tom", "Eng", "95000"], ["Lena", "DS", "121000"], ["Omar", "Sales", "88000"], ["Ines", "Sales", "104000"]
+        ], drop: [3, 5, 6] },
+        { op: "filter · filter\nwithColumn · orderBy" },
+        { df: "result", cols: ["name", "dept", "salary", "band"], rows: [
+          ["Asha", "Eng", "165000", "High"], ["Mei", "DS", "142000", "Medium"],
+          ["Ravi", "Eng", "128000", "Medium"], ["Lena", "DS", "121000", "Low"]
+        ], hi: { 3: "accent" } }
+      ]
+    },
     template:
       'rich   = employees.filter(F.col("salary") > 100000)\n' +
       'target = rich.filter(F.col("dept").isin("Eng", "DS"))\n' +
@@ -107,6 +121,22 @@
     shuffles: 0, broadcasts: 0, verified: "Spark 4.0.1 · 6/6 checks pass",
     keyApi: "count(col) · fillna · coalesce",
     visualMechanics: "Same column, two honest averages: 200 if missing means unknown, 120 if missing means zero.",
+    visual: {
+      note: "df: 5 rows, 4 nulls",
+      flow: [
+        { df: "df", cols: ["emp_id", "dept", "salary"], rows: [
+          ["1", "Eng", "100"], ["2", "null", "200"], ["3", "Eng", "null"], ["null", "DS", "300"], ["5", "DS", "null"]
+        ] },
+        { op: "agg" },
+        { df: "profile", cols: ["metric", "value"], rows: [
+          ["rows", "5"], ["sal_non_null", "3"], ["depts", "2"], ["avg_skip", "200"], ["avg_as_0", "120"]
+        ] },
+        { op: "dropna\nfillna" },
+        { df: "cleaned", cols: ["emp_id", "dept", "salary"], rows: [
+          ["1", "Eng", "100"], ["2", "Unknown", "200"], ["3", "Eng", "0"], ["5", "DS", "0"]
+        ] }
+      ]
+    },
     template:
       'profile = df.agg(\n' +
       '    F.count("*").alias("rows"),\n' +
@@ -172,6 +202,25 @@
     shuffles: 0, broadcasts: 0, verified: "Spark 4.0.1 · 2/2 checks pass",
     keyApi: "schema · PERMISSIVE · try_cast",
     visualMechanics: "5 lines in. 2 fail to parse and keep their raw text, so nothing is silently lost.",
+    visual: {
+      note: "orders.csv: 5 lines, 2 malformed",
+      flow: [
+        { df: "raw", cols: ["id", "amount", "order_date", "_corrupt_record"], rows: [
+          ["1", "120.5", "2024-01-03", "null"],
+          ["2", "null", "2024-01-04", "2,abc,2024-01-04"],
+          ["3", "80", "2024-01-05", "null"],
+          ["4", "95", "null", "4,95,not-a-date"],
+          ["5", "60", "2024-01-07", "null"]
+        ], warn: [1, 3] },
+        { op: "split" },
+        { df: "good", cols: ["id", "amount", "order_date"], rows: [
+          ["1", "120.5", "2024-01-03"], ["3", "80", "2024-01-05"], ["5", "60", "2024-01-07"]
+        ] },
+        { df: "bad (quarantine)", cols: ["id", "_corrupt_record"], rows: [
+          ["2", "2,abc,2024-01-04"], ["4", "4,95,not-a-date"]
+        ], warn: [0, 1] }
+      ]
+    },
     template:
       'schema = ("id INT, amount DOUBLE, order_date DATE, "\n' +
       '          "_corrupt_record STRING")\n' +
@@ -246,6 +295,22 @@
     shuffles: 0, broadcasts: 0, verified: "Spark 4.0.1 · 3/3 checks pass",
     keyApi: "regexp_extract · rlike · split",
     visualMechanics: "Each withColumn is one expression evaluated per row. No UDF, so Catalyst can still optimize and push filters.",
+    visual: {
+      note: "users: 3 rows of messy text",
+      flow: [
+        { df: "users", cols: ["raw_name", "email", "phone"], rows: [
+          ["asha RAO", "asha.rao@corp.io", "9876543210"],
+          ["ravi kumar", "ravi.kumar#mail", "9123456789"],
+          ["MEI lin", "mei.lin@data.org", "9000012345"]
+        ] },
+        { op: "7 exprs" },
+        { df: "result", cols: ["phone", "name", "first", "last", "domain", "valid"], rows: [
+          ["*****3210", "Asha Rao", "Asha", "Rao", "corp.io", "true"],
+          ["*****6789", "Ravi Kumar", "Ravi", "Kumar", "(empty)", "false"],
+          ["*****2345", "Mei Lin", "Mei", "Lin", "data.org", "true"]
+        ], warn: [1] }
+      ]
+    },
     template:
       'name = F.initcap(F.trim(\n' +
       '           F.regexp_replace("raw_name", r"\\s+", " ")))\n' +
@@ -318,6 +383,22 @@
     shuffles: 2, broadcasts: 0, verified: "Spark 4.0.1 · 2/2 checks pass",
     keyApi: "from_json · explode · transform",
     visualMechanics: "3 orders become 3 item rows. Order 3 has an empty array, so plain explode drops it.",
+    visual: {
+      note: "raw: 3 orders → 3 item rows",
+      flow: [
+        { df: "raw", cols: ["order_id", "payload"], rows: [
+          ["1", "{\"customer\":\"c1\",\"items\":[…]}"],
+          ["2", "{\"customer\":\"c2\",\"items\":[…]}"],
+          ["3", "{\"customer\":\"c3\",\"items\":[]}"]
+        ], drop: [2] },
+        { op: "from_json\nexplode" },
+        { df: "flat", cols: ["order_id", "customer", "sku", "qty"], rows: [
+          ["1", "c1", "A", "2"], ["1", "c1", "B", "1"], ["2", "c2", "A", "5"]
+        ] },
+        { op: "groupBy" },
+        { df: "result", cols: ["sku", "units"], rows: [["A", "7"], ["B", "1"]] }
+      ]
+    },
     template:
       'schema = ("customer STRING, "\n' +
       '          "items ARRAY<STRUCT<sku: STRING, qty: INT>>")\n' +
