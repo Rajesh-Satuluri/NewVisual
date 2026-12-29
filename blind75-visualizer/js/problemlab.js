@@ -854,7 +854,7 @@
       sec("Visual mechanics", vm);
     }
     if (t.vizType && window.PYVIZ) {
-      try { var v = window.PYVIZ.build({ type: t.vizType, data: t.vizData || {} }); if (v) { var vw = h("div", {}); vw.appendChild(v); sec("Visualization", vw); } } catch (e) {}
+      try { var v = window.PYVIZ.build({ type: t.vizType, data: t.vizData || {} }); if (v) { var vw = h("div", { class: "p35-viz" + (t.vizType === "joinExecLab" ? " wide" : "") }); vw.appendChild(v); sec("Visualization", vw); } } catch (e) {}
     }
     if (t.template) sec("PySpark template", codeBlock(t.template, "python"));
     if (t.dataTrace && t.dataTrace.length) {
