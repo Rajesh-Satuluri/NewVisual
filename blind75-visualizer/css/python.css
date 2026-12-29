@@ -185,6 +185,11 @@ body:not([data-ws="python"]) #pyProgress { display: none !important; }
 
 /* ---- visualizations ---- */
 .viz { margin: 14px 0 4px; background: var(--bg-2); border: 1px solid var(--border-soft); border-radius: var(--radius-sm); padding: 16px; }
+/* Embedded pattern-explainer viz: cap width so the 560-unit SVGs render near
+   native scale instead of stretching to 2x in the wide practice column. */
+.p35-viz { max-width: 640px; }
+.p35-viz.wide { max-width: 780px; }
+.p35-viz .viz { margin-top: 0; }
 .viz-name { font-family: var(--mono); font-size: 13px; color: var(--text-2); margin-bottom: 10px; }
 .viz-hint { font-size: 12px; color: var(--muted); margin-top: 10px; }
 .viz-caption { font-size: 13px; color: var(--text-2); line-height: 1.55; margin: 10px 0 0; }
