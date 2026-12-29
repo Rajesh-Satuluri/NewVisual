@@ -859,8 +859,13 @@
       rowEls.forEach(function (re, i) { re.res.textContent = String(frameSum(i, f)); re.g.classList.toggle("cur", i === cur); });
       // frame bracket over current row's frame
       var b = frameBounds(cur, f);
-      var y0 = rowY(b[0]), y1 = rowY(b[1]) + rH;
-      bracket.setAttribute("y", y0 + 1); bracket.setAttribute("height", (y1 - y0) - 2); bracket.setAttribute("opacity", 1);
+      if (b[1] < b[0]) {
+        // empty frame (e.g. an offset window that falls outside the partition at a boundary row)
+        bracket.setAttribute("opacity", 0);
+      } else {
+        var y0 = rowY(b[0]), y1 = rowY(b[1]) + rH;
+        bracket.setAttribute("y", y0 + 1); bracket.setAttribute("height", Math.max(0, (y1 - y0) - 2)); bracket.setAttribute("opacity", 1);
+      }
       rowEls.forEach(function (re, i) { re.g.classList.toggle("inframe", i >= b[0] && i <= b[1]); });
       var pr = partRange(cur);
       status.innerHTML = "<b>" + esc(f.label) + "</b> — " + esc(f.desc) + "<br>current row: <b>" + esc(rows[cur].part) + " / " + esc(rows[cur].ord) + "</b> · frame covers rows " + (b[0] - pr[0] + 1) + "–" + (b[1] - pr[0] + 1) + " of this partition · <b>" + valLabel + " = " + frameSum(cur, f) + "</b>";
