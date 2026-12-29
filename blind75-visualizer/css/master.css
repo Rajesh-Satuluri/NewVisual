@@ -765,7 +765,33 @@ body.sidebar-open .ham i:nth-child(3) { top: 6px; transform: rotate(-45deg); }
 .p35-qa b { display: block; font-size: 14px; color: var(--text); margin-bottom: 2px; }
 .p35-qa span { font-size: 13.5px; color: var(--text-2); line-height: 1.55; }
 
-@media (max-width: 640px) { .p35-cols { grid-template-columns: 1fr; gap: 12px; } }
+/* Visual-mechanics DataFrame flow: input/output mini-tables + operator arrows */
+.p35-vm-text { font-size: 14px; line-height: 1.6; color: var(--text); margin: 0 0 14px; }
+.p35-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+  background: var(--bg-1); border: 1px solid var(--border-soft); border-radius: var(--radius-sm); padding: 16px; overflow-x: auto; }
+.p35-fr { flex: 0 0 auto; }
+.p35-fr-name { font-family: var(--mono); font-size: 11.5px; font-weight: 700; color: var(--text-2); margin-bottom: 4px; }
+.p35-fr-tbl { border-collapse: collapse; font-family: var(--mono); font-size: 11.5px; background: var(--bg-2);
+  border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.p35-fr-tbl th { text-align: left; font-size: 9.5px; text-transform: uppercase; letter-spacing: .3px;
+  color: var(--muted); font-weight: 700; padding: 4px 9px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.p35-fr-tbl td { padding: 3px 9px; color: var(--text); border-bottom: 1px solid var(--border-soft); white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.p35-fr-tbl tbody tr:last-child td { border-bottom: none; }
+.p35-fr-tbl tr.drop td { color: var(--muted); text-decoration: line-through; opacity: .6; }
+.p35-fr-tbl tr.warn td { background: color-mix(in srgb, var(--amber) 14%, transparent); }
+.p35-fr-tbl td.nul { color: var(--muted); font-style: italic; }
+.p35-fr-tbl td.hi-accent { color: var(--brand-2); font-weight: 700; }
+.p35-op { flex: 0 0 auto; align-self: center; font-family: var(--mono); font-size: 11px; font-weight: 700;
+  color: var(--brand); text-align: center; line-height: 1.35; position: relative; padding: 0 2px; }
+.p35-op::before { content: "→"; display: block; font-size: 16px; color: var(--brand); margin-bottom: 2px; }
+.p35-flow-note { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 8px; text-align: right; }
+
+@media (max-width: 640px) {
+  .p35-cols { grid-template-columns: 1fr; gap: 12px; }
+  .p35-flow { flex-direction: column; align-items: flex-start; }
+  .p35-op { align-self: center; }
+  .p35-op::before { content: "↓"; }
+}
 
 /* ---- Interview Postmortem modal ------------------------------------------- */
 /* Reuses the Rosetta overlay shell (.ros/.ros-box/.ros-head/.ros-body); these
