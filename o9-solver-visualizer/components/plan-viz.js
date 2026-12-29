@@ -86,7 +86,10 @@ export function layoutNetwork(network) {
 }
 
 // ── Network graph ───────────────────────────────────────────────────────────
-export function drawNetworkFlows(ctx, box, network, state, { layout = layoutNetwork(network), day = null } = {}) {
+// `highlight` (a Set of node / lane / resource ids) outlines the cause of a
+// shortfall in red, for RCA drill-down.
+export function drawNetworkFlows(ctx, box, network, state, { layout = layoutNetwork(network), day = null, highlight = null } = {}) {
+  const hl = (id) => !!highlight && highlight.has(id);
   const { x, y, w, h } = box;
   const padL = layout.suppliers.length ? 130 : 10, padR = 10, nodeW = 104, nodeH = 40;
   const px = (u) => x + padL + nodeW / 2 + u * (w - padL - padR - nodeW);
@@ -107,8 +110,8 @@ export function drawNetworkFlows(ctx, box, network, state, { layout = layoutNetw
     if (!to) continue;
     const isActive = active.source === l.id;
     const used = flowQty[l.id] || 0;
-    const color = isActive ? VIZ.active : used ? VIZ.supply : '#334155';
-    const width = isActive ? 3 : used ? 2 : 1;
+    const color = isActive ? VIZ.active : hl(l.id) ? VIZ.short : used ? VIZ.supply : '#334155';
+    const width = isActive || hl(l.id) ? 3 : used ? 2 : 1;
     const buys = (network.lanes || []).filter((q) => q.type === 'buy' && q.output === l.output);
     const bi = buys.indexOf(l), sy = py(to.y) + (bi - (buys.length - 1) / 2) * 34;
     const tx = px(to.x) - nodeW / 2 - 2;
@@ -126,7 +129,7 @@ export function drawNetworkFlows(ctx, box, network, state, { layout = layoutNetw
         ctx.font = '600 10px system-ui, sans-serif';
         ctx.fillStyle = VIZ.bg; ctx.globalAlpha = 0.85; ctx.fillRect(lx - 2, ly, lw, used ? 26 : 14); ctx.globalAlpha = 1;
         ctx.textAlign = 'left';
-        ctx.fillStyle = isActive ? VIZ.active : VIZ.muted;
+        ctx.fillStyle = isActive ? VIZ.active : hl(l.id) ? VIZ.short : VIZ.muted;
         ctx.fillText(label, lx, ly + 10);
         if (used) { ctx.fillStyle = VIZ.supply; ctx.fillText(`${used} planned`, lx, ly + 22); }
       });
@@ -144,7 +147,7 @@ export function drawNetworkFlows(ctx, box, network, state, { layout = layoutNetw
     const cx = px(p.x), cy = py(p.y);
     const isActive = active.item === n.id;
     const demanded = (network.demands || []).some((d) => d.item === n.id);
-    drawRoundRect(ctx, cx - nodeW / 2, cy - nodeH / 2, nodeW, nodeH, 8, isActive ? '#3B1D0A' : VIZ.panel, isActive ? VIZ.active : demanded ? VIZ.demand : '#334155');
+    drawRoundRect(ctx, cx - nodeW / 2, cy - nodeH / 2, nodeW, nodeH, 8, isActive ? '#3B1D0A' : hl(n.id) ? '#3B0F14' : VIZ.panel, isActive ? VIZ.active : hl(n.id) ? VIZ.short : demanded ? VIZ.demand : '#334155');
     ctx.textAlign = 'center'; ctx.fillStyle = VIZ.text; ctx.font = '700 11px system-ui, sans-serif';
     ctx.fillText(n.id, cx, cy - 4);
     ctx.fillStyle = VIZ.muted; ctx.font = '10px system-ui, sans-serif';
@@ -156,7 +159,7 @@ export function drawNetworkFlows(ctx, box, network, state, { layout = layoutNetw
   ctx.textAlign = 'left'; ctx.font = '10px system-ui, sans-serif';
   res.forEach((r, i) => {
     const used = Object.values(state.capUsed[r.id] || {}).reduce((a, b) => a + b, 0);
-    ctx.fillStyle = active.resource === r.id ? VIZ.active : VIZ.muted;
+    ctx.fillStyle = active.resource === r.id ? VIZ.active : hl(r.id) ? VIZ.short : VIZ.muted;
     ctx.fillText(`⚙ ${r.id}: ${r.capacity}/day · ${used} used`, x + padL, y + h - 6 - (res.length - 1 - i) * 13);
   });
 }

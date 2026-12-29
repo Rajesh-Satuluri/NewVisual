@@ -1,7 +1,5 @@
-// Command palette (Cmd/Ctrl-K) — fuzzy search over modules + the Study Hub.
+// Command palette (Cmd/Ctrl-K) — fuzzy search over every module and page.
 import { MODULES } from './nav.js';
-
-const numOf = id => id.replace(/^m/, '');
 
 function fuzzyScore(query, text) {
   query = query.toLowerCase(); text = text.toLowerCase();
@@ -15,20 +13,19 @@ function fuzzyScore(query, text) {
 
 const EXTRA = [
   { id: 'home', label: 'Home', icon: '🏠', group: 'Start' },
-  { id: 'search', label: 'Search everything', icon: '🔎', group: 'Start' },
-  { id: 'playground', label: 'Partition Simulator', icon: '🎮', group: 'Playground' },
-  { id: 'consumer-lab', label: 'Consumer Group Lab', icon: '👥', group: 'Playground' },
-  { id: 'replication-lab', label: 'Replication & Failure Lab', icon: '🔁', group: 'Playground' },
-  { id: 'sizing', label: 'Capacity & Sizing Lab', icon: '📐', group: 'Playground' },
+  { id: 'replay', label: 'Solver Replay', icon: '🎬', group: 'Playground' },
+  { id: 'what-if', label: 'What-If Lab', icon: '🔀', group: 'Playground' },
+  { id: 'playground', label: 'Solver Playground', icon: '🎮', group: 'Playground' },
+  { id: 'sim-lab', label: 'Scenario Lab', icon: '🧪', group: 'Playground' },
   { id: 'master-map', label: 'Master Map', icon: '🗺️', group: 'Reference' },
-  { id: 'advanced', label: 'Advanced Topics', icon: '🧠', group: 'Reference' },
-  { id: 'config-reference', label: 'Config Reference', icon: '⚙️', group: 'Reference' },
   { id: 'glossary', label: 'Glossary', icon: '📖', group: 'Reference' },
   { id: 'cheatsheet', label: 'Cheat Sheet', icon: '📋', group: 'Reference' },
-  { id: 'incident-bank', label: 'Incident Bank', icon: '🚑', group: 'Reference' },
-  { id: 'decisions', label: 'Choose the Approach', icon: '🧭', group: 'Practice' },
-  { id: 'troubleshoot', label: 'Troubleshooting Lab', icon: '🔍', group: 'Practice' },
-  { id: 'answers', label: 'Level Up Your Answer', icon: '🎯', group: 'Practice' },
+  { id: 'mock-interview', label: 'Mock Interview', icon: '🎤', group: 'Practice' },
+  { id: 'decisions', label: 'Decision Drills', icon: '🧭', group: 'Practice' },
+  { id: 'rca-clinic', label: 'RCA Clinic', icon: '🚑', group: 'Practice' },
+  { id: 'interview', label: 'Interview Q&A', icon: '🎯', group: 'Practice' },
+  { id: 'dashboard', label: 'Dashboard', icon: '📊', group: 'Review' },
+  { id: 'review', label: 'Review Center', icon: '🔁', group: 'Review' },
   { id: 'study', label: 'Study Hub', icon: '📚', group: 'Review' },
 ];
 
@@ -53,12 +50,11 @@ export function initCommandPalette() {
   function render() {
     const q = input.value.trim();
     results = ITEMS
-      .map(m => ({ m, s: fuzzyScore(q, `${numOf(m.id)} ${m.label} ${m.group}`) }))
+      .map(m => ({ m, s: fuzzyScore(q, `${m.label} ${m.group}`) }))
       .filter(r => r.s !== null)
       .sort((a, b) => a.s - b.s)
       .map(r => r.m);
     // Always offer full-content search for the typed query.
-    if (q) results.push({ id: '__search__', label: `Search all content for “${q}”`, icon: '🔎', group: 'Search', q });
     if (sel >= results.length) sel = 0;
     list.innerHTML = results.length
       ? results.map((m, i) => `
@@ -73,7 +69,6 @@ export function initCommandPalette() {
   function close() { overlay.hidden = true; document.body.classList.remove('cmdk-open'); }
   function go(i) {
     const m = results[i]; if (!m) return; close();
-    if (m.id === '__search__') { window.location.hash = `search?q=${encodeURIComponent(m.q)}`; return; }
     window.location.hash = m.id;
   }
 
