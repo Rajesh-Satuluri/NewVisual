@@ -53,7 +53,7 @@ export const MODULES = [
   { id:'special-models',   label:'Special Cases',            icon:'✨', group:'Models Supported', level:'Advanced', prereq:'Most of Models Supported', desc:'Alt-resource consolidation, campaign/batch, PSP, soft quarantine, holidays, transition & substitution' },
 
   // ── Optimization & Ops ──────────────────────────────────────────────────────
-  { id:'optimization',     label:'Optimization Passes',      icon:'🚀', group:'Optimization & Ops', level:'Advanced', prereq:'Objective / Rank List; How It Solves', desc:'ORL passes, WIP sweep, material reallocation, multipass' },
+  { id:'optimization',     label:'Optimization Passes',      icon:'🚀', group:'Optimization & Ops', level:'Advanced', prereq:'Demand Sorting; How It Solves', desc:'Priority-ordered passes, WIP sweep, material reallocation, multipass' },
   { id:'performance',      label:'Performance & Scale',      icon:'📈', group:'Optimization & Ops', level:'Core', prereq:'Planning Horizon', desc:'Telescopic buckets, segmentation / parallelism, memoization' },
   { id:'config-ui',        label:'Solver Config UI',         icon:'🛠️', group:'Optimization & Ops', level:'Core', prereq:'Solver Inputs; Invocation', desc:'How a solver instance is configured — inputs, outputs, parameters' },
   { id:'deployment',       label:'Remote · Retail · ML',     icon:'🌐', group:'Optimization & Ops', level:'Advanced', prereq:'Invocation', desc:'Remote SCS, Retail SCS and the ML flow' },

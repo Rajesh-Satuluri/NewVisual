@@ -71,7 +71,7 @@ function buildSolve(container) {
     <div class="canvas-explainer">
       <h3>What you're watching</h3>
       <p>The solver never looks at all three demands together. It takes the <strong>highest-priority</strong> demand first and plans it to completion — consuming on-hand at the DC (a <strong>Just-In-Time</strong> fill) — <em>before it even considers the next one.</em> By the time the lowest-priority demand is planned, the shared 60 units may be gone, so it is pushed upstream to the supplier and met <strong>Build-Late</strong> (or short).</p>
-      <p>This is the whole model in one picture: <strong>the order of planning decides the outcome.</strong> There is no global optimiser re-balancing fairness — change the priorities (the Objective Rank List) and you change who wins the scarce supply. That is why demand sorting, not arithmetic, is the heart of the solver.</p>
+      <p>This is the whole model in one picture: <strong>the order of planning decides the outcome.</strong> There is no global optimiser re-balancing fairness — change the demand priorities (the sort keys) and you change who wins the scarce supply. That is why demand sorting, not arithmetic, is the heart of the solver.</p>
       <p><strong>Interview angle:</strong> if asked “why did a high-value order ship late while a small one shipped on time?”, the answer is almost always <em>priority order</em> — the small order was simply planned first and took the last of the on-hand stock.</p>
     </div>`;
 

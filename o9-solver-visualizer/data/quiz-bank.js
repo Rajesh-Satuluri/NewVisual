@@ -823,4 +823,264 @@ export const QUIZ_BANK = {
       explanation: 'Pegging is the audit trail of the plan: it records which supply (and the material and capacity behind it) was used to meet which demand — BOM says what it’s made of, routing says how, pegging says which supply met which demand.',
     },
   ],
+  'lot-based': [
+    {
+      q: 'Lots L-241 (recv W1, exp W9), L-255 (recv W2, exp W6) and L-262 (recv W3, exp W11) are on hand. Under FEFO, which lot does the solver consume first?',
+      options: ['L-241 — it was received first', 'L-262 — it has the most life left', 'L-255 — it expires soonest', 'Whichever lot is largest'],
+      answer: 2,
+      explanation: 'FEFO (First-Expiry-First-Out) ranks lots by expiry, so L-255 (exp W6) goes first. FIFO would take L-241, the earliest receipt. FEFO ≠ FIFO: a newer lot can expire sooner.',
+    },
+    {
+      q: 'In lot-based planning, what does a demand peg to?',
+      options: ['Specific, identity-bearing lots — lot-to-lot pegging', 'An anonymous, averaged quantity pool at the node', 'Only the newest production run', 'Only safety stock'],
+      answer: 0,
+      explanation: 'Supply is tracked as discrete lots, each with its own number, receipt date, expiry and attributes. The solver consumes whole-or-part of named lots and never averages them into a pool.',
+    },
+    {
+      q: 'A recall must scope "every shipment that touched raw lot R-205." Which genealogy direction answers that?',
+      options: ['Backward traceability', 'Forward traceability', 'FIFO selection', 'Attribute matching'],
+      answer: 1,
+      explanation: 'Forward traceability follows pegs up from a raw or component lot to every finished lot and customer order it reached. Backward traceability goes down from a finished lot to its root supplier lots (quality root cause).',
+    },
+  ],
+  'supply-code': [
+    {
+      q: 'Demand D-X needs 60 and carries supply code CONTRACT. The node holds CONTRACT = 40 and FREE = 50. With strict matching (no Mix & Match), what happens?',
+      options: ['D-X takes 40 CONTRACT + 20 FREE and is filled', 'D-X takes 60 FREE', 'D-X waits for the next CONTRACT receipt and is never short', 'D-X pegs 40 from CONTRACT and is 20 short, even though FREE is sitting there'],
+      answer: 3,
+      explanation: 'By default a demand can peg only to supply with its exact code. A code mismatch is a short; the solver will not quietly borrow across codes.',
+    },
+    {
+      q: 'Same case, but Mix & Match is configured for D-X as CONTRACT → FREE. What does the solver do?',
+      options: ['Takes all 40 CONTRACT first, then 20 from FREE, leaving FREE = 30', 'Splits evenly, 30 from each pool', 'Takes 60 from FREE because it is larger', 'Still shorts 20, because Mix & Match only applies to lots'],
+      answer: 0,
+      explanation: 'Mix & Match walks a ranked list of acceptable codes best-first: it exhausts the preferred code, and only the shortfall spills to the next code down.',
+    },
+    {
+      q: 'How does supply-code eligibility interact with normal priority / FIFO / FEFO selection?',
+      options: ['It replaces them entirely', 'It is a filter applied first; normal ranking then runs on the code-eligible supply', 'It is applied only after pegging, as a validation', 'It only affects safety-stock calculations'],
+      answer: 1,
+      explanation: 'Step 1 keeps only supply whose code the demand may use. Step 2 applies the usual priority, FIFO/FEFO and lot-selection rules within that pool. Step 3 pegs, or shorts with a code-related reason.',
+    },
+  ],
+  'shelf-life': [
+    {
+      q: 'A lot is made in W2 with shelf life 5. An order is due in W6 and the customer requires MRSL = 2. Can the lot fill it?',
+      options: ['Yes — the lot is not expired at W6', 'Yes — MRSL applies only to lots in the far horizon', 'No — remaining life is 7 − 6 = 1, below the MRSL of 2', 'No — the lot expired in W5'],
+      answer: 2,
+      explanation: 'Expiry = made + shelf = W7. Remaining life at the due bucket is 7 − 6 = 1. That is > 0 (unexpired) but < MRSL 2, so the lot is ineligible. MRSL shrinks the usable window inward from the expiry end.',
+    },
+    {
+      q: 'Capacity is tight, so the solver wants to build ahead for a far-future order. How does shelf life constrain that?',
+      options: ['A pre-built lot must survive to the due date with at least MRSL life left, which caps how early the solver can build', 'It has no effect; build-ahead is limited only by capacity', 'It forces the solver to always build late', 'It converts the build-ahead into safety stock'],
+      answer: 0,
+      explanation: 'Building early is pointless if the lot would expire, or fall below MRSL, before the order is due. Shelf life therefore puts a ceiling on build-ahead.',
+    },
+    {
+      q: 'What is class-based shelf life?',
+      options: ['A shelf life that applies only to class-A items', 'A single expiry date shared by every lot in the network', 'A rule that disables FEFO for grouped items', 'One shelf-life rule defined on a material class that member items inherit, with item-level overrides still possible'],
+      answer: 3,
+      explanation: 'Instead of setting a value per SKU, the rule is defined once on the class, and new members inherit it. An individual item can carry its own value that overrides the class default.',
+    },
+  ],
+  'class-based-planning': [
+    {
+      q: 'D1 (priority 1, needs 60) and D2 (priority 2, needs 60) share supplies S_a = 50 and S_b = 50. An old hard peg locks S_a → D2 and S_b → D1. What happens when you switch to class-based planning?',
+      options: ['Both demands become fully filled', 'D1 is filled to 60 and D2 gets 40 (short 20) — the shortage moves to the lower-priority demand', 'Nothing changes; class-based planning only affects reporting', 'D2 is filled and D1 is short 20'],
+      answer: 1,
+      explanation: 'Pooling the supplies lets the solver re-allocate by priority. The total shortage stays 20 (reallocation creates no supply), but it moves off the priority-1 demand onto the priority-2 one.',
+    },
+    {
+      q: 'Which statement about material reallocation is true?',
+      options: ['It increases total supply', 'It removes the need for demand priorities', 'It changes who absorbs a shortage, not the total shortage', 'It applies only to WIP'],
+      answer: 2,
+      explanation: 'Both plans leave 20 units short in total. Reallocation concentrates the shortage on the lower-priority demand, which in a priority-driven plan is the better answer.',
+    },
+    {
+      q: 'When would you deliberately keep a hard peg instead of going class-based?',
+      options: ['For fungible make-to-stock material', 'Whenever a higher-priority demand goes short', 'Never — class-based planning is always better', 'When the commitment itself is the deliverable: make-to-order for one customer, a firm promised allocation, dedicated WIP, or regulated material that must stay auditable'],
+      answer: 3,
+      explanation: 'Hard pegs buy certainty and traceability to one order at the cost of flexibility. The hinge is decided material by material.',
+    },
+  ],
+  'no-carry': [
+    {
+      q: 'What exact invariant does the No Inventory Hold (no-carry) flag impose on a node?',
+      options: ['Ending on-hand (EOH) must be zero in every bucket', 'Beginning on-hand must equal safety stock', 'The node cannot receive supply', 'Capacity at the node is set to zero'],
+      answer: 0,
+      explanation: 'Inflow must equal outflow every bucket. Whatever arrives or is produced must be consumed or pushed onward in that same bucket; nothing carries forward.',
+    },
+    {
+      q: 'W5 demand is 60 but the node can make only 40 per bucket. Normally the solver builds 20 in W3 and carries it. With no-carry on, what does it do instead?',
+      options: ['Still carries 20 at the node, as an exception', 'Makes 40 in W5 and builds the remaining 20 late in W6 (or carries it at a downstream node that can hold stock)', 'Raises capacity to 60', 'Cancels the demand'],
+      answer: 1,
+      explanation: 'The bucket-to-bucket bridge that build-ahead rides on is gone at this node. The only moves left are build-late, or relocating the carry downstream.',
+    },
+    {
+      q: 'Which real-world node is a typical candidate for no-carry?',
+      options: ['A finished-goods DC that holds safety stock', 'A raw-material warehouse', 'A cross-dock / flow-through DC, or a molten intermediate that cannot be parked', 'A vendor-managed inventory site'],
+      answer: 2,
+      explanation: 'No-carry models pass-through points: cross-docks, mixing or blending points, hot or molten intermediates, and continuous-flow stages with no buffer tank.',
+    },
+  ],
+  'yield-time-varying': [
+    {
+      q: 'To deliver 100 good units at 80% yield, how many units must the activity start (before rounding)?',
+      options: ['80', '100', '120', '125'],
+      answer: 3,
+      explanation: 'Started input = required good ÷ yield = 100 ÷ 0.8 = 125, then rounded up / lot-sized. The 25 lost units are scrap.',
+    },
+    {
+      q: 'A planner leaves the yield blank (NULL), expecting zero output. What does the solver actually do?',
+      options: ['Treats it as 100% yield — no gross-up at all', 'Treats it as 0%, so the activity produces nothing', 'Raises a configuration error and skips the activity', 'Uses the average yield of the network'],
+      answer: 0,
+      explanation: 'A 0 or NULL yield is treated as 1 (100%). A blank yield silently means "no loss," a classic configuration gotcha. Always set the yield explicitly.',
+    },
+    {
+      q: 'Yield ramps 70% in W1 to 95% in W5. Why might the solver shift a build from W1 to W5 when capacity and shelf life allow?',
+      options: ['W5 has more demand', 'The same good output needs much less started input in the higher-yield bucket (about 143 vs 106 for 100 good)', 'Yield only applies in the first bucket', 'Lot sizes are larger in later buckets'],
+      answer: 1,
+      explanation: 'The solver uses the yield effective in the production bucket. Time-varying yield makes the timing a material cost, which can drive a build-ahead or build-later decision for material reasons rather than capacity.',
+    },
+  ],
+  'co-products': [
+    {
+      q: 'Each run makes 60 A + 30 B + 10 C. Demands are A = 120, B = 30, C = 10. If the solver runs to satisfy A, what happens?',
+      options: ['2 runs: A = 120 met, but B = 60 (30 excess) and C = 20 (10 excess)', '1 run: everything is met exactly', '2 runs: A met, while B and C are short', '4 runs, to balance all three outputs'],
+      answer: 0,
+      explanation: 'ceil(120 / 60) = 2 runs. The fixed ratio decides every other output, so B and C are overproduced and must be held, pushed downstream or scrapped.',
+    },
+    {
+      q: 'Same ratios, but the run count is driven by B (1 run). What is the result?',
+      options: ['All demands met', 'A is overproduced', 'A = 60, short 60; B and C are met', 'C is short 10'],
+      answer: 2,
+      explanation: 'One run gives 60 A + 30 B + 10 C. B and C are met but A is short 60. When demands do not match the ratio, some output always loses.',
+    },
+    {
+      q: 'What distinguishes a by-product from a co-product?',
+      options: ['A by-product comes from a different activity', 'A by-product has no ratio', 'They are identical terms', 'A by-product is a low-value joint output, sometimes with no demand or a disposal cost; a co-product is a genuinely demanded joint output of real value'],
+      answer: 3,
+      explanation: 'All three (primary, co-product, by-product) come out of the same joint run. Overproducing a by-product is doubly bad, because you may have to pay to remove it.',
+    },
+  ],
+  'multi-step-routing': [
+    {
+      q: 'How does the solver time-phase a multi-step routing against a due date?',
+      options: ['It schedules forward from today, operation by operation', 'It offsets the chain backward from the due date, so total manufacturing lead time is the sum of the per-operation lead times', 'It schedules every operation in the due bucket', 'It uses only the longest operation’s lead time'],
+      answer: 1,
+      explanation: 'The last operation must finish by the due date; each earlier op must finish when the next starts. Walking back gives the raw start bucket.',
+    },
+    {
+      q: 'One operation in a routing has much less capacity than the others. What effect does adding capacity at a non-bottleneck operation have?',
+      options: ['Nothing, until the bottleneck is relieved — the tightest operation gates the whole routing’s rate', 'It proportionally increases throughput', 'It removes the need for build-ahead', 'It shortens the total lead time'],
+      answer: 0,
+      explanation: 'Constraints live at the operations. Demand above the bottleneck’s capacity spills to build-ahead or build-late, regardless of slack elsewhere.',
+    },
+    {
+      q: 'WIP is sitting at a mid-routing operation. With WIP support, what does the solver plan for a demand pegged to it?',
+      options: ['A full fresh start at the first operation', 'Nothing, because WIP is ignored until it completes', 'Only the remaining downstream operations, consuming the WIP ahead of fresh starts', 'A re-run of the completed operations for quality'],
+      answer: 2,
+      explanation: 'WIP enters at its current step and flows forward only. It is the supply closest to done, so it is used first, and only the genuine shortfall triggers a fresh start.',
+    },
+  ],
+  'special-models': [
+    {
+      q: 'An order is due in W7 with a 3-working-day lead time, and W5 is a shipping holiday. Where does the lead-time offset land the start?',
+      options: ['W4 — holidays are ignored', 'W5', 'W6', 'W3 — the offset counts working days only, so skipping the holiday pushes the start earlier'],
+      answer: 3,
+      explanation: 'Stepping back 3 working days from W7 skips the non-working W5, landing in W3 rather than W4. Shipping holidays also block transport in those buckets.',
+    },
+    {
+      q: 'A receipt of 50 is in quarantine awaiting QC. What does modelling it as a soft quarantine (rather than a hard block) allow?',
+      options: ['The stock is ignored entirely', 'The solver can reach for the held stock late or conditionally under pressure, instead of leaving a demand short while usable stock sits on site', 'The stock is released immediately with no delay', 'The stock is scrapped'],
+      answer: 1,
+      explanation: 'Soft ≠ ignored: a soft quarantine still delays availability but is relaxable. A hard block can never be touched until a release event lands.',
+    },
+    {
+      q: 'An operation can run on LINE_A (primary, capacity 60) or LINE_B (alternate). With alternate-resource consolidation, how is a 90-unit need placed?',
+      options: ['Fill LINE_A to 60 first, then spill the remaining 30 onto LINE_B', 'Split 45 / 45 for balance', 'Put all 90 on LINE_B', 'Short 30 units, because alternates are disabled'],
+      answer: 0,
+      explanation: 'Consolidation prefers to pack one resource before opening the next, which means fewer resources touched and fewer changeovers. It trades flexibility for less fragmentation.',
+    },
+  ],
+  'optimization': [
+    {
+      q: 'After the priority greedy pass, D3 is short 20, and 20 units of idle WIP exist. What does the next pass do before building any new supply?',
+      options: ['Re-pegs D1 to cover D3', 'Raises D3’s priority', 'Sweeps the existing WIP (and on-hand / in-transit) into the open demand, closing D3 to 30/30', 'Creates a new production order for 20'],
+      answer: 2,
+      explanation: 'Sweep before build: supply that already exists is cheaper and already in the pipeline, so new supply is the last resort.',
+    },
+    {
+      q: 'Every demand is filled. What does the material reallocation pass still change?',
+      options: ['The fill rate', 'The demand priority order', 'The demand quantities', 'Which source delivers a peg — swapping to cheaper equal-fill alternatives so the objective score drops while fill is unchanged'],
+      answer: 3,
+      explanation: 'Full fill ≠ cheapest fill. Reallocation re-pegs, e.g. moving D2 from an expensive source to a cheaper one, without lowering fill.',
+    },
+    {
+      q: 'Why can a later pass never break a peg already given to a higher-priority demand?',
+      options: ['Demand priority is a guard-rail: every improving move is checked against priority, so a lower-priority order cannot displace a higher one even if the cost would drop', 'Pegs are immutable once written to the database', 'Later passes run on a different network', 'The objective score forbids any changes'],
+      answer: 0,
+      explanation: 'Each pass is monotonically non-worsening: fill never drops, higher-priority pegs never break, and the objective never rises. That is what makes running multipass to convergence safe.',
+    },
+  ],
+  'performance': [
+    {
+      q: 'A 90-day horizon in flat daily buckets is 90 buckets. Telescopic buckets use 14 daily + 10 weekly + 3 monthly. Roughly how much smaller is the model?',
+      options: ['About 1.5× (60 buckets)', 'About 3.3× (27 buckets), with the near term untouched', 'About 10× (9 buckets)', 'No change — the bucket count is the same'],
+      answer: 1,
+      explanation: 'Compute roughly tracks bucket count. The far horizon collapses into a few wide buckets, while the committed near term keeps day-level precision.',
+    },
+    {
+      q: 'Two product families share one machine. What does that do to segmentation and parallelism?',
+      options: ['Nothing — they still solve on separate lanes', 'It doubles the parallelism', 'The shared resource makes the demands compete, so that slice must be resolved serially in a consistent priority order', 'It removes the need for priorities'],
+      answer: 2,
+      explanation: 'Only truly independent sub-networks (no shared supply, capacity or peg) solve in parallel. A shared component or machine stitches them back into one problem.',
+    },
+    {
+      q: 'What is the trade-off of memoization in the solver?',
+      options: ['It trades memory for recomputation, and pays off only when identical subproblems genuinely repeat with stable inputs', 'It lowers plan quality', 'It forces monthly buckets', 'It disables pegging'],
+      answer: 0,
+      explanation: 'Identical subproblems (a BOM explosion, a lead-time offset, a peg) are computed once, cached and reused. It is the classic space-for-time trade.',
+    },
+  ],
+  'config-ui': [
+    {
+      q: 'What defines a solver instance?',
+      options: ['A forked copy of the solver algorithm', 'A separate engine binary per business unit', 'A named configuration that binds Inputs, Parameters / flags and Outputs to the one engine', 'A database snapshot'],
+      answer: 2,
+      explanation: 'There is one engine but many instances. Configuring a solver is wiring, not editing the algorithm, which is why two instances over the same network can produce very different plans.',
+    },
+    {
+      q: 'You turn on the RCA output flag. What changes in the run?',
+      options: ['Only the colour of the output report', 'The engine does root-cause bookkeeping and emits an entire extra RCA output table that is otherwise never produced', 'Demand priorities are recalculated', 'The horizon doubles'],
+      answer: 1,
+      explanation: 'Flags re-route data flow. RCA adds an output; shelf-life or lot-based pulls in an extra input (expiry / lot attributes) and changes how pegging is computed.',
+    },
+    {
+      q: 'A nightly short-horizon replenishment run and a weekly long-horizon strategic run are needed. How is that modelled?',
+      options: ['Two forks of the solver code', 'One instance whose horizon is toggled manually', 'Impossible — the SCS supports one horizon', 'Two instances of the same engine with different wiring (inputs, parameters, outputs)'],
+      answer: 3,
+      explanation: 'Instances, not forks: different behaviour comes from creating another instance with different configuration.',
+    },
+  ],
+  'deployment': [
+    {
+      q: 'In a Remote SCS deployment, what changes compared with an in-process solve?',
+      options: ['Only where the engine executes — across a call boundary on dedicated compute; the inputs, parameters and plan are the same', 'The algorithm becomes an LP optimizer', 'Pegging is disabled', 'The plan is approximate'],
+      answer: 0,
+      explanation: 'Decoupling lets heavy solves scale on their own compute without blocking the platform, and lets many solves run in parallel. The plan that comes back is identical.',
+    },
+    {
+      q: 'Why is Retail SCS shaped differently from a manufacturing deployment?',
+      options: ['Retail uses deeper BOMs', 'Retail networks are wide and shallow — huge item×store cardinality with tiny BOMs — so it leans on segmentation and telescopic buckets', 'Retail does not use demand priorities', 'Retail runs without a horizon'],
+      answer: 1,
+      explanation: 'The decision is how much to replenish where, and how often, not deep multi-level production. It is the same engine, tuned for breadth.',
+    },
+    {
+      q: 'In the ML ↔ solver flow, what turns open-loop ML into a learning system?',
+      options: ['Running the solver more often', 'Replacing the solver with ML', 'Feeding actuals from execution (real shipments, lead times, yields) back to retrain the models', 'Using monthly buckets'],
+      answer: 2,
+      explanation: 'ML forecasts demand and tunes parameters going in, and the solver stays deterministic and auditable. Actuals returning from execution close the loop.',
+    },
+  ],
 };
