@@ -51,7 +51,9 @@ const srv = http.createServer((q, s) => {
           if (f.fly) specs.push(...flat(f.fly.slice(0, 2)));
           if (f.draw) specs.push(...flat(f.draw.slice(0, 2)));
           if (f.tag) specs.push(...flat(f.tag[0]));
-          ['sweep', 'pulse', 'lock', 'cross', 'crash', 'split', 'grow'].forEach(k => { if (f[k]) specs.push(...flat(f[k])); });
+    if (f.relabel) specs.push(...flat(f.relabel[0]));
+    if (f.tint) specs.push(...flat(f.tint[0]));
+          ['sweep', 'pulse', 'lock', 'unlock', 'cross', 'crash', 'split', 'grow', 'fill', 'ghost'].forEach(k => { if (f[k]) specs.push(...flat(f[k])); });
         });
         const bad = [...new Set(specs)].filter(s => !resolve(svg, s).length);
         return `  ${k + 1}. ${bt.say}${bad.length ? `   ⚠ unresolved: ${bad.map(x => JSON.stringify(x)).join(', ')}` : ''}`;

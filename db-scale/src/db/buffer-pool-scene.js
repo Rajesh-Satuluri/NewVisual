@@ -22,7 +22,7 @@ const VW = 1040;
 function diskStack(cx, topY, rx, tone, layers, opts = {}) {
   const tiles = [];
   for (let i = layers - 1; i >= 0; i--) {
-    tiles.push(isoTile(cx, topY + i * 16, rx, tone, { h: rx * 0.3, halo: opts.halo && i === 0, pulse: opts.pulse }));
+    tiles.push(isoTile(cx, topY + i * 16, rx, tone, { h: rx * 0.3, halo: opts.halo && i === 0, pulse: opts.pulse, key: i === 0 ? (opts.key || 'disk') : undefined }));
   }
   return tiles; // nearest (i=0) last so it paints on top
 }
@@ -38,7 +38,7 @@ function frameGrid(cx, topY, cols, rows, cell, tones = {}) {
     for (let c = 0; c < cols; c++, k++) {
       const fx = startX + c * cell;
       const fy = topY + r * (cell * 0.56);
-      const t = isoTile(fx, fy, cell * 0.44, tones[k] || 'slate', { h: cell * 0.22 });
+      const t = isoTile(fx, fy, cell * 0.44, tones[k] || 'slate', { h: cell * 0.22, key: 'f' + k });
       tiles.push(t); at.push(t);
     }
   }
@@ -98,6 +98,12 @@ export function renderBufferPoolScene(snap, opts = {}) {
     badges.push(`<text class="sst-cap" x="${diskCx}" y="${A(disk[disk.length - 1].base[1] + 16)}" text-anchor="middle">pages on disk</text>`);
 
     // a page copied up from disk into a frame
+    // the query that asks for pages, on the left
+    const q = isoCube(150, 196, 50, 56, 'blue', { icon: 'app', label: 'Query' });
+    shadows.push(q.shadow); solids.push(q.g);
+    badges.push(`<text class="sst-cap" x="${A(fg.at[4].top[0])}" y="${A(fg.at[4].base[1] + 16)}" text-anchor="middle">free</text>`);
+    badges.push(`<text class="sst-cap" x="${A(fg.at[7].top[0])}" y="${A(fg.at[7].base[1] + 16)}" text-anchor="middle">free</text>`);
+
     const target = fg.at[4];
     const up = edge([V(disk[0].top[0] - 40, disk[0].top[1] - 2), V(target.top[0], (disk[0].top[1] + target.base[1]) / 2), V(target.top[0], target.base[1] - 2)], { arrow: true, dashed: true });
     guides.push(up.guide); railIn = up.d;

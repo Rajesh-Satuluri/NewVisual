@@ -43,6 +43,18 @@ errors:
 NODE_PATH=$(npm root -g) node db-scale/tools/check-scenes.cjs db-scale --viewport 1440x900
 ```
 
+## Beats: steps that play
+A step can carry `beats: [{ say, show, para, fx }]` (see `src/engine/beats.js`): each
+beat focuses part of the diagram, runs effects (fly, sweep, pulse, tag, lock, unlock,
+cross, crash, split, grow, draw, and state changes fill/ghost/relabel/tint) and shows
+a caption while the matching narrative paragraph lights up. Steps without authored
+beats get automatic ones from their change list. Transport: replay, previous/next
+beat (`,` `.`), play/pause (Space), speed, Explain mode, and a transcript.
+`tools/scene-inventory.cjs <slug>` lists every nameable target per step;
+`check-scenes.cjs --beats` plays every authored beat and fails on bad targets or
+effect tags over labels. `tools/check-contrast.cjs` measures WCAG contrast of all
+scene text in both themes from real pixels.
+
 ## Adding a lesson
 A lesson is pure data: `{ id, title, group, summary, metrics, legend, goals, steps[] }`.
 Each step is `{ chapter, short, title, body[], callout, changes[], metrics, scene }`,

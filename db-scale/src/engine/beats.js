@@ -18,10 +18,17 @@
    third cube. Steps without authored beats get automatic ones built from their
    "what changed" list (see autoBeats).
 
-   Effects: fly · sweep · pulse · tag · lock · cross · crash · split · grow ·
-   draw. All SVG/CSS, honour prefers-reduced-motion. */
+   Effects: fly · sweep · pulse · tag · lock · unlock · cross · split · grow · draw,
+   plus STATE effects that change the drawing for the rest of the step (and
+   are undone/replayed exactly when the learner jumps between beats):
+   crash · fill (a ghost slot becomes real) · ghost · relabel [t, 'text'] ·
+   tint [t, 'green'|'amber'|'rose'|'lilac'|'blue'|'slate'].
+   `fly` takes `side: 'left'|'right'|'up'|'down'` to choose which way it arcs.
+   Any effect takes `at: ms` to start later within its beat.
+   All SVG/CSS, honour prefers-reduced-motion. */
 
 import { REDUCED } from './motion.js';
+import { PAL } from './iso3d.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
@@ -98,7 +105,13 @@ const FX = {
     if (!A || !B) return;
     const dx = B.cx - A.cx, dy = B.cy - A.cy, dist = Math.hypot(dx, dy) || 1;
     const lift = a.lift != null ? a.lift : Math.min(60, dist * 0.22);
-    const mx = (A.cx + B.cx) / 2, my = (A.cy + B.cy) / 2 - lift;
+    // arc perpendicular to the flight; by default bow upward, or leftward for
+    // near-vertical flights so the token doesn't plough through a column
+    let nx = -dy / dist, ny = dx / dist;                 // a unit normal
+    const want = a.side || (Math.abs(dy) > Math.abs(dx) * 1.5 ? 'left' : 'up');
+    const flip = { up: ny > 0, down: ny < 0, left: nx > 0, right: nx < 0 }[want];
+    if (flip) { nx = -nx; ny = -ny; }
+    const mx = (A.cx + B.cx) / 2 + nx * lift, my = (A.cy + B.cy) / 2 + ny * lift;
     const path = fxEl(ctx.layer, 'path', { d: `M${A.cx} ${A.cy} Q${mx} ${my} ${B.cx} ${B.cy}` }, 'fx-trail fx-trail--' + (a.kind || 'read'));
     const len = path.getTotalLength();
     path.style.strokeDasharray = `${len}`; path.style.strokeDashoffset = `${len}`;
@@ -163,9 +176,20 @@ const FX = {
     for (const el of resolve(ctx.svg, a.lock)) {
       const b = ctx.boxOf(el); if (!b) continue;
       const x = b.x + b.w - 6, y = b.y + 4;
-      ctx.layer.insertAdjacentHTML('beforeend', `<g class="fx-lock${a.tone ? ' fx-lock--' + a.tone : ''}" transform="translate(${x} ${y})">`
+      // position on an outer <g>; the pop-in animation owns the inner one's transform
+      ctx.layer.insertAdjacentHTML('beforeend', `<g class="fx-badge" transform="translate(${x} ${y})"><g class="fx-lock${a.tone ? ' fx-lock--' + a.tone : ''}">`
         + `<circle r="13"/><svg x="-8" y="-8" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>`
-        + (a.label ? `<text x="18" y="4.5">${esc(a.label)}</text>` : '') + `</g>`);
+        + (a.label ? `<text x="18" y="4.5">${esc(a.label)}</text>` : '') + `</g></g>`);
+    }
+  },
+  /* an open padlock: a lock or latch is released */
+  async unlock(ctx, a) {
+    for (const el of resolve(ctx.svg, a.unlock)) {
+      const b = ctx.boxOf(el); if (!b) continue;
+      const x = b.x + b.w - 6, y = b.y + 4;
+      ctx.layer.insertAdjacentHTML('beforeend', `<g class="fx-badge" transform="translate(${x} ${y})"><g class="fx-lock fx-lock--open">`
+        + `<circle r="13"/><svg x="-8" y="-8" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.6-1.7"/></svg>`
+        + (a.label ? `<text x="18" y="4.5">${esc(a.label)}</text>` : '') + `</g></g>`);
     }
   },
   /* strike a target out — rejected, rolled back, invalid */
@@ -179,9 +203,10 @@ const FX = {
   /* a node crashes: red flash, then it goes grey */
   async crash(ctx, a) {
     for (const el of resolve(ctx.svg, a.crash)) {
-      el.classList.add('fx-crash');
+      if (!el.classList.contains('fx-crash')) { el.classList.add('fx-crash'); ctx.undo(() => el.classList.remove('fx-crash')); }
+      if (ctx.quiet) continue;
       const b = ctx.boxOf(el);
-      if (b) ctx.layer.insertAdjacentHTML('beforeend', `<g class="fx-bolt" transform="translate(${b.cx} ${b.y - 4})"><svg x="-11" y="-11" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg></g>`);
+      if (b) ctx.layer.insertAdjacentHTML('beforeend', `<g class="fx-badge" transform="translate(${b.cx} ${b.y - 4})"><g class="fx-bolt"><svg x="-11" y="-11" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg></g></g>`);
     }
   },
   /* a node is full and splits: it shudders and a seam opens down the middle */
@@ -195,6 +220,49 @@ const FX = {
   /* a target swells in — something new was created/appended */
   async grow(ctx, a) {
     for (const el of resolve(ctx.svg, a.grow)) { el.classList.remove('fx-grow'); void el.getBBox; el.classList.add('fx-grow'); }
+  },
+  /* STATE: a ghost (placeholder) shape becomes real — a slot gets filled */
+  async fill(ctx, a) {
+    for (const el of resolve(ctx.svg, a.fill)) {
+      if (!el.classList.contains('is-ghost')) continue;
+      el.classList.remove('is-ghost'); ctx.undo(() => el.classList.add('is-ghost'));
+      if (!ctx.quiet) { el.classList.remove('fx-grow'); void el.getBBox; el.classList.add('fx-grow'); }
+    }
+  },
+  /* STATE: a shape fades to a ghost — evicted, deleted, emptied */
+  async ghost(ctx, a) {
+    for (const el of resolve(ctx.svg, a.ghost)) {
+      if (el.classList.contains('is-ghost')) continue;
+      el.classList.add('is-ghost'); ctx.undo(() => el.classList.remove('is-ghost'));
+    }
+  },
+  /* STATE: change what a cube, pill or caption says ("bit 1" → "bit 0", "dirty" → "clean") */
+  async relabel(ctx, a) {
+    const [t, text] = a.relabel;
+    for (const el of resolve(ctx.svg, t).slice(0, 1)) {
+      let node = null;
+      if (el.matches('g.iso-cube')) node = el.querySelector(':scope > text.iso-label');
+      else if (el.matches('g.iso-pill')) node = el.querySelector('text.iso-pill__t');
+      else if (el.tagName === 'text') node = el;
+      if (!node) continue;
+      const tn = [...node.childNodes].find(n => n.nodeType === 3) || node;
+      const before = tn.textContent;
+      tn.textContent = text;
+      ctx.undo(() => { tn.textContent = before; });
+      if (!ctx.quiet) { node.classList.remove('fx-relabel'); void node.getBBox; node.classList.add('fx-relabel'); }
+    }
+  },
+  /* STATE: recolour a cube/tile with another material (a page turns dirty, a node turns leader) */
+  async tint(ctx, a) {
+    const [t, mat] = a.tint; const m = PAL[mat]; if (!m) return;
+    for (const el of resolve(ctx.svg, t)) {
+      const polys = el.matches('g.iso-cube') ? [...el.querySelectorAll(':scope > g > polygon')] : [];
+      if (polys.length < 3) continue;
+      const before = polys.map(p => p.getAttribute('fill'));
+      [m.l, m.r, m.t].forEach((c, k) => polys[k].setAttribute('fill', c));
+      ctx.undo(() => polys.forEach((p, k) => p.setAttribute('fill', before[k])));
+      if (!ctx.quiet) { el.classList.remove('fx-grow'); void el.getBBox; el.classList.add('fx-grow'); }
+    }
   },
   /* draw an arrow between two targets (a pointer, a dependency) */
   async draw(ctx, a) {
@@ -259,11 +327,21 @@ export function createBeatPlayer({ svg, beats, speed = 1, paras = [], onChange, 
   const layer = document.createElementNS(NS, 'g');
   layer.setAttribute('class', 'fx-layer');
   svg.appendChild(layer);
+  let pending = false;   // autoplay scheduled, waiting for the entrance animation
   let idx = -1, token = 0, playing = false, paused = false, pausedAt = 0, pausedTotal = 0, resumeQ = [], spd = speed;
   const nBeats = beats.length;
 
+  const journal = [];               // undo functions for STATE effects, in order
+  const resetState = () => { while (journal.length) { try { journal.pop()(); } catch {} } };
+  const replayState = upto => {      // re-apply STATE effects of beats [0, upto) instantly
+    const q = Object.assign(Object.create(ctx), { quiet: true });
+    for (let k = 0; k < upto; k++) (beats[k].fx || []).forEach(f => {
+      for (const n of ['crash', 'fill', 'ghost', 'relabel', 'tint']) if (f[n]) FX[n](q, f).catch(() => {});
+    });
+  };
   const ctx = {
-    svg, layer,
+    svg, layer, quiet: false,
+    undo: fn => journal.push(fn),
     ms: v => v / spd,
     alive: () => true,
     paused: () => paused,
@@ -301,7 +379,7 @@ export function createBeatPlayer({ svg, beats, speed = 1, paras = [], onChange, 
   };
 
   function clearBeat() {
-    layer.querySelectorAll('.fx-tag, .fx-ring, .fx-cross, .fx-seam, .fx-arrow, .fx-lock, .fx-bolt').forEach(n => { if (!n.closest('.fx-keep')) n.remove(); });
+    layer.querySelectorAll('.fx-tag, .fx-ring, .fx-cross, .fx-seam, .fx-arrow, .fx-badge').forEach(n => { if (!n.closest('.fx-keep')) n.remove(); });
     layer.querySelectorAll('.fx-token, .fx-trail').forEach(n => n.remove());
     svg.querySelectorAll('.is-beat-focus, .fx-pulse, .fx-scan, .fx-scanned, .fx-shake, .fx-grow').forEach(n => n.classList.remove('is-beat-focus', 'fx-pulse', 'fx-scan', 'fx-scanned', 'fx-shake', 'fx-grow'));
   }
@@ -317,9 +395,13 @@ export function createBeatPlayer({ svg, beats, speed = 1, paras = [], onChange, 
     // narrative sync
     paras.forEach((p, k) => p.classList.toggle('is-speaking', k === (b.para != null ? b.para : paraFor(i))));
     onChange && onChange(i, b);
+    // effects run together; `at: ms` delays one so a beat can be sequenced
+    // (the token lands, THEN the result appears)
     const fx = (b.fx || []).map(f => {
       const k = Object.keys(f).find(n => FX[n]);
-      return k ? FX[k](ctx, f).catch(() => {}) : null;
+      if (!k) return null;
+      const go = () => alive() ? FX[k](ctx, f).catch(() => {}) : null;
+      return f.at && !REDUCED ? ctx.wait(ctx.ms(f.at)).then(go) : go();
     }).filter(Boolean);
     const hold = ctx.ms(b.dur || Math.max(1700, Math.min(4200, 900 + (b.say || '').length * 38)));
     await Promise.all([Promise.all(fx), ctx.wait(REDUCED ? 0 : hold)]);
@@ -332,6 +414,7 @@ export function createBeatPlayer({ svg, beats, speed = 1, paras = [], onChange, 
 
   async function loop(from) {
     const my = ++token;
+    if (from === 0) resetState();   // a fresh run starts from the drawing as authored
     playing = true;
     for (let i = from; i < nBeats; i++) {
       idx = i;
@@ -340,7 +423,7 @@ export function createBeatPlayer({ svg, beats, speed = 1, paras = [], onChange, 
       if (!playing) return;
     }
     if (my !== token) return;
-    playing = false;
+    playing = false; idx = nBeats;   // finished: Play now starts over
     finish();
   }
   function finish() {
@@ -352,33 +435,35 @@ export function createBeatPlayer({ svg, beats, speed = 1, paras = [], onChange, 
   }
 
   const api = {
-    get index() { return idx; }, get count() { return nBeats; }, get playing() { return playing && !paused; },
+    get index() { return idx; }, get count() { return nBeats; }, get playing() { return pending || (playing && !paused); },
     play() {
       if (paused) { paused = false; pausedTotal += performance.now() - pausedAt; const q = resumeQ; resumeQ = []; q.forEach(f => f()); onChange && onChange(idx, beats[idx]); return; }
-      loop(idx >= nBeats - 1 || idx < 0 ? 0 : idx);
+      loop(idx >= nBeats || idx < 0 ? 0 : idx);
     },
     pause() { if (!playing || paused) return; paused = true; pausedAt = performance.now(); onChange && onChange(idx, beats[idx]); },
     toggle() { (playing && !paused) ? api.pause() : api.play(); },
     goto(i) {
+      pending = false;
       i = Math.max(0, Math.min(nBeats - 1, i));
-      // jumping around: crashes from beats after the target never happened
-      svg.querySelectorAll('.fx-crash').forEach(n => n.classList.remove('fx-crash'));
-      for (let k = 0; k < i; k++) (beats[k].fx || []).forEach(f => { if (f.crash) resolve(svg, f.crash).forEach(el => el.classList.add('fx-crash')); });
+      // jumping around: rebuild exactly the state the earlier beats left behind
+      resetState(); replayState(i);
       paused = false; resumeQ = []; playing = false; token++;
       idx = i; const my = ++token; ctx.alive = () => my === token;
       run(i, my);   // show this beat, then hold (manual stepping)
     },
     next() { if (idx >= nBeats - 1) { token++; playing = false; paused = false; idx = nBeats; finish(); return; } api.goto(idx + 1); },
     prev() { api.goto(Math.max(0, idx - 1)); },
-    restart() { paused = false; resumeQ = []; idx = -1; svg.querySelectorAll('.fx-crash').forEach(n => n.classList.remove('fx-crash')); loop(0); },
+    restart() { paused = false; resumeQ = []; idx = -1; resetState(); loop(0); },
     setSpeed(s) { spd = s; },
-    destroy() { token++; playing = false; paused = false; resumeQ = []; clearBeat(); layer.remove(); },
+    destroy() { pending = false; token++; playing = false; paused = false; resumeQ = []; clearBeat(); resetState(); layer.remove(); },
   };
   if (nBeats) {
     const solids = svg.querySelectorAll('.solids > g');
     const settle = REDUCED ? 0 : Math.min(1500, 560 + 34 * Math.min(solids.length, 60));
     const my = token;
+    pending = autoplay && !REDUCED;
     setTimeout(() => {
+      pending = false;
       if (my !== token) return;   // destroyed / navigated before we began
       svg.querySelectorAll('.is-enter').forEach(n => { n.classList.remove('is-enter'); n.style.animationDelay = ''; });
       if (autoplay && !REDUCED) loop(0); else api.goto(0);

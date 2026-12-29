@@ -128,7 +128,9 @@ async function inspectBeat(k) {
     if (f.fly) specs.push(...flat(f.fly.slice(0, 2)));
     if (f.draw) specs.push(...flat(f.draw.slice(0, 2)));
     if (f.tag) specs.push(...flat(f.tag[0]));
-    ['sweep', 'pulse', 'lock', 'cross', 'crash', 'split', 'grow'].forEach(n => { if (f[n]) specs.push(...flat(f[n])); });
+    if (f.relabel) specs.push(...flat(f.relabel[0]));
+    if (f.tint) specs.push(...flat(f.tint[0]));
+    ['sweep', 'pulse', 'lock', 'unlock', 'cross', 'crash', 'split', 'grow', 'fill', 'ghost'].forEach(n => { if (f[n]) specs.push(...flat(f[n])); });
   });
   [...new Set(specs)].forEach(sp => { if (!resolve(svg, sp).length) out.push(['target', JSON.stringify(sp)]); });
   const sb = svg.getBoundingClientRect();
@@ -159,12 +161,15 @@ async function inspectBeat(k) {
     return m.CATALOG.flatMap(s => s.items.map(i => i.slug));
   });
   const report = []; let fails = 0, steps = 0, still = 0;
+  // the app must boot cleanly before anything else means something
+  if (errs.length) { report.push({ slug: '(boot)', step: 0, issues: errs.map(e => ['error', e.slice(0, 160)]) }); fails++; }
   for (const slug of items) {
     if (only && !only.has(slug)) continue;
     await pg.evaluate(s => { location.hash = '#/' + s + '/0'; }, slug);
     await pg.waitForTimeout(120);
     const n = await pg.evaluate(() => document.querySelectorAll('.srnode').length);
-    for (let i = 0; i < Math.max(1, n); i++) {
+    if (!n) { fails++; steps++; report.push({ slug, step: 0, issues: [['norender', 'lesson did not render (no step rail): check the console / module syntax']] }); continue; }
+    for (let i = 0; i < n; i++) {
       const e0 = errs.length;
       await pg.evaluate(([s, i]) => { location.hash = '#/' + s + '/' + i; }, [slug, i]);
       await pg.waitForTimeout(140);

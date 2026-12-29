@@ -36,6 +36,7 @@ function chipStrip(cx, topY, entries, { hiKey = null, cap = 8, w = 250, tone = '
 }
 
 export function renderLsmScene(snap, opts = {}) {
+  if (snap.view === 'inplace') return renderInPlace(snap);
   const mem = memEntries(snap.mem);
   const levels = snap.levels && snap.levels.length ? snap.levels : [[]];
   const walN = snap.wal || 0;
@@ -95,7 +96,19 @@ export function renderLsmScene(snap, opts = {}) {
     badges.push(`<text class="level-label" x="96" y="${A(baseY + 6)}">L${n}</text>`);
 
     if (!lvl.length) {
-      const ghost = isoTile(236, baseY, 46, 'lilac', { ghost: true });
+      // guided compaction steps may name the L0 tables that were just merged
+      // away (snap.compacted); draw them as ghosts so beats can point at them
+      const gone = n === 0 && Array.isArray(snap.compacted) ? snap.compacted : [];
+      if (gone.length) {
+        gone.forEach((ss, i) => {
+          const cx = 236 + i * 108, cy = baseY + i * 14;
+          const g = isoTile(cx, cy, 46, 'lilac', { ghost: true, key: 'sst' + ss.id });
+          solids.push(g.g);
+          badges.push(`<text class="sst-cap" x="${A(cx)}" y="${A(g.base[1] + 16)}" text-anchor="middle">#${ss.id} · merged</text>`);
+        });
+        return;
+      }
+      const ghost = isoTile(236, baseY, 46, 'lilac', { ghost: true, key: 'empty' + n });
       solids.push(ghost.g);
       badges.push(`<text class="level-empty" x="300" y="${A(baseY + 4)}">— empty —</text>`);
       return;
@@ -104,13 +117,23 @@ export function renderLsmScene(snap, opts = {}) {
       const cx = 236 + i * 108;
       const cy = baseY + i * 14;
       const probed = probe.includes(ss.id);
-      const tile = isoTile(cx, cy, 46, probed ? 'rose' : 'lilac', { pulse: pulse === 'compact', halo: probed });
-      shadows.push(tile.shadow); if (tile.halo) halos.push(tile.halo); solids.push(tile.g);
+      const tile = isoTile(cx, cy, 46, probed ? 'rose' : 'lilac', { pulse: pulse === 'compact', halo: probed, key: 'sst' + ss.id });
+      shadows.push(tile.shadow); if (tile.halo) halos.push(tile.halo);
+      // the first table of the deepest non-empty level also answers to "#deep"
+      // (wrapper key) so beats can name "the bottom run" in any snapshot
+      const deepest = levels.reduce((d, l, k) => (l.length ? k : d), -1);
+      solids.push(n === deepest && i === 0 ? `<g data-key="deep">${tile.g}</g>` : tile.g);
       if (n === 0 && i === 0) l0Tile = tile;
       badges.push(`<text class="sst-cap" x="${A(cx)}" y="${A(tile.base[1] + 16)}" text-anchor="middle">#${ss.id} · ${esc(ss.min)}–${esc(ss.max)}</text>`);
     });
   });
   if (!l0Tile) l0Tile = { top: [236, DISK_TOP + 42] };
+
+  /* guided trade-off step: the three amplifications, named */
+  if (snap.amps) {
+    [['write amp · rewrites per key', 'merge'], ['read amp · files per lookup', 'search'], ['space amp · dead versions', 'layers']]
+      .forEach(([t, ic], i) => badges.push(pill(838, DISK_TOP + 70 + i * 46, t, { icon: ic, w: 244 })));
+  }
 
   /* ── routed connectors (write path + flush) ──────────────────────────── */
   const { V } = ISO;
@@ -154,6 +177,59 @@ export function renderLsmScene(snap, opts = {}) {
     layer: svg.querySelector('.flow-layer'),
     rail: (id) => svg.querySelector('#rail-' + id),
     flows,
+    note: snap.note || '',
+  };
+}
+
+/* guided step 0 only: the problem an LSM-Tree solves. A B+Tree updates pages
+   in place, so a stream of writes lands as scattered random page writes; the
+   ghost row underneath is what we want instead — one sequential append. */
+function renderInPlace(snap) {
+  const VW = 1040, VH = 600, { V } = ISO;
+  const shadows = [], solids = [], badges = [], guides = [];
+  const grid = isoGrid(VW / 2, 250, 30, 20, 30);
+
+  const client = isoCube(150, 226, 64, 74, 'blue', { icon: 'server', label: 'Client', sub: 'many writes' });
+  shadows.push(client.shadow); solids.push(client.g);
+
+  badges.push(pill(600, 92, 'B+Tree index · update in place', { icon: 'layers', cls: 'pill--sst' }));
+  const pages = [];
+  for (let i = 0; i < 18; i++) {
+    const row = Math.floor(i / 6), col = i % 6;
+    const t = isoTile(410 + col * 76 + row * 38, 164 + row * 62, 30, 'lilac', { h: 13, key: 'pg' + i });
+    shadows.push(t.shadow); solids.push(t.g); pages.push(t);
+  }
+  badges.push(`<text class="sst-cap" x="600" y="${A(330)}" text-anchor="middle">each update: find the page, read it, modify it, write it back</text>`);
+  badges.push(region(330, 368, 540, 120, '', { r: 18 }));
+  badges.push(pill(600, 382, 'what we want: sequential appends', { icon: 'listOrdered', cls: 'pill--sst' }));
+  for (let i = 0; i < 7; i++) {
+    const t = isoTile(410 + i * 64, 440, 26, 'amber', { h: 12, ghost: true, key: 'seq' + i });
+    shadows.push(t.shadow); solids.push(t.g);
+  }
+  const e = edge([V(client.verts.E.x - 2, client.front[1]), V(320, 200), V(pages[0].verts.W.x - 8, pages[0].top[1] + 4)], { arrow: true });
+  guides.push(e.guide);
+
+  const svgStr = `
+  <svg class="scene scene--lsm" viewBox="0 0 ${VW} ${VH}" preserveAspectRatio="xMidYMin meet" role="img" aria-label="In-place updates scatter random writes">
+    ${iso3dDefs()}
+    ${grid}
+    <g class="ground">${shadows.join('')}</g>
+    <g class="regions">${badges.filter(b => b.includes('iso-region')).join('')}</g>
+    ${guides.join('')}
+    <path id="rail-write" class="rail" d="${e.d}"/>
+    <g class="solids">${solids.join('')}</g>
+    <g class="overlays"></g>
+    <g class="badges">${badges.filter(b => !b.includes('iso-region')).join('')}</g>
+    <g class="flow-layer"></g>
+  </svg>`;
+  const wrap = document.createElement('div');
+  wrap.innerHTML = svgStr;
+  const svg = wrap.querySelector('svg');
+  return {
+    svg,
+    layer: svg.querySelector('.flow-layer'),
+    rail: (id) => svg.querySelector('#rail-' + id),
+    flows: [{ id: 'write', kind: 'write', speed: 160, size: 5 }],
     note: snap.note || '',
   };
 }

@@ -43,7 +43,7 @@ export function renderLockingScene(snap, opts = {}) {
     const t2 = txn(180, 400, 'Txn B', 'writes', 'green', { halo: true });
     push(t1, true); push(t2, true);
 
-    const row = isoTile(700, 280, 74, 'rose', { halo: true });
+    const row = isoTile(700, 280, 74, 'rose', { halo: true, key: 'bal' });
     shadows.push(row.shadow); halos.push(row.halo); solids.push(row.g);
     badges.push(pill(700, 198, 'balance = 100', { icon: 'file', cls: 'pill--sst' }));
 
@@ -65,7 +65,7 @@ export function renderLockingScene(snap, opts = {}) {
 
   /* ── MODES: shared readers coexist; an exclusive writer blocks all ─────── */
   if (view === 'modes') {
-    const row = isoTile(548, 300, 86, 'rose', { halo: true });
+    const row = isoTile(548, 300, 86, 'rose', { halo: true, key: 'rowR' });
     shadows.push(row.shadow); halos.push(row.halo); solids.push(row.g);
     badges.push(pill(548, 214, 'row R', { icon: 'file', cls: 'pill--sst' }));
 
@@ -125,8 +125,8 @@ export function renderLockingScene(snap, opts = {}) {
     const t1 = txn(230, 150, 'T1', 'holds A', 'blue', { halo: true });
     const t2 = txn(866, 450, 'T2', 'holds B', 'green', { halo: true });
     push(t1, true); push(t2, true);
-    const rowA = isoTile(230, 450, 66, 'rose'); shadows.push(rowA.shadow); solids.push(rowA.g);
-    const rowB = isoTile(866, 150, 66, 'amber'); shadows.push(rowB.shadow); solids.push(rowB.g);
+    const rowA = isoTile(230, 450, 66, 'rose', { key: 'rowA' }); shadows.push(rowA.shadow); solids.push(rowA.g);
+    const rowB = isoTile(866, 150, 66, 'amber', { key: 'rowB' }); shadows.push(rowB.shadow); solids.push(rowB.g);
     badges.push(pill(230, 372, 'row A', { icon: 'file', cls: 'pill--sst' }));
     badges.push(pill(866, 232, 'row B', { icon: 'file', cls: 'pill--sst' }));
 
@@ -152,8 +152,8 @@ export function renderLockingScene(snap, opts = {}) {
     const t1 = txn(230, 150, 'T1', 'survives', 'green', { halo: true });
     const t2 = txn(866, 450, 'T2', 'VICTIM', 'rose', { icon: 'trash', ghost: true });
     push(t1, true); push(t2);
-    const rowA = isoTile(230, 450, 66, 'rose'); shadows.push(rowA.shadow); solids.push(rowA.g);
-    const rowB = isoTile(866, 150, 66, 'amber'); shadows.push(rowB.shadow); solids.push(rowB.g);
+    const rowA = isoTile(230, 450, 66, 'rose', { key: 'rowA' }); shadows.push(rowA.shadow); solids.push(rowA.g);
+    const rowB = isoTile(866, 150, 66, 'amber', { key: 'rowB' }); shadows.push(rowB.shadow); solids.push(rowB.g);
     badges.push(pill(230, 372, 'row A', { icon: 'file', cls: 'pill--sst' }));
     badges.push(pill(866, 232, 'row B', { icon: 'file', cls: 'pill--sst' }));
 
@@ -174,7 +174,7 @@ export function renderLockingScene(snap, opts = {}) {
   /* ── RECAP ─────────────────────────────────────────────────────────────── */
   const hub = isoCube(548, 230, 104, 108, 'green', { icon: 'key', label: 'Lock manager', sub: 'isolation', halo: true, iconSize: 30 });
   shadows.push(hub.shadow); halos.push(hub.halo); solids.push(hub.g);
-  const row = isoTile(548, 470, 82, 'lilac'); shadows.push(row.shadow); solids.push(row.g);
+  const row = isoTile(548, 470, 82, 'lilac', { key: 'lrow' }); shadows.push(row.shadow); solids.push(row.g);
   const oe = edge([V(hub.base[0], hub.base[1] - 4), V(hub.base[0], (hub.base[1] + 450) / 2), V(row.top[0], row.top[1] - 2)], { arrow: true, dashed: true });
   guides.push(oe.guide); railOut = oe.d;
   flows.push({ id: 'out', kind: 'write', speed: 140, size: 6 });
@@ -190,8 +190,11 @@ export function renderLockingScene(snap, opts = {}) {
 /* stitch the SVG together in the shared layer order */
 function assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note }) {
   const VH = 600;
-  const regionBadges = badges.filter(b => b.includes('iso-region'));
-  const otherBadges = badges.filter(b => !b.includes('iso-region'));
+  // only the dashed region frames sit in the regions layer; free-standing
+  // region captions go with the badges so a beat can bring them into focus
+  const isFrame = b => b.startsWith('<g class="iso-region"');
+  const regionBadges = badges.filter(isFrame);
+  const otherBadges = badges.filter(b => !isFrame(b));
   const rails = (railIn ? `<path id="rail-in" class="rail" d="${railIn}"/>` : '')
     + (railOut ? `<path id="rail-out" class="rail" d="${railOut}"/>` : '');
 

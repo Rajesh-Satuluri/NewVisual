@@ -87,6 +87,15 @@ export function renderTwoPhaseCommitScene(snap, opts = {}) {
     badges.push(`<text class="iso-region__t" x="${A(COORD.cx)}" y="${A(COORD.cy - COORD.h - 18)}" text-anchor="middle">✕ NO DECISION SENT</text>`);
   }
 
+  /* ── coordinator's decision log: the record that makes the outcome final ── */
+  const logSub = { prepare: 'awaiting votes', commit: 'COMMIT', abort: 'ABORT', blocking: 'no decision' }[view];
+  if (logSub) {
+    const lg = isoCube(770, 126, 54, 40, view === 'commit' ? 'green' : view === 'abort' ? 'amber' : 'slate', {
+      icon: 'scroll', label: 'coord log', sub: logSub, iconSize: 16, ghost: view === 'blocking',
+    });
+    shadows.push(lg.shadow); solids.push(lg.g);
+  }
+
   /* ── participants ───────────────────────────────────────────────────────── */
   const parts = PART.map((p, i) => {
     const c = isoCube(p.cx, p.cy, PRX, PH, partMat[i], {

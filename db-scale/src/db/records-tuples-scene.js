@@ -120,7 +120,7 @@ export function renderRecordsTuplesScene(snap, opts = {}) {
     bits.forEach((bit, i) => {
       const t = isoTile(bx0 + i * gap, 236, 22, bit ? 'rose' : 'green', { h: 14 });
       shadows.push(t.shadow); solids.push(t.g);
-      badges.push(`<text class="iso-pill__t" x="${A(bx0 + i * gap)}" y="${A(t.top[1] + 5)}" text-anchor="middle">${bit}</text>`);
+      badges.push(`<text class="iso-label" style="font-size:13px" x="${A(bx0 + i * gap)}" y="${A(t.top[1] + 5)}" text-anchor="middle">${bit}</text>`);   // dark ink: it sits on a pastel tile in both themes
       badges.push(cap(bx0 + i * gap, A(t.base[1] + 14), 'c' + (i + 1)));
     });
     badges.push(cap(bx0 + (bits.length - 1) * gap / 2, 320, 'c3 & c5 are NULL → 0 payload bytes'));

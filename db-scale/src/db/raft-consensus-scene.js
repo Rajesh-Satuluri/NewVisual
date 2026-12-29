@@ -44,16 +44,17 @@ export function renderRaftConsensusScene(snap, opts = {}) {
   const NRX = 50, NBH = 48;
   function node(x, y, mat, label, sub, o = {}) {
     const c = isoCube(x, y, o.rx || NRX, o.bodyH || NBH, mat, {
-      icon: o.icon || 'server', label, sub, iconSize: 20, halo: !!o.halo, ghost: !!o.ghost,
+      icon: o.icon === undefined ? 'server' : o.icon, label, sub, iconSize: o.iconSize || 20,
+      halo: !!o.halo, ghost: !!o.ghost, key: o.key,
     });
     shadows.push(c.shadow); if (o.halo) halos.push(c.halo); solids.push(c.g);
     return c;
   }
-  // a little row of log cells under/near a point
-  function logCells(x0, y, mats, cw = 26) {
+  // a little row of log cells under/near a point (keyed `${key}${i}` for beats)
+  function logCells(x0, y, mats, cw = 26, key = null) {
     mats.forEach((m, i) => {
       if (!m) return;
-      const t = isoTile(x0 + i * (cw + 6), y, cw / 2, m, { h: 16 });
+      const t = isoTile(x0 + i * (cw + 6), y, cw / 2, m, { h: 16, key: key ? key + i : undefined });
       shadows.push(t.shadow); solids.push(t.g);
     });
   }
@@ -70,9 +71,9 @@ export function renderRaftConsensusScene(snap, opts = {}) {
     ];
     P.forEach((p, i) => {
       const c = node(p.x, p.y, 'slate', 'node ' + (i + 1), 'own log');
-      logCells(p.x - 48, c.base[1] + 16, orders[i], 26);
+      logCells(p.x - 32, c.base[1] + 16, orders[i], 26, 'n' + (i + 1) + 'c');
     });
-    badges.push(pill(540, 262, 'who decides the order?', { icon: 'alert', cls: 'pill--sst' }));
+    badges.push(pill(540, 296, 'who decides the order?', { icon: 'alert', cls: 'pill--sst' }));
     badges.push(region(300, 436, 480, 66, '', { r: 20 }));
     badges.push(tag(540, 474, 'FIVE LOGS DRIFTING APART · NO SINGLE TRUTH'));
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
@@ -85,10 +86,10 @@ export function renderRaftConsensusScene(snap, opts = {}) {
     // candidate
     const cc = node(cand.x, cand.y, 'rose', 'candidate', 'term 1', { halo: true, icon: 'target' });
     badges.push(pill(cand.x, cand.y - cc.ry - 46, 'bumps term → 1', { icon: 'target', cls: 'pill--sst' }));
-    // the four peers; two grant votes (checks), two not yet
+    // the four peers; two grant votes (checks), two have not replied yet
     const grant = [true, false, true, false]; // P[1..4]
     P.slice(1).forEach((p, i) => {
-      const c = node(p.x, p.y, grant[i] ? 'green' : 'slate', 'node', grant[i] ? 'voted ✓' : '…');
+      const c = node(p.x, p.y, grant[i] ? 'green' : 'slate', 'node ' + (i + 2), grant[i] ? 'voted ✓' : 'no reply');
       const e = edge([V(p.x, p.y - c.ry - 2), V((p.x + cand.x) / 2, (p.y + cand.y) / 2 - 20), V(cand.x + (p.x > cand.x ? 1 : -1) * 30, cand.y)],
         { arrow: true, dashed: !grant[i] });
       guides.push(e.guide);
@@ -101,52 +102,52 @@ export function renderRaftConsensusScene(snap, opts = {}) {
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
   }
 
-  /* ── LOG / COMMIT: five stacked log lanes, leader on top ────────────────── */
+  /* ── LOG / COMMIT: five log lanes, leader on top ───────────────────────────
+     Lanes are spaced so each lane's node cube (label + sub) has clear air
+     above and below; empty slots are ghost tiles. Every slot is keyed
+     `L1…L5` (leader) and `f<lane><entry>` (followers) for the beats. */
   if (view === 'log' || view === 'commit') {
     const committing = view === 'commit';
-    const laneY = [130, 206, 282, 358, 434];
-    const labelX = 158, cell0 = 300, cw = 74, nCells = 5;
+    const laneY = [124, 210, 296, 382, 468];
+    const labelX = 166, cell0 = 300, cw = 74, nCells = 5;
     const lanes = ['Leader', 'F1', 'F2', 'F3', 'F4'];
-    // per-lane how many entries present
-    const filled = committing ? [5, 4, 4, 3, 3] : [5, 3, 2, 3, 1];
-    const leaderCube = [];
+    // per-lane how many entries present. log: mid-replication (F4 lags far
+    // behind). commit: #3 sits on exactly 3 of 5 nodes → committed; #4 on 2.
+    const filled = committing ? [5, 4, 3, 2, 2] : [5, 4, 3, 4, 2];
     lanes.forEach((nm, li) => {
       const y = laneY[li];
-      const c = node(labelX, y, li === 0 ? 'amber' : 'slate', nm, li === 0 ? 'leader' : 'follower',
-        { rx: 42, bodyH: 30, halo: li === 0 });
-      leaderCube[li] = c;
-      // entry cells
+      node(labelX, y, li === 0 ? 'amber' : 'slate', nm, '',
+        { rx: 50, bodyH: 22, halo: li === 0, icon: null });
       for (let k = 0; k < nCells; k++) {
         const x = cell0 + k * cw;
         const has = k < filled[li];
+        const key = li === 0 ? 'L' + (k + 1) : 'f' + li + (k + 1);
         const committed = committing && k < 3; // first 3 entries are committed
-        const mat = !has ? null : committed ? 'green' : li === 0 ? 'amber' : 'blue';
-        if (!has) {
-          // empty slot outline via ghost tile
-          const t = isoTile(x, y, 24, 'slate', { h: 12, ghost: true });
-          shadows.push(t.shadow); solids.push(t.g);
-        } else {
-          const t = isoTile(x, y, 24, mat, { h: 16 });
-          shadows.push(t.shadow); solids.push(t.g);
-          if (li === 0) badges.push(cap(x, y - 34, '#' + (k + 1)));
-        }
+        const mat = committed ? 'green' : li === 0 ? 'amber' : 'blue';
+        const t = has ? isoTile(x, y, 24, mat, { h: 16, key }) : isoTile(x, y, 24, 'slate', { h: 12, ghost: true, key });
+        shadows.push(t.shadow); solids.push(t.g);
+        if (li === 0) badges.push(cap(x, y - 30, '#' + (k + 1)));
       }
     });
-    // replication arrows leader → followers (write flow)
+    // replication fan: leader → each follower, down a trunk on the left
     for (let li = 1; li < 5; li++) {
-      const e = edge([V(labelX, laneY[0] + 24), V(labelX, laneY[li] - 10)], { arrow: true, dashed: true });
+      const e = edge([V(labelX - 46, laneY[0] + 14), V(86, laneY[0] + 14), V(86, laneY[li] + 14), V(labelX - 50, laneY[li] + 14)],
+        { arrow: true, dashed: true, r: 10 });
       guides.push(e.guide);
-      if (li === 1) railOut = e.d;
+      if (li === 4) railOut = e.d;
     }
     if (committing) {
       const bx = cell0 + 3 * cw - cw / 2;
-      badges.push(`<path class="iso-edge is-dashed" d="M${A(bx)} 104 L${A(bx)} 470"/>`);
-      badges.push(pill(cell0 + cw, 92, 'COMMITTED · majority holds #1–#3', { icon: 'check', cls: 'pill--sst' }));
-      badges.push(pill(cell0 + 4 * cw, 92, 'not yet', { icon: 'clock', cls: 'pill--sst' }));
-      badges.push(cap(540, 506, 'once ⌈N/2⌉+1 nodes store an entry, it is committed & applied'));
+      badges.push(`<path class="iso-edge is-dashed" d="M${A(bx)} 78 L${A(bx)} 512"/>`);
+      badges.push(pill(cell0 + cw, 60, 'COMMITTED · majority holds #1–#3', { icon: 'check', cls: 'pill--sst' }));
+      badges.push(pill(cell0 + 3.5 * cw, 60, 'not yet', { icon: 'clock', cls: 'pill--sst' }));
+      node(850, 160, 'green', 'state machine', 'applied #1–#3', { rx: 86, bodyH: 50, icon: 'database' });
+      badges.push(pill(850, 290, 'apply in log order', { icon: 'listOrdered', cls: 'pill--sst' }));
+      badges.push(cap(540, 556, 'once ⌈N/2⌉+1 nodes store an entry, it is committed & applied'));
     } else {
-      badges.push(pill(cell0 + cw, 92, 'leader appends, then AppendEntries →', { icon: 'listOrdered', cls: 'pill--sst' }));
-      badges.push(cap(540, 506, 'only the leader appends — followers copy its log in order'));
+      node(850, 140, 'blue', 'client', 'SET x=5', { rx: 62, bodyH: 42, icon: 'app' });
+      badges.push(pill(850, 270, 'leader appends, then AppendEntries', { icon: 'listOrdered', cls: 'pill--sst' }));
+      badges.push(cap(540, 556, 'only the leader appends — followers copy its log in order'));
     }
     flows.push({ id: 'out', kind: 'write', speed: 150, size: 6 });
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
@@ -164,9 +165,9 @@ export function renderRaftConsensusScene(snap, opts = {}) {
     badges.push(`<path class="iso-edge is-dashed" d="M${A(DIV)} 110 L${A(DIV)} 544"/>`);
     badges.push(pill(DIV, 108, 'NETWORK PARTITION', { icon: 'alert', cls: 'pill--sst' }));
     major.forEach((i, k) => {
-      node(P[i].x, P[i].y, k === 0 ? 'amber' : 'green', k === 0 ? 'leader' : 'node', k === 0 ? 'term 1' : 'follower', { halo: k === 0 });
+      node(P[i].x, P[i].y, k === 0 ? 'amber' : 'green', k === 0 ? 'leader' : 'node ' + (i + 1), k === 0 ? 'term 1' : 'follower', { halo: k === 0 });
     });
-    minor.forEach(i => node(P[i].x, P[i].y, 'slate', 'node', 'no quorum', { ghost: true }));
+    minor.forEach(i => node(P[i].x, P[i].y, 'slate', 'node ' + (i + 1), 'no quorum', { ghost: true }));
     badges.push(pill(300, 500, 'MAJORITY · keeps committing', { icon: 'check', cls: 'pill--sst' }));
     badges.push(pill(820, 500, 'MINORITY · stalls', { icon: 'clock', cls: 'pill--sst' }));
     badges.push(cap(820, 150, '2 of 5 — can’t elect, can’t commit'));
@@ -180,8 +181,8 @@ export function renderRaftConsensusScene(snap, opts = {}) {
   /* ── RECAP: every node holds the same committed log ────────────────────── */
   const P = ring();
   P.forEach((p, i) => {
-    const c = node(p.x, p.y, i === 0 ? 'amber' : 'green', i === 0 ? 'leader' : 'node', i === 0 ? 'term 1' : 'in sync', { halo: i === 0 });
-    logCells(p.x - 48, c.base[1] + 16, ['green', 'green', 'green'], 26);
+    const c = node(p.x, p.y, i === 0 ? 'amber' : 'green', i === 0 ? 'leader' : 'node ' + (i + 1), i === 0 ? 'term 1' : 'in sync', { halo: i === 0 });
+    logCells(p.x - 32, c.base[1] + 16, ['green', 'green', 'green'], 26, 'n' + (i + 1) + 'c');
   });
   // a gentle ring of replication arrows leader → neighbours
   [1, 4].forEach((i, k) => {
@@ -189,7 +190,7 @@ export function renderRaftConsensusScene(snap, opts = {}) {
     guides.push(e.guide);
     if (k === 0) railOut = e.d;
   });
-  badges.push(pill(540, 262, 'one agreed history', { icon: 'check', cls: 'pill--sst' }));
+  badges.push(pill(540, 296, 'one agreed history', { icon: 'check', cls: 'pill--sst' }));
   badges.push(region(286, 452, 508, 66, '', { r: 20 }));
   badges.push(tag(540, 490, 'ELECT · REPLICATE · COMMIT — SAME ORDER EVERYWHERE'));
   flows.push({ id: 'out', kind: 'write', speed: 150, size: 5 });
