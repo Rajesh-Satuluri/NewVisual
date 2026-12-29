@@ -22,8 +22,8 @@ function cap(x, y, text, cls = 'sst-cap') {
   return `<text class="${cls}" x="${A(x)}" y="${A(y)}" text-anchor="middle">${esc(text)}</text>`;
 }
 /* a ✓ / ✗ mark drawn as caption text */
-function mark(x, y, ok) {
-  return `<text class="iso-region__t" x="${A(x)}" y="${A(y)}" text-anchor="middle" style="font-size:19px">${ok ? '✓' : '✗'}</text>`;
+function mark(x, y, ok, key) {
+  return `<text class="iso-region__t"${key ? ` data-key="${key}"` : ''} x="${A(x)}" y="${A(y)}" text-anchor="middle" style="font-size:20px;opacity:1;fill:var(${ok ? '--green' : '--red'})">${ok ? '✓' : '✗'}</text>`;
 }
 
 export function renderIsolationLevelsScene(snap, opts = {}) {
@@ -38,22 +38,35 @@ export function renderIsolationLevelsScene(snap, opts = {}) {
 
   /* ── ANOMALIES: three mini-cases side by side ─────────────────────────── */
   if (view === 'anomalies') {
+    // each panel plays one anomaly as three moments, left → right in time:
+    // T2's reads (blue), T1's interfering action (amber), the read that lies (rose)
     const cases = [
-      { x: 198, title: 'Dirty read', mat: 'rose', tag: 'reads uncommitted', lo: 'T2 reads', hi: 'T1 not committed' },
-      { x: 520, title: 'Non-repeatable', mat: 'amber', tag: 'row changes mid-txn', lo: 'read = 100', hi: 'read = 250' },
-      { x: 842, title: 'Phantom', mat: 'lilac', tag: 'range gains rows', lo: '3 rows', hi: '4 rows' },
+      { x: 198, k: 'd', title: 'Dirty read', tag: 'reads uncommitted', steps: [
+        { label: 'T1 write', sub: '= 250', mat: 'amber' },
+        { label: 'T2 read', sub: 'sees 250', mat: 'rose' },
+        { label: 'T1 abort', sub: 'back to 100', mat: 'amber' }] },
+      { x: 520, k: 'n', title: 'Non-repeatable', tag: 'row changes mid-txn', steps: [
+        { label: 'T2 read', sub: '= 100', mat: 'blue' },
+        { label: 'T1 commit', sub: 'sets 250', mat: 'amber' },
+        { label: 'T2 read', sub: '= 250', mat: 'rose' }] },
+      { x: 842, k: 'p', title: 'Phantom', tag: 'range gains rows', steps: [
+        { label: 'T2 count', sub: '3 rows', mat: 'blue' },
+        { label: 'T1 insert', sub: '+1 row', mat: 'amber' },
+        { label: 'T2 count', sub: '4 rows', mat: 'rose' }] },
     ];
     cases.forEach(c => {
       badges.push(region(c.x - 138, 96, 276, 380, '', { r: 22 }));
       badges.push(pill(c.x, 118, c.title, { icon: 'alert', w: 220, cls: 'pill--sst' }));
-      // two reads of the same thing, giving different answers
-      const a = isoCube(c.x - 58, 236, 48, 52, c.mat, { icon: 'search', label: 'read', iconSize: 18 });
-      const b = isoCube(c.x + 58, 300, 48, 52, c.mat, { icon: 'search', label: 'read', iconSize: 18 });
-      [a, b].forEach(k => { shadows.push(k.shadow); solids.push(k.g); });
-      const e = edge([V(a.verts.E.x - 4, a.front[1]), V(c.x, 272), V(b.verts.W.x + 4, b.front[1])], { arrow: true, dashed: true });
-      guides.push(e.guide);
-      badges.push(cap(c.x - 58, A(a.base[1] + 16), c.lo));
-      badges.push(cap(c.x + 58, A(b.base[1] + 16), c.hi));
+      const cubes = c.steps.map((st, i) => {
+        const k = isoCube(c.x - 84 + i * 84, 204 + i * 78, 40, 40, st.mat, { icon: st.mat === 'amber' ? 'merge' : 'search', label: st.label, sub: st.sub, iconSize: 16, key: c.k + (i + 1) });
+        shadows.push(k.shadow); solids.push(k.g);
+        return k;
+      });
+      for (let i = 0; i < 2; i++) {
+        const a = cubes[i], b = cubes[i + 1];
+        const e = edge([V(a.verts.E.x - 4, a.front[1]), V(b.top[0], a.front[1]), V(b.top[0], b.verts.N.y + 2)], { arrow: true, dashed: true });
+        guides.push(e.guide);
+      }
       badges.push(cap(c.x, 452, c.tag, 'iso-region__t'));
     });
     badges.push(pill(VW / 2, 56, 'three transactions · three ways a read lies', { icon: 'alert' }));
@@ -68,12 +81,12 @@ export function renderIsolationLevelsScene(snap, opts = {}) {
       { label: 'Repeatable Read',  sub: '+ stable rows',   mat: 'blue',  dirty: 1, nonrep: 1, phantom: 0 },
       { label: 'Serializable',     sub: '+ no phantoms',   mat: 'green', dirty: 1, nonrep: 1, phantom: 1 },
     ];
-    const baseX = 232, baseY = 430, stepX = 150, stepY = 86;
+    const baseX = 150, baseY = 430, stepX = 134, stepY = 86;
     // matrix column x's for the three anomalies, to the right
-    const colX = [720, 820, 920];
+    const colX = [712, 802, 892];
     const colHdr = ['dirty', 'non-rep', 'phantom'];
     colX.forEach((cx, i) => badges.push(cap(cx, 92, colHdr[i], 'iso-region__t')));
-    badges.push(cap(820, 70, 'FORBIDDEN?', 'iso-region__t'));
+    badges.push(cap(802, 70, 'FORBIDDEN?', 'iso-region__t'));
 
     rungs.forEach((r, i) => {
       const cx = baseX + i * stepX, cy = baseY - i * stepY;
@@ -81,16 +94,16 @@ export function renderIsolationLevelsScene(snap, opts = {}) {
       shadows.push(c.shadow); if (i === 3) halos.push(c.halo); solids.push(c.g);
       // matrix row aligned to this rung's height
       const rowY = cy + 4;
-      badges.push(mark(colX[0], rowY, r.dirty));
-      badges.push(mark(colX[1], rowY, r.nonrep));
-      badges.push(mark(colX[2], rowY, r.phantom));
-      badges.push(cap(colX[2] + 92, rowY - 4, i === 0 ? 'fastest' : i === 3 ? 'safest' : '', 'iso-region__t'));
+      badges.push(mark(colX[0], rowY, r.dirty, 'm' + i + '0'));
+      badges.push(mark(colX[1], rowY, r.nonrep, 'm' + i + '1'));
+      badges.push(mark(colX[2], rowY, r.phantom, 'm' + i + '2'));
+      badges.push(cap(colX[2] + 104, rowY - 4, i === 0 ? 'fastest' : i === 3 ? 'safest' : '', 'iso-region__t'));
     });
     // climbing arrow up the steps
     const e = edge([V(baseX, baseY + 70), V(baseX + 3 * stepX, baseY - 3 * stepY + 70)], { arrow: true });
     guides.push(e.guide);
     badges.push(pill(baseX + 150, baseY + 96, 'more isolation → less concurrency', { icon: 'gauge', w: 320 }));
-    badges.push(region(672, 72, 300, 404, '', { r: 22 }));
+    badges.push(region(662, 50, 300, 426, '', { r: 22 }));
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn: null, railOut: null, flows: [], note: snap.note });
   }
 
@@ -111,22 +124,32 @@ export function renderIsolationLevelsScene(snap, opts = {}) {
       badges.push(pill(190, laneY[i] - 48, t, { icon: i === 0 ? 'merge' : 'search', w: 160, cls: 'pill--sst' }));
     });
     // T1: write then commit
-    const w1 = isoCube(300, laneY[0], 56, 56, L.mat, { icon: 'merge', label: 'WRITE', iconSize: 20 });
-    const c1 = isoCube(560, laneY[0], 56, 56, L.mat, { icon: 'check', label: 'COMMIT', iconSize: 20, halo: true });
+    const w1 = isoCube(300, laneY[0], 56, 56, L.mat, { icon: 'merge', label: 'WRITE', iconSize: 20, key: 'w1' });
+    const c1 = isoCube(560, laneY[0], 56, 56, L.mat, { icon: 'check', label: 'COMMIT', iconSize: 20, halo: true, key: 'c1' });
     [w1, c1].forEach(k => { shadows.push(k.shadow); solids.push(k.g); });
     halos.push(c1.halo);
     const te = edge([V(w1.verts.E.x - 4, w1.front[1]), V(c1.verts.W.x + 4, c1.front[1])], { arrow: true });
     guides.push(te.guide);
     // T2: read before commit (hidden), read after commit
-    const r1 = isoCube(430, laneY[1], 56, 56, 'rose', { icon: 'search', label: 'read', iconSize: 20, ghost: true });
-    const r2 = isoCube(690, laneY[1], 56, 56, L.snap ? 'blue' : 'rose', { icon: 'search', label: 'read', iconSize: 20 });
+    const r1 = isoCube(430, laneY[1], 56, 56, 'blue', { icon: 'search', label: 'read', iconSize: 20, key: 'r1' });
+    const r2 = isoCube(690, laneY[1], 56, 56, L.snap ? 'blue' : 'rose', { icon: 'search', label: 'read', iconSize: 20, key: 'r2' });
     [r1, r2].forEach(k => { shadows.push(k.shadow); solids.push(k.g); });
     const re = edge([V(r1.verts.E.x - 4, r1.front[1]), V(r2.verts.W.x + 4, r2.front[1])], { arrow: true });
     guides.push(re.guide);
+    // Serializable: T2 then writes from its stale read — a conflict the engine aborts
+    if (L.serial) {
+      const w2 = isoCube(830, laneY[1], 48, 50, 'rose', { icon: 'merge', label: 'write', iconSize: 18, key: 'w2' });
+      shadows.push(w2.shadow); solids.push(w2.g);
+      const we = edge([V(r2.verts.E.x - 4, r2.front[1]), V(w2.verts.W.x + 4, w2.front[1])], { arrow: true });
+      guides.push(we.guide);
+      badges.push(cap(830, A(w2.base[1] + 18), 'uses 100'));
+    }
     // the "no dirty read" barrier between T1's uncommitted write and T2's early read
     const bx = (c1.top[0] + r1.top[0]) / 2;
-    badges.push(cap(430, A(r1.base[1] + 18), 'uncommitted → hidden'));
-    badges.push(cap(690, A(r2.base[1] + 18), L.snap ? 'snapshot value (stable)' : 'latest committed'));
+    badges.push(cap(300, A(w1.base[1] + 18), 'bal 100 → 250'));
+    badges.push(cap(560, A(c1.base[1] + 18), '250 now visible'));
+    badges.push(cap(430, A(r1.base[1] + 18), 'sees 100'));
+    badges.push(cap(690, A(r2.base[1] + 18), L.snap ? 'still 100 (snapshot)' : 'sees 250 (changed)'));
     // snapshot band for RR / serializable
     if (L.snap) {
       badges.push(region(372, laneY[1] - 86, 376, 24, '', { r: 10 }));
@@ -174,8 +197,11 @@ export function renderIsolationLevelsScene(snap, opts = {}) {
 /* stitch the SVG together in the shared layer order */
 function assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note }) {
   const VH = 600;
-  const regionBadges = badges.filter(b => b.includes('iso-region'));
-  const otherBadges = badges.filter(b => !b.includes('iso-region'));
+  // only the dashed region frames sit in the regions layer; free-standing
+  // region captions go with the badges so a beat can bring them into focus
+  const isFrame = b => b.startsWith('<g class="iso-region"');
+  const regionBadges = badges.filter(isFrame);
+  const otherBadges = badges.filter(b => !isFrame(b));
   const rails = (railIn ? `<path id="rail-in" class="rail" d="${railIn}"/>` : '')
     + (railOut ? `<path id="rail-out" class="rail" d="${railOut}"/>` : '');
 

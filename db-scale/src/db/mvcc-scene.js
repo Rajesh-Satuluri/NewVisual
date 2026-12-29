@@ -22,7 +22,7 @@ const VW = 1040;
 function versionStack(cx, bottomY, rx, versions, out, gap = 40) {
   const tiles = [];
   versions.forEach((v, i) => {
-    const t = isoTile(cx, bottomY - i * gap, rx, v.mat, { halo: !!v.halo, ghost: !!v.ghost });
+    const t = isoTile(cx, bottomY - i * gap, rx, v.mat, { halo: !!v.halo, ghost: !!v.ghost, key: 'v' + (i + 1) });
     tiles.push(t);
   });
   // paint far (lower/older) first so nearer versions sit on top
@@ -47,7 +47,7 @@ export function renderMvccScene(snap, opts = {}) {
     const writer = isoCube(214, 250, 58, 70, 'amber', { icon: 'merge', label: 'Writer', sub: 'UPDATE 42', iconSize: 22 });
     shadows.push(writer.shadow); solids.push(writer.g);
 
-    const row = isoTile(548, 262, 70, 'rose', { halo: true });
+    const row = isoTile(548, 262, 70, 'rose', { halo: true, key: 'row' });
     shadows.push(row.shadow); halos.push(row.halo); solids.push(row.g);
     badges.push(pill(548, 196, 'row 42 · exclusive lock', { icon: 'key', cls: 'pill--sst' }));
 
@@ -58,13 +58,13 @@ export function renderMvccScene(snap, opts = {}) {
     // three readers queued on the right, each blocked at the lock
     const ys = [150, 262, 374];
     ys.forEach((y, i) => {
-      const r = isoCube(846, y, 44, 48, 'blue', { icon: 'app', label: 'Reader', iconSize: 18 });
+      const r = isoCube(846, y, 44, 48, 'blue', { icon: 'app', label: 'Reader', iconSize: 18, key: 'r' + (i + 1) });
       shadows.push(r.shadow); solids.push(r.g);
       const e = edge([V(r.verts.W.x + 2, r.front[1]), V((r.verts.W.x + row.verts.E.x) / 2, row.top[1] + 4), V(row.verts.E.x + 8, row.top[1] + 2)], { arrow: true, dashed: true });
       guides.push(e.guide);
     });
-    badges.push(region(770, 104, 170, 332, '', { r: 22 }));
-    badges.push(`<text class="iso-region__t" x="855" y="426" text-anchor="middle">WAITING ON LOCK</text>`);
+    badges.push(region(770, 104, 170, 372, '', { r: 22 }));
+    badges.push(`<text class="iso-region__t" x="855" y="462" text-anchor="middle">WAITING ON LOCK</text>`);
     badges.push(`<text class="sst-cap" x="548" y="${A(row.base[1] + 20)}" text-anchor="middle">reads serialize behind the write</text>`);
     flows.push({ id: 'out', kind: 'write', speed: 150, size: 6 });
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn: null, railOut, flows, note: snap.note });
@@ -74,7 +74,7 @@ export function renderMvccScene(snap, opts = {}) {
   if (view === 'tradeoff') {
     badges.push(region(96, 96, 360, 404, '', { r: 22 }));
     badges.push(pill(276, 118, 'Lock-free reads', { icon: 'check', w: 230 }));
-    const head = isoCube(276, 196, 60, 56, 'green', { icon: 'bolt', iconSize: 22 });
+    const head = isoCube(276, 196, 60, 56, 'green', { icon: 'bolt', iconSize: 22, key: 'reads' });
     shadows.push(head.shadow); halos.push(head.halo); solids.push(head.g);
     ['+ readers never wait', '+ consistent snapshots', '+ writes run in parallel'].forEach((t, i) =>
       badges.push(pill(276, 300 + i * 46, t, { icon: 'check', w: 300 })));
@@ -82,9 +82,10 @@ export function renderMvccScene(snap, opts = {}) {
     badges.push(region(584, 96, 360, 404, '', { r: 22 }));
     badges.push(pill(764, 118, 'Version bloat', { icon: 'alert', w: 230 }));
     // a heap of dead version tiles
-    const heap = [[720, 210], [800, 232], [756, 268], [820, 288]];
-    heap.forEach(([x, y]) => { const t = isoTile(x, y, 34, 'lilac', { ghost: true }); shadows.push(t.shadow); solids.push(t.g); });
-    const live = isoTile(764, 212, 34, 'rose', { halo: true }); shadows.push(live.shadow); halos.push(live.halo); solids.push(live.g);
+    // five dead versions (metrics: deadTuples 5) around the one live version
+    const heap = [[700, 236], [828, 236], [690, 296], [764, 290], [838, 296]];
+    heap.forEach(([x, y], i) => { const t = isoTile(x, y, 34, 'lilac', { ghost: true, key: 'dead' + (i + 1) }); shadows.push(t.shadow); solids.push(t.g); });
+    const live = isoTile(764, 202, 34, 'rose', { halo: true, key: 'live' }); shadows.push(live.shadow); halos.push(live.halo); solids.push(live.g);
     ['− dead versions accumulate', '− scans skip over corpses', '− VACUUM must reclaim them'].forEach((t, i) =>
       badges.push(pill(764, 356 + i * 46, t, { icon: 'alert', w: 300 })));
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn: null, railOut: null, flows: [], note: snap.note });
@@ -153,6 +154,11 @@ export function renderMvccScene(snap, opts = {}) {
     guides.push(er.guide); railIn = er.d;
     const ew = edge([V(writer.verts.W.x + 2, writer.front[1]), V((writer.verts.W.x + v3.verts.E.x) / 2, v3.top[1] - 4), V(v3.verts.E.x - 8, v3.top[1] + 2)], { arrow: true });
     guides.push(ew.guide); railOut = ew.d;
+    // a second writer on the same row: the one pair that is still ordered
+    const w2 = isoCube(906, 436, 44, 48, 'slate', { icon: 'merge', label: '2nd UPDATE', sub: 'waits', iconSize: 18, key: 'w2' });
+    shadows.push(w2.shadow); solids.push(w2.g);
+    const e2 = edge([V(w2.verts.W.x + 2, w2.front[1]), V((w2.verts.W.x + v3.verts.E.x) / 2, w2.front[1] - 30), V(v3.verts.E.x - 4, v3.top[1] + 12)], { arrow: true, dashed: true });
+    guides.push(e2.guide);
     badges.push(pill(CX, 174, 'no lock between them', { icon: 'check', w: 230 }));
     badges.push(`<text class="iso-region__t" x="${CX}" y="${A(tiles[0].base[1] + 20)}" text-anchor="middle">READ ∥ WRITE · SAME ROW</text>`);
     flows.push({ id: 'in', kind: 'read', speed: 150, size: 5 }, { id: 'out', kind: 'write', speed: 150, size: 6 });
@@ -166,7 +172,7 @@ export function renderMvccScene(snap, opts = {}) {
     { mat: 'green', halo: true },
   ], out);
   badges.push(pill(CX, 174, 'current version · snapshot read', { icon: 'check', w: 270 }));
-  const reader = isoCube(190, 250, 54, 62, 'blue', { icon: 'app', label: 'reader', sub: 'lock-free', iconSize: 20 });
+  const reader = isoCube(190, 330, 54, 62, 'blue', { icon: 'app', label: 'reader', sub: 'lock-free', iconSize: 20 });
   shadows.push(reader.shadow); solids.push(reader.g);
   const top = tiles[2];
   const er = edge([V(reader.verts.E.x - 2, reader.front[1]), V((reader.verts.E.x + top.verts.W.x) / 2, top.top[1] + 4), V(top.verts.W.x + 8, top.top[1] + 2)], { arrow: true });
@@ -184,8 +190,11 @@ export function renderMvccScene(snap, opts = {}) {
 /* stitch the SVG together in the shared layer order */
 function assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note }) {
   const VH = 600;
-  const regionBadges = badges.filter(b => b.includes('iso-region'));
-  const otherBadges = badges.filter(b => !b.includes('iso-region'));
+  // only the dashed region frames sit in the regions layer; free-standing
+  // region captions go with the badges so a beat can bring them into focus
+  const isFrame = b => b.startsWith('<g class="iso-region"');
+  const regionBadges = badges.filter(isFrame);
+  const otherBadges = badges.filter(b => !isFrame(b));
   const rails = (railIn ? `<path id="rail-in" class="rail" d="${railIn}"/>` : '')
     + (railOut ? `<path id="rail-out" class="rail" d="${railOut}"/>` : '');
 

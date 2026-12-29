@@ -24,7 +24,7 @@ function heapRow(cx, cy, n, gap, states) {
   for (let i = 0; i < n; i++) {
     const st = states[i] || 'ok';
     const mat = st === 'stale' ? 'slate' : st === 'dirty' ? 'rose' : 'green';
-    out.push({ tile: isoTile(start + i * gap, cy, 30, mat, { halo: st === 'dirty' }), x: start + i * gap, st });
+    out.push({ tile: isoTile(start + i * gap, cy, 30, mat, { halo: st === 'dirty', key: 'h' + i }), x: start + i * gap, st });
   }
   return out;
 }
@@ -62,7 +62,7 @@ export function renderCrashRecoveryScene(snap, opts = {}) {
     // the WAL + last checkpoint below, feeding the passes
     const wal = isoCube(WAL_CX, WAL_CY, WAL_RX, 40, 'amber', { icon: 'listOrdered', label: 'Write-Ahead Log', sub: 'the one surviving truth', iconSize: 20 });
     shadows.push(wal.shadow); solids.push(wal.g);
-    const ck = isoTile(WAL_CX - WAL_RX + 34, WAL_CY - 2, 24, 'green', { halo: true });
+    const ck = isoTile(WAL_CX - WAL_RX + 34, WAL_CY - 2, 24, 'green', { halo: true, key: 'ck' });
     shadows.push(ck.shadow); halos.push(ck.halo); solids.push(ck.g);
     badges.push(pill(WAL_CX - WAL_RX + 34, WAL_CY + 60, 'last checkpoint', { icon: 'target', cls: 'pill--sst' }));
     const up = edge([V(WAL_CX, wal.verts.N.y - 2), V(WAL_CX, 230)], { arrow: true, dashed: true });
@@ -84,53 +84,73 @@ export function renderCrashRecoveryScene(snap, opts = {}) {
   pages.forEach(p => { shadows.push(p.tile.shadow); if (p.st === 'dirty') halos.push(p.tile.halo); solids.push(p.tile.g); });
   badges.push(pill(HEAP_CX, HEAP_CY - 66, 'heap pages  ·  on disk', { icon: 'file', cls: 'pill--sst' }));
 
-  // the WAL slab
-  const walMat = 'amber';
-  const wal = isoCube(WAL_CX, WAL_CY, WAL_RX, 42, walMat, { icon: 'listOrdered', label: 'Write-Ahead Log', sub: 'intact', iconSize: 20 });
-  shadows.push(wal.shadow); solids.push(wal.g);
-  const ck = isoTile(WAL_CX - WAL_RX + 30, WAL_CY - 2, 22, 'green', {});
-  shadows.push(ck.shadow); solids.push(ck.g);
+  // page names above each tile (the space below is kept free for beat tags)
+  pages.forEach((p, i) => badges.push(`<text class="sst-cap" x="${A(p.x)}" y="${A(p.tile.verts.N.y - 8)}" text-anchor="middle">P${i + 1}</text>`));
+
+  /* the WAL itself, record by record, from the last checkpoint:
+     T1 and T2 commit (winners); T3 and T4 never do (losers). Undo appends
+     one compensation record (CLR) per reversed change. */
+  const LOG_Y = 424, LOG_X0 = 342, LOG_STEP = 66;
+  const recs = [
+    { cap: 'CKPT', tone: 'blue' },
+    { cap: 'T1→P1' }, { cap: 'T2→P2' }, { cap: 'T1 ✓', tone: 'green' },
+    { cap: 'T3→P3' }, { cap: 'T2 ✓', tone: 'green' }, { cap: 'T4→P4' },
+  ];
+  if (view === 'undo') recs.push({ cap: 'CLR T4', tone: 'rose' }, { cap: 'CLR T3', tone: 'rose' });
+  const logR = LOG_X0 + (recs.length - 1) * LOG_STEP + 40;
+  badges.push(region(LOG_X0 - 40, LOG_Y - 40, logR - LOG_X0 + 40, 122, '', { r: 18 }));
+  badges.push(pill(540, LOG_Y + 82, view === 'crash' ? 'Write-Ahead Log · intact' : 'Write-Ahead Log', { icon: 'listOrdered', cls: 'pill--sst' }));
+  const tiles = recs.map((r, i) => {
+    const t = isoTile(LOG_X0 + i * LOG_STEP, LOG_Y, 26, r.tone || 'amber', { h: 12, key: 'r' + i });
+    shadows.push(t.shadow); solids.push(t.g);
+    badges.push(`<text class="sst-cap" x="${A(LOG_X0 + i * LOG_STEP)}" y="${A(t.base[1] + 17)}" text-anchor="middle">${esc(r.cap)}</text>`);
+    return t;
+  });
+  const BOT = 556;
 
   if (view === 'crash') {
-    // a red fault bolt across the heap; the WAL survives
-    badges.push(pill(760, 150, 'POWER LOST', { icon: 'alert', cls: 'pill--sst' }));
+    // RAM held the buffer pool; the power cut takes it, the disk keeps a torn mix
+    const pool = isoCube(190, 196, 64, 60, 'blue', { icon: 'layers', label: 'Buffer pool', sub: 'RAM', iconSize: 20 });
+    shadows.push(pool.shadow); solids.push(pool.g);
+    badges.push(pill(190, 104, 'POWER LOST', { icon: 'alert', cls: 'pill--sst' }));
     badges.push(`<text class="sst-cap" x="${HEAP_CX}" y="${A(HEAP_CY + 74)}" text-anchor="middle">stale · committed-but-not-flushed · uncommitted-but-flushed</text>`);
-    badges.push(region(HEAP_CX - 210, HEAP_CY - 48, 420, 110, '', { r: 20 }));
-    badges.push(`<text class="iso-region__t" x="${HEAP_CX}" y="${A(HEAP_CY - 30)}" text-anchor="middle">TORN STATE — TRUST NOTHING HERE</text>`);
-    badges.push(pill(WAL_CX, WAL_CY + 70, 'the log is complete & ordered', { icon: 'check', cls: 'pill--sst' }));
+    badges.push(region(HEAP_CX - 230, HEAP_CY - 48, 460, 158, '', { r: 20 }));
+    badges.push(`<text class="iso-region__t" x="${HEAP_CX}" y="${A(HEAP_CY + 96)}" text-anchor="middle">TORN STATE — TRUST NOTHING HERE</text>`);
+    badges.push(pill(WAL_CX, BOT, 'the log is complete & ordered', { icon: 'check', cls: 'pill--sst' }));
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn: null, railOut: null, flows: [], note: snap.note });
   }
 
   if (view === 'analyze') {
-    // scan forward from checkpoint → right; annotate in-flight + dirty counts
-    const e = edge([V(ck.top[0], ck.top[1] - 2), V(WAL_CX + WAL_RX - 24, WAL_CY - 2)], { arrow: true });
+    // scan forward from the checkpoint along the log
+    const yS = tiles[0].top[1] - 22;
+    const e = edge([V(tiles[0].top[0], yS), V(tiles[tiles.length - 1].top[0] + 20, yS)], { arrow: true });
     guides.push(e.guide); railIn = e.d;
-    badges.push(pill(WAL_CX, WAL_CY + 70, 'scan forward from checkpoint', { icon: 'search', cls: 'pill--sst' }));
-    badges.push(pill(250, 150, '2 txns in-flight', { icon: 'merge', w: 180 }));
-    badges.push(pill(250, 202, '4 pages dirty', { icon: 'alert', w: 180 }));
+    badges.push(pill(WAL_CX, BOT, 'scan forward from checkpoint', { icon: 'search', cls: 'pill--sst' }));
+    badges.push(pill(206, 150, 'txn table: T3, T4 running', { icon: 'merge', w: 232 }));
+    badges.push(pill(206, 202, 'dirty pages: P1–P4', { icon: 'alert', w: 232 }));
     badges.push(`<text class="sst-cap" x="${HEAP_CX}" y="${A(HEAP_CY + 74)}" text-anchor="middle">no writes yet — just reading the log</text>`);
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut: null,
       flows: [{ id: 'in', kind: 'read', speed: 150, size: 5 }], note: snap.note });
   }
 
   if (view === 'redo') {
-    // replay WAL → heap, forward (upward) arrow
-    const e = edge([V(WAL_CX, wal.verts.N.y - 2), V(HEAP_CX, HEAP_CY + 34)], { arrow: true });
+    // replay log → heap, forward (upward) arrow
+    const e = edge([V(WAL_CX, LOG_Y - 46), V(HEAP_CX, HEAP_CY + 88)], { arrow: true });
     guides.push(e.guide); railOut = e.d;
-    badges.push(pill(760, 150, 'repeat history →', { icon: 'bolt', cls: 'pill--sst' }));
+    badges.push(pill(860, 150, 'repeat history →', { icon: 'bolt', cls: 'pill--sst' }));
     badges.push(`<text class="sst-cap" x="${HEAP_CX}" y="${A(HEAP_CY + 74)}" text-anchor="middle">every change replayed — page LSN skips what's already there</text>`);
-    badges.push(pill(WAL_CX, WAL_CY + 70, 'heap now = crash instant', { icon: 'check', cls: 'pill--sst' }));
+    badges.push(pill(WAL_CX, BOT, 'heap now = crash instant', { icon: 'check', cls: 'pill--sst' }));
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn: null, railOut,
       flows: [{ id: 'out', kind: 'write', speed: 140, size: 6 }], note: snap.note });
   }
 
   if (view === 'undo') {
-    // walk backward: heap → WAL (downward) arrow, reversing losers
-    const e = edge([V(HEAP_CX, HEAP_CY + 34), V(WAL_CX, wal.verts.N.y - 2)], { arrow: true });
+    // walk backward: heap ← log, reversing the losers
+    const e = edge([V(HEAP_CX, HEAP_CY + 88), V(WAL_CX, LOG_Y - 46)], { arrow: true });
     guides.push(e.guide); railOut = e.d;
-    badges.push(pill(760, 150, '← walk backward', { icon: 'trash', cls: 'pill--sst' }));
+    badges.push(pill(860, 150, '← walk backward', { icon: 'trash', cls: 'pill--sst' }));
     badges.push(`<text class="sst-cap" x="${HEAP_CX}" y="${A(HEAP_CY + 74)}" text-anchor="middle">2 unfinished txns reversed — winners untouched</text>`);
-    badges.push(pill(WAL_CX, wal.base[1] + 30, 'each undo logged as a CLR', { icon: 'listOrdered', cls: 'pill--sst' }));
+    badges.push(pill(WAL_CX, BOT, 'each undo logged as a CLR', { icon: 'listOrdered', cls: 'pill--sst' }));
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn: null, railOut,
       flows: [{ id: 'out', kind: 'write', speed: 140, size: 6 }], note: snap.note });
   }
@@ -138,8 +158,8 @@ export function renderCrashRecoveryScene(snap, opts = {}) {
   // recap: clean heap, guarantee pills
   badges.push(`<text class="sst-cap" x="${HEAP_CX}" y="${A(HEAP_CY + 74)}" text-anchor="middle">exactly the committed work — nothing more, nothing less</text>`);
   const tags = ['committed present', 'uncommitted gone', 'crash-safe recovery'];
-  tags.forEach((t, i) => badges.push(pill(820, 140 + i * 54, t, { icon: 'check', w: 196 })));
-  badges.push(pill(WAL_CX, WAL_CY + 70, 'durability + atomicity restored', { icon: 'check', cls: 'pill--sst' }));
+  tags.forEach((t, i) => badges.push(pill(860, 140 + i * 54, t, { icon: 'check', w: 196 })));
+  badges.push(pill(WAL_CX, BOT, 'durability + atomicity restored', { icon: 'check', cls: 'pill--sst' }));
   return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn: null, railOut: null, flows: [], note: snap.note });
 }
 

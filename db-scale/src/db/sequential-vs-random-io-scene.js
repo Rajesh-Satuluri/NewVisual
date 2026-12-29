@@ -43,7 +43,7 @@ export function renderSequentialVsRandomIoScene(snap, opts = {}) {
     const seq = [];
     for (let i = 0; i < 6; i++) {
       const cx = 150 + i * 54, cy = 210 + i * 27;
-      const t = isoTile(cx, cy, 40, 'green', { h: 14 });
+      const t = isoTile(cx, cy, 40, 'green', { h: 14, key: 's' + i });
       seq.push({ t, cx, cy });
     }
     seq.forEach(s => { shadows.push(s.t.shadow); solids.push(s.t.g); });
@@ -61,7 +61,7 @@ export function renderSequentialVsRandomIoScene(snap, opts = {}) {
       { cx: 620, cy: 300 }, { cx: 910, cy: 200 }, { cx: 700, cy: 410 },
       { cx: 860, cy: 360 }, { cx: 640, cy: 180 }, { cx: 800, cy: 250 },
     ];
-    const rndT = rnd.map(p => isoTile(p.cx, p.cy, 40, 'rose', { h: 14 }));
+    const rndT = rnd.map((p, i) => isoTile(p.cx, p.cy, 40, 'rose', { h: 14, key: 'r' + i }));
     rndT.forEach(t => { shadows.push(t.shadow); solids.push(t.g); });
     // zig-zag path jumping between them (static guide only, dashed)
     const order = [4, 0, 5, 1, 3, 2];
@@ -82,7 +82,7 @@ export function renderSequentialVsRandomIoScene(snap, opts = {}) {
     for (let i = 0; i < n; i++) {
       const cx = 240 + i * 66, cy = 300 - i * 6;
       const hot = i < 4;          // already read / being read
-      const t = isoTile(cx, cy, 46, hot ? 'green' : 'lilac', { h: 16, halo: i === 3 });
+      const t = isoTile(cx, cy, 46, hot ? 'green' : 'lilac', { h: 16, halo: i === 3, key: 'p' + i });
       run.push({ t, cx, cy, hot });
     }
     run.forEach(s => { if (s.t.halo) halos.push(s.t.halo); shadows.push(s.t.shadow); solids.push(s.t.g); });
@@ -101,6 +101,12 @@ export function renderSequentialVsRandomIoScene(snap, opts = {}) {
     badges.push(`<text class="sst-cap" x="${A(run[2].cx)}" y="${A(run[2].cy + 54)}" text-anchor="middle">single seek at the start · then pure bandwidth</text>`);
     badges.push(head(170, 300, 'head'));
 
+    // the buffer pool in RAM, where read-ahead parks the prefetched pages
+    const ram = isoCube(890, 176, 52, 54, 'blue', { icon: 'layers', label: 'RAM', sub: 'buffer pool' });
+    shadows.push(ram.shadow); solids.push(ram.g);
+    const pe = edge([V(run[n - 1].cx + 30, run[n - 1].cy - 14), V(ram.top[0] - 20, ram.base[1] + 30), V(ram.top[0] - 6, ram.base[1] + 4)], { arrow: true, dashed: true });
+    guides.push(pe.guide);
+
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut: null,
       flows: [{ id: 'in', kind: 'read', speed: 90, size: 6 }], note: snap.note });
   }
@@ -116,7 +122,7 @@ export function renderSequentialVsRandomIoScene(snap, opts = {}) {
       { cx: 760, cy: 360 }, { cx: 420, cy: 180 }, { cx: 640, cy: 300 },
       { cx: 300, cy: 380 },
     ];
-    const tiles = spots.map((p, i) => isoTile(p.cx, p.cy, 38, i === 0 ? 'rose' : 'lilac', { h: 13, halo: i === 0 }));
+    const tiles = spots.map((p, i) => isoTile(p.cx, p.cy, 38, i === 4 ? 'rose' : 'lilac', { h: 13, halo: i === 4, key: 'r' + i }));
     tiles.forEach(t => { if (t.halo) halos.push(t.halo); shadows.push(t.shadow); solids.push(t.g); });
 
     // the arm jumps between them: each hop a dashed arrowed edge (seek)
@@ -127,7 +133,7 @@ export function renderSequentialVsRandomIoScene(snap, opts = {}) {
       guides.push(e.guide);
     }
     badges.push(`<text class="sst-cap" x="${VW / 2}" y="494" text-anchor="middle">every hop = a full seek + rotational wait before a tiny transfer</text>`);
-    badges.push(head(spots[4].cx - 70, spots[4].cy - 30, 'arm'));
+    badges.push(head(150, 300, 'arm'));   // the arm parked off to the side: the first page is a long way off
 
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn: null, railOut: null,
       flows: [], note: snap.note });
@@ -141,12 +147,12 @@ export function renderSequentialVsRandomIoScene(snap, opts = {}) {
     const seqN = 9, randN = 1;
     const sx = 380, rx = 680;
     for (let i = 0; i < seqN; i++) {
-      const t = isoTile(sx, baseY - i * 30, 70, 'green', { h: 15, halo: i === seqN - 1 });
+      const t = isoTile(sx, baseY - i * 30, 70, 'green', { h: 15, halo: i === seqN - 1, key: 'n' + i });
       if (t.halo) halos.push(t.halo);
       shadows.push(t.shadow); solids.push(t.g);
     }
     for (let i = 0; i < randN; i++) {
-      const t = isoTile(rx, baseY - i * 30, 70, 'rose', { h: 15 });
+      const t = isoTile(rx, baseY - i * 30, 70, 'rose', { h: 15, key: 'rand' + i });
       shadows.push(t.shadow); solids.push(t.g);
     }
     badges.push(pill(sx, baseY - seqN * 30 - 24, '≈ 520 MB/s', { icon: 'bolt' }));
@@ -163,14 +169,14 @@ export function renderSequentialVsRandomIoScene(snap, opts = {}) {
   if (view === 'design') {
     badges.push(pill(VW / 2, 90, 'TURNING RANDOM INTO SEQUENTIAL', { icon: 'check' }));
     const groups = [
-      { cx: 250, mat: 'amber', icon: 'wal',   label: 'WAL', sub: 'append-only' },
-      { cx: 520, mat: 'lilac', icon: 'layers', label: 'Sorted runs', sub: 'LSM flush' },
-      { cx: 790, mat: 'green', icon: 'search', label: 'Ordered scan', sub: 'read in order' },
+      { cx: 250, mat: 'amber', icon: 'wal',   label: 'WAL', sub: 'append-only', key: 'w' },
+      { cx: 520, mat: 'lilac', icon: 'layers', label: 'Sorted runs', sub: 'LSM flush', key: 'l' },
+      { cx: 790, mat: 'green', icon: 'search', label: 'Ordered scan', sub: 'read in order', key: 'o' },
     ];
     groups.forEach(g => {
       // a little contiguous stack under each label = sequential writes/reads
       for (let i = 0; i < 3; i++) {
-        const t = isoTile(g.cx, 330 - i * 20, 56, g.mat, { h: 14 });
+        const t = isoTile(g.cx, 330 - i * 20, 56, g.mat, { h: 14, key: g.key + i });
         shadows.push(t.shadow); solids.push(t.g);
       }
       const c = isoCube(g.cx, 200, 52, 56, g.mat, { icon: g.icon, label: g.label, sub: g.sub, iconSize: 22 });

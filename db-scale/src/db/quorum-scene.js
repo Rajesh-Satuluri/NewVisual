@@ -45,8 +45,8 @@ export function renderQuorumScene(snap, opts = {}) {
   /* ── WHY: two lone peers, a split, two opposite calls ──────────────────── */
   if (view === 'why') {
     const lx = 300, rx = 820, ny = 268;
-    node(lx, ny, 'node', 'blue', { sub: 'decides' });
-    node(rx, ny, 'node', 'blue', { sub: 'decides' });
+    node(lx, ny, 'node A', 'blue', { sub: 'decides' });
+    node(rx, ny, 'node B', 'blue', { sub: 'decides' });
     badges.push(pill(lx, ny - 86, 'order = PAID', { icon: 'check', cls: 'pill--sst' }));
     badges.push(pill(rx, ny - 86, 'order = CANCELLED', { icon: 'alert', cls: 'pill--sst' }));
     // jagged break down the middle
@@ -57,7 +57,7 @@ export function renderQuorumScene(snap, opts = {}) {
     badges.push(pill(bx, 104, 'network split', { icon: 'alert', cls: 'pill--sst' }));
     badges.push(region(150, 404, 740, 92, '', { r: 20 }));
     badges.push(`<text class="iso-region__t" x="${VW / 2}" y="442" text-anchor="middle">BOTH THINK THEY WON · SPLIT-BRAIN</text>`);
-    cap(VW / 2, 474, 'no rule says which decision is the real one');
+    badges.push(cap(VW / 2, 474, 'no rule says which decision is the real one'));
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
   }
 
@@ -77,7 +77,7 @@ export function renderQuorumScene(snap, opts = {}) {
       if (k === 0) railOut = e.d;
     });
     badges.push(pill(VW / 2, 466, 'quorum = ⌈5 / 2⌉ + 1 = 3 nodes', { icon: 'check' }));
-    cap(VW / 2, 506, 'a proposal passes only once a majority has voted yes');
+    badges.push(cap(VW / 2, 506, 'a proposal passes only once a majority has voted yes'));
     flows.push({ id: 'out', kind: 'write', speed: 150, size: 6 });
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
   }
@@ -95,7 +95,7 @@ export function renderQuorumScene(snap, opts = {}) {
     badges.push(pill(300, 214, 'majority A = {N1,N2,N3}', { icon: 'check', cls: 'pill--sst' }));
     badges.push(pill(812, 214, 'majority B = {N3,N4,N5}', { icon: 'check', cls: 'pill--sst' }));
     badges.push(pill(X5[2], ROWY + 92, 'shared node', { icon: 'key', cls: 'pill--sst' }));
-    cap(VW / 2, 500, 'two majorities can never be disjoint — they always share a node');
+    badges.push(cap(VW / 2, 500, 'two majorities can never be disjoint — they always share a node'));
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
   }
 
@@ -116,7 +116,7 @@ export function renderQuorumScene(snap, opts = {}) {
     // a write lands on the majority side only
     const e = edge([V(X5[0] - 10, 150), V(X5[0] - 40, 214), V(X5[0], ROWY - 30)], { arrow: true });
     guides.push(e.guide); railOut = e.d;
-    cap(VW / 2, 500, 'only one side can hold a majority — so only one side acts');
+    badges.push(cap(VW / 2, 500, 'only one side can hold a majority — so only one side acts'));
     flows.push({ id: 'out', kind: 'write', speed: 150, size: 6 });
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
   }

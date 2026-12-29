@@ -37,6 +37,11 @@ const P = {
   pause: '<path d="M8 4.5v15M16 4.5v15"/>',
   replay: '<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M3 4v4h4"/>',
   scale: '<path d="M12 3v18M6 21h12M7 6h10M7 6 4 13h6ZM17 6l-3 7h6Z"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  next: '<path d="m6 5 8 7-8 7Z"/><path d="M18 5v14"/>',
+  prev: '<path d="m18 5-8 7 8 7Z"/><path d="M6 5v14"/>',
+  zap: '<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
+  split: '<path d="M12 3v18"/><path d="m8 8-4 4 4 4M16 8l4 4-4 4"/>',
 };
 
 export function icon(name, cls = '') {

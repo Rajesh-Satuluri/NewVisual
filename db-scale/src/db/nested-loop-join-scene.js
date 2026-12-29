@@ -15,128 +15,134 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>]/g, m => ({ '&': '&a
 
 const VW = 1040;
 
+/* The worked example every view shares:
+     users  (outer):  id 1 · 2 · 3 · 4
+     orders (inner):  o1→2 · o2→4 · o3→5 · o4→1 · o5→2   (order → user_id)
+   matches: 1·o4, 2·o1, 2·o5, 4·o2 — found by 4 × 5 = 20 comparisons, or by
+   4 index lookups of ~2 steps each (8) when orders has an index on user_id. */
+const USERS = [1, 2, 3, 4];
+const ORDERS = [['o1', 2], ['o2', 4], ['o3', 5], ['o4', 1], ['o5', 2]];
+const JOINED = [[1, 'o4'], [2, 'o1'], [2, 'o5'], [4, 'o2']];
+const isMatch = (id, j) => ORDERS[j][1] === id;
+
 export function renderNestedLoopJoinScene(snap, opts = {}) {
   const view = snap.view || 'idea';
 
   const shadows = [], halos = [], solids = [], overlays = [], badges = [];
   const guides = [];
   let railIn = null, railOut = null;
+  const flows = [];
 
   const grid = isoGrid(VW / 2, 250, 30, 20, 30);
-
-  const pushCube = (c) => { shadows.push(c.shadow); if (c.halo) halos.push(c.halo); solids.push(c.g); };
-  const pushTile = (t) => { shadows.push(t.shadow); solids.push(t.g); };
-
-  /* a relation = a vertical stack of thin tiles; returns per-row anchor points */
-  function relStack(cx, cyTop, n, tone, o = {}) {
-    const rx = o.rx || 52, gap = o.gap || 24;
-    const rows = [];
-    for (let i = 0; i < n; i++) rows.push({ x: cx, y: cyTop + i * gap });
-    for (let i = n - 1; i >= 0; i--) {
-      const toneI = (o.hi != null && o.hi === i) ? (o.hiTone || 'rose')
-        : (o.match != null && o.match === i) ? 'green' : tone;
-      pushTile(isoTile(cx, cyTop + i * gap, rx, toneI, { h: rx * 0.3, ghost: o.ghost }));
-    }
-    return { cx, cyTop, n, rx, gap, rows, left: cx - rx, right: cx + rx, bottom: cyTop + (n - 1) * gap };
-  }
-
+  const push = (o) => { shadows.push(o.shadow); if (o.halo) halos.push(o.halo); solids.push(o.g); return o; };
   const cap = (x, y, t) => badges.push(`<text class="sst-cap" x="${A(x)}" y="${A(y)}" text-anchor="middle">${esc(t)}</text>`);
-  const note = (x, y, t) => badges.push(`<text class="iso-region__t" x="${A(x)}" y="${A(y)}" text-anchor="middle">${esc(t)}</text>`);
+  const title = (x, y, t) => badges.push(`<text class="iso-region__t" x="${A(x)}" y="${A(y)}" text-anchor="middle">${esc(t)}</text>`);
+  const row = (cx, cy, label, tone, key, o = {}) => push(isoCube(cx, cy, o.rx || 44, o.h || 22, tone, { label, key, ghost: o.ghost, r: 9 }));
+  const users = (cx, y0, o = {}) => USERS.map((id, i) => row(cx, y0 + i * (o.gap || 70), 'id ' + id, 'blue', 'u' + id, o));
+  const orders = (cx, y0, o = {}) => ORDERS.map(([k, u], i) => row(cx, y0 + i * (o.gap || 70), `${k} → ${u}`, 'lilac', k, o));
+  const output = (y, x0 = 385) => JOINED.forEach(([id, o], i) => row(x0 + i * 90, y, `${id} · ${o}`, 'green', 'j' + i, { rx: 38, h: 20 }));
+  /* a comparison matrix: one small tile per (outer row, inner probe) */
+  const matrix = (x0, y0, nr, nc, key, toneOf, o = {}) => {
+    const dx = o.dx || 50, dy = o.dy || 44;
+    for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++)
+      push(isoTile(x0 + j * dx, y0 + i * dy, o.rx || 19, toneOf(i, j), { h: 8, key: `${key}${i}${j}` }));
+  };
 
-  /* layout anchors */
-  const OX = 300, OY = 170, IX = 760, IY = 150;
-  const opCube = () => { const c = isoCube(520, 70, 52, 56, 'amber', { label: '⋈', sub: 'nested loop', iconSize: 0 }); pushCube(c); return c; };
-
-  /* connector from an outer row to an inner row */
-  function probe(oRow, iRow, o = {}) {
-    const e = edge([
-      V(OX + 52, oRow.y + 6),
-      V((OX + IX) / 2, (oRow.y + iRow.y) / 2 - 6),
-      V(IX - 56, iRow.y + 6),
-    ], { arrow: true, dashed: o.dashed });
-    guides.push(e.guide);
-    return e.d;
-  }
-
-  if (view === 'idea' || view === 'loops') {
-    opCube();
-    const outer = relStack(OX, OY, 4, 'blue', { hi: 0 });
-    const inner = relStack(IX, IY, 5, 'lilac');
-    cap(OX, outer.bottom + 70, 'users (outer)');
-    cap(IX, inner.bottom + 70, 'orders (inner)');
-    // fan from the highlighted outer row to every inner row = the inner loop
-    inner.rows.forEach((ir, i) => { const d = probe(outer.rows[0], ir); if (i === 0) railIn = d; });
-    if (view === 'idea') {
-      badges.push(pill(520, 300, 'for each outer row → scan inner', { icon: 'merge' }));
-    } else {
-      note(520, 470, 'N × M comparisons');
-      cap(520, 498, '4 outer × 5 inner = 20 probes');
-      badges.push(pill(520, 300, 'loop inside a loop', { icon: 'merge' }));
+  /* ── IDEA: one outer row walks the entire inner table ─────────────────── */
+  if (view === 'idea' || view === 'recap') {
+    const U = users(200, 150);
+    orders(840, 120);
+    cap(200, 420, 'users · outer');
+    cap(840, 470, 'orders · inner');
+    // the inner loop for the current outer row: a probe to every inner row
+    ORDERS.forEach(([k, u], i) => {
+      const y = 120 + i * 70;
+      const e = edge([V(248, 160), V(520, (160 + y) / 2 - 10), V(792, y + 6)], { arrow: true, dashed: !isMatch(1, i) });
+      guides.push(e.guide); if (i === 3) railIn = e.d;
+    });
+    badges.push(pill(520, 92, 'for each outer row → scan every inner row', { icon: 'merge', cls: 'pill--sst' }));
+    cap(520, 300, 'compare u.id = o.user_id');
+    output(480);
+    cap(520, 548, 'joined rows (user · order)');
+    if (view === 'recap') {
+      badges.push(pill(170, 560, 'any predicate · no setup', { icon: 'check' }));
+      badges.push(pill(870, 560, 'big equi-join → hash / sort-merge', { icon: 'alert' }));
     }
+    flows.push({ id: 'in', kind: 'read', speed: 150, size: 5 });
+    return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
   }
 
-  else if (view === 'indexed') {
-    opCube();
-    const outer = relStack(OX, OY, 4, 'blue', { hi: 0 });
-    cap(OX, outer.bottom + 70, 'users (outer)');
-    const inner = relStack(IX, IY, 5, 'lilac', { ghost: true });
-    cap(IX, inner.bottom + 70, 'orders (ghosted)');
-    // a small B+Tree to the right = the index
-    const root = isoCube(880, 150, 34, 38, 'amber', { label: 'idx', iconSize: 0 });
-    const lf1 = isoCube(840, 250, 28, 32, 'amber', { iconSize: 0 });
-    const lf2 = isoCube(920, 250, 28, 32, 'amber', { iconSize: 0 });
-    [root, lf1, lf2].forEach(pushCube);
-    const target = isoTile(IX, inner.rows[2].y, 52, 'green', { h: 15 }); pushTile(target);
-    guides.push(edge([V(root.base[0], root.base[1] - 4), V(lf2.top[0], lf2.top[1])], { arrow: true }).guide);
-    // outer cursor → index root → matched inner row (one cheap lookup)
-    const e1 = edge([V(OX + 52, outer.rows[0].y + 6), V(690, 110), V(root.top[0] - 6, root.top[1])], { arrow: true });
-    guides.push(e1.guide); railIn = e1.d;
-    guides.push(edge([V(lf2.base[0], lf2.base[1] - 4), V(target.top[0] + 6, target.top[1])], { arrow: true, dashed: true }).guide);
-    badges.push(pill(300, 360, 'index nested loop', { icon: 'layers' }));
-    note(820, 330, 'scan → single lookup');
+  /* ── LOOPS: every (outer, inner) pair is one comparison — N × M ─────── */
+  if (view === 'loops') {
+    users(120, 150);
+    orders(920, 120);
+    cap(120, 420, 'users · N = 4');
+    cap(920, 470, 'orders · M = 5');
+    badges.push(pill(520, 92, 'for u in users:  for o in orders:  compare', { icon: 'merge', cls: 'pill--sst' }));
+    ORDERS.forEach(([k], j) => cap(420 + j * 50, 160, k));
+    USERS.forEach((id, i) => cap(366, 200 + i * 44, 'id ' + id));
+    matrix(420, 196, 4, 5, 'c', (i, j) => isMatch(USERS[i], j) ? 'green' : 'slate');
+    title(520, 380, 'N × M comparisons');
+    cap(520, 404, '4 outer × 5 inner = 20');
+    badges.push(pill(520, 470, '1 million × 1 million = 1 trillion', { icon: 'alert' }));
+    const e = edge([V(166, 160), V(380, 160)], { arrow: true, dashed: true }); guides.push(e.guide); railIn = e.d;
+    flows.push({ id: 'in', kind: 'read', speed: 150, size: 5 });
+    return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
   }
 
-  else if (view === 'cost') {
-    opCube();
-    const outer = relStack(OX, OY, 4, 'blue');
-    const inner = relStack(IX, IY, 5, 'lilac');
-    cap(OX, outer.bottom + 70, 'users');
-    cap(IX, inner.bottom + 70, 'orders');
-    inner.rows.forEach((ir, i) => { const d = probe(outer.rows[1], ir, { dashed: true }); if (i === 0) railIn = d; });
-    badges.push(pill(OX, 380, 'plain:  N·M = 20', { icon: 'alert' }));
-    badges.push(pill(IX, 380, 'indexed:  N·log M = 8', { icon: 'check' }));
-    badges.push(pill(520, 300, 'comparisons dominate', { icon: 'gauge' }));
+  /* ── INDEXED: each inner scan becomes a B-tree descent ───────────────── */
+  if (view === 'indexed') {
+    users(120, 150);
+    cap(120, 420, 'users · outer');
+    orders(910, 120);
+    cap(910, 470, 'orders · inner');
+    row(480, 140, 'idx user_id', 'amber', 'root', { rx: 60 });
+    row(400, 262, '1 · 2 · 2', 'amber', 'l0', { rx: 54, h: 20 });
+    row(560, 262, '4 · 5', 'amber', 'l1', { rx: 54, h: 20 });
+    guides.push(edge([V(458, 196), V(414, 230)], { arrow: true }).guide, edge([V(502, 196), V(546, 230)], { arrow: true }).guide);
+    badges.push(region(320, 88, 320, 236, '', { r: 20 }));
+    title(480, 344, 'index on orders.user_id');
+    const e1 = edge([V(166, 160), V(300, 120), V(414, 132)], { arrow: true }); guides.push(e1.guide); railIn = e1.d;
+    const e2 = edge([V(616, 270), V(760, 250), V(862, 200)], { arrow: true, dashed: true }); guides.push(e2.guide); railOut = e2.d;
+    cap(740, 226, 'fetch matching rows');
+    output(470, 385);
+    badges.push(pill(520, 560, 'index nested loop: N × log M', { icon: 'layers' }));
+    flows.push({ id: 'in', kind: 'read', speed: 150, size: 5 }, { id: 'out', kind: 'read', speed: 130, size: 5 });
+    return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
   }
 
-  else if (view === 'when') {
-    // two mini scenarios side by side
-    const a = relStack(260, 180, 2, 'blue');
-    const ai = relStack(430, 170, 2, 'green', { rx: 44 });
-    cap(345, 110, 'small outer + indexed inner');
-    note(345, 300, 'a win  ✓');
-    const d = edge([V(260 + 52, a.rows[0].y + 6), V(430 - 44, ai.rows[0].y + 6)], { arrow: true }); guides.push(d.guide); railIn = d.d;
-    const b = relStack(700, 170, 5, 'rose', { rx: 48 });
-    const bi = relStack(880, 160, 5, 'rose', { rx: 48 });
-    cap(790, 110, 'two big unindexed tables');
-    note(790, 320, 'a disaster  ✗');
-    b.rows.forEach((br) => guides.push(edge([V(700 + 48, br.y + 4), V(880 - 48, bi.rows[2].y + 4)], { dashed: true }).guide));
+  /* ── COST: count the probes, plain vs indexed ────────────────────────── */
+  if (view === 'cost') {
+    badges.push(region(70, 70, 420, 360, '', { r: 22 }));
+    badges.push(region(550, 70, 420, 360, '', { r: 22 }));
+    badges.push(pill(280, 100, 'plain:  N × M = 20', { icon: 'alert', cls: 'pill--sst' }));
+    badges.push(pill(760, 100, 'indexed:  N × log M = 8', { icon: 'check', cls: 'pill--sst' }));
+    USERS.forEach((id, i) => { cap(140, 196 + i * 50, 'id ' + id); cap(650, 196 + i * 50, 'id ' + id); });
+    matrix(190, 192, 4, 5, 'p', () => 'rose', { dy: 50 });
+    matrix(720, 192, 4, 2, 'x', () => 'green', { dy: 50, dx: 70 });
+    cap(290, 400, 'every outer row × every inner row');
+    cap(755, 400, '~2 index steps per outer row');
+    badges.push(pill(520, 480, 'smaller table outside = fewer probes', { icon: 'gauge' }));
+    return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
   }
 
-  else { // recap
-    const op = opCube();
-    const outer = relStack(OX, OY, 4, 'blue');
-    const inner = relStack(IX, IY, 5, 'lilac', { match: 2 });
-    cap(OX, outer.bottom + 70, 'users');
-    cap(IX, inner.bottom + 70, 'orders');
-    const e1 = edge([V(OX + 52, outer.rows[1].y), V(op.base[0] - 20, op.base[1] + 10), V(op.verts.W.x - 4, op.verts.W.y + 8)], { arrow: true });
-    const e2 = edge([V(IX - 56, inner.rows[2].y), V(op.base[0] + 20, op.base[1] + 10), V(op.verts.E.x + 4, op.verts.E.y + 8)], { arrow: true });
-    guides.push(e1.guide, e2.guide); railIn = e1.d;
-    const out = isoTile(520, 300, 46, 'green', { h: 14 }); pushTile(out);
-    cap(520, 360, 'matched pair');
-    badges.push(pill(520, 430, 'always correct · often slow', { icon: 'check' }));
-  }
-
-  const flows = railIn ? [{ id: 'in', kind: 'read', speed: 150, size: 5 }] : [];
+  /* ── WHEN: brilliant small, hopeless big ─────────────────────────────── */
+  badges.push(region(60, 62, 420, 400, '', { r: 22 }));
+  badges.push(region(560, 62, 420, 400, '', { r: 22 }));
+  badges.push(pill(270, 92, 'one user · indexed orders', { icon: 'check', cls: 'pill--sst' }));
+  badges.push(pill(770, 92, 'two big tables · no index', { icon: 'alert', cls: 'pill--sst' }));
+  row(150, 170, 'id 7', 'blue', 'w', { rx: 40 });
+  row(320, 170, 'idx', 'amber', 'widx', { rx: 40 });
+  [0, 1, 2].forEach(i => row(200 + i * 100, 300, 'o → 7', 'green', 'wo' + i, { rx: 40 }));
+  guides.push(edge([V(194, 180), V(276, 180)], { arrow: true }).guide);
+  const ew = edge([V(320, 214), V(320, 262)], { arrow: true }); guides.push(ew.guide); railIn = ew.d;
+  cap(270, 380, 'fetch the 3 orders for this user, stop');
+  title(270, 430, 'a win  ✓');
+  matrix(640, 150, 6, 6, 'g', () => 'rose', { dx: 52, dy: 40, rx: 20 });
+  cap(770, 400, 'every row × every row');
+  title(770, 430, 'a disaster  ✗');
+  badges.push(pill(770, 510, 'reach for hash or sort-merge', { icon: 'merge' }));
+  flows.push({ id: 'in', kind: 'read', speed: 120, size: 5 });
   return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
 }
 

@@ -24,7 +24,7 @@ function frameRow(cx0, cy, n, gap, rx, h, toneOf, labelOf, optOf) {
     const o = optOf ? optOf(i) : {};
     out.push(isoCube(cx0 + i * gap, cy, rx, h, toneOf(i), {
       label: labelOf ? labelOf(i) : '', sub: o.sub || '', iconSize: 0,
-      ghost: o.ghost, pulse: o.pulse, halo: o.halo,
+      ghost: o.ghost, pulse: o.pulse, halo: o.halo, key: o.key,
     }));
   }
   return out;
@@ -79,18 +79,18 @@ export function renderBufferPoolReplacementScene(snap, opts = {}) {
     const row = frameRow(320, 270, 6, 108, RX, H,
       i => i === 0 ? 'green' : i === 5 ? 'rose' : 'lilac',
       i => ids[i],
-      i => i === 0 ? { halo: true, sub: 'new' } : i === 5 ? { sub: 'victim' } : {});
+      i => i === 0 ? { halo: true, sub: 'new', key: 'q0' } : i === 5 ? { sub: 'victim', key: 'q5' } : { key: 'q' + i });
     row.forEach((c, i) => { shadows.push(c.shadow); if (i === 0) halos.push(c.halo); solids.push(c.g); });
 
     // newcomer inserts at the hot (left) end
-    const nw = isoCube(150, 300, 46, 50, 'blue', { label: 'p42', iconSize: 0 });
+    const nw = isoCube(150, 300, 46, 50, 'blue', { label: 'p42', iconSize: 0, key: 'new' });
     shadows.push(nw.shadow); solids.push(nw.g);
     const ie = edge([V(nw.verts.E.x - 2, nw.front[1]), V(250, 290), V(row[0].verts.W.x - 4, row[0].front[1])], { arrow: true });
     guides.push(ie.guide); railIn = ie.d;
 
     // victim leaves the cold (right) end → disk
     const victim = row[5];
-    const disk = isoTile(960, 300, 46, 'slate', { h: 16 });
+    const disk = isoTile(960, 300, 46, 'slate', { h: 16, key: 'disk' });
     shadows.push(disk.shadow); solids.push(disk.g);
     badges.push(`<text class="sst-cap" x="960" y="${A(disk.base[1] + 18)}" text-anchor="middle">written back</text>`);
     const oe = edge([V(victim.verts.E.x - 2, victim.front[1]), V(915, 300), V(disk.top[0] - 8, disk.top[1])], { arrow: true, dashed: true });
@@ -101,28 +101,45 @@ export function renderBufferPoolReplacementScene(snap, opts = {}) {
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
   }
 
-  /* ── CLOCK: second-chance sweep over reference bits ───────────────────── */
+  /* ── CLOCK: second-chance sweep over reference bits, frames in a ring ── */
   if (view === 'clock') {
-    badges.push(region(250, 200, 620, 170, '', { r: 22 }));
-    badges.push(pill(560, 192, 'CLOCK · reference bit per frame', { icon: 'clock' }));
+    badges.push(pill(540, 92, 'CLOCK · one reference bit per frame', { icon: 'clock' }));
 
     const ids = ['p3', 'p9', 'p1', 'p7', 'p5', 'p2'];
     const bits = [1, 0, 1, 0, 1, 0];
-    const handAt = 1; // the victim: first frame already at 0
-    const row = frameRow(320, 288, 6, 100, RX, H,
-      i => i === handAt ? 'rose' : bits[i] ? 'green' : 'lilac',
-      i => ids[i], i => i === handAt ? { sub: 'victim' } : {});
-    row.forEach(c => { shadows.push(c.shadow); solids.push(c.g); });
+    const victimAt = 1;                 // hand starts at p3 (bit 1 → cleared), stops at p9 (bit 0)
+    const C = { x: 540, y: 292 }, RXe = 250, RYe = 128;
+    const ang = [210, 270, 330, 30, 90, 150];
+    const pos = ang.map(d => ({ x: C.x + RXe * Math.cos(d * Math.PI / 180), y: C.y + RYe * Math.sin(d * Math.PI / 180) }));
 
-    // reference-bit pills above each frame
-    row.forEach((c, i) => {
-      badges.push(pill(c.top[0], 234, 'bit ' + bits[i], { w: 56, cls: bits[i] ? '' : 'pill--sst' }));
+    // the ring itself: a dashed ellipse through the frames, swept clockwise
+    const ry0 = C.y + 30;
+    guides.push(`<path class="iso-edge is-dashed" pathLength="1" d="M${A(C.x - RXe)} ${A(ry0)} A${RXe} ${RYe} 0 1 1 ${A(C.x + RXe)} ${A(ry0)} A${RXe} ${RYe} 0 1 1 ${A(C.x - RXe)} ${A(ry0)}"/>`);
+
+    const frames = pos.map((p, i) => isoCube(p.x, p.y - 22, RX, H,
+      i === victimAt ? 'rose' : bits[i] ? 'green' : 'lilac',
+      { label: ids[i], sub: i === victimAt ? 'victim' : '', iconSize: 0 }));
+    frames.forEach(c => { shadows.push(c.shadow); solids.push(c.g); });
+
+    // reference-bit pills beside each frame, on the outside of the ring
+    frames.forEach((c, i) => {
+      const side = (i === 0 || i === 5) ? -1 : 1;
+      const bx = c.top[0] + side * 92, by = c.front[1];
+      badges.push(pill(bx, by, 'bit ' + bits[i], { w: 56, cls: bits[i] ? '' : 'pill--sst' }));
     });
 
-    // the sweeping hand points at the victim
-    const hand = row[handAt];
-    badges.push(pill(hand.top[0], 352, 'hand →', { icon: 'target', cls: 'pill--sst' }));
-    badges.push(`<text class="iso-region__t" x="560" y="${A(380)}" text-anchor="middle">SET BITS GET A SECOND CHANCE · FIRST 0 IS EVICTED</text>`);
+    // the hand: a hub in the middle, pointing at the frame it stopped on
+    const hub = isoCube(C.x, C.y + 4, 40, 34, 'slate', { icon: 'target', iconSize: 18, label: 'hand' });
+    shadows.push(hub.shadow); solids.push(hub.g);
+    const v = frames[victimAt];
+    const he = edge([V(hub.top[0], hub.verts.N.y + 2), V(v.top[0], v.base[1] + 6)], { arrow: true });
+    guides.push(he.guide);
+
+    // the newcomer that needs the frame
+    const nw = isoCube(112, 292, 44, 48, 'blue', { label: 'p42', sub: 'miss', iconSize: 0, key: 'new' });
+    shadows.push(nw.shadow); solids.push(nw.g);
+
+    badges.push(`<text class="iso-region__t" x="540" y="${A(500)}" text-anchor="middle">BIT 1 → CLEAR IT, SECOND CHANCE · FIRST BIT 0 IS EVICTED</text>`);
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
   }
 
@@ -159,15 +176,16 @@ export function renderBufferPoolReplacementScene(snap, opts = {}) {
     badges.push(region(300, 150, 560, 110, '', { r: 20 }));
     badges.push(pill(360, 142, 'PROTECTED · touched ≥ 2×', { icon: 'check' }));
     const prot = frameRow(400, 206, 4, 116, RX, 38,
-      () => 'green', i => ['p7', 'p1', 'p9', 'p5'][i], () => ({ sub: 'hot' }));
-    prot.forEach(c => { shadows.push(c.shadow); solids.push(c.g); });
+      () => 'green', i => ['p7', 'p1', 'p9', 'p2'][i],
+      i => i === 3 ? { sub: 'promoted', key: 'pr3', halo: true } : { sub: 'hot', key: 'pr' + i });
+    prot.forEach((c, i) => { shadows.push(c.shadow); if (i === 3) halos.push(c.halo); solids.push(c.g); });
 
     // probation queue (newcomers / one-touch)
     badges.push(region(300, 300, 560, 110, '', { r: 20 }));
     badges.push(pill(360, 292, 'PROBATION · first touch', { icon: 'clock', cls: 'pill--sst' }));
     const prob = frameRow(400, 356, 4, 116, RX, 38,
       i => i >= 2 ? 'amber' : 'lilac', i => ['p2', 'p8', 's1', 's2'][i],
-      i => i >= 2 ? { sub: 'scan' } : {});
+      i => i >= 2 ? { sub: 'scan', key: 'pb' + i } : { key: 'pb' + i });
     prob.forEach(c => { shadows.push(c.shadow); solids.push(c.g); });
 
     // a second reference promotes p2 upward
@@ -176,7 +194,7 @@ export function renderBufferPoolReplacementScene(snap, opts = {}) {
     badges.push(pill(640, 280, '2nd touch → promote', { icon: 'bolt' }));
 
     // scan pages exit from probation, never promoted
-    const disk = isoTile(960, 356, 42, 'slate', { h: 14 });
+    const disk = isoTile(960, 356, 42, 'slate', { h: 14, key: 'disk' });
     shadows.push(disk.shadow); solids.push(disk.g);
     const oe = edge([V(prob[3].verts.E.x - 2, prob[3].front[1]), V(915, 356), V(disk.top[0] - 6, disk.top[1])], { arrow: true, dashed: true });
     guides.push(oe.guide); railOut = oe.d;

@@ -17,7 +17,8 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>]/g, m => ({ '&': '&a
 
 const VW = 1040;
 
-/* a B+ tree node: an iso cube whose label is its sorted keys */
+/* a B+ tree node: an iso cube whose label is its sorted keys. Keyed by its
+   label (or opts.key) so beats can address it and FLIP can follow it. */
 function bnode(cx, cy, rx, mat, keys, opts = {}) {
   return isoCube(cx, cy, rx, opts.h != null ? opts.h : 40, mat, {
     r: opts.r != null ? opts.r : 9,
@@ -25,6 +26,7 @@ function bnode(cx, cy, rx, mat, keys, opts = {}) {
     sub: opts.sub || '',
     halo: opts.halo, pulse: opts.pulse, ghost: opts.ghost,
     iconSize: opts.iconSize,
+    key: opts.key != null ? opts.key : (keys ? 'bn:' + keys : undefined),
   });
 }
 
@@ -47,6 +49,12 @@ function upLink(fromX, fromY, toX, toY, opts = {}) {
   ], { arrow: true, dashed: opts.dashed, cls: opts.cls });
 }
 
+/* The running example (capacity 3 keys per node, fanout 4):
+     root 30·60·80  →  parent 38·44·50  →  leaf 44·46·48,  insert 49.
+   leaf   44·46·48·49 → 44·46 | 48·49, 48 COPIED up
+   parent 38·44·48·50 → 38 | 48·50,    44 MOVED up
+   root   30·44·60·80 → 30·44 | 80,    60 MOVED up into a NEW root. */
+
 export function renderBPlusTreeRootSplitScene(snap, opts = {}) {
   const view = snap.view || 'full-path';
 
@@ -61,12 +69,12 @@ export function renderBPlusTreeRootSplitScene(snap, opts = {}) {
   /* ── FULL-PATH: every node on the insert path is full ─────────────────── */
   if (view === 'full-path') {
     const rootY = 100, midY = 236, leafY = 372;
-    const root = bnode(520, rootY, 96, 'rose', '18·34·52·70', { h: 46, halo: true });
+    const root = bnode(520, rootY, 96, 'rose', '30·60·80', { h: 46, halo: true });
     const midXs = [300, 520, 740];
-    const midKeys = ['…', '38·44·48·50', '…'];
+    const midKeys = ['10·20', '38·44·50', '65·72'];
     const mids = midXs.map((x, i) => bnode(x, midY, 74, i === 1 ? 'rose' : 'lilac', midKeys[i], { h: 42, halo: i === 1 }));
     const leafXs = [206, 332, 458, 582, 708, 834];
-    const leafKeys = ['3·9', '12·15', '21·27', '45·46·47·48', '58·63', '80·92'];
+    const leafKeys = ['3·9', '12·25', '40·42', '44·46·48', '62·68', '73·77'];
     const hot = 3;
     const leaves = leafXs.map((x, i) => bnode(x, leafY, 56, i === hot ? 'rose' : 'green', leafKeys[i], { h: 34, halo: i === hot }));
 
@@ -85,16 +93,17 @@ export function renderBPlusTreeRootSplitScene(snap, opts = {}) {
 
   /* ── LEAF-SPLIT: leaf becomes two, separator COPIED up ────────────────── */
   if (view === 'leaf-split') {
-    const parent = bnode(520, 118, 96, 'lilac', '…38 · [45] · 50…', { h: 46 });
+    const parent = bnode(520, 118, 96, 'lilac', '38·44·50', { h: 46 });
     push(parent);
-    badges.push(pill(820, 118, 'parent gains 45', { icon: 'key' }));
+    badges.push(pill(820, 118, 'parent must take 48', { icon: 'key' }));
 
-    const left = bnode(360, 352, 74, 'green', '45·46', { h: 38 });
-    const right = bnode(680, 352, 74, 'green', '47·48·49', { h: 38 });
+    const left = bnode(360, 352, 74, 'green', '44·46', { h: 38 });
+    const right = bnode(680, 352, 74, 'green', '48·49', { h: 38, halo: true });
     push(left); push(right);
+    badges.push(pill(150, 352, 'insert 49', { icon: 'key', cls: 'pill--sst' }));
 
     // the copied-up separator, rising from the right leaf's first key to the parent
-    const sep = pill(520, 232, '45  copied up', { icon: 'bolt', cls: 'pill--sst' });
+    const sep = pill(520, 232, '48  copied up', { icon: 'bolt', cls: 'pill--sst' });
     const eUp = upLink(right.verts.N.x, right.verts.N.y - 2, parent.base[0] + 2, parent.base[1] - 2, { cls: 'is-hot' });
     guides.push(eUp.guide);
     // parent → the two new leaves
@@ -105,62 +114,77 @@ export function renderBPlusTreeRootSplitScene(snap, opts = {}) {
     // sibling chain pointer between the two leaves (B+ leaves stay linked)
     const chain = edge([V(left.verts.E.x - 4, left.front[1]), V((left.verts.E.x + right.verts.W.x) / 2, left.front[1] + 6), V(right.verts.W.x + 4, right.front[1])], { arrow: true, dashed: true });
     guides.push(chain.guide);
-    badges.push(`<text class="sst-cap" x="520" y="${A(left.base[1] + 20)}" text-anchor="middle">two half-full leaves, still chained — key 45 kept in the leaf</text>`);
+    badges.push(`<text class="sst-cap" x="520" y="${A(left.base[1] + 20)}" text-anchor="middle">two half-full leaves, still chained — key 48 kept in the leaf</text>`);
     badges.push(pill(520, 462, 'leaf split: separator COPIED up (key stays below)', { icon: 'file', cls: 'pill--sst' }));
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
   }
 
   /* ── PARENT-FULL: the pushed-up separator overflows the parent ────────── */
   if (view === 'parent-full') {
-    const node = bnode(520, 190, 150, 'rose', '12 · 38 · 45 · 60', { h: 58, halo: true });
+    const node = bnode(520, 132, 140, 'rose', '38 · 44 · 50', { h: 52, halo: true, sub: 'parent · 3 of 3 slots used' });
     push(node);
-    badges.push(pill(520, 96, 'internal node · already FULL', { icon: 'alert', cls: 'pill--sst' }));
+    badges.push(`<text class="iso-region__t" x="520" y="${A(node.verts.N.y - 18)}" text-anchor="middle">NO FREE SLOT — THE SPLIT MUST CASCADE UP</text>`);
 
-    // the incoming separator with nowhere to land
-    const incoming = bnode(520, 352, 40, 'amber', '45', { h: 30, r: 7 });
-    push(incoming);
-    const eUp = upLink(incoming.verts.N.x, incoming.verts.N.y - 2, node.base[0], node.base[1] - 2, { cls: 'is-hot' });
+    // the separator, still sitting in the right leaf it came from
+    const leaf = bnode(850, 352, 58, 'green', '48·49', { h: 32 });
+    push(leaf);
+    badges.push(pill(850, 446, 'separator 48 from the leaf split', { icon: 'key' }));
+    const eUp = upLink(leaf.verts.N.x, leaf.verts.N.y - 2, node.verts.E.x - 20, node.base[1] - 10, { cls: 'is-hot' });
     guides.push(eUp.guide);
-    badges.push(pill(778, 352, 'separator from the leaf split', { icon: 'key' }));
-    badges.push(`<text class="iso-region__t" x="520" y="${A(node.verts.N.y - 26)}" text-anchor="middle">NO FREE SLOT — THE SPLIT MUST CASCADE UP</text>`);
-    badges.push(pill(520, 462, 'a split at one level can force a split at the level above', { icon: 'merge', cls: 'pill--sst' }));
+
+    // what the parent would have to hold, in sorted order: four keys
+    const row = ['38', '44', '48', '50'];
+    row.forEach((k, i) => {
+      const c = bnode(404 + i * 78, 316, 32, k === '48' ? 'amber' : 'lilac', k, { h: 26, r: 7, key: 'k' + k, halo: k === '48' });
+      push(c);
+    });
+    badges.push(`<text class="sst-cap" x="521" y="${A(392)}" text-anchor="middle">sorted, the parent needs 4 slots — a page has 3</text>`);
+    badges.push(pill(470, 462, 'a split at one level can force a split at the level above', { icon: 'merge', cls: 'pill--sst' }));
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
   }
 
   /* ── INTERNAL-SPLIT: node splits, MIDDLE key MOVES up ─────────────────── */
   if (view === 'internal-split') {
-    // the grandparent slot that will receive the promoted middle key
-    const gp = bnode(520, 104, 88, 'lilac', '…receives 45…', { h: 42 });
+    // the grandparent (the root) that receives the promoted middle key
+    const gp = bnode(520, 104, 88, 'lilac', '30·60·80', { h: 42, sub: 'receives 44' });
     push(gp);
 
-    // the two internal halves — middle key 45 is GONE from both
-    const left = bnode(340, 348, 84, 'lilac', '12 · 38', { h: 44 });
-    const right = bnode(700, 348, 84, 'lilac', '50 · 60', { h: 44 });
+    // the overfull parent, before the split (ghosted)
+    const before = bnode(170, 214, 82, 'rose', '38·44·48·50', { h: 34, ghost: true, sub: 'before · 4 keys' });
+    push(before);
+
+    // the two internal halves — middle key 44 is GONE from both
+    const left = bnode(340, 348, 84, 'lilac', '38', { h: 44 });
+    const right = bnode(700, 348, 84, 'lilac', '48 · 50', { h: 44 });
     push(left); push(right);
 
     // the promoted middle key, moving up (not copied)
-    const mid = pill(520, 230, '45  moves up', { icon: 'bolt', cls: 'pill--sst' });
+    const mid = pill(520, 230, '44  moves up', { icon: 'bolt', cls: 'pill--sst' });
     const eUp = upLink(520, 300, gp.base[0], gp.base[1] - 2, { cls: 'is-hot' });
     guides.push(eUp.guide);
     guides.push(link(gp, left).guide);
     guides.push(link(gp, right).guide);
     badges.push(mid);
-    badges.push(`<text class="sst-cap" x="340" y="${A(left.base[1] + 18)}" text-anchor="middle">keys &lt; 45</text>`);
-    badges.push(`<text class="sst-cap" x="700" y="${A(right.base[1] + 18)}" text-anchor="middle">keys &gt; 45</text>`);
+    badges.push(`<text class="sst-cap" x="340" y="${A(left.base[1] + 18)}" text-anchor="middle">keys &lt; 44</text>`);
+    badges.push(`<text class="sst-cap" x="700" y="${A(right.base[1] + 18)}" text-anchor="middle">keys &gt; 44</text>`);
     badges.push(pill(520, 462, 'internal split: middle key MOVES up — removed from both halves', { icon: 'layers', cls: 'pill--sst' }));
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
   }
 
   /* ── ROOT-SPLIT: the root splits, a NEW root is born, height +1 ───────── */
   if (view === 'root-split') {
+    // the old root, overfull once 44 arrived (ghosted: it no longer exists)
+    const old = bnode(124, 86, 72, 'rose', '30·44·60·80', { h: 30, ghost: true, sub: 'old root' });
+    push(old);
+
     // the brand-new root, minted above everything
-    const newRoot = bnode(520, 74, 70, 'green', '45', { h: 40, halo: true, sub: 'new root' });
+    const newRoot = bnode(520, 74, 70, 'green', '60', { h: 40, halo: true, sub: 'new root' });
     push(newRoot);
     badges.push(pill(820, 74, 'NEW ROOT created', { icon: 'bolt', cls: 'pill--sst' }));
 
     // the two halves of the old root — now internal nodes
-    const left = bnode(300, 196, 78, 'lilac', '12 · 38', { h: 42 });
-    const right = bnode(740, 196, 78, 'lilac', '50 · 60', { h: 42 });
+    const left = bnode(300, 196, 78, 'lilac', '30 · 44', { h: 42 });
+    const right = bnode(740, 196, 78, 'lilac', '80', { h: 42 });
     push(left); push(right);
     guides.push(link(newRoot, left).guide);
     guides.push(link(newRoot, right).guide);
@@ -168,29 +192,29 @@ export function renderBPlusTreeRootSplitScene(snap, opts = {}) {
 
     // ghosted subtrees beneath, to imply the unchanged lower levels at equal depth
     const subXs = [206, 394, 646, 834];
-    const subs = subXs.map(x => bnode(x, 320, 52, 'lilac', '', { h: 30, ghost: true }));
+    const subs = subXs.map((x, i) => bnode(x, 320, 52, 'lilac', '', { h: 30, ghost: true, key: 'sub' + i }));
     subs.forEach(push);
     [left, left, right, right].forEach((p, i) => { guides.push(link(p, subs[i], { dashed: true }).guide); });
     const leafXs = [160, 252, 348, 440, 600, 692, 788, 880];
-    const leaves = leafXs.map(x => bnode(x, 420, 36, 'green', '', { h: 22, ghost: true }));
+    const leaves = leafXs.map((x, i) => bnode(x, 420, 36, 'green', '', { h: 22, ghost: true, key: 'lf' + i }));
     leaves.forEach(push);
 
     // a baseline: every leaf still at equal depth
     const by = A(420 + leaves[0].ry + leaves[0].bodyH + 12);
     badges.push(`<line class="iso-seam" x1="120" y1="${by}" x2="920" y2="${by}" stroke-dasharray="5 6"/>`);
     badges.push(`<text class="sst-cap" x="520" y="${by + 18}" text-anchor="middle">every leaf still at the same depth — the tree grew at the TOP</text>`);
-    badges.push(pill(170, 74, 'height 3 → 4', { icon: 'layers', cls: 'pill--sst' }));
+    badges.push(pill(930, 196, 'height 3 → 4', { icon: 'layers', cls: 'pill--sst' }));
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
   }
 
   /* ── RECAP: the three rules + a balanced tree ─────────────────────────── */
-  // a small, neutral 3-level tree
+  // the tree after the cascade, drawn small: new root, its two children, leaves
   const rootY = 110, midY = 236, leafY = 356;
-  const root = bnode(470, rootY, 78, 'lilac', '45', { h: 42 });
+  const root = bnode(470, rootY, 78, 'green', '60', { h: 42 });
   const midXs = [300, 640];
-  const mids = midXs.map((x, i) => bnode(x, midY, 66, 'lilac', i === 0 ? '12·38' : '50·60', { h: 38 }));
+  const mids = midXs.map((x, i) => bnode(x, midY, 66, 'lilac', i === 0 ? '30·44' : '80', { h: 38 }));
   const leafXs = [214, 360, 548, 724];
-  const leaves = leafXs.map((x) => bnode(x, leafY, 50, 'green', '', { h: 30 }));
+  const leaves = leafXs.map((x, i) => bnode(x, leafY, 50, 'green', '', { h: 30, key: 'lf' + i }));
   push(root); mids.forEach(push); leaves.forEach(push);
   mids.forEach(m => guides.push(link(root, m).guide));
   guides.push(link(mids[0], leaves[0]).guide); guides.push(link(mids[0], leaves[1]).guide);
@@ -214,8 +238,11 @@ export function renderBPlusTreeRootSplitScene(snap, opts = {}) {
 /* stitch the SVG together in the shared layer order */
 function assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note }) {
   const VH = 600;
-  const regionBadges = badges.filter(b => b.includes('iso-region'));
-  const otherBadges = badges.filter(b => !b.includes('iso-region'));
+  // only the dashed region outlines sit in the (always-dimmed) regions layer;
+  // region-style titles stay with the badges so a beat can bring them into focus
+  const isRegion = b => b.includes('class="iso-region"');
+  const regionBadges = badges.filter(isRegion);
+  const otherBadges = badges.filter(b => !isRegion(b));
   const rails = (railIn ? `<path id="rail-in" class="rail" d="${railIn}"/>` : '')
     + (railOut ? `<path id="rail-out" class="rail" d="${railOut}"/>` : '');
 

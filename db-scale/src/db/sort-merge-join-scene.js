@@ -16,153 +16,156 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>]/g, m => ({ '&': '&a
 
 const VW = 1040;
 
+/* The worked example every view shares:
+     users  (join key id):       3 · 1 · 4 · 2      → sorted 1 · 2 · 3 · 4
+     orders (order → user_id):   o1→4 · o2→2 · o3→1 · o4→2
+                                  → sorted o3→1 · o2→2 · o4→2 · o1→4
+   external sort of orders: two runs [2 · 4] and [1 · 2], merged back.
+   merge output: 1·o3, 2·o2, 2·o4, 4·o1 (user 3 has no orders). */
+const U_RAW = [3, 1, 4, 2];
+const U_SORT = [1, 2, 3, 4];
+const O_RAW = [['o1', 4], ['o2', 2], ['o3', 1], ['o4', 2]];
+const O_SORT = [['o3', 1], ['o2', 2], ['o4', 2], ['o1', 4]];
+const OUT = [[1, 'o3'], [2, 'o2'], [2, 'o4'], [4, 'o1']];
+
 export function renderSortMergeJoinScene(snap, opts = {}) {
   const view = snap.view || 'idea';
 
   const shadows = [], halos = [], solids = [], overlays = [], badges = [];
   const guides = [];
   let railIn = null, railOut = null;
+  const flows = [];
 
   const grid = isoGrid(VW / 2, 250, 30, 20, 30);
-
-  /* a vertical stack of key tiles; returns [{ k, y, t }] */
-  function drawStack(cx, topY, keys, mat, o = {}) {
-    const gap = o.gap || 42, rx = o.rx || 50;
-    const hi = o.hi || [];
-    const out = [];
-    keys.forEach((k, i) => {
-      const y = topY + i * gap;
-      const t = isoTile(cx, y, rx, hi.includes(i) ? 'green' : mat, { h: 16, ghost: o.ghost });
-      shadows.push(t.shadow); solids.push(t.g);
-      badges.push(`<text class="sst-cap" x="${A(cx)}" y="${A(y + 5)}" text-anchor="middle">${esc(String(k))}</text>`);
-      out.push({ k, y, t });
-    });
-    if (o.cap) badges.push(`<text class="sst-cap" x="${A(cx)}" y="${A(topY + keys.length * gap - gap + 42)}" text-anchor="middle">${esc(o.cap)}</text>`);
-    if (o.pill) badges.push(pill(cx, topY - 40, o.pill, { icon: o.pillIcon || 'listOrdered', cls: 'pill--sst' }));
-    return out;
-  }
-
-  function opCube(cx, cy, sym, sub) {
-    const c = isoCube(cx, cy, 46, 50, 'amber', { label: sym, sub, iconSize: 0 });
-    shadows.push(c.shadow); solids.push(c.g);
-    return c;
-  }
-
-  function cursor(cx, y, mat = 'rose') {
-    const t = isoTile(cx, y, 15, mat, { h: 9 });
-    shadows.push(t.shadow); solids.push(t.g);
-    return t;
-  }
+  const push = (o) => { shadows.push(o.shadow); if (o.halo) halos.push(o.halo); solids.push(o.g); return o; };
+  const cap = (x, y, t) => badges.push(`<text class="sst-cap" x="${A(x)}" y="${A(y)}" text-anchor="middle">${esc(t)}</text>`);
+  const title = (x, y, t) => badges.push(`<text class="iso-region__t" x="${A(x)}" y="${A(y)}" text-anchor="middle">${esc(t)}</text>`);
+  const row = (cx, cy, label, tone, key, o = {}) => push(isoCube(cx, cy, o.rx || 44, o.h || 22, tone, { label, key, ghost: o.ghost, r: 9 }));
+  /* a column of rows; items are [label, key]; returns the cubes */
+  const column = (cx, y0, items, tone, o = {}) => items.map(([label, key], i) => row(cx, y0 + i * (o.gap || 70), label, tone, key, o));
+  const usersRaw = (cx, y0, o) => column(cx, y0, U_RAW.map(id => ['id ' + id, 'ur' + id]), 'blue', o);
+  const usersSorted = (cx, y0, o) => column(cx, y0, U_SORT.map(id => ['id ' + id, 'us' + id]), 'blue', o);
+  const ordersRaw = (cx, y0, o) => column(cx, y0, O_RAW.map(([k, u]) => [`${k} → ${u}`, 'or' + k.slice(1)]), 'lilac', o);
+  const ordersSorted = (cx, y0, o) => column(cx, y0, O_SORT.map(([k, u], i) => [`${k} → ${u}`, 'os' + i]), 'lilac', o);
+  const output = (y) => {
+    OUT.forEach(([id, o], i) => row(385 + i * 90, y, `${id} · ${o}`, 'green', 'm' + i, { rx: 38, h: 20 }));
+    cap(520, y + 68, 'joined rows (user · order)');
+  };
 
   /* ── IDEA: two unsorted inputs, must be ordered first ─────────────────── */
   if (view === 'idea') {
-    const L = drawStack(280, 170, [3, 1, 2], 'blue', { pill: 'users · unsorted', pillIcon: 'server', cap: 'join key = id' });
-    const R = drawStack(760, 170, [2, 3, 1], 'lilac', { pill: 'orders · unsorted', pillIcon: 'file', cap: 'join key = user_id' });
-    const op = opCube(520, 250, '⋈', 'sort-merge');
-    badges.push(pill(520, 110, 'sort, then merge', { icon: 'merge' }));
-    const e1 = edge([V(L[1].t.verts.E.x + 2, L[1].y), V(op.verts.W.x - 6, op.verts.W.y + 6)], { arrow: true });
-    const e2 = edge([V(R[1].t.verts.W.x - 2, R[1].y), V(op.verts.E.x + 6, op.verts.E.y + 6)], { arrow: true });
+    usersRaw(200, 150);
+    ordersRaw(840, 150);
+    cap(200, 420, 'users · unsorted ids');
+    cap(840, 420, 'orders · unsorted user_ids');
+    const op = push(isoCube(520, 210, 56, 56, 'amber', { label: '⋈', sub: 'sort-merge', key: 'op' }));
+    const e1 = edge([V(250, 220), V(op.verts.W.x - 6, op.verts.W.y + 10)], { arrow: true });
+    const e2 = edge([V(790, 220), V(op.verts.E.x + 6, op.verts.E.y + 10)], { arrow: true });
     guides.push(e1.guide, e2.guide); railIn = e1.d;
-    badges.push(`<text class="iso-region__t" x="520" y="340" text-anchor="middle">neither side is ordered yet</text>`);
-    return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut,
-      flows: [{ id: 'in', kind: 'read', speed: 150, size: 5 }], note: snap.note });
+    badges.push(pill(520, 92, 'users.id = orders.user_id', { icon: 'merge', cls: 'pill--sst' }));
+    badges.push(pill(520, 400, '1 · sort both sides on the key', { icon: 'listOrdered', w: 280 }));
+    badges.push(pill(520, 450, '2 · merge them in one pass', { icon: 'merge', w: 280 }));
+    title(520, 520, 'neither side is ordered yet');
+    flows.push({ id: 'in', kind: 'read', speed: 150, size: 5 });
+    return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
   }
 
-  /* ── SORT: order each side on the join key ───────────────────────────── */
+  /* ── SORT: users in memory; orders by external sort (runs on disk) ────── */
   if (view === 'sort') {
-    // users: unsorted (ghost) -> arrow -> sorted
-    drawStack(200, 180, [3, 1, 2], 'blue', { ghost: true, pill: 'unsorted', pillIcon: 'server' });
-    const Ls = drawStack(400, 180, [1, 2, 3], 'blue', { pill: 'sorted', pillIcon: 'check', cap: 'by id' });
-    const ea = edge([V(200 + 56, 222), V(400 - 56, 222)], { arrow: true });
-    guides.push(ea.guide); railIn = ea.d;
-    // orders: unsorted (ghost) -> arrow -> sorted
-    drawStack(640, 180, [2, 3, 1], 'lilac', { ghost: true, pill: 'unsorted', pillIcon: 'file' });
-    drawStack(840, 180, [1, 2, 3], 'lilac', { pill: 'sorted', pillIcon: 'check', cap: 'by user_id' });
-    const eb = edge([V(640 + 56, 222), V(840 - 56, 222)], { arrow: true });
-    guides.push(eb.guide);
-    // spill tile
-    const spill = isoTile(400, 400, 50, 'lilac', { h: 16 });
-    shadows.push(spill.shadow); solids.push(spill.g);
-    const es = edge([V(Ls[2].t.base[0], Ls[2].t.base[1] - 4), V(400, 388)], { arrow: true, dashed: true });
-    guides.push(es.guide);
-    badges.push(`<text class="sst-cap" x="400" y="${A(spill.base[1] + 16)}" text-anchor="middle">large runs spill to disk</text>`);
-    badges.push(pill(520, 100, 'sort each side by key', { icon: 'listOrdered' }));
-    return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut,
-      flows: [{ id: 'in', kind: 'read', speed: 150, size: 5 }], note: snap.note });
+    usersRaw(100, 150, { ghost: true });
+    usersSorted(290, 150);
+    cap(100, 420, 'users');
+    cap(290, 420, 'sorted by id');
+    const eu = edge([V(150, 240), V(240, 240)], { arrow: true }); guides.push(eu.guide);
+    cap(195, 116, 'in memory');
+
+    ordersRaw(500, 150, { ghost: true });
+    badges.push(region(620, 150, 160, 230, '', { r: 18 }));
+    title(700, 400, 'disk · sorted runs');
+    row(700, 210, '2 · 4', 'rose', 'run0', { rx: 46 });
+    row(700, 310, '1 · 2', 'rose', 'run1', { rx: 46 });
+    ordersSorted(920, 150);
+    cap(500, 420, 'orders');
+    cap(920, 420, 'sorted by user_id');
+    const er = edge([V(550, 220), V(650, 220)], { arrow: true, dashed: true });
+    const em = edge([V(750, 260), V(870, 260)], { arrow: true });
+    guides.push(er.guide, em.guide); railIn = er.d; railOut = em.d;
+    cap(600, 116, 'split + sort runs');
+    cap(810, 116, 'merge runs');
+    badges.push(pill(520, 490, 'sort: O(n log n) · the expensive half', { icon: 'listOrdered' }));
+    flows.push({ id: 'in', kind: 'write', speed: 140, size: 5 }, { id: 'out', kind: 'read', speed: 140, size: 5 });
+    return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
   }
 
-  /* ── MERGE: lockstep cursors, emit matches ───────────────────────────── */
-  if (view === 'merge') {
-    const L = drawStack(300, 170, [1, 2, 3], 'blue', { pill: 'users · sorted', pillIcon: 'check', hi: [1] });
-    const R = drawStack(740, 170, [1, 2, 3], 'lilac', { pill: 'orders · sorted', pillIcon: 'check', hi: [1] });
-    // cursors at the current (matching) row
-    const cl = cursor(300 - 78, L[1].y);
-    const cr = cursor(740 + 78, R[1].y);
-    const em = edge([V(cl.top[0] + 10, cl.top[1]), V(520, 300), V(cr.top[0] - 10, cr.top[1])], { arrow: false });
-    guides.push(em.guide); railIn = em.d;
-    // emitted matched row
-    const outT = isoTile(520, 430, 56, 'green', { h: 18 });
-    shadows.push(outT.shadow); solids.push(outT.g);
-    const eo = edge([V(520, 320), V(520, 404)], { arrow: true });
-    guides.push(eo.guide);
-    badges.push(`<text class="sst-cap" x="520" y="${A(outT.base[1] + 16)}" text-anchor="middle">matched row (key = 2)</text>`);
-    badges.push(pill(520, 100, 'advance the smaller key', { icon: 'merge' }));
-    badges.push(`<text class="iso-region__t" x="520" y="250" text-anchor="middle">equal keys → emit a match</text>`);
-    return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut,
-      flows: [{ id: 'in', kind: 'read', speed: 150, size: 5 }], note: snap.note });
-  }
-
-  /* ── PRESORTED: index delivers one side already sorted ───────────────── */
+  /* ── PRESORTED: both sides arrive in order through an index ────────── */
   if (view === 'presorted') {
-    // B+Tree feeding a sorted users stack
-    const root = isoCube(250, 150, 36, 40, 'amber', { label: 'idx', iconSize: 0 });
-    const lf1 = isoCube(205, 250, 30, 34, 'amber', { label: '', iconSize: 0 });
-    const lf2 = isoCube(305, 250, 30, 34, 'amber', { label: '', iconSize: 0 });
-    [root, lf1, lf2].forEach(c => { shadows.push(c.shadow); solids.push(c.g); });
-    guides.push(edge([V(root.base[0] - 6, root.base[1] - 4), V(lf1.top[0], lf1.top[1])], { arrow: false }).guide);
-    guides.push(edge([V(root.base[0] + 6, root.base[1] - 4), V(lf2.top[0], lf2.top[1])], { arrow: false }).guide);
-    badges.push(pill(250, 100, 'B+Tree index', { icon: 'layers' }));
-    badges.push(`<text class="sst-cap" x="250" y="310" text-anchor="middle">already ordered by user_id</text>`);
-    const L = drawStack(470, 170, [1, 2, 3], 'blue', { pill: 'users · pre-sorted', pillIcon: 'check' });
-    const ei = edge([V(lf2.verts.E.x + 2, 250), V(470 - 54, L[1].y)], { arrow: true });
-    guides.push(ei.guide); railIn = ei.d;
-    const R = drawStack(780, 170, [1, 2, 3], 'lilac', { pill: 'orders · sorted', pillIcon: 'check' });
-    cursor(470 - 70, L[1].y); cursor(780 + 70, R[1].y);
-    badges.push(`<text class="iso-region__t" x="625" y="470" text-anchor="middle">NO SORT — STRAIGHT TO MERGE</text>`);
-    return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut,
-      flows: [{ id: 'in', kind: 'read', speed: 150, size: 5 }], note: snap.note });
+    // users read through its primary-key index
+    row(150, 120, 'PK id', 'amber', 'uidx', { rx: 46 });
+    row(95, 230, '1 · 2', 'amber', 'ul0', { rx: 40, h: 18 });
+    row(205, 230, '3 · 4', 'amber', 'ul1', { rx: 40, h: 18 });
+    guides.push(edge([V(132, 172), V(105, 202)], { arrow: true }).guide, edge([V(168, 172), V(195, 202)], { arrow: true }).guide);
+    cap(150, 300, 'users · primary-key index');
+    // orders read through an index on user_id
+    row(890, 120, 'idx user_id', 'amber', 'oidx', { rx: 58 });
+    row(835, 230, '1 · 2', 'amber', 'ol0', { rx: 40, h: 18 });
+    row(945, 230, '2 · 4', 'amber', 'ol1', { rx: 40, h: 18 });
+    guides.push(edge([V(872, 176), V(845, 202)], { arrow: true }).guide, edge([V(908, 176), V(935, 202)], { arrow: true }).guide);
+    cap(890, 300, 'orders · index on user_id');
+
+    usersSorted(345, 140, { gap: 66 });
+    ordersSorted(695, 140, { gap: 66 });
+    const eu = edge([V(150, 262), V(230, 330), V(296, 330)], { arrow: true });
+    const eo = edge([V(890, 262), V(810, 330), V(744, 330)], { arrow: true });
+    guides.push(eu.guide, eo.guide); railIn = eu.d;
+    push(isoCube(520, 230, 52, 48, 'green', { label: '⋈', sub: 'merge', key: 'op' }));
+    badges.push(pill(520, 92, 'sort phase', { icon: 'listOrdered', cls: 'pill--sst' }));
+    title(520, 470, 'already sorted · straight to merge');
+    badges.push(pill(520, 520, 'merge only: one linear pass', { icon: 'bolt' }));
+    flows.push({ id: 'in', kind: 'read', speed: 150, size: 5 });
+    return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
   }
 
   /* ── WHEN IT WINS ────────────────────────────────────────────────────── */
   if (view === 'when') {
-    const L = drawStack(300, 180, [1, 2, 3], 'blue', { pill: 'sorted output', pillIcon: 'check' });
-    const R = drawStack(560, 180, [1, 2, 3], 'lilac', { pill: 'range join ✓', pillIcon: 'check' });
-    badges.push(pill(300, 360, 'large inputs', { icon: 'check', w: 170 }));
-    badges.push(pill(560, 360, 'pre-sorted data', { icon: 'check', w: 170 }));
-    badges.push(pill(300, 410, 'range joins (< >)', { icon: 'check', w: 170 }));
-    badges.push(pill(560, 410, 'ORDER BY needed', { icon: 'check', w: 170 }));
-    badges.push(region(760, 150, 240, 230, '', { r: 20 }));
-    badges.push(`<text class="iso-region__t" x="880" y="250" text-anchor="middle">small + unsorted?</text>`);
-    badges.push(`<text class="iso-region__t" x="880" y="280" text-anchor="middle">hash join wins</text>`);
-    badges.push(pill(880, 120, 'the exception', { icon: 'alert' }));
-    return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut,
-      flows: [], note: snap.note });
+    badges.push(region(60, 62, 560, 300, '', { r: 22 }));
+    badges.push(pill(340, 92, 'range join · ON a.x < b.y', { icon: 'listOrdered', cls: 'pill--sst' }));
+    column(170, 160, [['x 1', 'ax1'], ['x 3', 'ax3'], ['x 5', 'ax5']], 'blue', { gap: 64, rx: 40 });
+    row(450, 200, 'b.y = 4', 'lilac', 'by', { rx: 46 });
+    cap(340, 345, 'sorted a.x: every x < 4 is one prefix');
+    badges.push(pill(220, 410, 'large inputs', { icon: 'check', w: 190 }));
+    badges.push(pill(460, 410, 'pre-sorted data', { icon: 'check', w: 190 }));
+    badges.push(pill(220, 460, 'range joins (< >)', { icon: 'check', w: 190 }));
+    badges.push(pill(460, 460, 'ORDER BY on the key', { icon: 'check', w: 190 }));
+    title(340, 520, 'sort-merge wins');
+    badges.push(region(680, 62, 300, 300, '', { r: 22 }));
+    badges.push(pill(830, 92, 'the exception', { icon: 'alert' }));
+    row(780, 190, 'id 3', 'slate', 'hx0', { rx: 40, ghost: true });
+    row(880, 230, 'o2 → 2', 'slate', 'hx1', { rx: 40, ghost: true });
+    cap(830, 320, 'small + unsorted + equality');
+    title(830, 410, 'hash join wins');
+    return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
   }
 
-  /* ── RECAP ───────────────────────────────────────────────────────────── */
-  const L = drawStack(300, 170, [1, 2, 3], 'blue', { pill: 'users · sorted', pillIcon: 'check', hi: [1] });
-  const R = drawStack(740, 170, [1, 2, 3], 'lilac', { pill: 'orders · sorted', pillIcon: 'check', hi: [1] });
-  const cl = cursor(300 - 78, L[1].y);
-  const cr = cursor(740 + 78, R[1].y);
-  const em = edge([V(cl.top[0] + 10, cl.top[1]), V(520, 300), V(cr.top[0] - 10, cr.top[1])], { arrow: false });
-  guides.push(em.guide); railIn = em.d;
-  const outT = isoTile(520, 430, 56, 'green', { h: 18 });
-  shadows.push(outT.shadow); solids.push(outT.g);
-  guides.push(edge([V(520, 320), V(520, 404)], { arrow: true }).guide);
-  badges.push(pill(520, 100, 'sort once, merge linearly', { icon: 'merge' }));
-  badges.push(`<text class="sst-cap" x="520" y="${A(outT.base[1] + 16)}" text-anchor="middle">O(n log n) sort + O(n+m) merge</text>`);
-  return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut,
-    flows: [{ id: 'in', kind: 'read', speed: 150, size: 5 }], note: snap.note });
+  /* ── MERGE / RECAP: two sorted inputs, cursors, joined rows ──────────── */
+  usersSorted(300, 110);
+  ordersSorted(740, 110);
+  cap(300, 380, 'users · sorted by id');
+  cap(740, 380, 'orders · sorted by user_id');
+  badges.push(pill(520, 92, view === 'recap' ? 'sort once, merge linearly' : 'two forward-only cursors', { icon: 'merge', cls: 'pill--sst' }));
+  const cmp = push(isoCube(520, 196, 50, 44, 'amber', { label: '=?', sub: 'compare', key: 'cmp' }));
+  const el = edge([V(350, 212), V(cmp.verts.W.x - 6, 212)], { arrow: true });
+  const er = edge([V(690, 212), V(cmp.verts.E.x + 6, 212)], { arrow: true });
+  const eo = edge([V(520, cmp.base[1] + 8), V(520, 436)], { arrow: true });
+  guides.push(el.guide, er.guide, eo.guide); railIn = el.d; railOut = eo.d;
+  cap(520, 330, 'equal → emit · else advance the smaller');
+  output(474);
+  flows.push({ id: 'out', kind: 'write', speed: 120, size: 5 });
+  if (view === 'recap') {
+    badges.push(pill(170, 560, 'O(n log n) sort', { icon: 'listOrdered' }));
+    badges.push(pill(870, 560, 'O(n + m) merge', { icon: 'bolt' }));
+  }
+  flows.push({ id: 'in', kind: 'read', speed: 150, size: 5 });
+  return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
 }
 
 /* stitch the SVG together in the shared layer order */
