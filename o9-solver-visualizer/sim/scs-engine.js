@@ -176,7 +176,7 @@ export class ScsSolver {
     // tentative attempt has to be retried with a smaller quantity.
     let st = { supplies: {}, capUsed: {}, flows: [], pegs: [], trace: [], seq: 0 };
     const idxOf = (day) => { let r = -1; for (let i = 0; i < cal.length; i++) if (cal[i] <= day) r = i; else break; return r; };
-    const ev = (type, data) => st.trace.push({ step: st.trace.length, type, ...data });
+    const ev = (type, data) => st.trace.push({ ...data, step: st.trace.length, type });
     const addSupply = (item, day, qty, type, ref, extra = {}) => {
       const s = { id: `S${++st.seq}`, item, day, qty, left: qty, type, ref, ...extra };
       (st.supplies[item] ||= []).push(s);
@@ -204,7 +204,7 @@ export class ScsSolver {
         s.left -= take; got += take;
         const needDay = ctx.depth === 0 && ctx.pegDay != null ? ctx.pegDay : day;
         st.pegs.push({ demand: ctx.demand.id, depth: ctx.depth, item, supplyId: s.id, supplyType: s.type, supplyRef: s.ref, supplyDay: s.day, needDay, qty: take });
-        ev('consume', { demand: ctx.demand.id, depth: ctx.depth, item, day, qty: take, supplyId: s.id, supplyType: s.type, supplyDay: s.day });
+        ev('consume', { demand: ctx.demand.id, depth: ctx.depth, item, day, needDay, qty: take, supplyId: s.id, supplyType: s.type, supplyRef: s.ref, supplyDay: s.day });
       }
       return got;
     };
@@ -271,7 +271,7 @@ export class ScsSolver {
       const out = Math.floor(order * yld + 1e-9);
       const s = addSupply(src.output, endDay, out, src.type, src.id, { demand: ctx.demand.id });
       st.flows.push({ id: s.id, source: src.id, type: src.type, item: src.output, qty: order, out, startDay, endDay, resource: src.resource || null, demand: ctx.demand.id, phase: ctx.phase });
-      ev('plan', { demand: ctx.demand.id, depth: ctx.depth, source: src.id, type: src.type, item: src.output, qty: order, out, startDay, endDay, excess: Math.max(0, out - qty) });
+      ev('plan', { demand: ctx.demand.id, depth: ctx.depth, phase: ctx.phase, supplyId: s.id, source: src.id, laneType: src.type, item: src.output, qty: order, out, startDay, endDay, resource: src.resource || null, load: src.resource ? order * (src.capPer || 1) : 0, excess: Math.max(0, out - qty) });
       return out;
     };
 
@@ -369,7 +369,8 @@ export class ScsSolver {
     for (const n of net.nodes || []) {
       const arrivals = {}, used = {};
       for (const s of st.supplies[n.id] || []) arrivals[s.day] = (arrivals[s.day] || 0) + s.qty;
-      for (const p of st.pegs) if (p.item === n.id) used[p.needDay] = (used[p.needDay] || 0) + p.qty;
+      // Stock pegged to a safety-stock demand is held, not consumed.
+      for (const p of st.pegs) if (p.item === n.id && !(p.depth === 0 && String(p.demand).startsWith('SS:'))) used[p.needDay] = (used[p.needDay] || 0) + p.qty;
       let eoh = 0;
       for (const day of cal) {
         const boh = eoh;
