@@ -4,6 +4,15 @@
    live kernel lab. Content is adapted from the db-lab deep-dive (ShopKart story),
    re-packaged into the Designed-to-Scale narrative arc. */
 
+import { fmt } from '../db/learn-cards.js';
+
+/* leveled-compaction model for the "In numbers" step (RocksDB defaults:
+   max_bytes_for_level_base = 256 MB, level multiplier T). Levels below L0 =
+   the smallest L with 256 MB · T^(L-1) ≥ data. */
+const BASE_MB = 256;
+const GB = 1024 * 1024 * 1024;
+const lsmLevels = (T, gb) => 1 + Math.max(0, Math.ceil(Math.log(gb * 1024 / BASE_MB) / Math.log(T) - 1e-9));
+
 const K = (key, value, tomb = false) => ({ key, value, tomb });
 const SS = (id, level, entries) => ({
   id, level, entries, min: entries[0].key, max: entries[entries.length - 1].key, bloom: entries.map(e => e.key),
@@ -15,7 +24,7 @@ export const lsmLesson = {
   title: 'LSM-Tree',
   group: 'Storage Engine',
   summary: 'How write-optimized stores turn random writes into sequential ones — and what that costs on reads.',
-  minutes: 12,
+  minutes: 15,
   level: 'intermediate',
   metrics: ['memtable', 'sstables', 'readAmp', 'writeAmp'],
   legend: ['write', 'flush', 'compact', 'read'],
@@ -25,7 +34,19 @@ export const lsmLesson = {
     { text: 'Flushing a MemTable into an immutable SSTable', step: 2 },
     { text: 'Read amplification across stacked SSTables', step: 4 },
     { text: 'Compaction, and the write/space amplification it costs', step: 5 },
+    { text: 'How size ratio and data size set the amplifications', step: 7 },
   ],
+
+  check: {
+    q: `A cleanup job deletes 30% of the rows in a RocksDB-backed table. An hour later the disk is slightly <em>fuller</em> than before. What explains it?`,
+    answer: 3,
+    options: [
+      { text: 'The deletes failed and must be retried after a restart', why: 'The deletes succeeded: reads already return "not found" for those keys. The space is simply not reclaimed yet.' },
+      { text: 'The deleted rows were copied to the WAL so they can be undone', why: 'The WAL holds the delete records, not copies of the rows, and it is trimmed after each flush. It is not where the space went.' },
+      { text: 'The filesystem has not returned the freed blocks yet', why: 'Nothing was freed for the filesystem to return: the SSTables holding the old values have not been rewritten at all.' },
+      { text: 'Deletes wrote tombstones; old values wait for compaction', why: 'Right. SSTables are immutable, so the deletes added tombstones while the old values still sit in older files until compaction merges them away.' },
+    ],
+  },
 
   steps: [
     { // 0 — PROBLEM
@@ -239,7 +260,91 @@ export const lsmLesson = {
         note: 'One run at L1 — but it took rewrites to get here.',
       },
     },
-    { // 7 — RECAP
+    { // 7 — IN NUMBERS
+      chapter: 'numbers', short: 'In numbers',
+      title: 'Size ratio, levels and the three amplifications',
+      body: [
+        `In <span class="term">leveled compaction</span> each level is <b>T</b> times bigger than the one above it, so the data settles into <b>L = 1 + ⌈log<sub>T</sub>(data ÷ L1 size)⌉</b> levels below L0. Every time a key moves down a level it is merged with up to T times its own bytes of the next level, so it can be rewritten about <b>T × L</b> times. A lookup probes at most one file per level, so about <b>L</b> files.`,
+        `That is the dial. A small T means many thin levels: cheap merges but more files per read. A big T means few fat levels: fewer probes, but each merge rewrites more. Drag T and the data size and watch write amplification bottom out at a small ratio while the level count climbs.`,
+      ],
+      callout: { kind: 'insight', text: 'Data size only adds levels logarithmically; the size ratio T sets the price of each one. RocksDB defaults to T = 10 with a 256 MB L1, a middle point that keeps levels few and space overhead near 11%.' },
+      calc: {
+        title: 'Leveled LSM: size ratio × data size',
+        intro: `Model: leveled compaction as in RocksDB, with a <b>${BASE_MB}&nbsp;MB</b> L1 and each deeper level <b>T×</b> larger. Write amplification is the upper bound <b>T × L</b>; measured values often land nearer half that. L0 files and the MemTable add a few probes on top.`,
+        inputs: [
+          { id: 'T', label: 'Size ratio T', min: 2, max: 20, value: 10, unit: '×' },
+          { id: 'gb', label: 'Data size', min: 1, max: 102400, value: 100, log: true, step: 1, fmt: gb => fmt.bytes(gb * GB) },
+        ],
+        outputs: [
+          { label: 'Levels below L0', value: v => lsmLevels(v.T, v.gb), fmt: fmt.int, hint: `L1 = ${BASE_MB} MB, each next ×T` },
+          { label: 'Write amplification', value: v => v.T * lsmLevels(v.T, v.gb), fmt: n => `≤ ${fmt.int(n)}×`, tone: (v, n) => n > 60 ? 'bad' : n > 30 ? 'warn' : null, hint: 'up to T rewrites per level' },
+          { label: 'Files probed per lookup', value: v => lsmLevels(v.T, v.gb), fmt: fmt.int, tone: (v, n) => n > 8 ? 'warn' : null, hint: 'one per level · Bloom filters make it ≈ 1 disk read' },
+          { label: 'Space amplification', value: v => 1 + 1 / (v.T - 1), fmt: n => `≤ ${fmt.dec(n, 2)}×`, hint: 'upper levels hold ≈ 1/(T−1) of the data' },
+        ],
+        bars: {
+          title: 'Write amplification for each size ratio at this data size',
+          fmt: n => `≤ ${fmt.int(n)}×`,
+          items: v => [...new Set([2, 4, 10, 20, v.T])].sort((a, b) => a - b).map(t => ({
+            label: `T = ${t}${t === v.T ? ' · yours' : ''}`,
+            value: t * lsmLevels(t, v.gb),
+            note: `${lsmLevels(t, v.gb)} levels`,
+            tone: t === v.T ? 'warn' : undefined,
+          })),
+        },
+        note: v => {
+          const L = lsmLevels(v.T, v.gb);
+          return `<b>${fmt.bytes(v.gb * GB)}</b> with a size ratio of <b>${v.T}</b> settles into <b>${L}</b> level${L === 1 ? '' : 's'} below L0. A key may be rewritten up to <b>${fmt.int(v.T * L)}×</b> on its way down, a lookup probes up to <b>${L}</b> file${L === 1 ? '' : 's'} (about one disk read with Bloom filters), and stale versions cost at most <b>${fmt.pct(1 / (v.T - 1), 0)}</b> extra space.`;
+        },
+      },
+      beats: [
+        { say: 'Data flows down: MemTable, L0, then levels that each hold T times more than the one above.', show: ['MemTable', 'L0', 'L1', '#sst4'], para: 0,
+          fx: [{ fly: ['MemTable', '#sst4'], kind: 'compact', label: '×T per level' }] },
+        { say: 'Every level a key moves through rewrites it, up to T times: write amplification ≈ T × L.', show: ['#sst4', 'write amp'], para: 0,
+          fx: [{ pulse: 'write amp', tone: 'bad' }, { tag: ['#sst4', 'rewritten per level'], tone: 'warn', below: true }] },
+        { say: 'A lookup checks at most one file per level, so read amplification grows with L; Bloom filters skip most of them.', show: ['Client', '#sst4', 'read amp'], para: 0,
+          fx: [{ fly: ['Client', '#sst4'], kind: 'read', label: 'GET' }, { pulse: 'read amp' }] },
+        { say: 'Stale versions wait in the upper levels, a fraction 1/(T−1) of the data at most. Try T in the calculator below.', show: ['space amp'], para: 1,
+          fx: [{ pulse: 'space amp', tone: 'warn' }] },
+      ],
+      metrics: { memtable: 1, sstables: 1, readAmp: 1, writeAmp: 2.0 },
+      scene: {
+        mem: mem([51, 9]), wal: 1,
+        levels: [[], [SS(4, 1, [K(7, 1), K(12, 101), K(42, 70), K(60, 5), K(88, 3), K(99, 2)])]],
+        amps: true,
+        note: 'Every level costs a rewrite on the way down and a probe on the way up.',
+      },
+    },
+    { // 8 — MISCONCEPTION
+      chapter: 'myth', short: 'Misconception',
+      title: '“A delete frees space right away”',
+      myth: {
+        wrong: 'DELETE removes the key from disk, so the space it used comes back immediately.',
+        right: 'A delete is one more write: a small tombstone saying "42 is gone". The old value stays in its SSTable, and both take up space until compaction merges the tombstone down onto it.',
+        why: 'SSTables are immutable, so nothing can be erased inside one. Reads see the newer tombstone first and report "not found"; only a compaction that rewrites the file holding the old value can drop the pair, and a tombstone can only vanish once no older copy is left below it.',
+      },
+      body: [
+        `In a B+Tree a delete edits the page in place. An LSM store cannot: the old value lives in a file that is never modified. So <code>DEL 42</code> travels the normal write path, through the WAL and MemTable into a new SSTable, as a <span class="term">tombstone</span>.`,
+        `Right after a mass delete, disk usage therefore goes <em>up</em>, not down. The space comes back only as compaction works through the levels, which is why Cassandra keeps tombstones for <code>gc_grace_seconds</code> (10 days by default) and why delete-heavy workloads need compaction headroom.`,
+      ],
+      callout: { kind: 'warn', text: 'Deleting data in an LSM store costs a write now and frees space later. Lots of tombstones also slow reads and range scans, which must step over them until compaction clears them.' },
+      beats: [
+        { say: 'The myth: DEL 42 reaches into the file that holds 42 and erases it.', show: ['Client', '#sst4'], para: 0,
+          fx: [{ fly: ['Client', '#sst4'], kind: 'bad', label: 'DEL 42' }, { cross: '#sst4' }] },
+        { say: 'It cannot: SSTables are never modified. The delete is a new record, a tombstone, written like any PUT and flushed into #5.', show: ['Client', '#sst5', 'L0'], para: 0,
+          fx: [{ tag: ['#sst5', 'tombstone ⌀42'], tone: 'warn', below: true }] },
+        { say: 'The old value 42 = 70 still sits in #4. For now the deleted key takes more space than before.', show: ['#sst4', '#sst5'], para: 1,
+          fx: [{ pulse: ['#sst4', '#sst5'], tone: 'bad' }, { tag: ['#sst4', '42 = 70 still here'], tone: 'bad', below: true }] },
+        { say: 'Only when compaction merges #5 down into #4 are the value and the tombstone both dropped. Then the space returns.', show: ['#sst5', '#sst4'], para: 1,
+          fx: [{ fly: ['#sst5', '#sst4'], kind: 'compact' }, { tag: ['#sst4', 'space freed'], tone: 'good' }] },
+      ],
+      metrics: { memtable: 1, sstables: 1, readAmp: 1, writeAmp: 2.0 },
+      scene: {
+        mem: {}, wal: 0,
+        levels: [[SS(5, 0, [K(42, null, true), K(51, 9)])], [SS(4, 1, [K(7, 1), K(12, 101), K(42, 70), K(60, 5), K(88, 3), K(99, 2)])]],
+        note: 'DEL 42 wrote a tombstone; the old 42 = 70 still takes space in L1.',
+      },
+    },
+    { // 9 — RECAP
       chapter: 'recap', short: 'Recap',
       title: 'LSM-Tree in one breath',
       body: [
@@ -270,7 +375,7 @@ export const lsmLesson = {
         note: 'The whole write path, start to finish.',
       },
     },
-    { // 8 — LIVE LAB
+    { // 10 — LIVE LAB
       chapter: 'technique', short: '⚡ Live lab',
       title: 'Drive a real LSM-Tree',
       body: [

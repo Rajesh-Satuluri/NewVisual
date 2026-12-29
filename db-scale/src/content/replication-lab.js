@@ -25,6 +25,17 @@ export const replicationLabLesson = {
     { text: 'Catch a stale read and fix it with read-your-writes', step: 4 },
   ],
 
+  check: {
+    q: `With asynchronous replication, the leader acks <code>x = 3</code> to the client and then dies before shipping it. A follower is promoted. What happens to <code>x = 3</code>?`,
+    answer: 3,
+    options: [
+      { text: `The new leader pulls it from the old leader's log when that node restarts`, why: `Failover does not wait on or merge from the dead leader; the promoted follower's history is what the cluster keeps.` },
+      { text: `Failover waits until every acked write has reached a follower`, why: `That guarantee belongs to synchronous replication; async acks before shipping, and failover promotes the freshest follower it has.` },
+      { text: `The client got an error, so it knows to retry the write`, why: `The client was told the write succeeded: async replication acks as soon as the leader applies it, before any follower has it.` },
+      { text: `It is lost, though the client was told it committed`, why: `Right. Async replication acks before followers catch up, so a leader crash loses the unshipped tail. Sync or quorum replication avoids this.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: 'Cluster',

@@ -20,6 +20,17 @@ export const memtableWalLesson = {
     { text: 'Recovery by replay, and flushing a full MemTable to an SSTable', step: 4 },
   ],
 
+  check: {
+    q: `A write is appended to the WAL and fsynced, inserted into the MemTable, and acknowledged. A second later the process is killed, before any flush. What happens to that write?`,
+    answer: 2,
+    options: [
+      { text: `It is lost, because it lived only in the MemTable and RAM forgets`, why: `It did not live only in RAM: it was appended to the WAL first, and that append was durable before the acknowledgement.` },
+      { text: `It survives only if the MemTable had already been flushed to an SSTable`, why: `A flush is not needed for durability. The WAL alone covers every write the MemTable holds until the flush happens.` },
+      { text: `On restart the engine replays the WAL and rebuilds it into the MemTable`, why: `Right. WAL first, MemTable second: recovery replays the log from the last checkpoint and restores every acknowledged write.` },
+      { text: `It survives because the MemTable is copied to disk on every insert`, why: `Copying the MemTable on every insert would bring back random disk writes. Only the sequential log append touches disk on the write path.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'The dilemma',

@@ -20,6 +20,17 @@ export const parallelQueryLesson = {
     { text: 'Why speed-up is sublinear (Amdahl, skew, coordination)', step: 4 },
   ],
 
+  check: {
+    q: `A parallel plan for <code>SELECT COUNT(*) FROM orders WHERE total &gt; 100</code> sends every matching row up through the Gather and counts them in the leader. It is barely faster than serial. What fixes it?`,
+    answer: 3,
+    options: [
+      { text: `Launch more workers so the scan finishes sooner`, why: `The bottleneck is the serial leader counting millions of rows above the Gather. More workers only send it rows faster.` },
+      { text: `Use Gather Merge so the rows arrive in sorted order`, why: `Gather Merge preserves sort order, which a count does not need. The same millions of rows still cross the seam.` },
+      { text: `Turn off leader participation so the leader only gathers`, why: `That frees the leader from scanning, but it still has to receive and count every matching row on its own.` },
+      { text: `Count per worker below the Gather, then sum the partials`, why: `Right. Partial aggregation below the Gather sends a few partial counts across the seam instead of millions of rows.` },
+    ],
+  },
+
   steps: [
     { // 0 — IDEA
       chapter: 'technique', short: 'Split work',

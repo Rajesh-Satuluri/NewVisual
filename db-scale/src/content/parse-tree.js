@@ -20,6 +20,17 @@ export const parseTreeLesson = {
     { text: 'The engine walks it to read the query’s shape', step: 4 },
   ],
 
+  check: {
+    q: `You are building a SQL formatter that re-indents a query but must print every keyword and comma exactly as written. Which tree should it work from?`,
+    answer: 3,
+    options: [
+      { text: `The AST, because it is smaller and faster to walk`, why: `The AST is smaller precisely because the keywords and commas were thrown away, so the formatter would have nothing to print them from.` },
+      { text: `The logical plan, because it is the query’s true meaning`, why: `A plan of σ, π and ⋈ keeps meaning and drops spelling. It could not reproduce what the user actually typed.` },
+      { text: `Either tree, since both keep a node for every token`, why: `Only the parse tree keeps every token. The AST distils it down to the nodes that carry meaning.` },
+      { text: `The parse tree, because every token is one of its leaves`, why: `Right. The concrete parse tree is a lossless record of the tokens, keywords and punctuation included, so it can be printed back out.` },
+    ],
+  },
+
   steps: [
     { // 0
       chapter: 'technique', short: 'Concrete tree',

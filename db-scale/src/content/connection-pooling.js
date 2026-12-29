@@ -20,6 +20,17 @@ export const connectionPoolingLesson = {
     { text: 'Sizing the pool: too small waits, too large drowns the DB', step: 4 },
   ],
 
+  check: {
+    q: `A database server has 8 cores. During bursts, requests queue for a pool of 16 connections. An engineer raises the pool, and <code>max_connections</code>, to 400. What does the lesson predict?`,
+    answer: 3,
+    options: [
+      { text: `Latency drops sharply, since 25× more queries can now run at the same time`, why: `The database can only run about as many queries in parallel as it has cores, so extra connections do not add real parallelism.` },
+      { text: `Nothing changes, because pool size only affects handshake cost`, why: `The pool has two jobs: reuse and bounding concurrency. Its size is the bound, so changing it changes how much load reaches the database.` },
+      { text: `The queue disappears, and the database copes because it is idle`, why: `Removing back-pressure does not create capacity. The burst still arrives, now as hundreds of backends inside the database.` },
+      { text: `Hundreds of backends contend for 8 cores; the queue moves into the DB`, why: `Right. Too large a pool brings back the original problem: context switching and memory pressure, so everyone is served slowly.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Storm',

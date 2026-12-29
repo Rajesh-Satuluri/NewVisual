@@ -2,12 +2,14 @@
    each step is { chapter, short, title, body[], callout, changes?, metrics,
    scene }. `scene` is a view-snapshot consumed by db/mvcc-scene.js. */
 
+import { fmt } from '../db/learn-cards.js';
+
 export const mvccLesson = {
   id: 'mvcc',
   title: 'MVCC',
   group: 'Transactions & Concurrency',
   summary: 'Multi-Version Concurrency Control — why databases keep several timestamped copies of a row so that readers never block writers, and writers never block readers.',
-  minutes: 9,
+  minutes: 12,
   level: 'intermediate',
   metrics: ['versions', 'txns', 'latency', 'deadTuples'],
   legend: ['read', 'write'],
@@ -17,7 +19,19 @@ export const mvccLesson = {
     { text: 'Each transaction reads from its own snapshot', step: 2 },
     { text: 'Readers and writers stop blocking each other', step: 3 },
     { text: 'The price: dead versions that VACUUM must reclaim', step: 4 },
+    { text: 'Why bloat grows with update rate × oldest-transaction age', step: 5 },
   ],
+
+  check: {
+    q: `A Postgres table takes about 2,000 updates a second. Autovacuum runs every minute and finishes cleanly, yet the table has grown all afternoon. What is the most likely cause?`,
+    answer: 3,
+    options: [
+      { text: 'Autovacuum needs more worker processes', why: 'More workers only help if there is removable work left over. Here each run finishes and still cannot free the dead versions.' },
+      { text: 'Plain SELECTs are holding row locks on the table', why: 'Under MVCC a plain SELECT takes no row locks; it reads a snapshot. Locks do not stop VACUUM from reclaiming dead versions.' },
+      { text: 'Each UPDATE is overwriting rows with larger values', why: 'Larger values grow the live data a little, but MVCC never overwrites in place: the growth here is dead versions that are not being freed.' },
+      { text: 'A session has sat idle in a transaction since noon', why: 'Right. Its snapshot is the cleanup horizon: every version that died after it began must be kept, about 2,000 per second for hours.' },
+    ],
+  },
 
   steps: [
     { // 0 — PROBLEM
@@ -161,7 +175,78 @@ export const mvccLesson = {
       ],
       scene: { view: 'tradeoff', note: 'Lock-free reads on one side; a growing heap of dead versions on the other.' },
     },
-    { // 5 — RECAP
+    { // 5 — IN NUMBERS
+      chapter: 'numbers', short: 'In numbers',
+      title: 'How much one old transaction pins',
+      body: [
+        `VACUUM may only remove a dead version once no open snapshot could still need it, so the <b>oldest open transaction</b> sets the cleanup horizon. Every version that dies after that transaction began must stay, however many times VACUUM runs.`,
+        `So the dead versions held back are simply <b>update rate × age of the oldest transaction</b>, and the wasted space is that times the row size. Drag the age from seconds to hours: a busy table with one forgotten <code>BEGIN</code> grows by gigabytes. Undo-log engines pay the same bill in a different place: InnoDB's history list grows exactly the same way.`,
+      ],
+      callout: { kind: 'insight', text: 'Bloat ≈ updates/s × oldest-transaction age × row size. Short transactions are the cheapest VACUUM tuning there is.' },
+      calc: {
+        title: 'Dead versions pinned by the oldest open transaction',
+        intro: `Assumes each update leaves one dead version and VACUUM keeps up with everything it is allowed to remove. Row sizes include the roughly <b>24&nbsp;B</b> per-version header.`,
+        inputs: [
+          { id: 'rate', label: 'Updates per second (whole table)', min: 1, max: 100000, value: 500, log: true, step: 1 },
+          { id: 'age', label: 'Age of the oldest open transaction', min: 1, max: 86400, value: 600, log: true, step: 1, fmt: s => fmt.time(s * 1000) },
+          { id: 'row', label: 'Row version size', min: 64, max: 4096, value: 200, log: true, step: 1, fmt: fmt.bytes },
+        ],
+        outputs: [
+          { label: 'Dead versions pinned', value: v => v.rate * v.age, fmt: fmt.big, tone: v => v.rate * v.age > 1e6 ? 'bad' : v.rate * v.age > 1e4 ? 'warn' : 'good', hint: 'update rate × oldest-txn age' },
+          { label: 'Space they hold', value: v => v.rate * v.age * v.row, fmt: fmt.bytes, tone: v => v.rate * v.age * v.row > 1024 ** 3 ? 'bad' : null, hint: 'dead versions × row size' },
+          { label: 'If transactions stayed under 1 s', value: v => v.rate * Math.min(1, v.age) * v.row, fmt: fmt.bytes, tone: () => 'good', hint: 'same load, short transactions' },
+        ],
+        bars: {
+          title: 'Space held back at this update rate, by age of the oldest transaction',
+          log: true, fmt: fmt.bytes,
+          items: v => [
+            { label: '1 second', value: v.rate * 1 * v.row, tone: 'good' },
+            { label: '1 minute', value: v.rate * 60 * v.row, tone: 'good' },
+            { label: '1 hour', value: v.rate * 3600 * v.row, tone: 'warn' },
+            { label: '8 hours', value: v.rate * 28800 * v.row, tone: 'bad' },
+            { label: '1 day', value: v.rate * 86400 * v.row, tone: 'bad' },
+          ],
+        },
+        note: v => `At <b>${fmt.int(v.rate)}</b> updates/s, a transaction open for <b>${fmt.time(v.age * 1000)}</b> pins <b>${fmt.big(v.rate * v.age)}</b> dead versions, about <b>${fmt.bytes(v.rate * v.age * v.row)}</b>. VACUUM can remove none of them until that transaction ends.`,
+      },
+      beats: [
+        { say: 'Every update leaves the superseded version behind. The update rate is how fast this trail grows.', show: ['#live', '#dead1', '#dead2', '− dead versions accumulate'], para: 0,
+          fx: [{ grow: ['#dead1', '#dead2'] }, { tag: ['#live', 'live'], tone: 'good' }] },
+        { say: 'VACUUM may only remove versions that no open snapshot can still see. One old transaction pins all of them.', show: ['#live', '#dead1', '#dead2', '#dead3', '#dead4', '#dead5', '− VACUUM must reclaim them'], para: 0,
+          fx: [{ grow: ['#dead3', '#dead4', '#dead5'] }, { tag: ['#dead4', 'pinned by oldest txn'], tone: 'bad', below: true }] },
+        { say: 'So the pile is update rate × age of that transaction. Double either and the bloat doubles: try the sliders below.', show: ['#dead1', '#dead2', '#dead3', '#dead4', '#dead5', '− scans skip over corpses'], para: 1,
+          fx: [{ sweep: ['#dead1', '#dead2', '#dead3', '#dead4', '#dead5'], each: 220 }, { pulse: '− scans skip over corpses', tone: 'warn' }] },
+      ],
+      metrics: { versions: 7, txns: 9, latency: 30, deadTuples: 5 },
+      scene: { view: 'tradeoff', note: 'An old snapshot pins every version that died after it began.' },
+    },
+    { // 6 — MISCONCEPTION
+      chapter: 'myth', short: 'Misconception',
+      title: '“MVCC means no locks”',
+      myth: {
+        wrong: 'With MVCC every transaction reads its own snapshot, so the database no longer takes locks and nobody waits.',
+        right: 'Readers and writers stop blocking each other, but two writers of the same row still lock: the second waits, and under Repeatable Read or Serializable it can be aborted.',
+        why: 'Versions let a reader pick an older copy, but there can only be one next version of a row. Writers must still be ordered, so engines take a row lock on every UPDATE or DELETE and hold it until commit.',
+      },
+      body: [
+        `The slogan “readers don’t block writers” is true, and easy to stretch into “MVCC is lock-free”. It isn’t. Every <code>UPDATE</code>, <code>DELETE</code> and <code>SELECT ... FOR UPDATE</code> in Postgres or InnoDB takes a row lock and holds it to commit.`,
+        `A second writer on the same row waits for that lock. If the first commits, the second either re-reads the new version (Read Committed) or fails with a serialization error (Repeatable Read, Serializable). Hot rows still queue, and deadlocks still happen.`,
+      ],
+      callout: { kind: 'warn', text: 'MVCC removes reader–writer waits, not writer–writer ones. A hot counter row serializes exactly as it would under plain locking.' },
+      beats: [
+        { say: 'This part is true: a SELECT reads v2 while an UPDATE writes v3, and neither waits.', show: ['SELECT', 'UPDATE', '#v2', '#v3', 'no lock between them'], para: 0,
+          fx: [{ fly: ['#v2', 'SELECT'], kind: 'read', label: 'v2' }, { fly: ['UPDATE', '#v3'], kind: 'write', label: 'v3' }, { pulse: 'no lock between them', tone: 'good' }] },
+        { say: 'The myth stretches it to writers too: a second UPDATE of the row should sail through the same way. It does not.', show: ['UPDATE', '2nd UPDATE', '#v3'], para: 0,
+          fx: [{ fly: ['2nd UPDATE', '#v3'], kind: 'write', label: 'UPDATE' }, { cross: '#w2', at: 700 }] },
+        { say: 'A second UPDATE of the same row cannot add a rival v3. It waits on the first writer’s row lock.', show: ['2nd UPDATE', 'UPDATE', '#v3'], para: 1,
+          fx: [{ lock: '#v3', label: 'row lock' }, { tag: ['2nd UPDATE', 'WAIT'], tone: 'bad' }] },
+        { say: 'When the first writer commits, Repeatable Read aborts the second rather than let it overwrite.', show: ['2nd UPDATE', '#v3'], para: 1,
+          fx: [{ tag: ['2nd UPDATE', 'abort · retry'], tone: 'bad', below: true }] },
+      ],
+      metrics: { versions: 4, txns: 9, latency: 28, deadTuples: 0 },
+      scene: { view: 'nolock', note: 'Reader and writer run free; the second writer still waits on a row lock.' },
+    },
+    { // 7 — RECAP
       chapter: 'recap', short: 'Recap',
       title: 'Many versions, one consistent view',
       body: [

@@ -20,6 +20,17 @@ export const dbmsLesson = {
     { text: 'Data independence: logical schema vs physical bytes', step: 4 },
   ],
 
+  check: {
+    q: `Overnight, the DBA adds an index to <code>users</code> and moves its files to a faster disk. What must the apps that query <code>users(id, name, email)</code> change?`,
+    answer: 2,
+    options: [
+      { text: `Their file paths, so they can find the moved data`, why: `Apps never open the data files. Only the DBMS reads and writes the bytes, so where the files live is its business, not theirs.` },
+      { text: `Their queries, so they tell the DBMS to use the index`, why: `Apps describe what they want; the query engine plans how to get it and picks up the new index on its own.` },
+      { text: `Nothing: they only ever name the logical schema`, why: `Right. That is data independence: the schema the apps see is decoupled from the physical layout, so the DBMS can re-arrange bytes freely.` },
+      { text: `Their record layouts, because the byte offsets moved`, why: `Hard-coded byte offsets are the pre-DBMS world of per-application files. Behind a DBMS, apps never see how a row is encoded.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Raw files',

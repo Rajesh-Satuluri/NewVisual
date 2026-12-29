@@ -20,6 +20,17 @@ export const relationalAlgebraLesson = {
     { text: 'Set ops <b>∪ −</b> combine union-compatible relations', step: 4 },
   ],
 
+  check: {
+    q: `Which rewrite of <code>π<sub>name</sub>(σ<sub>total &gt; 100</sub>(users ⋈ orders))</code> returns the same relation with less work?`,
+    answer: 2,
+    options: [
+      { text: `Apply π<sub>name</sub> to both tables first, then join them`, why: `Projecting to just name throws away the id and user_id columns the join condition needs, so the join can no longer match rows.` },
+      { text: `Replace ⋈ with a plain cross-product and keep the σ above it`, why: `A cross-product pairs every user with every order. Filtering afterwards gives the same rows, but builds a vastly bigger intermediate.` },
+      { text: `Push σ<sub>total &gt; 100</sub> down onto orders, before the join`, why: `Right. The predicate only touches orders, so filtering first is equivalent and the join sees far fewer rows.` },
+      { text: `Apply π<sub>name</sub> first, then σ<sub>total &gt; 100</sub> on its result`, why: `Once π keeps only name, the total column is gone, so the selection has nothing to test. Order matters when a column is dropped.` },
+    ],
+  },
+
   steps: [
     { // 0 — the idea
       chapter: 'technique', short: 'Algebra',

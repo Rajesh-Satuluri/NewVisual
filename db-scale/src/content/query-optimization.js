@@ -19,6 +19,17 @@ export const queryOptimizationLesson = {
     { text: 'The optimizer searches the plan space for the cheapest plan', step: 4 },
   ],
 
+  check: {
+    q: `A query joins A, B and C. Joining A with B first produces a huge intermediate; joining B with C first produces a tiny one. Which should the optimizer pick?`,
+    answer: 0,
+    options: [
+      { text: `<code>A ⋈ (B ⋈ C)</code>, so the running result stays small`, why: `Right. Both orders return the same rows, but you pay for intermediates. Joining the selective pair first keeps every later step cheap.` },
+      { text: `<code>(A ⋈ B) ⋈ C</code>, because that is the order the SQL wrote`, why: `The optimizer is free to reorder inner joins: the written order is not binding, and here it is the expensive one.` },
+      { text: `Either: both give the same rows, so they cost the same`, why: `Same rows does not mean same work. Join order sets the size of every intermediate, which can change the cost by orders of magnitude.` },
+      { text: `Whichever joins the largest tables first, to finish the big work early`, why: `Starting with the biggest pair makes the intermediate explode, and every later join then has to process it.` },
+    ],
+  },
+
   steps: [
     { // 0
       chapter: 'technique', short: 'Many plans',

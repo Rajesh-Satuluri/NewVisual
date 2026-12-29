@@ -20,6 +20,17 @@ export const relationalModelLesson = {
     { text: 'A relation is a set — no duplicates, order is irrelevant', step: 4 },
   ],
 
+  check: {
+    q: `<code>orders.user_id</code> is a foreign key to <code>users.id</code>. A script inserts an order with <code>user_id = 99</code>, but no user 99 exists. What happens?`,
+    answer: 1,
+    options: [
+      { text: `It is stored, and the order simply never shows up in joins`, why: `That orphan is exactly what a foreign key exists to prevent. The engine checks the reference on every write.` },
+      { text: `It is rejected, because the referenced user must exist`, why: `Right. A foreign key enforces referential integrity: a reference to a primary key that does not exist is refused at the door.` },
+      { text: `A placeholder user 99 is created so the order has a parent`, why: `The engine never invents rows. Cascading only applies to deletes you choose to cascade, not to filling gaps on insert.` },
+      { text: `It is stored, since a foreign key is just a value in a column`, why: `Relationships are plain values, but a declared foreign key adds a promise on top: that value must match an existing key.` },
+    ],
+  },
+
   steps: [
     { // 0 — A RELATION
       chapter: 'technique', short: 'A relation',

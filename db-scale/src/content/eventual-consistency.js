@@ -20,6 +20,17 @@ export const eventualConsistencyLesson = {
     { text: 'The trade: always available, sometimes stale', step: 4 },
   ],
 
+  check: {
+    q: `Client 1 writes <code>x = 1</code> through replica B, whose clock runs 300 ms fast. 100 ms later, client 2 writes <code>x = 2</code> through replica A. The store uses last-write-wins. Once replication settles, what does every replica hold?`,
+    answer: 3,
+    options: [
+      { text: `Nothing settled: they disagree until an operator picks one`, why: `Last-write-wins is deterministic, so every replica resolves the conflict the same way on its own. Convergence is the one thing eventual consistency does promise.` },
+      { text: `Both values side by side, for the app to merge later`, why: `That is Riak-style siblings with version vectors. Last-write-wins keeps one value and silently discards the other.` },
+      { text: `<code>x = 2</code>, because it was really the newer write`, why: `LWW compares timestamps, not real time. B’s fast clock stamped the older write later, so the real-time order is lost.` },
+      { text: `<code>x = 1</code>, because it carries the higher timestamp`, why: `Right. All replicas converge, but onto the older write: clock skew let it outrank the newer one. Agreement is guaranteed; being the value the user wanted is not.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Stale reads',

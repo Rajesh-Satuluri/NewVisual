@@ -20,6 +20,17 @@ export const hashPartitioningLesson = {
     { text: 'Changing N reshuffles almost everything', step: 4 },
   ],
 
+  check: {
+    q: `Orders are hash-partitioned on <code>order_date</code> across 8 nodes. A report asks for every order from last week, sorted by date. How is it served?`,
+    answer: 1,
+    options: [
+      { text: `It reads only the one or two nodes that hold last week`, why: `That describes range partitioning. Hashing scatters adjacent dates, so no node “holds last week”.` },
+      { text: `It fans out to all 8 nodes, scans each, and merges results`, why: `Right. Hashing destroys key order, so a range query must hit every partition and merge: a scatter-gather that grows with the cluster.` },
+      { text: `It overloads the node that owns the most recent dates`, why: `Pile-ups on “now” are a range-partitioning hotspot. Hashing spreads recent dates evenly, so no one node owns them.` },
+      { text: `It takes one hop, because the hash is deterministic`, why: `Determinism gives one-hop lookups for an exact key. A range has no single hash, so it cannot be routed to one node.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Hotspots',

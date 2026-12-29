@@ -207,7 +207,7 @@ export function renderBufferPoolScene(snap, opts = {}) {
   disk.forEach(t => { shadows.push(t.shadow); solids.push(t.g); });
   badges.push(`<text class="sst-cap" x="${diskCx}" y="${A(disk[disk.length - 1].base[1] + 16)}" text-anchor="middle">disk barely moves</text>`);
 
-  const tags = ['hit rate 96%', 'RAM speed', 'miss → disk'];
+  const tags = ['hit rate 96%', 'hits at RAM speed', 'miss → disk'];
   tags.forEach((t, i) => badges.push(pill(878, 120 + i * 52, t, { icon: 'check', w: 158 })));
 
   const rareMiss = edge([V(disk[0].top[0] - 40, disk[0].top[1] - 2), V(fg.at[7].top[0], (disk[0].top[1] + fg.at[7].base[1]) / 2), V(fg.at[7].top[0], fg.at[7].base[1] - 2)], { arrow: true, dashed: true });

@@ -20,6 +20,17 @@ export const virtualNodesLesson = {
     { text: 'Many small slices rebalance in parallel', step: 4 },
   ],
 
+  check: {
+    q: `A 6-node consistent-hashing ring uses one token per node, and one node owns about twice its fair share of keys. Which change actually evens out ownership?`,
+    answer: 2,
+    options: [
+      { text: `Add more physical nodes, each still with a single token`, why: `Arcs stay random-length, so a bigger cluster can still have one node owning double a neighbour. You need more tokens, not more nodes.` },
+      { text: `Switch to a better hash function for placing the keys`, why: `The keys are already spread uniformly. The skew comes from where the few node tokens landed, not from the key hash.` },
+      { text: `Give every node many tokens scattered around the ring`, why: `Right. With many vnodes each machine owns many small arcs, and averaging over them brings every node within a few percent of a fair share.` },
+      { text: `Salt the keys so each one lands in several ring positions`, why: `Salting spreads one hot key’s traffic. It does not change how large each node’s arc is, which is the source of this skew.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Lumpy arcs',

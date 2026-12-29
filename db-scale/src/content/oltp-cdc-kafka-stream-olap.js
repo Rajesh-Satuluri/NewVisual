@@ -21,6 +21,17 @@ export const oltpCdcKafkaStreamOlapLesson = {
     { text: 'The warehouse serves the dashboard cheaply, seconds fresh', step: 4 },
   ],
 
+  check: {
+    q: `A Debezium connector reading a Postgres replication slot crashes on Friday night and nobody notices until Monday. What is the main risk to the source database?`,
+    answer: 1,
+    options: [
+      { text: `None: CDC reads the log the database writes anyway, so it puts no load on the source`, why: `That is the lesson's caveat: a stalled replication slot does affect the primary, because the server must keep WAL for it.` },
+      { text: `The slot pins WAL that cannot be recycled, so it can fill the disk`, why: `Right. The slot holds WAL on the server until the connector advances it, so a dead connector lets WAL pile up. Monitor slot lag.` },
+      { text: `Checkout commits block until the connector acknowledges each change`, why: `CDC is asynchronous: commits finish on their own and the connector tails the log afterwards, so writes do not wait on it.` },
+      { text: `The weekend's orders are lost from the WAL, so the dashboard never sees them`, why: `The slot exists precisely so the WAL is kept, not lost: once restarted, the connector resumes and emits those changes.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Two worlds',

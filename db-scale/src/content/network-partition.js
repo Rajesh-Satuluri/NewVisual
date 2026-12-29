@@ -20,6 +20,17 @@ export const networkPartitionLesson = {
     { text: 'During a partition you must pick consistency or availability', step: 4 },
   ],
 
+  check: {
+    q: `Node A has heard nothing from node B for 5 seconds; its messages go unanswered. What can A correctly conclude?`,
+    answer: 2,
+    options: [
+      { text: `B has crashed, so its data should be re-replicated elsewhere`, why: `B could just as easily be alive behind a partition, or paused by GC. Acting as if it were dead is how a second leader gets elected.` },
+      { text: `The link is partitioned, so B is still up and serving clients`, why: `B might really have crashed. A cannot tell a partition apart from a dead peer, so this is a guess as well.` },
+      { text: `Nothing certain: crash, partition and slowness look identical`, why: `Right. All three mean “I sent a message and heard nothing back”. Any action A takes on a timeout is a guess that might be wrong.` },
+      { text: `Waiting another 30 seconds will reveal which case it is`, why: `On an asynchronous network no timeout is long enough to be certain; waiting longer only makes A slower to react.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'The split',

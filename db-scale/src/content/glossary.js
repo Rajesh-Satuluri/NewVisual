@@ -23,6 +23,17 @@ export const glossaryLesson = {
     { text: 'Data-intensive terms, OLTP to materialized view', step: 4 },
   ],
 
+  check: {
+    q: `An engineer says: “Our MVCC table keeps growing on disk, but its live row count is flat.” Which pair of glossary terms explains this?`,
+    answer: 3,
+    options: [
+      { text: `Checkpoint and WAL: the log is never trimmed, so the table grows`, why: `The WAL is separate from the table; a checkpoint bounds recovery time but does not remove old row versions.` },
+      { text: `Slotted page and tuple: moving a row leaves an old copy behind`, why: `Slotted pages let a row move within a page without changing its id; moving does not leave a copy behind.` },
+      { text: `Buffer pool and page: cached pages count toward the table's size`, why: `The buffer pool is an in-memory cache; it does not add anything to the table's size on disk.` },
+      { text: `Dead tuple and vacuum: old versions remain until vacuum runs`, why: `Right. Each MVCC update or delete leaves an old version; once no transaction can see it, vacuum must reclaim the space.` },
+    ],
+  },
+
   steps: [
     { // 0 — storage
       chapter: 'setup', short: 'Storage',

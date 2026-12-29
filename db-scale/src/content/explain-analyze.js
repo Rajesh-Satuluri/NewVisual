@@ -19,6 +19,17 @@ export const explainAnalyzeLesson = {
     { text: 'Read an execution plan from the bottom up', step: 4 },
   ],
 
+  check: {
+    q: `To see why a <code>DELETE FROM orders WHERE …</code> is slow, you run <code>EXPLAIN ANALYZE</code> on it against real data. What happens to the rows?`,
+    answer: 0,
+    options: [
+      { text: `They are really deleted unless you roll the transaction back`, why: `Right. ANALYZE executes the statement to measure it, writes included. Run it inside BEGIN … ROLLBACK when testing a write.` },
+      { text: `Nothing: EXPLAIN never runs the statement, it only plans it`, why: `That is plain EXPLAIN. Adding ANALYZE is exactly what makes the engine run the query and time each node.` },
+      { text: `They are deleted from a sample copy so the timings are realistic`, why: `There is no sandbox copy. The timings are real because the statement really ran against your table.` },
+      { text: `Nothing: EXPLAIN ANALYZE refuses to run statements that write`, why: `It accepts writes and performs them. That is why the lesson warns you to wrap them in a transaction you roll back.` },
+    ],
+  },
+
   steps: [
     { // 0 — EXPLAIN
       chapter: 'technique', short: 'EXPLAIN',

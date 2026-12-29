@@ -20,6 +20,17 @@ export const synchronousReplicationLesson = {
     { text: 'Semi-synchronous replication as the middle ground', step: 4 },
   ],
 
+  check: {
+    q: `A Postgres leader has one synchronous standby (<code>synchronous_commit = on</code>). The standby becomes very slow but stays connected. What do clients writing to the leader see?`,
+    answer: 0,
+    options: [
+      { text: `Commits stall, waiting for that standby to acknowledge`, why: `Right. The leader will not report success until the sync standby acks, so one slow replica freezes every write.` },
+      { text: `Postgres falls back to async and keeps committing`, why: `That automatic fallback is MySQL semi-sync’s timeout. Postgres keeps waiting; switching off sync is a deliberate operator step.` },
+      { text: `Writes are unaffected; only reads on the standby slow down`, why: `Every commit waits for the standby’s ack, so its slowness lands directly on write latency.` },
+      { text: `The standby is dropped after a timeout and writes resume`, why: `A connected but slow standby still counts as the valid sync standby, which is why the lesson calls it more dangerous than a dead one.` },
+    ],
+  },
+
   steps: [
     { // 0 — TECHNIQUE
       chapter: 'technique', short: 'Wait for acks',

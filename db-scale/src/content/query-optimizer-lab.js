@@ -21,6 +21,17 @@ export const queryOptimizerLabLesson = {
     { text: 'The cheapest costed plan wins', step: 4 },
   ],
 
+  check: {
+    q: `Statistics say <code>A.k = ?</code> matches 2% of rows, so the index scan is chosen. A bulk load has since made it match 80%, but ANALYZE has not run. What does the optimizer do?`,
+    answer: 1,
+    options: [
+      { text: `Notices the real row counts during execution and switches to the seq scan`, why: `The plan is fixed before anything runs; the optimizer does not watch actual rows and change course mid-query.` },
+      { text: `Keeps picking the index scan, trusting its stale 2% estimate`, why: `Right. Costs come from cardinality estimates, which come from statistics: stale stats give a wrong estimate and a bad plan.` },
+      { text: `Runs both plans briefly and keeps whichever finishes first`, why: `The optimizer never runs candidate plans; it estimates their cost from statistics and picks without executing them.` },
+      { text: `Rejects the query until the statistics are refreshed`, why: `Stale statistics are never an error; the optimizer just trusts them, which is why a bad plan comes with no warning.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'The query',

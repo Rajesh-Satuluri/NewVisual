@@ -20,6 +20,17 @@ export const antiEntropyLesson = {
     { text: 'Background cost buys guaranteed convergence', step: 4 },
   ],
 
+  check: {
+    q: `Two replicas each hold 1 TB that is 99% identical, and their Merkle root hashes differ. What does the anti-entropy sync actually send over the network?`,
+    answer: 0,
+    options: [
+      { text: `Hashes down the mismatched branches, then the keys under differing leaves`, why: `Right. Replicas descend only into subtrees whose hashes disagree, then exchange the keys beneath those leaves, so transfer scales with divergence, not dataset size.` },
+      { text: `The full 1 TB, since unequal roots mean the datasets differ`, why: `Unequal roots only say “something differs somewhere”. The point of the tree is to locate where, instead of shipping everything.` },
+      { text: `A hash for every key, compared one by one across the wire`, why: `That is the key-by-key comparison Merkle trees exist to avoid. Matching subtrees are skipped with a single hash.` },
+      { text: `Exactly the changed rows and nothing else, pinpointed by hash`, why: `Resolution stops at the leaf: one changed key marks its whole leaf range as different, so every key in that range is compared.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Cold data',

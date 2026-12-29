@@ -20,6 +20,17 @@ export const consistencyAndConsensusLesson = {
     { text: 'Coordination costs latency and availability', step: 4 },
   ],
 
+  check: {
+    q: `Two people try to register the username <code>ada</code> at the same moment, through different replicas. Exactly one must succeed. Which guarantee does this need?`,
+    answer: 1,
+    options: [
+      { text: `Read-your-writes, so each user sees their own registration`, why: `It is a per-session promise. Each user would happily see their own claim to <code>ada</code>; nothing stops both claims succeeding.` },
+      { text: `Linearizability, which rests on consensus`, why: `Right. A uniqueness constraint needs one agreed order of the two claims, and the lesson shows it reduces to consensus.` },
+      { text: `Causal consistency, the strongest model that stays available`, why: `The two registrations are concurrent, since neither saw the other. Causal consistency lets concurrent writes both stand.` },
+      { text: `Eventual consistency, with last-write-wins on the username`, why: `Both registrations would be accepted, and later one would silently overwrite the other: two users told “yes” for one name.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Weak by default',

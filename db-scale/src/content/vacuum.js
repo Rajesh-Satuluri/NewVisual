@@ -23,6 +23,17 @@ export const vacuumLesson = {
     { text: 'Tuning autovacuum: bloat and wraparound vs I/O pressure', step: 4 },
   ],
 
+  check: {
+    q: `A one-off purge deletes 80% of the rows in a 50 GB PostgreSQL table. Afterwards a plain <code>VACUUM</code> (not FULL) runs. What is true now?`,
+    answer: 1,
+    options: [
+      { text: `The file shrinks to about 10 GB as the freed pages go back to the OS`, why: `Only VACUUM FULL rewrites the table into a smaller file. Plain VACUUM never hands pages back to the operating system.` },
+      { text: `The file stays about 50 GB, but new rows reuse the freed space`, why: `Right. Plain VACUUM marks dead slots reclaimable in the free space map, so inserts fill those holes instead of growing the file.` },
+      { text: `Nothing is reclaimed, because plain VACUUM only refreshes statistics`, why: `Plain VACUUM does reclaim space: it finds tuples dead to every snapshot and records their slots as free for reuse.` },
+      { text: `Every deleted row is reclaimed, even ones an open transaction can see`, why: `VACUUM never removes a version that any running snapshot might still need. An old open transaction holds that space back.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Bloat',

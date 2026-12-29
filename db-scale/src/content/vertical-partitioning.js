@@ -20,6 +20,17 @@ export const verticalPartitioningLesson = {
     { text: 'The cost: cross-group queries must stitch back by key', step: 4 },
   ],
 
+  check: {
+    q: `A <code>users</code> table is split into a hot group (id, name, email) and a cold group (avatar, bio, settings), both keyed on <code>user_id</code>. Which query gets slower than before the split?`,
+    answer: 3,
+    options: [
+      { text: `A member list that shows the name and email of 50 users`, why: `This reads only the hot group: slim, densely packed rows. It is the query the split was designed to speed up.` },
+      { text: `A nightly job that reads every avatar to regenerate thumbnails`, why: `It touches only the cold group, so it never has to rejoin anything and is not slowed by the split.` },
+      { text: `A login check that looks a user up by email address`, why: `Email lives in the hot group, so the lookup reads one small partition and no join is needed.` },
+      { text: `A profile page that shows name, email and avatar on every view`, why: `Right. It needs columns from both groups, so every view reads two partitions and rejoins them by key: the extra join the lesson warns about.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Wide table',

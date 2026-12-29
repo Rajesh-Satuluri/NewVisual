@@ -19,6 +19,17 @@ export const queryAnalysisLesson = {
     { text: 'Rewrites: expanding <code>*</code> and inlining views', step: 4 },
   ],
 
+  check: {
+    q: `Both <code>users</code> and <code>orders</code> have an <code>id</code> column. When does <code>SELECT id FROM users JOIN orders ON users.id = orders.user_id</code> fail?`,
+    answer: 2,
+    options: [
+      { text: `It does not fail: id binds to the first table in FROM`, why: `The analyzer does not guess. Two columns with the same name in scope make the reference ambiguous, and it says so.` },
+      { text: `In the parser, which rejects the unqualified id`, why: `The grammar happily accepts a bare identifier. Whether it names one column or two is only known once names are bound.` },
+      { text: `In semantic analysis, with an “ambiguous column” error`, why: `Right. Binding looks up id in the catalog, finds it in both relations, and rejects the query before any plan exists.` },
+      { text: `In execution, when the first joined row reaches the projection`, why: `Name errors never reach the executor. Analysis catches them before a plan is built or a page is read.` },
+    ],
+  },
+
   steps: [
     { // 0 — bind
       chapter: 'technique', short: 'Names → things',

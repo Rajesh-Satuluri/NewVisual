@@ -20,6 +20,17 @@ export const bufferPoolLabLesson = {
     { text: 'A scan bigger than the pool thrashes the hit rate', step: 4 },
   ],
 
+  check: {
+    q: `A report scans the same 5 pages over and over through the lab's 4-frame LRU buffer pool. Roughly what hit rate does it get?`,
+    answer: 0,
+    options: [
+      { text: `Close to 0%, because each new page evicts the one needed next`, why: `Right. With the working set one page larger than the pool, LRU always throws out exactly the page the scan wants next: classic thrashing.` },
+      { text: `About 80%, since four of the five pages stay cached`, why: `LRU does not keep a fixed four: each miss evicts the least recently used page, which is always the next one the scan asks for.` },
+      { text: `100% after the first pass, once every page has been loaded`, why: `The pool can hold only 4 frames, so the 5 pages cannot all stay cached; loading them once does not make later reads hit.` },
+      { text: `As high as possible, since LRU always keeps the pages most likely to be reused`, why: `This is LRU's worst case: scan-resistant policies such as LRU-K or CLOCK exist precisely because LRU fails here.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM / setup
       chapter: 'problem', short: 'Setup',

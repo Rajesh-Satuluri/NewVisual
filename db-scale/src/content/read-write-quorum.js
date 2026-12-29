@@ -20,6 +20,17 @@ export const readWriteQuorumLesson = {
     { text: 'Tuning W and R to favour read or write latency', step: 4 },
   ],
 
+  check: {
+    q: `A store keeps N = 5 copies. Which setting guarantees that every read sees the latest successful write, while still working with one replica down?`,
+    answer: 1,
+    options: [
+      { text: `W = 2, R = 3`, why: `2 + 3 = 5, which is not greater than N, so the 2 replicas a write touched and the 3 a read asks can be completely different.` },
+      { text: `W = 3, R = 3`, why: `Right. 3 + 3 > 5 forces the write set and read set to share a replica, and each side still has enough replicas with one down.` },
+      { text: `W = 5, R = 1`, why: `The sets do overlap, but W = N means a single dead replica blocks every write: the availability cliff the lesson warns about.` },
+      { text: `W = 1, R = 4`, why: `1 + 4 = 5, not greater than N: a read of 4 replicas can miss the single replica that took the write.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Stale read',
@@ -45,7 +56,7 @@ export const readWriteQuorumLesson = {
       ],
       callout: { kind: 'insight', text: 'W is the durability/latency dial for writes: a bigger W means more copies are current before you call it done — at the cost of waiting for more replicas.' },
       aside: [
-        { kind: 'practice', text: `Cassandra exposes exactly this knob per statement: <code>CONSISTENCY QUORUM</code> waits for ⌈RF/2⌉+1 acks, while <code>CONSISTENCY ONE</code> returns after a single replica — you choose durability versus latency query by query.` },
+        { kind: 'practice', text: `Cassandra exposes exactly this knob per statement: <code>CONSISTENCY QUORUM</code> waits for ⌊RF/2⌋+1 acks, while <code>CONSISTENCY ONE</code> returns after a single replica — you choose durability versus latency query by query.` },
         { kind: 'gotcha', text: `A quorum write that times out is <em>not</em> a rollback. In Dynamo-style stores the replicas that already accepted the value keep it, so a "failed" write can still become visible later — the client must treat timeouts as ambiguous, not failed.` },
       ],
       changes: ['+ write fans out to all replicas', '~ success after W = 2 acks', '+ ≥ 2 copies now current'],

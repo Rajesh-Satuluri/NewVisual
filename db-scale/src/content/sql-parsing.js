@@ -20,6 +20,17 @@ export const sqlParsingLesson = {
     { text: 'Syntax errors are caught here, before any data is touched', step: 4 },
   ],
 
+  check: {
+    q: `Which of these statements is rejected by the parser itself, before the engine has looked anything up in the catalog?`,
+    answer: 1,
+    options: [
+      { text: `<code>SELECT name FROM userz</code>, where no table userz exists`, why: `Grammar is purely syntactic: a nonexistent table name is still a valid identifier, so this parses and fails later.` },
+      { text: `<code>SELECT name FORM users</code>, with FROM misspelled`, why: `Right. FORM is just an identifier where the grammar needs the FROM keyword, so no rule matches and the parser raises a syntax error.` },
+      { text: `<code>SELECT bogus FROM users</code>, where users has no bogus column`, why: `This parses cleanly. An unknown column is only discovered when names are checked against the catalog, after parsing.` },
+      { text: `<code>SELECT name FROM users WHERE total &gt; 'abc'</code>`, why: `The tokens are in a legal order, so the grammar accepts it. Whether a number can be compared with that string is a later question.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Raw text',

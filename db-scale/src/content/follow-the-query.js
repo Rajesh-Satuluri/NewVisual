@@ -21,6 +21,17 @@ export const followTheQueryLesson = {
     { text: 'Operators pull rows up the tree to the result', step: 4 },
   ],
 
+  check: {
+    q: `You run the lab's query with a typo, <code>SELECT c.nmae …</code>. At which stage does the database stop it?`,
+    answer: 2,
+    options: [
+      { text: `At execution, when the scan reads a row and finds no such field`, why: `The query never gets that far: names are checked long before the executor reads a single page.` },
+      { text: `At the parser, because the text breaks SQL's grammar`, why: `<code>c.nmae</code> is grammatically a perfectly good column reference; grammar alone cannot tell it does not exist.` },
+      { text: `At analysis, when names are checked against the catalog`, why: `Right. Parsing checks grammar, then analysis resolves every name and type against the catalog, so the typo is caught before any disk is touched.` },
+      { text: `At the optimizer, when it cannot find statistics for the column`, why: `The optimizer only receives a validated tree; an unknown column is rejected before any plan is built or priced.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM / intro
       chapter: 'problem', short: 'One query',

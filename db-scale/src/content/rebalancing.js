@@ -20,6 +20,17 @@ export const rebalancingLesson = {
     { text: 'Why rebalancing is throttled, not instant', step: 4 },
   ],
 
+  check: {
+    q: `A store uses 256 fixed partitions spread over 4 nodes. A 5th node joins. What moves?`,
+    answer: 3,
+    options: [
+      { text: `About three-quarters of the keys, since the node count changed`, why: `That is the hash-mod-N failure. With a fixed partition layer, keys never re-hash when nodes change.` },
+      { text: `Nothing until partitions grow past their split threshold`, why: `Splitting on size is dynamic partitioning. Fixed partitioning rebalances by reassigning existing partitions straight away.` },
+      { text: `A slice of every partition, so the new node gets a bit of each`, why: `Rebalancing moves whole partitions; no partition is cut up and no key changes which partition it lives in.` },
+      { text: `About 51 whole partitions, roughly a fifth of the data`, why: `Right. Keys stay in their partitions; the cluster hands whole partitions to the newcomer until each node holds about 256/5, moving only ~1/N of the data.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Drift',

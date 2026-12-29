@@ -25,6 +25,17 @@ export const bookConceptMappingLesson = {
     { text: 'DDIA Part III ↔ batch, stream and derived data', step: 5 },
   ],
 
+  check: {
+    q: `You want to learn exactly how LSM compaction merges SSTables, and separately to decide whether to keep a search index in sync with CDC. Which book parts do you open?`,
+    answer: 3,
+    options: [
+      { text: `DDIA Part II for both, as distributed-data topics`, why: `Part II covers replication, partitioning and consensus; compaction is a single-node engine mechanism and CDC is derived data.` },
+      { text: `Database Internals Part II for both, since both keep copies in sync`, why: `Petrov's Part II is failure detection, leader election and consensus, not compaction internals or CDC pipelines.` },
+      { text: `Database Internals Part I for compaction, Database Internals Part II for CDC`, why: `Compaction is right, but CDC belongs to Kleppmann's derived-data part, not Petrov's consensus chapters.` },
+      { text: `Database Internals Part I for compaction, DDIA Part III for CDC`, why: `Right. Petrov's storage-engine part explains how compaction is built; Kleppmann's derived-data part covers CDC and when to use it.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP / overview
       chapter: 'setup', short: 'Two books',

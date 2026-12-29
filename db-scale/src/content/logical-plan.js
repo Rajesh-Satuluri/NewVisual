@@ -20,6 +20,17 @@ export const logicalPlanLesson = {
     { text: 'Why no access method or join algorithm is chosen yet', step: 4 },
   ],
 
+  check: {
+    q: `A colleague looks at the logical plan <code>users ⋈ orders</code> and asks whether the join will be a hash join. What does the logical plan tell you?`,
+    answer: 1,
+    options: [
+      { text: `Yes: an equality condition always becomes a hash join`, why: `Hash join is often a good fit for equality, but choosing it is the physical planner’s job, made later on cost.` },
+      { text: `Nothing yet: it states the result, not the algorithm`, why: `Right. A logical plan is declarative: ⋈ names a relation to produce, and the join algorithm is left open for the physical plan.` },
+      { text: `It is a nested-loop join until the optimizer replaces it`, why: `There is no default algorithm hiding in a logical ⋈. No access method or join algorithm has been chosen at this stage.` },
+      { text: `It is a merge join, because JOIN … ON maps to merge join`, why: `SQL syntax does not dictate the algorithm. The same JOIN can become a hash, merge or nested-loop join depending on cost.` },
+    ],
+  },
+
   steps: [
     { // 0 — AST → algebra
       chapter: 'technique', short: 'AST → algebra',

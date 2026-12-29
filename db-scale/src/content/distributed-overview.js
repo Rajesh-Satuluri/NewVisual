@@ -19,6 +19,17 @@ export const distributedOverviewLesson = {
     { text: 'The bargain: scale & availability vs coordination', step: 4 },
   ],
 
+  check: {
+    q: `A team runs every partition with three replicas. An engineer accidentally runs <code>DELETE FROM orders</code> with no WHERE clause. What happens to the orders?`,
+    answer: 3,
+    options: [
+      { text: `Only the leader’s copy loses them; the replicas keep the rows`, why: `Replicas apply the same changes as the leader. A valid write, even a mistaken one, reaches every copy.` },
+      { text: `The cluster rejects the delete, because all replicas must agree`, why: `Replicas agree on what was written and in what order, not on whether it was a good idea. The delete is a valid write.` },
+      { text: `Two of the three copies outvote the delete as an outlier`, why: `Replication does not vote on content. Every copy receives the same delete, so there is no outlier to outvote.` },
+      { text: `The delete reaches every copy; only a backup can bring them back`, why: `Right. Replicas protect against a node failing, not against bad data, so you still need point-in-time recovery.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'One node',

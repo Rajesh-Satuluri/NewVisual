@@ -20,6 +20,17 @@ export const diskIoLesson = {
     { text: 'Write amplification and why SSDs wear out', step: 4 },
   ],
 
+  check: {
+    q: `An app updates the same 1 KB row on an SSD thousands of times a day. Why does the drive wear out faster than 1 KB per update would suggest?`,
+    answer: 2,
+    options: [
+      { text: `The head must seek to the row on every update, wearing the platter`, why: `An SSD has no head, arm or platter: nothing moves, which is exactly why its random reads are so fast.` },
+      { text: `Flash cells survive only a limited number of reads, and each update reads the row`, why: `The limited budget is erase cycles, not reads. Reading a page does not consume the cell’s life the way erasing a block does.` },
+      { text: `Flash cannot overwrite in place, so a small change can force a block erase`, why: `Right. That is write amplification: a tiny logical write becomes a multi-MB erase-and-rewrite, and every erase spends one of the block’s limited cycles.` },
+      { text: `Random writes are slow on flash, so the controller retries each one several times`, why: `Speed and wear are separate issues. The extra physical writes come from erase-before-rewrite, not from retries.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Latency wall',

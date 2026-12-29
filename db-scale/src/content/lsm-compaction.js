@@ -20,6 +20,17 @@ export const lsmCompactionLesson = {
     { text: 'Leveled compaction: cheap reads, costly writes', step: 4 },
   ],
 
+  check: {
+    q: `An update-heavy, read-heavy table runs size-tiered compaction. Point reads show latency spikes, and disk use is well above the live data size. Which change fits the lesson?`,
+    answer: 1,
+    options: [
+      { text: `Keep size-tiered but wait for bigger tiers, so merges are rarer`, why: `Rarer merges leave even more overlapping files and stale versions, which raises read and space amplification further.` },
+      { text: `Switch to leveled compaction, accepting higher write amplification`, why: `Right. Non-overlapping files per level mean about one file per level per read and no duplicate keys within a level, paid for by rewriting rows more often.` },
+      { text: `Turn compaction off so it stops competing with reads for disk`, why: `Without compaction every flush leaves another file, so reads probe ever more SSTables and dead versions are never dropped.` },
+      { text: `Delete old rows more often so their tombstones shrink the data`, why: `A delete writes a tombstone, adding a record. Space is freed only when compaction later merges it down.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'The pile-up',

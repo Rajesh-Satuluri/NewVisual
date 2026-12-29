@@ -1,12 +1,19 @@
 /* content/isolation-levels.js — the "Isolation Levels" lesson, as DATA.
    Same shape as content/dbms.js. Rendered through db/isolation-levels-scene.js. */
 
+import { fmt } from '../db/learn-cards.js';
+
+/* chance that at least one committed update (Poisson, rate per second) lands
+   in a gap of gapMs between two reads */
+const pChange = (rate, gapMs) => 1 - Math.exp(-rate * gapMs / 1000);
+const pct = p => p >= 0.999 ? '> 99.9%' : p < 0.001 ? '< 0.1%' : fmt.pct(p, p < 0.1 ? 1 : 0);
+
 export const isolationLevelsLesson = {
   id: 'isolation-levels',
   title: 'Isolation Levels',
   group: 'Transactions & Concurrency',
   summary: 'The dial between correctness and concurrency — four standard levels, each forbidding one more read anomaly at the cost of throughput.',
-  minutes: 9,
+  minutes: 12,
   level: 'intermediate',
   metrics: ['anomalies', 'txns', 'throughput', 'latency'],
   legend: ['read', 'write'],
@@ -16,7 +23,19 @@ export const isolationLevelsLesson = {
     { text: 'Repeatable Read — a stable snapshot per transaction', step: 2 },
     { text: 'Serializable — as if transactions ran one at a time', step: 3 },
     { text: 'The ladder: more isolation, less concurrency', step: 4 },
+    { text: 'How often a row changes between two reads', step: 5 },
   ],
+
+  check: {
+    q: `Two doctors are on call. Each transaction, under snapshot isolation (PostgreSQL’s Repeatable Read), checks that at least two are on call and then sets its own doctor off call. Alice and Bob do this at the same moment. What happens?`,
+    answer: 2,
+    options: [
+      { text: 'Bob’s transaction blocks until Alice commits, then sees one doctor and stops', why: 'Snapshot reads take no locks and never wait for writers, so Bob does not block; he keeps reading his own snapshot with two doctors.' },
+      { text: 'One is aborted with a serialization error for touching the same data', why: 'Snapshot isolation only aborts when two transactions write the same row. Alice and Bob each update a different row.' },
+      { text: 'Both commit, and nobody is left on call', why: 'Right. Each snapshot still shows two doctors and the writes hit different rows, so nothing conflicts: this is write skew.' },
+      { text: 'Bob sees one doctor, because snapshots refresh before every write', why: 'A Repeatable Read snapshot is fixed for the whole transaction; it is never refreshed before a write.' },
+    ],
+  },
 
   steps: [
     { // 0 — PROBLEM
@@ -159,7 +178,82 @@ export const isolationLevelsLesson = {
       ],
       scene: { view: 'ladder', note: 'Climb the ladder: each rung forbids one more anomaly.' },
     },
-    { // 5 — RECAP
+    { // 5 — IN NUMBERS
+      chapter: 'numbers', short: 'In numbers',
+      title: 'How often does the row move under you?',
+      body: [
+        `Suppose other transactions commit changes to a row at an average rate <b>λ</b> per second, at random moments. If you read it twice, <b>Δt</b> apart, the chance at least one commit lands in between is <b>P&nbsp;=&nbsp;1&nbsp;−&nbsp;e<sup>−λ·Δt</sup></b>. For small values that is roughly λ·Δt: a hot row read in a long transaction changes under you almost every time.`,
+        `Whether that change <em>matters</em> is the isolation level’s job. Under Read Committed every one of those changes is a non-repeatable read; a snapshot hides them, and only Serializable also stops the write skew a snapshot still allows. Push the gap from milliseconds to seconds, then switch levels.`,
+      ],
+      callout: { kind: 'insight', text: 'Exposure ≈ update rate × transaction length. Short transactions shrink the window; the isolation level decides what happens to whatever still falls into it.' },
+      calc: {
+        title: 'Two reads of one row, Δt apart',
+        intro: `Updates to the row are modelled as random arrivals (a Poisson process) at the rate you choose. Phantom and write-skew rows follow the textbook definitions used in this lesson.`,
+        inputs: [
+          { id: 'rate', label: 'Committed updates to the row (λ)', min: 0.01, max: 1000, value: 2, log: true, step: 0.01, unit: '/s' },
+          { id: 'gap', label: 'Gap between the two reads (Δt)', min: 1, max: 60000, value: 200, log: true, step: 1, fmt: fmt.time },
+          { id: 'lvl', label: 'Isolation level', value: 'rc', options: [
+            { label: 'Read Committed', value: 'rc' }, { label: 'Repeatable Read', value: 'rr' },
+            { label: 'Snapshot', value: 'si' }, { label: 'Serializable', value: 'ser' } ] },
+        ],
+        outputs: [
+          { label: 'Row changes between the reads', value: v => pChange(v.rate, v.gap), fmt: pct, tone: v => pChange(v.rate, v.gap) > 0.1 ? 'bad' : 'warn', hint: 'P = 1 − e^(−λ·Δt)' },
+          { label: 'Non-repeatable read', value: v => v.lvl === 'rc' ? `${pct(pChange(v.rate, v.gap))} of txns` : 'prevented', tone: v => v.lvl === 'rc' ? 'bad' : 'good', hint: 'second read differs' },
+          { label: 'Phantom', value: v => v.lvl === 'rc' || v.lvl === 'rr' ? 'possible' : 'prevented', tone: v => v.lvl === 'rc' || v.lvl === 'rr' ? 'bad' : 'good', hint: 'a range gains rows' },
+          { label: 'Write skew', value: v => v.lvl === 'ser' ? 'prevented' : 'possible', tone: v => v.lvl === 'ser' ? 'good' : 'bad', hint: 'act on a stale premise' },
+        ],
+        bars: {
+          title: 'Chance the row changes between reads, by gap (at this update rate)',
+          fmt: pct,
+          items: v => [[1, '1 ms'], [10, '10 ms'], [100, '100 ms'], [1000, '1 s'], [10000, '10 s'], [60000, '1 min']].map(([g, label]) => ({
+            label, value: pChange(v.rate, g), tone: pChange(v.rate, g) > 0.5 ? 'bad' : pChange(v.rate, g) > 0.05 ? 'warn' : 'good',
+          })),
+        },
+        note: v => {
+          const p = pct(pChange(v.rate, v.gap)), gap = fmt.time(v.gap);
+          if (v.lvl === 'rc') return `With the row changing <b>${fmt.dec(v.rate, 2)}</b> times a second and reads <b>${gap}</b> apart, about <b>${p}</b> of transactions see a different value the second time. Under <b>Read Committed</b> each one is a non-repeatable read.`;
+          if (v.lvl === 'ser') return `The row still changes between the reads <b>${p}</b> of the time, but <b>Serializable</b> reads from one snapshot and aborts any transaction whose reads and writes could not fit a serial order, so nothing stale is acted on. The cost is retries.`;
+          return `The row still changes between the reads <b>${p}</b> of the time, but <b>${v.lvl === 'rr' ? 'Repeatable Read' : 'Snapshot isolation'}</b> serves both reads from one snapshot, so they agree. A decision written from that snapshot can still be stale: write skew remains possible.`;
+        },
+      },
+      beats: [
+        { say: 'T2 reads the balance: 100.', show: ['T2 (reader)', '#r1', 'sees 100'], para: 0,
+          fx: [{ pulse: '#r1' }, { tag: ['#r1', 'read 1'], tone: 'info', below: true }] },
+        { say: 'Between its two reads is a gap Δt. A commit landing in that gap, at rate λ, changes the value.', show: ['#r1', '#r2', 'WRITE', 'COMMIT'], para: 0,
+          fx: [{ fly: ['WRITE', 'COMMIT'], kind: 'write', label: '250' }, { tag: ['COMMIT', 'lands in Δt'], tone: 'warn' }] },
+        { say: 'Under Read Committed the second read sees it. That happens with probability 1 − e^(−λ·Δt): try the sliders below.', show: ['COMMIT', '#r2', 'sees 250', '✗ non-repeatable open'], para: 1,
+          fx: [{ fly: ['COMMIT', '#r2'], kind: 'read', label: '250' }, { pulse: '✗ non-repeatable open', tone: 'bad' }] },
+      ],
+      metrics: { anomalies: 0, txns: 9000, throughput: 61, latency: 14 },
+      scene: { view: 'readcommitted', note: 'A commit that lands between two reads changes the second one.' },
+    },
+    { // 6 — MISCONCEPTION
+      chapter: 'myth', short: 'Misconception',
+      title: '“Snapshot isolation makes read-then-write safe”',
+      myth: {
+        wrong: 'Under snapshot isolation every read is consistent, so a transaction that reads, checks a rule and then writes cannot break that rule.',
+        right: 'Snapshot isolation only stops two transactions from writing the same row. If they read overlapping data and write different rows, both commit, and the rule each one checked can end up broken: write skew.',
+        why: 'Each transaction validates against its own snapshot, which cannot show the other’s uncommitted write. The engine only compares write sets at commit; read-write dependencies are invisible to it unless you run Serializable or lock what you read.',
+      },
+      body: [
+        `The classic case: at least one doctor must stay on call. Alice and Bob both open a transaction, both count two doctors on call, and each takes themselves off. Their writes touch different rows, so snapshot isolation sees no conflict. Both commit, and nobody is on call.`,
+        `A stable snapshot guarantees your reads agree with each other, not that they are still true when you write. To make read-then-write safe, use <code>SERIALIZABLE</code> (and retry on <code>40001</code>), or lock the rows the decision depends on with <code>SELECT ... FOR UPDATE</code>.`,
+      ],
+      callout: { kind: 'warn', text: 'Snapshot isolation checks write–write conflicts only. Any invariant that spans rows (“at least one”, “no overlap”, “sum ≤ limit”) needs Serializable or explicit locks.' },
+      beats: [
+        { say: 'T2 reads from its snapshot, and the value is perfectly stable: 100 both times.', show: ['#r1', '#r2', 'FROZEN SNAPSHOT'], para: 0,
+          fx: [{ fly: ['#r1', '#r2'], kind: 'read', label: '100' }] },
+        { say: 'Then T2 decides and writes based on that 100. The myth says a stable read makes this safe.', show: ['#r2', '#w2'], para: 0,
+          fx: [{ fly: ['#r2', '#w2'], kind: 'write', label: 'decide' }, { tag: ['#w2', 'premise: 100'], tone: 'warn' }] },
+        { say: 'But T1 already committed a change. If it touched a different row, snapshot isolation sees no write conflict and lets both commit: write skew.', show: ['COMMIT', '#w2', 'FROZEN SNAPSHOT'], para: 0,
+          fx: [{ cross: 'FROZEN SNAPSHOT' }, { tag: ['#w2', 'commits on stale data'], tone: 'bad', below: true }] },
+        { say: 'Serializable tracks the read-write dependency and aborts one transaction, which the application retries.', show: ['#w2', 'schedule ≡ some serial order'], para: 1,
+          fx: [{ cross: '#w2' }, { tag: ['#w2', 'abort · retry'], tone: 'good' }] },
+      ],
+      metrics: { anomalies: 0, txns: 9000, throughput: 61, latency: 14 },
+      scene: { view: 'serializable', note: 'A stable snapshot is not a current one: decisions based on it can be stale.' },
+    },
+    { // 7 — RECAP
       chapter: 'recap', short: 'Recap',
       title: 'Pick the weakest level that is safe',
       body: [

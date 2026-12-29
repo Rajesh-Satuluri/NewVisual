@@ -20,6 +20,17 @@ export const databaseShardingLesson = {
     { text: 'Hot shards from a skewed key — and resharding', step: 4 },
   ],
 
+  check: {
+    q: `A multi-tenant SaaS app’s most common queries join one tenant’s users, orders and invoices. Which shard key keeps those queries on a single shard?`,
+    answer: 0,
+    options: [
+      { text: `tenant_id, so each tenant’s rows live together on one shard`, why: `Right. Choosing the key around the dominant join keeps a tenant’s users, orders and invoices on one shard, so the join stays local.` },
+      { text: `order_id, since it spreads the rows evenly across shards`, why: `Even spread is good, but a tenant’s orders would land on many shards, so every per-tenant join would scatter and gather.` },
+      { text: `created_at, so recent rows sit together for fast access`, why: `A time key sends every new write to the “now” shard, a classic hotspot, and still splits a tenant’s rows across shards.` },
+      { text: `A random UUID per row, for the most even load possible`, why: `Random keys balance load but scatter each tenant’s rows everywhere, turning the common join into a cross-shard query.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Scale-up wall',

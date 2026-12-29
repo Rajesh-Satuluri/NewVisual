@@ -3,12 +3,24 @@
    callout, changes?, metrics, scene }. `scene` is a view-snapshot consumed by
    db/wal-scene.js. Rendered through the shared course shell. */
 
+import { fmt } from '../db/learn-cards.js';
+
+/* typical fsync latency of a small log write (order of magnitude). */
+const LOGDEV = {
+  hdd:  { name: 'HDD 7,200 rpm', fsyncMs: 8 },
+  sata: { name: 'SATA SSD', fsyncMs: 1 },
+  nvme: { name: 'NVMe SSD with power-loss protection', fsyncMs: 0.05 },
+};
+/* a lone commit waits for its own flush; in a batch it may first wait for the
+   flush already in progress, so up to two flush times. */
+const commitWait = (f, batch) => batch === 1 ? `≈ ${fmt.time(f)}` : `${fmt.time(f)} – ${fmt.time(2 * f)}`;
+
 export const walLesson = {
   id: 'wal',
   title: 'Write-Ahead Log (WAL)',
   group: 'Transactions & Concurrency',
   summary: 'The one rule that makes a crash survivable: write the change to a sequential log — and force it to disk — before you ever touch the data page it describes.',
-  minutes: 9,
+  minutes: 12,
   level: 'intermediate',
   metrics: ['lsn', 'throughput', 'recoveryT', 'ioOps'],
   legend: ['read', 'write'],
@@ -18,7 +30,19 @@ export const walLesson = {
     { text: 'The write-ahead rule — log is durable before the page moves', step: 2 },
     { text: 'Recovery by replaying the log from start to end', step: 3 },
     { text: 'The cost of writing twice, and why it still wins', step: 4 },
+    { text: 'Group commit: how many commits one fsync can carry', step: 5 },
   ],
+
+  check: {
+    q: `Your app gets OK back from <code>COMMIT</code>. One second later, before any checkpoint, the server loses power; the changed data page was still dirty in RAM. What does the restarted database show?`,
+    answer: 2,
+    options: [
+      { text: 'The row is missing: the page never reached the data file', why: 'The page did not, but the log record did. COMMIT only returned after that record was fsynced, so recovery has everything it needs.' },
+      { text: 'The table is corrupt until someone restores a backup', why: 'Nothing on disk is in doubt: the data file holds the old page intact, and the log says exactly how to bring it forward.' },
+      { text: 'The row is there, rebuilt from the log', why: 'Right. The commit record was forced to the log before COMMIT returned, and redo replays it onto the stale page at restart.' },
+      { text: 'The row reappears once the next checkpoint has run', why: 'Checkpoints never bring work back. Redo runs during startup, before the server accepts queries, so the row is there from the very first read.' },
+    ],
+  },
 
   steps: [
     { // 0 — PROBLEM
@@ -161,7 +185,86 @@ export const walLesson = {
       ],
       scene: { view: 'tradeoff', note: 'Pay one cheap sequential write; buy guaranteed durability.' },
     },
-    { // 5 — RECAP
+    { // 5 — IN NUMBERS
+      chapter: 'numbers', short: 'In numbers',
+      title: 'Group commit: many commits per fsync',
+      body: [
+        `A commit is not durable until <code>fsync</code> on the log returns, and a device can only complete so many of those a second: a spinning disk manages around a hundred. If every commit forces its own fsync, the commit rate can never exceed one per fsync, however many clients are waiting.`,
+        `<span class="term">Group commit</span> fixes this: while one fsync is in flight, new commit records pile up in the log buffer, and the next fsync forces them all at once. Drag the batch size: fsyncs per second stay fixed by the device, commits per second grow with the batch, and a single commit may wait for the flush already running.`,
+      ],
+      callout: { kind: 'insight', text: 'The device fixes how many fsyncs you get per second; group commit decides how many commits ride on each one. Postgres and InnoDB batch automatically; Postgres <code>commit_delay</code> waits a little longer on purpose to grow the batch.' },
+      calc: {
+        title: 'Commits per second with group commit',
+        intro: `Typical fsync latencies for a small log write: about <b>8&nbsp;ms</b> on a 7,200&nbsp;rpm disk, about <b>1&nbsp;ms</b> on a SATA SSD, about <b>50&nbsp;µs</b> on an NVMe drive with power-loss protection. These are ceilings from fsync alone; CPU and log bandwidth cap real systems lower.`,
+        inputs: [
+          { id: 'batch', label: 'Commits per fsync (batch)', min: 1, max: 128, value: 8, log: true, step: 1 },
+          { id: 'dev', label: 'Log device', value: 'hdd', options: [
+            { label: 'HDD', value: 'hdd' }, { label: 'SATA SSD', value: 'sata' }, { label: 'NVMe (PLP)', value: 'nvme' } ] },
+        ],
+        outputs: [
+          { label: 'fsyncs per second', value: v => 1000 / LOGDEV[v.dev].fsyncMs, fmt: fmt.big, hint: 'fixed by the device' },
+          { label: 'Commits per second', value: v => v.batch * 1000 / LOGDEV[v.dev].fsyncMs, fmt: fmt.big, tone: v => v.batch > 1 ? 'good' : null, hint: 'batch × fsyncs per second' },
+          { label: 'One commit waits', value: v => commitWait(LOGDEV[v.dev].fsyncMs, v.batch), tone: v => v.batch > 1 ? 'warn' : null, hint: 'its own flush, plus any flush in progress' },
+        ],
+        bars: {
+          title: 'Commit ceiling on each device (commits per second)',
+          log: true, fmt: fmt.big,
+          items: v => [
+            { label: 'HDD · 1 per fsync', value: 1000 / LOGDEV.hdd.fsyncMs, tone: 'bad' },
+            { label: `HDD · ${v.batch} per fsync`, value: v.batch * 1000 / LOGDEV.hdd.fsyncMs, tone: 'good' },
+            { label: 'SATA SSD · 1 per fsync', value: 1000 / LOGDEV.sata.fsyncMs, tone: 'warn' },
+            { label: `SATA SSD · ${v.batch} per fsync`, value: v.batch * 1000 / LOGDEV.sata.fsyncMs, tone: 'good' },
+            { label: 'NVMe · 1 per fsync', value: 1000 / LOGDEV.nvme.fsyncMs, tone: 'warn' },
+            { label: `NVMe · ${v.batch} per fsync`, value: v.batch * 1000 / LOGDEV.nvme.fsyncMs, tone: 'good' },
+          ],
+        },
+        note: v => {
+          const d = LOGDEV[v.dev], f = d.fsyncMs, n = 1000 / f;
+          return `On the <b>${d.name}</b> one fsync takes <b>${fmt.time(f)}</b>, so the log can be forced about <b>${fmt.big(n)}</b> times a second. `
+            + (v.batch === 1
+              ? `With one commit per fsync, that is also the ceiling on commits.`
+              : `Packing <b>${v.batch}</b> commits into each flush lifts the ceiling to <b>${fmt.big(v.batch * n)}</b> commits a second; the price is that a commit arriving mid-flush waits for it, up to <b>${fmt.time(2 * f)}</b> in all.`);
+        },
+      },
+      beats: [
+        { say: 'Without batching, every commit appends its record and then waits for its own fsync.', show: ['Writer', '#w4', 'fsync wait'], para: 0,
+          fx: [{ fly: ['Writer', '#w4'], kind: 'write', label: 'commit' }, { tag: ['#w4', '1 fsync each'], tone: 'bad' }] },
+        { say: 'With group commit, records that arrive while a flush is running queue up behind it…', show: ['#w2', '#w3', '#w4'], para: 1,
+          fx: [{ sweep: ['#w2', '#w3', '#w4'], each: 260 }] },
+        { say: '…and the next fsync forces them all at once: one flush, many commits.', show: ['#w0', '#w1', '#w2', '#w3', '#w4', 'sequential, cheap'], para: 1,
+          fx: [{ pulse: ['#w2', '#w3', '#w4'], tone: 'good' }, { tag: ['#w3', '1 fsync · 3 commits'], tone: 'good' }] },
+        { say: 'The device does no more fsyncs than before. Each one simply carries more commits: try the slider below.', show: ['fsync wait'], para: 1 },
+      ],
+      metrics: { lsn: 9, throughput: 180, recoveryT: 3, ioOps: 3 },
+      scene: { view: 'tradeoff', note: 'One fsync can carry many queued commit records.' },
+    },
+    { // 6 — MISCONCEPTION
+      chapter: 'myth', short: 'Misconception',
+      title: '“COMMIT means the data page is on disk”',
+      myth: {
+        wrong: 'When COMMIT returns, the changed rows have been written into the table’s data file.',
+        right: 'Only the log is forced: the transaction’s records, up to its commit record, are fsynced. The data page is still dirty in the buffer pool and is written later, by the background writer or a checkpoint.',
+        why: 'The write-ahead rule only demands that the log be durable first. If the power fails before the page is written, recovery replays the log record onto the page, so forcing the page at commit would add random I/O and buy nothing.',
+      },
+      body: [
+        `It feels natural that "saved" means the row is in the table file. But writing every changed page at commit would turn each transaction into several random page writes, exactly the cost WAL exists to avoid.`,
+        `So the commit waits for one thing: the sequential log flush. The page may reach the data file seconds or minutes later, and if the server crashes first, redo rebuilds it from the log. Durability lives in the log, not in the page.`,
+      ],
+      callout: { kind: 'warn', text: 'A committed change can be missing from the data files for minutes. That is normal: the log is the durable copy, and the page is a cache of it until the next checkpoint writes it out.' },
+      beats: [
+        { say: 'The myth: COMMIT returns only after page 42 has been written to the data file.', show: ['Buffer page', 'Data page'], para: 0,
+          fx: [{ cross: 'Data page' }] },
+        { say: 'What COMMIT really waits for: its log record, appended and forced to disk with fsync.', show: ['Writer', 'WAL', '1 · log → disk'], para: 1,
+          fx: [{ fly: ['Writer', 'WAL'], kind: 'write', label: 'commit rec' }, { tag: ['WAL', 'fsync ✓ · COMMIT returns'], tone: 'good' }] },
+        { say: 'The page itself stays dirty in RAM, and is flushed later in the background.', show: ['Buffer page', 'Data page', '2 · page may flush'], para: 1,
+          fx: [{ tag: ['Buffer page', 'still dirty'], tone: 'warn' }, { tag: ['Data page', 'old version'], tone: 'info' }] },
+        { say: 'If the power fails before that flush, redo replays the log record onto the page. Nothing committed is lost.', show: ['WAL', 'Data page'], para: 1,
+          fx: [{ fly: ['WAL', 'Data page'], kind: 'read', label: 'redo' }, { tag: ['Data page', 'rebuilt'], tone: 'good' }] },
+      ],
+      metrics: { lsn: 9, throughput: 180, recoveryT: 3, ioOps: 3 },
+      scene: { view: 'order', note: 'COMMIT waits for the log flush (1); the page follows later (2).' },
+    },
+    { // 7 — RECAP
       chapter: 'recap', short: 'Recap',
       title: 'The log underneath everything',
       body: [

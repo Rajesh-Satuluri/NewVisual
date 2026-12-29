@@ -20,6 +20,17 @@ export const indexTypesLesson = {
     { text: 'Hash & bitmap specialists, and the write-cost every index charges', step: 4 },
   ],
 
+  check: {
+    q: `A frequent query is <code>SELECT total FROM orders WHERE user_id = ?</code>. It uses an index on <code>(user_id)</code>, but every match still hops to the table. Which index removes that hop?`,
+    answer: 2,
+    options: [
+      { text: `A hash index on user_id`, why: `A hash index speeds up equality, but its entries still hold only a locator, so each match still hops to the table for total.` },
+      { text: `A composite index on (total, user_id)`, why: `By the leftmost-prefix rule an index led by total cannot serve <code>WHERE user_id = ?</code>, so the query cannot use it.` },
+      { text: `An index on (user_id) INCLUDE (total)`, why: `Right. It is still keyed on user_id, and it carries total, so it covers the query and is answered by an index-only scan.` },
+      { text: `A second, separate index on total`, why: `Each index is its own structure. The lookup by user_id still goes through the first index and still hops to the row.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Full scan',

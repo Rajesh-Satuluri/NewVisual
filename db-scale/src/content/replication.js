@@ -20,6 +20,17 @@ export const replicationLesson = {
     { text: 'Synchronous vs asynchronous — the durability/latency dial', step: 4 },
   ],
 
+  check: {
+    q: `A leader replicates asynchronously to two followers that serve reads. A user saves a profile edit and reloads at once, and the reload shows the old profile. What is going on?`,
+    answer: 0,
+    options: [
+      { text: `The follower lags; route that user’s reads to the leader for a short while`, why: `Right. Async followers apply changes after the leader acknowledges them, so a quick read there can be stale. Read-your-writes routing fixes it.` },
+      { text: `The write was lost; switch to synchronous replication to stop losing it`, why: `The write is safe on the leader and will reach the follower. Nothing was lost; the follower simply has not caught up yet.` },
+      { text: `The follower applied the changes in a different order than the leader`, why: `Followers apply the leader’s ordered change log in the same order. The issue is when they apply it, not the order.` },
+      { text: `There are too few replicas; add more followers to spread the reads`, why: `More followers add read capacity, not freshness. Each new asynchronous follower can lag in exactly the same way.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Single node',

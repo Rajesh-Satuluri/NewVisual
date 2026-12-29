@@ -143,7 +143,7 @@ export function renderRaftConsensusScene(snap, opts = {}) {
       badges.push(pill(cell0 + 3.5 * cw, 60, 'not yet', { icon: 'clock', cls: 'pill--sst' }));
       node(850, 160, 'green', 'state machine', 'applied #1–#3', { rx: 86, bodyH: 50, icon: 'database' });
       badges.push(pill(850, 290, 'apply in log order', { icon: 'listOrdered', cls: 'pill--sst' }));
-      badges.push(cap(540, 556, 'once ⌈N/2⌉+1 nodes store an entry, it is committed & applied'));
+      badges.push(cap(540, 556, 'once ⌊N/2⌋+1 nodes store an entry, it is committed & applied'));
     } else {
       node(850, 140, 'blue', 'client', 'SET x=5', { rx: 62, bodyH: 42, icon: 'app' });
       badges.push(pill(850, 270, 'leader appends, then AppendEntries', { icon: 'listOrdered', cls: 'pill--sst' }));

@@ -19,6 +19,17 @@ export const astLesson = {
     { text: 'One canonical AST feeds every later stage', step: 4 },
   ],
 
+  check: {
+    q: `The AST for <code>WHERE (a + b) * c &gt; 10</code> drops the ( and ) tokens. How does it still compute (a + b) first?`,
+    answer: 0,
+    options: [
+      { text: `Grouping becomes shape: + is a child of the * node`, why: `Right. The parentheses change the result, so the AST keeps that grouping as tree structure even though the literal tokens are gone.` },
+      { text: `It keeps the parentheses as leaves, like the parse tree does`, why: `The AST throws away punctuation tokens. What survives is structure, not the ( and ) characters themselves.` },
+      { text: `It does not need to: arithmetic is evaluated left to right`, why: `Left to right would compute a + (b * c) here because * binds tighter. Without the grouping the meaning would change.` },
+      { text: `A flag on the + node tells the executor to evaluate it first`, why: `There is no such flag. Evaluation order falls out of the tree itself: a child is computed before its parent uses it.` },
+    ],
+  },
+
   steps: [
     { // 0 — DISTILL
       chapter: 'technique', short: 'Distill',

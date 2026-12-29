@@ -3,12 +3,26 @@
    callout, changes?, metrics, scene }. `scene` is a view-snapshot consumed by
    db/b-plus-tree-delete-scene.js. */
 
+import { fmt } from '../db/learn-cards.js';
+
+/* lazy reclamation, Postgres-style: no borrow/merge on delete; VACUUM can
+   only unlink a leaf once it is COMPLETELY empty, and the index file never
+   shrinks until a rebuild. A leaf starts with PER keys (≈ 75% of CAP). */
+const CAP = 400, PER = 300, PAGE_BYTES = 8192;
+const before = v => Math.ceil(v.rows / PER);
+const live = v => v.rows * (1 - v.del / 100);
+const linkedScattered = v => Math.max(1, Math.round(before(v) * (1 - Math.pow(v.del / 100, PER))));
+const linkedRange = v => Math.max(1, before(v) - Math.floor(v.rows * (v.del / 100) / PER));
+const linked = v => v.pat === 'range' ? linkedRange(v) : linkedScattered(v);
+const compact = v => Math.max(1, Math.ceil(live(v) / PER));
+const fill = v => live(v) / (linked(v) * CAP);
+
 export const bPlusTreeDeleteLesson = {
   id: 'b-plus-tree-delete',
   title: 'B+ Tree Delete',
   group: 'Storage Engine',
   summary: 'Removing a key is the easy part — keeping the tree balanced is the real work. How a B+ tree borrows from a neighbour or merges two nodes when a leaf runs too empty.',
-  minutes: 10,
+  minutes: 12,
   level: 'advanced',
   metrics: ['height', 'fillFactor', 'pages', 'fanout'],
   legend: ['read', 'write'],
@@ -18,7 +32,23 @@ export const bPlusTreeDeleteLesson = {
     { text: 'Dropping below the minimum fill is an underflow', step: 2 },
     { text: 'Borrow a key from a sibling that has one to spare', step: 3 },
     { text: 'Otherwise merge two nodes and pull the separator down', step: 4 },
+    { text: 'Engines that skip merging leave deleted space behind until a rebuild', step: 5 },
   ],
+
+  check: {
+    q: `A <code>logs</code> table has an index on <code>created_at</code> holding 100 million rows. A nightly job deletes the oldest 90%. The engine never merges leaves on delete (like Postgres). After <code>VACUUM</code>, what is true of the index?`,
+    answer: 3,
+    options: [
+      { text: 'It has shrunk on disk to about a tenth of its old size, because the deleted entries are gone',
+        why: 'VACUUM removes the entries and recycles the pages inside the file, but a B-tree index file does not give space back to the OS until it is rebuilt.' },
+      { text: 'Every leaf is now about 10% full, so a scan of the remaining rows reads ten times too many pages',
+        why: 'That is what scattered deletes do. A delete by date removes a contiguous key range, which empties whole leaves instead of thinning all of them.' },
+      { text: 'Leaves were merged on the fly and the tree lost levels, so lookups now read fewer pages',
+        why: 'The question says the engine never merges on delete, and even Postgres keeps the old height until a rebuild, so lookups cost the same.' },
+      { text: 'Whole leaves emptied and were recycled, but the file kept its size',
+        why: 'Right. A range delete empties entire leaves; VACUUM unlinks them so scans skip them and reuses them for new keys, yet the file stays the same size until REINDEX.' },
+    ],
+  },
 
   steps: [
     { // 0 — PROBLEM
@@ -160,7 +190,86 @@ export const bPlusTreeDeleteLesson = {
       ],
       scene: { view: 'merge', note: 'No spare keys — coalesce two leaves and drop the separator; height can fall.' },
     },
-    { // 5 — RECAP
+    { // 5 — IN NUMBERS
+      chapter: 'numbers', short: 'In numbers',
+      title: 'What lazy deletes leave behind',
+      body: [
+        `Borrow and merge keep every page at least half full, but they cost extra page writes and locks on every delete. Many engines skip them. Postgres removes the key and leaves the page alone; <code>VACUUM</code> can unlink a leaf only once it is <b>completely empty</b>, and even then the index file does not shrink.`,
+        `So the shape of a bulk delete decides the damage. Deleting a <b>key range</b> (old dates, old IDs) empties whole leaves, which get recycled. Deleting <b>scattered</b> rows thins every leaf a little and empties almost none, so scans keep reading the same number of pages for far fewer keys. Try both.`,
+      ],
+      callout: { kind: 'insight', text: 'Without merging, an index only gives back pages that are completely empty. Scattered deletes leave a sparse index that a REINDEX has to compact.' },
+      calc: {
+        title: 'Bulk delete in an engine that never merges',
+        intro: `Assumes leaves that hold up to <b>400</b> keys in an <b>8&nbsp;KB</b> page and start about <b>75%</b> full (300 keys), typical for a <code>bigint</code> index after random inserts.`,
+        inputs: [
+          { id: 'rows', label: 'Rows in the index', min: 10000, max: 1000000000, value: 10000000, log: true, step: 1 },
+          { id: 'del', label: 'Rows deleted', min: 0, max: 99, value: 80, step: 1, unit: '%' },
+          { id: 'pat', label: 'Which rows', value: 'scattered', options: [
+            { label: 'Scattered', value: 'scattered' }, { label: 'A key range', value: 'range' } ] },
+        ],
+        outputs: [
+          { label: 'Leaf pages a scan reads', value: linked, fmt: fmt.big, hint: 'leaves still linked in the tree' },
+          { label: 'Average leaf fill', value: fill, fmt: n => fmt.pct(n, n < 0.1 ? 1 : 0),
+            tone: v => fill(v) >= 0.5 ? 'good' : fill(v) >= 0.25 ? 'warn' : 'bad' },
+          { label: 'Pages scanned vs. rebuilt', value: v => linked(v) / compact(v), fmt: n => `${fmt.dec(n, n < 10 ? 1 : 0)}×`,
+            tone: v => linked(v) / compact(v) > 2 ? 'bad' : null, hint: 'compared with REINDEX' },
+          { label: 'Index file on disk', value: v => before(v) * PAGE_BYTES, fmt: fmt.bytes, hint: 'unchanged until REINDEX' },
+        ],
+        bars: {
+          title: 'Leaf pages a full index scan reads',
+          fmt: fmt.big,
+          items: v => [
+            { label: 'Before the delete', value: before(v) },
+            { label: 'Scattered delete', value: linkedScattered(v), tone: 'bad' },
+            { label: 'Range delete', value: linkedRange(v), tone: 'warn' },
+            { label: 'After REINDEX', value: compact(v), tone: 'good' },
+          ],
+        },
+        note: v => {
+          const r = linked(v) / compact(v);
+          return v.pat === 'range'
+            ? `Deleting a range of <b>${v.del}%</b> empties whole leaves: scans read <b>${fmt.big(linked(v))}</b> pages at ${fmt.pct(fill(v), 0)} fill, close to a rebuilt index, but the file stays <b>${fmt.bytes(before(v) * PAGE_BYTES)}</b> until REINDEX.`
+            : `Deleting <b>${v.del}%</b> of rows at random leaves almost every leaf in place: scans still read <b>${fmt.big(linked(v))}</b> pages, each only <b>${fmt.pct(fill(v), fill(v) < 0.1 ? 1 : 0)}</b> full, about <b>${fmt.dec(r, r < 10 ? 1 : 0)}×</b> what a rebuilt index would read.`;
+        },
+      },
+      beats: [
+        { say: 'Textbook delete repairs this at once: one key left, so borrow or merge right away.', show: ['30', 'BELOW MINIMUM FILL'], para: 0,
+          fx: [{ tag: ['30', 'under-full'], tone: 'warn', below: true }] },
+        { say: 'A lazy engine leaves it: the nearly empty leaf stays linked, and every scan still reads it.', show: ['11 · 30 · 42', '30'], para: 0,
+          fx: [{ fly: ['11 · 30 · 42', '30'], kind: 'read', label: 'scan' }, { pulse: '30', tone: 'warn' }] },
+        { say: 'Only a completely empty leaf can be unlinked. Delete rows scattered across the tree and almost none empty out: try it below.', show: ['30'], para: 1,
+          fx: [{ tag: ['30', 'still 1 page'], tone: 'bad' }] },
+      ],
+      metrics: { height: 2, fillFactor: 75, pages: 3, fanout: 4 },
+      scene: { view: 'underflow', note: 'A lazy engine leaves the under-full leaf in place, and scans keep reading it.' },
+    },
+    { // 6 — MISCONCEPTION
+      chapter: 'myth', short: 'Misconception',
+      title: '“A deleted key’s separator must go too”',
+      myth: {
+        wrong: 'If you delete a key that also appears as a separator in an internal node, that separator has to be removed or replaced.',
+        right: 'Separators only route searches. A stale separator still divides the key space correctly, so the delete rewrites only the leaf.',
+        why: 'A separator s promises “smaller keys go left, keys of s or more go right”. Deleting s from its leaf does not break that promise for any key that remains, so the router stays valid until a split or merge rebuilds the nodes around it.',
+      },
+      body: [
+        `It feels like bookkeeping hygiene: the root says <code>42</code>, there is no <code>42</code> any more, so the root must be wrong. In a classic B-tree that instinct is right, because there the internal key <em>is</em> the data.`,
+        `In a B+ tree an internal key is a signpost, not a record. <code>42</code> still sends every key of 42 or more to the right leaf, and a future insert of <code>42</code> would land there too. Fixing it would only add a write to the root on every such delete.`,
+      ],
+      callout: { kind: 'warn', text: 'Separators need to divide the key space, not to match live keys. Leave them alone on delete; only splits and merges rewrite them.' },
+      beats: [
+        { say: 'Delete 42. It lives in the leaf 42 · 55 · 66, and the root also uses 42 as a separator.', show: ['11 · 19 · 42', '42 · 55 · 66'], para: 0,
+          fx: [{ tag: ['11 · 19 · 42', 'separator 42'], tone: 'info' }, { pulse: '42 · 55 · 66' }] },
+        { say: 'The myth: the root’s 42 must be removed too, or searches will go astray.', show: ['11 · 19 · 42'], para: 0,
+          fx: [{ cross: '11 · 19 · 42' }] },
+        { say: 'But 42 only routes: anything of 42 or more goes right. A search for 55 still lands in the right leaf.', show: ['11 · 19 · 42', '42 · 55 · 66'], para: 1,
+          fx: [{ fly: ['11 · 19 · 42', '42 · 55 · 66'], kind: 'read', label: '55' }] },
+        { say: 'So only the leaf is rewritten, to 55 · 66. The stale separator stays, and the tree is still correct.', show: ['42 · 55 · 66', 'remove key in leaf'], para: 1,
+          fx: [{ tag: ['42 · 55 · 66', '→ 55 · 66'], tone: 'good' }, { pulse: '11 · 19 · 42', tone: 'good' }] },
+      ],
+      metrics: { height: 2, fillFactor: 75, pages: 3, fanout: 4 },
+      scene: { view: 'recap', note: 'The separator 42 keeps routing correctly after 42 itself is deleted.' },
+    },
+    { // 7 — RECAP
       chapter: 'recap', short: 'Recap',
       title: 'Delete, then rebalance',
       body: [

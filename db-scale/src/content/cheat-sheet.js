@@ -23,6 +23,17 @@ export const cheatSheetLesson = {
     { text: 'CAP, replication and partitioning at a glance', step: 4 },
   ],
 
+  check: {
+    q: `Your database runs at Read Committed. A report reads the same row twice in one transaction and gets two different values. What is going on?`,
+    answer: 3,
+    options: [
+      { text: `A dirty read: the report saw another transaction's uncommitted write`, why: `Read Committed forbids dirty reads; the second value was committed by another transaction between the two reads.` },
+      { text: `Corruption, since every isolation level guarantees repeatable reads`, why: `Only Repeatable Read and above guarantee that; weaker levels let a committed change show up between two reads.` },
+      { text: `Expected, and only Serializable can prevent it`, why: `Serializable would prevent it, but it is not the weakest level that does: Repeatable Read already stops non-repeatable reads.` },
+      { text: `Expected: Repeatable Read is the weakest level that stops it`, why: `Right. Read Committed still allows non-repeatable reads; each stronger level forbids one more anomaly, at a cost in concurrency.` },
+    ],
+  },
+
   steps: [
     { // 0 — latency ladder
       chapter: 'setup', short: 'Latency',

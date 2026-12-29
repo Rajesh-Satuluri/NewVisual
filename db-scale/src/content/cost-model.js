@@ -20,6 +20,17 @@ export const costModelLesson = {
     { text: 'Why row estimates drive — and distort — the whole cost', step: 4 },
   ],
 
+  check: {
+    q: `Both inputs to a join are under-estimated by 10×. Roughly how far off is the join’s own row estimate likely to be?`,
+    answer: 2,
+    options: [
+      { text: `About 10×, the same as its worst input`, why: `Errors do not stop at the size of the largest input error. The join combines both, so they compound.` },
+      { text: `About 20×, the two errors added together`, why: `Join errors multiply rather than add, which is why the deeper the join tree, the worse the estimates get.` },
+      { text: `About 100×, because the two errors multiply`, why: `Right. The join’s output depends on both inputs, so two 10× under-estimates can compound into roughly 100× at the join.` },
+      { text: `Correct, because the join recomputes rows from its own statistics`, why: `A join’s estimate is built from its inputs’ estimates. It inherits their errors rather than correcting them.` },
+    ],
+  },
+
   steps: [
     { // 0 — WHY
       chapter: 'technique', short: 'One number',

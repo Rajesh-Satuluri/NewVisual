@@ -21,6 +21,17 @@ export const sqlRelationalAlgebraLesson = {
     { text: 'Stacked, the clauses form one algebra tree', step: 4 },
   ],
 
+  check: {
+    q: `<code>SELECT total * 2 AS big FROM orders WHERE big &gt; 100</code> fails: <code>big</code> is unknown in the WHERE clause. Why?`,
+    answer: 3,
+    options: [
+      { text: `The parser reads left to right and has not met the alias yet`, why: `The SELECT list is written before WHERE, so text order would make the alias visible. The rule comes from evaluation order, not reading order.` },
+      { text: `Predicate pushdown might move the filter where big is not computed`, why: `Pushdown is only allowed when the answer is unchanged. The query is rejected even with no join, before any rewrite is considered.` },
+      { text: `π removes every column except big before the WHERE can run`, why: `That gets the order backwards: the projection sits at the top of the tree and runs after the selection, not before it.` },
+      { text: `WHERE becomes σ, which runs below π, where big is created`, why: `Right. Logically FROM → WHERE → … → SELECT, so σ is evaluated before π builds the alias. At that point big does not exist yet.` },
+    ],
+  },
+
   steps: [
     { // 0 — intro
       chapter: 'technique', short: 'Two languages',

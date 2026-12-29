@@ -22,6 +22,17 @@ export const dbInternalsRoadmapLesson = {
     { text: 'Advanced: consensus, CAP, and the labs', step: 5 },
   ],
 
+  check: {
+    q: `Why does the roadmap put query execution operators (scans, joins) before the optimizer?`,
+    answer: 1,
+    options: [
+      { text: `The optimizer is mostly asked about in senior interviews, so it can wait`, why: `The ordering is about prerequisites, not interviews: each stop is placed after what it depends on.` },
+      { text: `The optimizer prices the operators, so you must know them first`, why: `Right. Its choices are index vs scan or hash vs nested loop; you cannot reason about pricing plans you do not understand.` },
+      { text: `The optimizer runs after execution, tuning the plan for the next run`, why: `The optimizer chooses the plan before anything runs; execution comes after it in the pipeline.` },
+      { text: `The optimizer matters only for distributed queries, which come later`, why: `Cost-based optimization is a single-node, Core topic; it sits right after operators, well before Scale.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP / the path
       chapter: 'setup', short: 'The path',

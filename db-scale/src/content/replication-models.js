@@ -23,6 +23,17 @@ export const replicationModelsLesson = {
     { text: 'Leaderless: write to many, read from many', step: 4 },
   ],
 
+  check: {
+    q: `An app has users in Europe and the US. Each region must write locally and keep writing if the transatlantic link drops, and the same records can be edited in both. Which model fits, and what must the team accept?`,
+    answer: 0,
+    options: [
+      { text: `Multi-leader, accepting that concurrent edits must be resolved`, why: `Right. A leader per region gives local writes that survive the link going down, and the price is conflict resolution when both sides edit the same row.` },
+      { text: `Single-leader in Europe, with followers in the US`, why: `US writes would cross the Atlantic to the one leader and stop entirely when the link drops, which breaks both requirements.` },
+      { text: `Single-leader with synchronous followers in both regions`, why: `Synchronous replication makes every write wait for remote copies, so a dropped link would stall writes rather than keep them local.` },
+      { text: `Leaderless with R + W > N, which removes conflicts entirely`, why: `Quorum overlap is not linearizability: sloppy quorums and concurrent writes still produce conflicts that need version vectors to reconcile.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'One copy',

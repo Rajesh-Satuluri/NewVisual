@@ -20,6 +20,17 @@ export const dbmsArchitectureLesson = {
     { text: 'Cross-cutting: transactions, recovery and the catalog', step: 4 },
   ],
 
+  check: {
+    q: `<code>EXPLAIN ANALYZE</code> shows a node the optimizer estimated at 10 rows actually produced 2 million, and the plan it chose is slow. Where should you look first?`,
+    answer: 1,
+    options: [
+      { text: `The parser, which must have built the wrong tree`, why: `The parser only checks syntax and builds the tree. A wrong row count is a planning input problem, not a syntax one.` },
+      { text: `The table statistics the optimizer planned from`, why: `Right. The cost-based optimizer estimates rows from statistics gathered by ANALYZE; a wild estimate-versus-actual gap usually means they are stale.` },
+      { text: `The buffer pool, which must be too small to cache the table`, why: `A small buffer pool makes reads slower, but it cannot change how many rows the optimizer expected a node to produce.` },
+      { text: `The connection pool, which must be handing out stale sessions`, why: `Connections and sessions live at the front door. They have no influence on the planner’s row estimates.` },
+    ],
+  },
+
   steps: [
     { // 0 — OVERVIEW
       chapter: 'technique', short: 'Layers',

@@ -20,6 +20,17 @@ export const schemaConstraintsLesson = {
     { text: 'CHECK and UNIQUE encode your business rules', step: 4 },
   ],
 
+  check: {
+    q: `A table has a nullable <code>age</code> column with <code>CHECK (age &gt;= 0)</code>. A row arrives with <code>age</code> NULL. What happens?`,
+    answer: 0,
+    options: [
+      { text: `It is accepted: the check is unknown, not false`, why: `Right. NULL &gt;= 0 evaluates to unknown, and a CHECK only rejects a row when its test is false. Only NOT NULL forbids the absence.` },
+      { text: `It is rejected, because NULL is not greater than or equal to 0`, why: `That treats NULL as a value. It is “unknown”, so the comparison is unknown too, and a CHECK lets unknown through.` },
+      { text: `It is rejected, because a column with a CHECK is NOT NULL`, why: `A CHECK and NOT NULL are separate constraints. Declaring one does not imply the other.` },
+      { text: `It is accepted, but age is stored as 0 to satisfy the check`, why: `Constraints never rewrite your data. They only accept or refuse the row exactly as it was written.` },
+    ],
+  },
+
   steps: [
     { // 0 — THE CONTRACT
       chapter: 'technique', short: 'The contract',

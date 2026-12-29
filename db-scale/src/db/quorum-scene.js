@@ -76,7 +76,7 @@ export function renderQuorumScene(snap, opts = {}) {
       guides.push(e.guide);
       if (k === 0) railOut = e.d;
     });
-    badges.push(pill(VW / 2, 466, 'quorum = ⌈5 / 2⌉ + 1 = 3 nodes', { icon: 'check' }));
+    badges.push(pill(VW / 2, 466, 'quorum = ⌊5 / 2⌋ + 1 = 3 nodes', { icon: 'check' }));
     badges.push(cap(VW / 2, 506, 'a proposal passes only once a majority has voted yes'));
     flows.push({ id: 'out', kind: 'write', speed: 150, size: 6 });
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });

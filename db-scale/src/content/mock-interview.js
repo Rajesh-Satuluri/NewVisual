@@ -25,6 +25,17 @@ export const mockInterviewLesson = {
     { text: 'Partition by series + time and handle hot shards', step: 5 },
   ],
 
+  check: {
+    q: `In the time-series design (1M points/sec, 30-day retention, near-time-ordered), how should data older than 30 days be removed?`,
+    answer: 1,
+    options: [
+      { text: `Issue a DELETE for each expired point and let compaction purge them`, why: `Per-row deletes at this volume create a flood of tombstones and extra write work, exactly what the design avoids.` },
+      { text: `Drop whole time-window segments once they are past retention`, why: `Right. Segmenting each partition by time makes expiry a range delete: whole old segments are dropped, never individual rows.` },
+      { text: `Keep everything and filter out old points at read time`, why: `Storage would grow without bound, and every read would wade through data it then discards.` },
+      { text: `Index the timestamp with a B+Tree and delete each expired range in place`, why: `In-place deletes are random page writes, the very cost the LSM choice was made to avoid at this write rate.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP / the prompt
       chapter: 'setup', short: 'Prompt',

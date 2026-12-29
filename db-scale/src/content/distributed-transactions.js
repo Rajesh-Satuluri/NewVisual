@@ -20,6 +20,17 @@ export const distributedTransactionsLesson = {
     { text: 'Why real systems work hard to avoid distributed txns', step: 4 },
   ],
 
+  check: {
+    q: `In a 2PC transfer both shards have voted YES and staged their writes. The coordinator then crashes before sending a decision. What should shard A do?`,
+    answer: 2,
+    options: [
+      { text: `Time out, abort its staged debit, and release the locks`, why: `A YES vote is a binding promise. The coordinator may already have told shard B to commit, so a unilateral abort could tear atomicity.` },
+      { text: `Commit, because the transaction obviously had unanimous support`, why: `Shard A knows only its own vote. Another participant may have voted NO, or the coordinator may have decided abort.` },
+      { text: `Keep its locks and wait until the coordinator’s decision arrives`, why: `Right. A prepared participant cannot decide alone, so it blocks with locks held. That stall is why 2PC is called a blocking protocol.` },
+      { text: `Re-run the whole transfer from the start under a new coordinator`, why: `Blindly re-running risks a double debit if the original did commit somewhere; retries are only safe with idempotent, id-keyed operations.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Two shards',
