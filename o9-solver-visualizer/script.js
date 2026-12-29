@@ -9,6 +9,7 @@ import { createQuiz, initQuiz } from './components/quiz.js';
 import { createSelfExplain, initSelfExplain } from './components/self-explain.js';
 import { QUIZ_BANK } from './data/quiz-bank.js';
 import { SELF_EXPLAIN } from './data/self-explain.js';
+import { LIVE_RUNS } from './data/live-runs.js';
 import { record } from './data/progress-store.js';
 import { initCloudSync } from './components/cloudsync.js';
 import { initCloudSyncUI } from './components/cloudsync-ui.js';
@@ -22,6 +23,8 @@ const PAGES = {
   home: `<strong>🏠 Home</strong>`,
   playground: `Playground &rsaquo; <strong>🎮 Solver Playground</strong>`,
   'sim-lab': `Playground &rsaquo; <strong>🧪 Scenario Lab</strong>`,
+  replay: `Playground &rsaquo; <strong>🎬 Solver Replay</strong>`,
+  'what-if': `Playground &rsaquo; <strong>🔀 What-If Lab</strong>`,
   'master-map': `Reference &rsaquo; <strong>🗺️ Master Map</strong>`,
   glossary: `Reference &rsaquo; <strong>📖 Glossary</strong>`,
   'config-reference': `Reference &rsaquo; <strong>⚙️ Config Reference</strong>`,
@@ -29,6 +32,7 @@ const PAGES = {
   'mock-interview': `Practice &rsaquo; <strong>🎤 Mock Interview</strong>`,
   decisions: `Practice &rsaquo; <strong>🧭 Decision Drills</strong>`,
   'rca-clinic': `Practice &rsaquo; <strong>🚑 RCA Clinic</strong>`,
+  'explain-plan': `Practice &rsaquo; <strong>🔎 Explain This Plan</strong>`,
   interview: `Practice &rsaquo; <strong>🎯 Interview Q&amp;A</strong>`,
   dashboard: `Review &rsaquo; <strong>📊 Dashboard</strong>`,
   review: `Review &rsaquo; <strong>🔁 Review Center</strong>`,
@@ -86,12 +90,15 @@ const LOADERS = {
   'deployment': () => import('./modules/deployment.js'),
   'playground': () => import('./modules/playground.js'),
   'sim-lab': () => import('./modules/sim-lab.js'),
+  'replay': () => import('./modules/replay.js'),
+  'what-if': () => import('./modules/what-if.js'),
   'master-map': () => import('./modules/master-map.js'),
   'cheatsheet': () => import('./modules/cheatsheet.js'),
   'interview': () => import('./modules/interview.js'),
   'mock-interview': () => import('./modules/mock-interview.js'),
   'decisions': () => import('./modules/decisions.js'),
   'rca-clinic': () => import('./modules/rca-clinic.js'),
+  'explain-plan': () => import('./modules/explain-plan.js'),
   'dashboard': () => import('./modules/dashboard.js'),
   'review': () => import('./modules/review.js'),
   'study': () => import('./modules/study.js'),
@@ -179,6 +186,26 @@ function enhanceModule(id) {
     const holder = document.createElement('div');
     holder.innerHTML = createQuiz(id, QUIZ_BANK[id]);
     if (holder.firstElementChild) { page.appendChild(holder.firstElementChild); initQuiz(page); }
+    // Test out: learners who already know a topic can go straight to its quiz.
+    const hero = page.querySelector('.module-hero');
+    if (hero && !done.has(id)) {
+      const bar = document.createElement('div');
+      bar.className = 'testout-bar';
+      bar.style.cssText = 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 0;padding:8px 12px;border:1px dashed var(--border);border-radius:10px;font-size:13px;color:var(--text2)';
+      bar.innerHTML = `<span>Already know this topic?</span><button class="ctrl-btn" type="button">⏭ Test out — take the ${QUIZ_BANK[id].length}-question quiz</button><span style="color:var(--text3)">Passing marks the module mastered.</span>`;
+      bar.querySelector('button').addEventListener('click', () => page.querySelector('.quiz-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      hero.appendChild(bar);
+    }
+  }
+  // "See it in the engine": a compact replay of a real solve, loaded lazily so
+  // the engine is only fetched on pages that use it.
+  if (page && LIVE_RUNS[id]) {
+    import('./components/live-run.js').then(({ mountLiveRun }) => {
+      if (currentId !== id || !page.isConnected) return;
+      const stop = mountLiveRun(page, LIVE_RUNS[id]);
+      const prev = cleanupFn;
+      cleanupFn = () => { if (prev) prev(); stop(); };
+    }).catch(() => {});
   }
   renderPager(id);
 }

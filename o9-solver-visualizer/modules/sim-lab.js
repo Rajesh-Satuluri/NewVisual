@@ -4,7 +4,7 @@
 // engine helpers in sim/scs-engine.js (netRequirement, roundToLot,
 // offsetByLeadTime, sortDemands). Nothing here is mocked: every number in the
 // result panel is whatever the actual function returns for the shown inputs.
-// (ScsSolver.solve() is a documented stub and is deliberately NOT used.)
+// (Each scenario isolates one helper; the full pipeline is ScsSolver.solve() in sim/scs-engine.js.)
 import {
   netRequirement,
   roundToLot,

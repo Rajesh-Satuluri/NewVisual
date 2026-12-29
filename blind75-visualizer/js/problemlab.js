@@ -71,7 +71,7 @@
   // ---- state ----
   var cur = { stack: null, id: null };
   var query = "";
-  var groupMode = "pattern";   // "pattern" (byCategory) | "domain" (by business subject)
+  var groupMode = "pattern";   // "pattern" (byCategory) | "domain" (business subject) | "patterns35" (PDF 35-pattern taxonomy)
   var warmed = false;   // Pyodide preloaded once for runnable stacks
   var approachIndex = {};   // nsId -> selected approach index
   var fuseCache = {};       // stack -> Fuse
@@ -118,15 +118,62 @@
     if (extra.length) out.push({ category: "Other", problems: extra });
     return out;
   }
+  // ---- third lens: the PDF's 35 interview patterns (grouped by lc) -----------
+  // A stack "supports patterns35" when its registry ships a PATTERNS35 map
+  // (lc -> pattern label) plus a PATTERN35_ORDER. Only PySpark does today.
+  function supportsPatterns35() { var r = reg(); return !!(r && r.PATTERNS35 && r.PATTERN35_ORDER); }
+  function groupsByPatterns35() {
+    var r = reg(), map = r.PATTERNS35 || {}, order = r.PATTERN35_ORDER || [], fam = r.PATTERN35_FAMILY || {};
+    var buckets = {}; order.forEach(function (d) { buckets[d] = []; });
+    var extra = [];
+    all().forEach(function (p) {
+      var key = map[p.lc != null ? p.lc : p.id];
+      if (key && buckets[key]) buckets[key].push(p);
+      else extra.push(p);   // any lc the PDF doesn't map -> "Other"
+    });
+    // Within each pattern, order by lc (the PDF's Q-order).
+    order.forEach(function (d) { buckets[d].sort(function (a, b) { return (a.lc || 0) - (b.lc || 0); }); });
+    var out = [];
+    order.forEach(function (d) { if (buckets[d].length) out.push({ category: d, problems: buckets[d], family: fam[d] }); });
+    if (extra.length) out.push({ category: "Other", problems: extra, family: "Other" });
+    return out;
+  }
   // The group set actually shown, honoring the current lens.
   function activeGroups() {
+    if (groupMode === "patterns35" && supportsPatterns35()) return groupsByPatterns35();
     if (groupMode === "domain" && supportsDomains()) return groupsByDomain();
     return groups();
   }
   function groupIcon(name) {
     var r = reg();
+    if (groupMode === "patterns35" && r.PATTERN35_ICON) return r.PATTERN35_ICON[name] || "•";
     if (groupMode === "domain" && r.DOMAIN_ICON) return r.DOMAIN_ICON[name] || "•";
     return (r.CATEGORY_ICON && r.CATEGORY_ICON[name]) || "•";
+  }
+
+  // ---- 35-pattern overview pseudo-entries ------------------------------------
+  // Each pattern that ships theory gets a "__p35__NN" pseudo-record shown atop
+  // its sidebar group in the "35 Patterns" lens. It is NOT a real problem (not in
+  // all(), not counted, not in search / prev-next) — just a readable explainer
+  // page rendered in the main panel (mirrors app.js's pattern-intro mechanism).
+  function isP35Id(id) { return typeof id === "string" && id.indexOf("__p35__") === 0; }
+  function patternIntroId(label) { var m = /^(\d+)/.exec(label); return "__p35__" + (m ? m[1] : label); }
+  function patternTheory() { var r = reg(); return (r && r.PATTERN35_THEORY) || {}; }
+  function patternIntroRec(label) {
+    var t = patternTheory()[label];
+    if (!t) return null;
+    return { id: patternIntroId(label), isPatternIntro: true, patternLabel: label, theory: t };
+  }
+  function patternIntroById(id) {
+    if (!supportsPatterns35()) return null;
+    var order = (reg().PATTERN35_ORDER) || [];
+    for (var i = 0; i < order.length; i++) if (patternIntroId(order[i]) === id) return patternIntroRec(order[i]);
+    return null;
+  }
+  function problemsInPattern(label) {
+    var gs = groupsByPatterns35();
+    for (var i = 0; i < gs.length; i++) if (gs[i].category === label) return gs[i].problems;
+    return [];
   }
 
   // ---- cross-link a practice problem back to the Learn concepts that teach it ----
@@ -505,19 +552,27 @@
   // ============================================================ SIDEBAR
   // Collapse state is namespaced by lens so Pattern and Domain remember their own
   // open/closed sections independently (and "Other" can never clash across lenses).
-  function catCollapseKey(cat) { return cur.stack + "::" + (groupMode === "domain" ? "dom::" : "") + cat; }
+  function catCollapseKey(cat) {
+    var pre = groupMode === "domain" ? "dom::" : (groupMode === "patterns35" ? "p35::" : "");
+    return cur.stack + "::" + pre + cat;
+  }
   function renderSidebar() {
     var nav = el("nav");
     if (!nav) return;
     updateFilterCounts();
     nav.innerHTML = "";
 
-    // Group-by lens toggle (only for stacks that ship a DOMAINS map).
-    if (supportsDomains()) {
-      var gb = h("div", { class: "nav-groupby" });
+    // Group-by lens toggle. Pattern is always available; Domain and the PDF's
+    // "35 Patterns" lens appear only when the stack ships their maps. With 3+
+    // buttons the control wraps to a full-width row (gb-wrap) so nothing overflows.
+    var modes = [["pattern", "Pattern"]];
+    if (supportsDomains()) modes.push(["domain", "Domain"]);
+    if (supportsPatterns35()) modes.push(["patterns35", "35 Patterns"]);
+    if (modes.length > 1) {
+      var gb = h("div", { class: "nav-groupby" + (modes.length >= 3 ? " gb-wrap" : "") });
       gb.appendChild(h("span", { class: "ngb-label" }, "Group by"));
       var seg = h("div", { class: "ngb-seg" });
-      [["pattern", "Pattern"], ["domain", "Domain"]].forEach(function (m) {
+      modes.forEach(function (m) {
         var b = h("button", { class: "ngb-btn" + (groupMode === m[0] ? " on" : ""), "data-mode": m[0] }, m[1]);
         b.addEventListener("click", function () {
           if (groupMode === m[0]) return;
@@ -533,9 +588,17 @@
     }
 
     var vis = {}; visibleList().forEach(function (p) { vis[p.id] = true; });
+    var lastFamily = null;
     activeGroups().forEach(function (g) {
       var matching = g.problems.filter(function (p) { return vis[p.id]; });
       if (!matching.length) return;
+      // In the "35 Patterns" lens, print a thin family divider above the first
+      // visible pattern of each of the PDF's 7 families.
+      if (groupMode === "patterns35" && g.family && g.family !== lastFamily) {
+        nav.appendChild(h("div", { class: "cat-family-divider" },
+          '<span class="cfd-label">' + esc(g.family) + "</span>"));
+        lastFamily = g.family;
+      }
       var collapsed = store.isCatCollapsed(catCollapseKey(g.category));
       var solved = matching.filter(function (p) { return store.getStatus(nsId(p.id)) === "solved"; }).length;
       var block = h("div", { class: "cat-block" + (collapsed ? " collapsed" : ""), "data-cat": g.category });
@@ -551,6 +614,21 @@
       var outer = h("div", { class: "cat-list-outer" });
       if (collapsed) outer.style.height = "0px";
       var list = h("div", { class: "cat-list" });
+      // In the "35 Patterns" lens, a 📖 overview entry sits atop each pattern's
+      // problems (only when that pattern ships an explainer).
+      if (groupMode === "patterns35") {
+        var introRec = patternIntroRec(g.category);
+        if (introRec) {
+          var introItem = h("a", { class: "nav-item nav-intro" + (cur.id === introRec.id ? " active" : ""), href: "#", "data-id": introRec.id });
+          introItem.innerHTML =
+            '<span class="st ni-intro-ic" title="Pattern explainer">📖</span>' +
+            '<span class="ni-title ni-intro-t">Overview — how this pattern works</span>';
+          introItem.addEventListener("click", (function (rid) {
+            return function (e) { e.preventDefault(); window.BLIND75.goTo("practice", cur.stack, rid); };
+          })(introRec.id));
+          list.appendChild(introItem);
+        }
+      }
       matching.forEach(function (p) {
         var st = store.getStatus(nsId(p.id));
         var item = h("a", { class: "nav-item" + (p.id === cur.id ? " active" : ""), href: "#", "data-id": p.id });
@@ -680,8 +758,114 @@
     if (mainEl && y != null) mainEl.scrollTop = y;   // Prism re-highlight can shift layout by a px or two
   }
 
+  // ---- 35-pattern explainer page (the PDF's blueprint + under-the-hood) ------
+  function p35Table(headers, rows, firstColClass) {
+    var tbl = h("table", { class: "p35-table" });
+    var thead = h("thead"), htr = h("tr");
+    headers.forEach(function (hd) { htr.appendChild(h("th", {}, esc(hd))); });
+    thead.appendChild(htr); tbl.appendChild(thead);
+    var tb = h("tbody");
+    rows.forEach(function (r) {
+      var tr = h("tr");
+      r.forEach(function (c, i) { tr.appendChild(h("td", { class: (i === 0 && firstColClass) ? "k" : "" }, esc(String(c)))); });
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb); return tbl;
+  }
+  function p35Bullets(items, ordered) {
+    var ul = h(ordered ? "ol" : "ul", { class: "p35-list" });
+    items.forEach(function (it) { ul.appendChild(h("li", {}, esc(it))); });
+    return ul;
+  }
+  function renderPatternExplainer(rec, main) {
+    var t = rec.theory;
+    main.innerHTML = "";
+    function sec(title, node) {
+      var s = h("div", { class: "p35-sec" });
+      s.appendChild(h("h2", { class: "p35-h" }, esc(title)));
+      if (typeof node === "string") s.appendChild(h("div", { class: "p35-body" }, node));
+      else s.appendChild(node);
+      main.appendChild(s);
+    }
+
+    var header = h("div", { class: "prob-header intro-header p35-header" });
+    header.innerHTML =
+      '<div class="ph-top">' +
+        '<span class="ph-lc">Pattern ' + esc(t.number) + '</span>' +
+        '<span class="ph-cat">' + esc(t.family) + '</span>' +
+        '<span class="ph-imp imp-common">📖 Pattern explainer</span>' +
+      '</div>' +
+      '<h1 class="ph-title">' + esc(rec.patternLabel) + '</h1>' +
+      '<p class="p35-grain">' + esc(t.grain) + '</p>';
+    main.appendChild(header);
+
+    var badges = h("div", { class: "p35-badges" });
+    badges.innerHTML =
+      '<span class="p35-badge"><b>Shuffles</b> ' + esc(String(t.shuffles)) + '</span>' +
+      '<span class="p35-badge"><b>Broadcasts</b> ' + esc(String(t.broadcasts)) + '</span>' +
+      (t.keyApi ? '<span class="p35-badge api"><b>Key API</b> ' + esc(t.keyApi) + '</span>' : '') +
+      (t.verified ? '<span class="p35-badge ok">✓ ' + esc(t.verified) + '</span>' : '');
+    main.appendChild(badges);
+
+    if (t.visualMechanics) sec("Visual mechanics", "<p>" + esc(t.visualMechanics) + "</p>");
+    if (t.vizType && window.PYVIZ) {
+      try { var v = window.PYVIZ.build({ type: t.vizType, data: t.vizData || {} }); if (v) { var vw = h("div", {}); vw.appendChild(v); sec("Visualization", vw); } } catch (e) {}
+    }
+    if (t.template) sec("PySpark template", codeBlock(t.template, "python"));
+    if (t.dataTrace && t.dataTrace.length) {
+      var rows = t.dataTrace.map(function (d) { return [d.line, d.df, d.step, d.rows, d.note]; });
+      var wrap = h("div", {});
+      wrap.appendChild(p35Table(["Line", "DataFrame", "Step", "Rows", "What Spark does"], rows, true));
+      if (t.returns) wrap.appendChild(h("div", { class: "p35-returns" }, "Returns " + esc(t.returns)));
+      sec("Data trace", wrap);
+    }
+    if (t.whyOptimal) sec("Why it's optimal", "<p>" + esc(t.whyOptimal) + "</p>");
+    if (t.likelyFollowup) sec("Likely follow-up", "<p><b>" + esc(t.likelyFollowup.q) + "</b> " + esc(t.likelyFollowup.a) + "</p>");
+
+    if ((t.triggerSignals && t.triggerSignals.length) || (t.commonTraps && t.commonTraps.length)) {
+      var cols = h("div", { class: "p35-cols" });
+      if (t.triggerSignals) { var c1 = h("div", { class: "p35-col" }); c1.appendChild(h("h3", { class: "p35-h3 sig" }, "Trigger signals")); c1.appendChild(p35Bullets(t.triggerSignals)); cols.appendChild(c1); }
+      if (t.commonTraps) { var c2 = h("div", { class: "p35-col" }); c2.appendChild(h("h3", { class: "p35-h3 trap" }, "Common traps")); c2.appendChild(p35Bullets(t.commonTraps)); cols.appendChild(c2); }
+      var s = h("div", { class: "p35-sec" }); s.appendChild(cols); main.appendChild(s);
+    }
+
+    main.appendChild(h("div", { class: "p35-hood-divider" }, "<span>Under the hood</span>"));
+
+    if (t.physicalPlan) sec("Executed physical plan — read bottom-up", codeBlock(t.physicalPlan, "text"));
+    if (t.planNotes && t.planNotes.length) sec("Plan, step by step", p35Bullets(t.planNotes, true));
+    if (t.sql) sec("Spark SQL equivalent", codeBlock(t.sql, "sql"));
+    if (t.costModel && t.costModel.length) sec("Cost model", p35Table(["Factor", "What it costs"], t.costModel.map(function (c) { return [c.factor, c.detail]; }), true));
+    if (t.atScale && t.atScale.length) sec("At scale — symptom → cause → fix", p35Table(["Symptom", "Cause", "Fix"], t.atScale.map(function (a) { return [a.symptom, a.cause, a.fix]; }), true));
+    if (t.edgeCases && t.edgeCases.length) sec("Semantics & edge cases", p35Bullets(t.edgeCases));
+
+    if (t.sayIt) {
+      var say = h("div", { class: "p35-sayit" });
+      say.innerHTML = '<span class="p35-sayit-lbl">Say it in the interview</span><p>“' + esc(t.sayIt) + '”</p>';
+      main.appendChild(say);
+    }
+    if (t.followUps && t.followUps.length) {
+      var fu = h("div", {});
+      t.followUps.forEach(function (f) { fu.appendChild(h("div", { class: "p35-qa" }, "<b>" + esc(f.q) + "</b><span>" + esc(f.a) + "</span>")); });
+      sec("Deeper follow-ups", fu);
+    }
+
+    var plist = problemsInPattern(rec.patternLabel);
+    if (plist.length) {
+      var cta = h("div", { class: "intro-cta" });
+      var btn = h("button", { class: "chip-btn cta-next" }, "Start the problems (" + plist.length + ") →");
+      btn.addEventListener("click", function () { window.BLIND75.goTo("practice", cur.stack, plist[0].id); });
+      cta.appendChild(btn);
+      main.appendChild(cta);
+    }
+    main.scrollTop = 0;
+  }
+
   function renderProblem() {
     var main = el("main");
+    if (isP35Id(cur.id)) {
+      var rec = patternIntroById(cur.id);
+      if (rec) { renderPatternExplainer(rec, main); return; }
+    }
     var p = byId(cur.id);
     main.innerHTML = "";
     if (!p) {
@@ -1132,7 +1316,13 @@
       if (!STACKS[stack]) return;
       cur.stack = stack;
       // Restore this stack's saved grouping lens; stacks without domains stay on Pattern.
-      groupMode = (supportsDomains() && store.getPref("labGroupMode_" + stack) === "domain") ? "domain" : "pattern";
+      var savedLens = store.getPref("labGroupMode_" + stack);
+      if (savedLens === "patterns35" && supportsPatterns35()) groupMode = "patterns35";
+      else if (savedLens === "domain" && supportsDomains()) groupMode = "domain";
+      else groupMode = "pattern";
+      // Opening a pattern-explainer link directly forces the 35 Patterns lens so
+      // the sidebar shows (and highlights) the matching overview entry.
+      if (isP35Id(id) && supportsPatterns35()) { groupMode = "patterns35"; store.setPref("labGroupMode_" + stack, groupMode); }
       var list = all();
       if (!list.length) {
         cur.id = null;
@@ -1141,7 +1331,7 @@
         el("main").appendChild(h("div", { class: "empty-state" }, "This stack has no problems yet."));
         return;
       }
-      cur.id = (id && byId(id)) ? id : list[0].id;
+      cur.id = (id && (byId(id) || patternIntroById(id))) ? id : list[0].id;
       store.setPref("lastProblem_" + stack, cur.id);
       renderSidebar(); renderProblem(); renderProgress();
       applyInitialScroll();
