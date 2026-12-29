@@ -3485,5 +3485,508 @@ T["35 · UDFs, pandas UDFs & RDDs"] = {
     ]
   };
 
+  // <<<VIZMAP_START>>>
+  // Attach an interactive visualization (window.PYVIZ.build) to each pattern.
+  var M = {};
+  M["01 · Select, Filter & Derive"] = {
+    vizType: "shuffleStages",
+    vizData: { ops: [
+      { t: "employees  (7 rows)", kind: "source", note: "Each file split becomes a partition; the chain is lazy until the final action." },
+      { t: '.filter(salary > 100000)', kind: "narrow", note: "Narrow: each partition drops low-salary rows in place, no network." },
+      { t: '.filter(dept.isin("Eng","DS"))', kind: "narrow", note: "Narrow: fused with the first filter into one predicate, still per-partition." },
+      { t: '.withColumn("bonus_pay", ...).withColumn("band", when...)', kind: "narrow", note: "Narrow: adds columns inside the same codegen stage; no shuffle." },
+      { t: '.orderBy(salary.desc())', kind: "wide", note: "Wide: a range-partition Exchange shuffles rows to sort globally — the only stage boundary." },
+      { t: ".show()", kind: "action", note: "Action: submits the job that runs the whole chain." }
+    ] }
+  };
+  
+  M["02 · Nulls & Null-Aware Counts"] = {
+    vizType: "shuffleStages",
+    vizData: { ops: [
+      { t: "df  (5 rows, 4 nulls)", kind: "source", note: "Each file split becomes a partition; nothing runs until an action." },
+      { t: '.agg(count("*"), count("salary"), countDistinct("dept"), avg, ...)', kind: "wide", note: "Wide: a final aggregate shuffles partial counts together to profile every column in one pass." },
+      { t: '.dropna(subset=["emp_id"])', kind: "narrow", note: "Narrow: compiles to atleastnnonnulls(1, emp_id), a per-partition filter." },
+      { t: '.fillna({"salary": 0, "dept": "Unknown"})', kind: "narrow", note: "Narrow: just coalesce(col, default) per column, applied in place." },
+      { t: ".show()", kind: "action", note: "Action: submits the job." }
+    ] }
+  };
+  
+  M["03 · Explicit Schema & Bad Records"] = {
+    vizType: "shuffleStages",
+    vizData: { ops: [
+      { t: 'spark.read.schema(...).option("mode","PERMISSIVE").csv(path)', kind: "source", note: "Each CSV line is parsed once against the declared schema — no inference job runs." },
+      { t: '.filter(_corrupt_record.isNull()).drop("_corrupt_record")', kind: "narrow", note: "Narrow: good rows kept per-partition, no network." },
+      { t: '.filter(_corrupt_record.isNotNull())', kind: "narrow", note: "Narrow: bad rows routed to quarantine per-partition." },
+      { t: "good.write / bad.write", kind: "action", note: "Action: executors write their partitions in parallel." }
+    ] }
+  };
+  
+  M["04 · Strings & Regex"] = {
+    vizType: "shuffleStages",
+    vizData: { ops: [
+      { t: "users  (3 rows)", kind: "source", note: "Each file split becomes a partition; the chain is lazy." },
+      { t: '.withColumn("name", initcap(trim(regexp_replace(...))))', kind: "narrow", note: "Narrow: one native column expression evaluated per row, in the JVM." },
+      { t: '.withColumn("first"/"last", split(name, " "))', kind: "narrow", note: "Narrow: reuses the name column computed in the same pass." },
+      { t: '.withColumn("domain", regexp_extract(email, ...)).withColumn("valid", email.rlike(...))', kind: "narrow", note: "Narrow: regex extract and test, still per-partition." },
+      { t: '.withColumn("phone", regexp_replace(phone, ...)).drop(...)', kind: "narrow", note: "Narrow: Catalyst collapses all 7 exprs into two Projects — no shuffle anywhere." },
+      { t: ".show()", kind: "action", note: "Action: submits the job." }
+    ] }
+  };
+  
+  M["05 · Arrays, JSON & Explode"] = {
+    vizType: "shuffleStages",
+    vizData: { ops: [
+      { t: "raw  (3 JSON strings)", kind: "source", note: "Each file split becomes a partition; the chain is lazy." },
+      { t: '.withColumn("j", from_json("payload", schema))', kind: "narrow", note: "Narrow: each string parsed to a struct in place, no network." },
+      { t: 'explode("j.items")', kind: "narrow", note: "Narrow: the generator emits one row per array element in the same partition; empty arrays drop." },
+      { t: '.groupBy("sku").agg(sum("qty"))', kind: "wide", note: "Wide: a hash Exchange shuffles rows by sku to total units — the first stage boundary." },
+      { t: '.orderBy(desc("units"))', kind: "wide", note: "Wide: a range-partition shuffle to sort the totals globally." },
+      { t: ".show()", kind: "action", note: "Action: submits the job." }
+    ] }
+  };
+  M["06 · GroupBy + Aggregate"] = {
+    vizType: "shuffleStages",
+    vizData: { ops: [
+      { t: "spark.read.parquet(orders)", kind: "source", note: "8 orders across 2 partitions become the read; each file split starts a map task." },
+      { t: ".groupBy('customer_id')", kind: "narrow", note: "Still narrow: declaring the grouping key does not move data by itself." },
+      { t: ".agg(sum, count, avg, min, max, max_by)", kind: "wide", note: "Wide: a partial HashAggregate pre-sums each partition's own keys, then an Exchange shuffles only one partial row per key per partition (5 rows, not 8)." },
+      { t: "  → final HashAggregate", kind: "wide", note: "Phase 2 merges the partials on the reduce side into one row per customer." },
+      { t: ".orderBy(F.desc('revenue'))", kind: "wide", note: "Wide: a second, small range-partition shuffle sorts the 3 aggregated rows globally." },
+      { t: ".show()", kind: "action", note: "Action: submits the job that runs the whole chain." }
+    ] }
+  };
+  
+  M["07 · Filter on Aggregates"] = {
+    vizType: "execOrder",
+    vizData: {
+      stages: [
+        { key:"from",   sql:"FROM / JOIN", spark:"spark.read / .join()",       note:"Read the orders rows." },
+        { key:"where",  sql:"WHERE",       spark:".filter() / .where()",       note:"amount >= 60 drops individual rows before grouping — c3's 50 order is gone here, shrinking the shuffle." },
+        { key:"group",  sql:"GROUP BY",    spark:".groupBy().agg()",           note:"Collapse the survivors into one row per customer: n_orders, spend, avg_amt." },
+        { key:"having", sql:"HAVING",      spark:".filter() (post-agg)",       note:"Keep groups where the aggregate passes: n_orders >= 3 OR spend > 500 — this is the point of the pattern." },
+        { key:"select", sql:"SELECT",      spark:".select() / .withColumn()",  note:"Project customer_id and the three aggregates." },
+        { key:"order",  sql:"ORDER BY",    spark:".orderBy()",                 note:"Sort the result; can use SELECT aliases." },
+        { key:"limit",  sql:"LIMIT",       spark:".limit()",                   note:"Keep the final N rows." }
+      ],
+      sqlWritten: ["select","from","where","group","having","order","limit"]
+    }
+  };
+  
+  M["08 · Dates: Parse & Bucket"] = {
+    vizType: "shuffleStages",
+    vizData: { ops: [
+      { t: "spark.read(raw)  # 7 dd/MM/yyyy strings", kind: "source", note: "Seven dated order strings become the read, one partition per split." },
+      { t: ".withColumn('d', to_date('order_dt','dd/MM/yyyy'))", kind: "narrow", note: "Narrow: each string parses in place with the explicit pattern — no data moves." },
+      { t: ".withColumn('month', date_trunc('month','d'))", kind: "narrow", note: "Narrow: truncation to the month bucket is a per-row expression, still no shuffle." },
+      { t: ".groupBy('month').agg(sum, countDistinct, count)", kind: "wide", note: "Wide: an Exchange shuffles rows by month; countDistinct(customer_id) adds an extra (month, customer) shuffle to dedupe before counting." },
+      { t: ".orderBy('month')", kind: "wide", note: "Wide: a range-partition shuffle to sort the 3 month buckets globally." },
+      { t: ".show()", kind: "action", note: "Action: submits the job." }
+    ] }
+  };
+  
+  M["09 · Percentiles & Outliers"] = {
+    vizType: "memorySpill",
+    vizData: { heapGB: 4, reservedGB: 0.3, execGB: 2.2, userGB: 1.5, maxGB: 6 }
+  };
+  
+  M["10 · Pivot & Conditional Aggregation"] = {
+    vizType: "shuffleStages",
+    vizData: { ops: [
+      { t: "spark.read(sales)  # 6 long rows", kind: "source", note: "Six (product, month, amount) rows become the read." },
+      { t: ".groupBy('product')", kind: "narrow", note: "Narrow: naming the row key does not move data yet." },
+      { t: ".pivot('month', ['Jan','Feb','Mar'])", kind: "wide", note: "Wide: first a two-phase aggregate by (product, month) with its own Exchange — giving the value list skips the extra job that discovers distinct months." },
+      { t: ".agg(F.sum('amount'))  # pivotfirst", kind: "wide", note: "Wide: a second shuffle gathers each product's month slots into one wide row; B's missing February cell is null, not 0." },
+      { t: ".agg(sum(when(...)), count_if(...))", kind: "wide", note: "The conditional aggregation — sum(when(month=='Jan', amount)) and count_if — is the same groupBy-with-conditional-aggregate by hand, one shuffle." },
+      { t: ".show()", kind: "action", note: "Action: submits the job." }
+    ] }
+  };
+  M["12 · Anti, Semi & the NOT IN Trap"] = {
+    vizType: "setOps",
+    vizData: {
+      a: ["c1", "c2", "c3", "c4"],
+      b: ["c1", "c3", "c9"]
+    }
+  };
+  
+  M["13 · Self Joins: Managers & Pairs"] = {
+    vizType: "joinStrategy",
+    vizData: {
+      threshold: 10,
+      big: "employees e",
+      bigSize: "300 MB",
+      small: "employees m",
+      executors: 3,
+      maxSize: 64,
+      startSize: 6
+    }
+  };
+  
+  M["14 · Hierarchies: Iterative Joins"] = {
+    vizType: "shuffleStages",
+    vizData: {
+      ops: [
+        { t: "spark.read(employees)", kind: "source", note: "Each file split becomes a partition; the read starts the job." },
+        { t: ".filter(manager_id.isNull())", kind: "narrow", note: "Narrow: pick the roots per partition in place, no network." },
+        { t: "loop 1: .join(frontier, 'manager_id')", kind: "wide", note: "Wide: an Exchange shuffles both sides by manager_id to find level-1 children." },
+        { t: "loop 2: .join(frontier, 'manager_id')", kind: "wide", note: "Wide: the next iteration is another full shuffle by manager_id — one per level of depth." },
+        { t: ".unionByName(level, kids)", kind: "narrow", note: "Narrow: stack each level's rows onto the result; no data moves." },
+        { t: ".join(employees, 'emp_id')", kind: "wide", note: "Wide: a final shuffle by emp_id attaches each person's name." }
+      ]
+    }
+  };
+  
+  M["15 · As-Of & Range Joins"] = {
+    vizType: "joinStrategy",
+    vizData: {
+      threshold: 10,
+      big: "trades",
+      bigSize: "800 MB",
+      small: "prices",
+      executors: 3,
+      maxSize: 64,
+      startSize: 5
+    }
+  };
+  M["16 · Running Totals & Share of Total"] = {
+    vizType: "windowFrame",
+    vizData: {
+      partLabel: "customer_id",
+      ordLabel: "order_date",
+      valLabel: "amount",
+      rows: [
+        { part: "c1", ord: "2024-01-03", val: 120 },
+        { part: "c1", ord: "2024-01-04", val: 80 },
+        { part: "c1", ord: "2024-01-09", val: 200 },
+        { part: "c2", ord: "2024-01-04", val: 300 },
+        { part: "c2", ord: "2024-02-01", val: 450 }
+      ],
+      frames: [
+        { key: "running", label: "Running total", desc: "rowsBetween(unboundedPreceding, currentRow): sum each order and every earlier order in the customer's partition.", start: "unboundedPreceding", end: "currentRow" },
+        { key: "share", label: "Share of total", desc: "rowsBetween(unboundedPreceding, unboundedFollowing): the whole-partition total each row's amount is divided by for percent of total.", start: "unboundedPreceding", end: "unboundedFollowing" }
+      ]
+    }
+  };
+  
+  M["17 · Lag / Lead Deltas"] = {
+    vizType: "windowFrame",
+    vizData: {
+      partLabel: "customer_id",
+      ordLabel: "order_date",
+      valLabel: "amount",
+      rows: [
+        { part: "c1", ord: "2024-01-03", val: 120 },
+        { part: "c1", ord: "2024-01-09", val: 80 },
+        { part: "c1", ord: "2024-02-02", val: 200 },
+        { part: "c2", ord: "2024-01-04", val: 300 },
+        { part: "c2", ord: "2024-03-01", val: 450 }
+      ],
+      frames: [
+        { key: "lag", label: "lag Δ (prev → current)", desc: "rowsBetween(-1, 0): the previous order and this one — the pair F.lag(amount) subtracts for the month-over-month delta. The first row has no previous row, so lag is null.", start: -1, end: "currentRow" },
+        { key: "lead", label: "lead Δ (current → next)", desc: "rowsBetween(0, 1): this order and the next — the pair F.lead(amount) uses looking forward. The last row has no next row, so lead is null.", start: "currentRow", end: 1 },
+        { key: "moving", label: "moving ±1", desc: "rowsBetween(-1, 1): the previous, current, and next order — a sliding 3-row neighbourhood that never leaves the customer's partition.", start: -1, end: 1 }
+      ]
+    }
+  };
+  
+  M["18 · Ranking & Top-N per Group"] = {
+    vizType: "windowFrame",
+    vizData: {
+      partLabel: "dept",
+      ordLabel: "salary (desc)",
+      valLabel: "salary",
+      topN: 2,
+      rows: [
+        { part: "Eng", ord: "Asha", val: 165000 },
+        { part: "Eng", ord: "Ravi", val: 128000 },
+        { part: "Eng", ord: "Kai", val: 128000 },
+        { part: "Eng", ord: "Tom", val: 95000 },
+        { part: "DS", ord: "Mei", val: 142000 },
+        { part: "DS", ord: "Lena", val: 121000 },
+        { part: "DS", ord: "Zoe", val: 90000 }
+      ],
+      frames: [
+        { key: "rank", label: "Rank over partition", desc: "rowsBetween(unboundedPreceding, unboundedFollowing): row_number / rank / dense_rank number the whole partition, sorted by salary descending.", start: "unboundedPreceding", end: "unboundedFollowing" },
+        { key: "topn", label: "Top-N cut (N=2)", desc: "Keep dense_rank <= 2 within each dept; everything below the cut is dropped. Ties at rank 2 are kept together.", start: "unboundedPreceding", end: "unboundedFollowing" }
+      ]
+    }
+  };
+  
+  M["19 · Dedup: Keep the Latest"] = {
+    vizType: "windowFrame",
+    vizData: {
+      partLabel: "customer_id",
+      ordLabel: "updated_at (desc)",
+      valLabel: "txn_id",
+      rows: [
+        { part: "c1", ord: "03-01 10:00", val: 7 },
+        { part: "c1", ord: "03-01 10:00", val: 4 },
+        { part: "c1", ord: "01-01 09:00", val: 1 },
+        { part: "c3", ord: "01-05 12:00", val: 5 },
+        { part: "c3", ord: "01-05 12:00", val: 3 }
+      ],
+      frames: [
+        { key: "latest", label: "Newest first, keep rn=1", desc: "rowsBetween(unboundedPreceding, unboundedFollowing): order each key's rows by updated_at desc with txn_id as a tie-breaker, then keep row_number = 1 — the latest record.", start: "unboundedPreceding", end: "unboundedFollowing" }
+      ]
+    }
+  };
+  
+  M["20 · Rolling Time Windows"] = {
+    vizType: "windowFrame",
+    vizData: {
+      partLabel: "store",
+      ordLabel: "day",
+      valLabel: "amt",
+      rows: [
+        { part: "s1", ord: "01-01", val: 10 },
+        { part: "s1", ord: "01-02", val: 20 },
+        { part: "s1", ord: "01-04", val: 30 },
+        { part: "s1", ord: "01-08", val: 40 },
+        { part: "s2", ord: "01-01", val: 15 },
+        { part: "s2", ord: "01-03", val: 25 },
+        { part: "s2", ord: "01-05", val: 35 }
+      ],
+      frames: [
+        { key: "rolling", label: "Trailing rolling window", desc: "rowsBetween(-2, 0): this row plus the two before it in the store's partition — a bounded moving sum / average that slides down the series.", start: -2, end: 0 },
+        { key: "whole", label: "Whole group", desc: "rowsBetween(unboundedPreceding, unboundedFollowing): the full-partition total, for comparison with the bounded rolling frame.", start: "unboundedPreceding", end: "unboundedFollowing" }
+      ]
+    }
+  };
+  M["21 · Gaps & Islands"] = {
+    vizType: "windowFrame",
+    vizData: {
+      partLabel: "user",
+      ordLabel: "login date",
+      valLabel: "day of month",
+      rows: [
+        { part: "u1", ord: "Jan 01", val: 1 },
+        { part: "u1", ord: "Jan 02", val: 2 },
+        { part: "u1", ord: "Jan 03", val: 3 },
+        { part: "u1", ord: "Jan 05", val: 5 },
+        { part: "u1", ord: "Jan 06", val: 6 },
+        { part: "u2", ord: "Jan 01", val: 1 },
+        { part: "u2", ord: "Jan 03", val: 3 },
+        { part: "u2", ord: "Jan 04", val: 4 }
+      ],
+      frames: [
+        { key: "lag", label: "Previous day — lag(-1)", desc: "rowsBetween(-1, 0): compare each day with the one before; a jump of more than one day opens a new island.", start: -1, end: 0 },
+        { key: "island", label: "Running island id", desc: "rowsBetween(unboundedPreceding, currentRow): a running sum of the gap flags labels every streak, so one groupBy measures them all.", start: "unboundedPreceding", end: "currentRow" }
+      ]
+    }
+  };
+  
+  M["22 · N Consecutive Increases"] = {
+    vizType: "windowFrame",
+    vizData: {
+      partLabel: "customer_id",
+      ordLabel: "order_date",
+      valLabel: "amount",
+      rows: [
+        { part: "c1", ord: "Jan 03", val: 100 },
+        { part: "c1", ord: "Jan 10", val: 120 },
+        { part: "c1", ord: "Jan 22", val: 150 },
+        { part: "c3", ord: "Feb 05", val: 20 },
+        { part: "c3", ord: "Feb 11", val: 15 },
+        { part: "c3", ord: "Feb 20", val: 40 }
+      ],
+      frames: [
+        { key: "lag", label: "Previous amount — lag(-1)", desc: "rowsBetween(-1, 0): compare each amount with the one before to test amount > prev.", start: -1, end: 0 },
+        { key: "lastN", label: "Last 3 rows", desc: "rowsBetween(-2, 0): the current amount and its two predecessors; all rising means a 3-increase run (c1 qualifies, c3's 20 to 15 drop breaks it).", start: -2, end: 0 }
+      ]
+    }
+  };
+  
+  M["23 · Sessionization"] = {
+    vizType: "windowFrame",
+    vizData: {
+      partLabel: "user",
+      ordLabel: "event time",
+      valLabel: "minute of day",
+      rows: [
+        { part: "u1", ord: "09:00", val: 540 },
+        { part: "u1", ord: "09:10", val: 550 },
+        { part: "u1", ord: "09:25", val: 565 },
+        { part: "u1", ord: "11:00", val: 660 },
+        { part: "u2", ord: "08:15", val: 495 },
+        { part: "u2", ord: "08:40", val: 520 },
+        { part: "u2", ord: "09:00", val: 540 }
+      ],
+      frames: [
+        { key: "lag", label: "Previous event — lag(-1)", desc: "rowsBetween(-1, 0): the gap from the previous event; over 30 minutes flags a new session boundary.", start: -1, end: 0 },
+        { key: "span", label: "Whole partition", desc: "rowsBetween(unboundedPreceding, unboundedFollowing): the user's full ordered stream, over which a running sum of start flags assigns each session id.", start: "unboundedPreceding", end: "unboundedFollowing" }
+      ]
+    }
+  };
+  
+  M["24 · Cohort Retention"] = {
+    vizType: "shuffleStages",
+    vizData: {
+      ops: [
+        { t: "spark.read.parquet(events)", kind: "source", note: "Each file split becomes a partition; the read starts stage 1." },
+        { t: ".groupBy('user').agg(F.min('d'))", kind: "wide", note: "Wide: a shuffle by user to find each user's first-touch day — the cohort anchor." },
+        { t: ".join(first, 'user')", kind: "wide", note: "Wide: a shuffle by user to attach every event to its signup day." },
+        { t: ".withColumn('day_n', datediff(d, signup)).withColumn('cohort', date_format(signup, 'yyyy-MM'))", kind: "narrow", note: "Narrow: days-since and cohort month computed in place, no network." },
+        { t: ".groupBy('cohort').agg(countDistinct(user), ret(1), ret(7), ret(30))", kind: "wide", note: "Wide: a shuffle by cohort month; Expand fans each row out once per distinct aggregate before the merge." },
+        { t: ".orderBy('cohort')", kind: "wide", note: "Wide: a range-partition shuffle to sort the cohorts." },
+        { t: ".show()", kind: "action", note: "Action: submits the job." }
+      ]
+    }
+  };
+  
+  M["25 · Funnels & First / Nth Events"] = {
+    vizType: "windowFrame",
+    vizData: {
+      partLabel: "user",
+      ordLabel: "purchase date",
+      valLabel: "day of year",
+      rows: [
+        { part: "u1", ord: "Jan 03", val: 3 },
+        { part: "u1", ord: "Jan 08", val: 8 },
+        { part: "u1", ord: "Feb 01", val: 32 },
+        { part: "u2", ord: "Jan 25", val: 25 },
+        { part: "u2", ord: "Mar 01", val: 61 }
+      ],
+      frames: [
+        { key: "rownum", label: "Running position — row_number()", desc: "rowsBetween(unboundedPreceding, currentRow) ordered by date: the running position numbers each purchase, so k = 1 is the first event and k = 2 the second.", start: "unboundedPreceding", end: "currentRow" },
+        { key: "group", label: "Whole partition", desc: "rowsBetween(unboundedPreceding, unboundedFollowing): the user's full ordered event list, from which min(when(k = n)) pivots each milestone into its own column.", start: "unboundedPreceding", end: "unboundedFollowing" }
+      ]
+    }
+  };
+  M["26 · MERGE Upsert & CDC Apply"] = {
+    vizType: "joinStrategy",
+    vizData: {
+      threshold: 10,
+      big: "target",
+      bigSize: "500 MB",
+      small: "changes",
+      executors: 3,
+      maxSize: 64,
+      startSize: 6
+    }
+  };
+  
+  M["27 · SCD Type 2 History"] = {
+    vizType: "joinStrategy",
+    vizData: {
+      threshold: 10,
+      big: "dim",
+      bigSize: "400 MB",
+      small: "staged",
+      executors: 3,
+      maxSize: 64,
+      startSize: 5
+    }
+  };
+  
+  M["28 · Snapshot Diff & Change Detection"] = {
+    vizType: "setOps",
+    vizData: {
+      a: [1, 2, 3],
+      b: [1, 2, 4]
+    }
+  };
+  
+  M["29 · Streaming: Watermarks"] = {
+    vizType: "windowFrame",
+    vizData: {
+      partLabel: "user",
+      ordLabel: "event time",
+      valLabel: "events",
+      rows: [
+        { part: "u1", ord: "10:01", val: 1 },
+        { part: "u1", ord: "10:03", val: 1 },
+        { part: "u1", ord: "10:21", val: 1 },
+        { part: "u2", ord: "10:07", val: 1 },
+        { part: "u2", ord: "10:33", val: 1 }
+      ],
+      frames: [
+        { key: "window", label: "Event-time window (5 min)", desc: "window('ts','5 minutes'): events are bucketed into fixed 5-minute event-time windows. This bucket is the aggregation grain, finalized and evicted once the watermark passes its end — a later event for it is dropped.", start: "unboundedPreceding", end: "currentRow" },
+        { key: "group", label: "Whole stream (per user)", desc: "rowsBetween(unboundedPreceding, unboundedFollowing): every event ever seen for the user. Without a watermark this state never evicts and memory grows without bound.", start: "unboundedPreceding", end: "unboundedFollowing" }
+      ]
+    }
+  };
+  
+  M["30 · Idempotent Writes & Recovery"] = {
+    vizType: "partitionOps",
+    vizData: {
+      input: [128, 128, 96, 32],
+      keys: ["event_date"]
+    }
+  };
+  M["31 · Broadcast Joins"] = {
+    vizType: "joinStrategy",
+    vizData: {
+      threshold: 10,
+      big: "orders",
+      bigSize: "500 MB",
+      small: "products",
+      executors: 3,
+      maxSize: 64,
+      startSize: 3
+    }
+  };
+  
+  M["32 · Skew, Salting & AQE"] = {
+    vizType: "dataSkew",
+    vizData: {
+      partitions: 6,
+      base: [6, 7, 6, 8, 7, 6],
+      hot: 48,
+      hotPartition: 2,
+      hotKey: "c1",
+      maxSalt: 8
+    }
+  };
+  
+  M["33 · Partitioning & File Layout"] = {
+    vizType: "partitionOps",
+    vizData: {
+      input: [128, 128, 128, 40, 4, 4],
+      keys: ["year", "month"]
+    }
+  };
+  
+  M["34 · Read the Plan & Cache"] = {
+    vizType: "catalyst",
+    vizData: {
+      hint: "Press <b>▶ Optimize</b> to watch Catalyst rewrite the plan — then toggle a Python UDF to see pushdown hit a wall.",
+      written: [
+        { t: "scan orders", detail: "all columns", why: "As written, the scan reads every column of every row." },
+        { t: "scan customers", detail: "all columns", why: "Nothing has told it which columns matter yet." },
+        { t: "join on customer_id", detail: "", why: "The join processes every row from both sides." },
+        { t: "select region, amount, name", detail: "", why: "Projection after the join, so the join already did extra work." },
+        { t: "filter amount > 100", detail: "runs last ⤵", why: "Every row was read and joined before most got thrown away." }
+      ],
+      optimized: [
+        { t: "scan orders", detail: "3 cols · amount>100 ⤵", changed: true, why: "Column pruning + predicate pushdown at the scan." },
+        { t: "scan customers", detail: "customer_id, name, region", changed: true, why: "Column pruning: other columns never read." },
+        { t: "join on customer_id", detail: "far fewer rows", changed: true, why: "The filter ran first, so the join sees a fraction of the rows." },
+        { t: "select region, amount, name", detail: "", why: "The final projection — now cheap." }
+      ],
+      steps: [
+        { title: "Column pruning", caption: "Spark reads only the columns you use.", w: [0, 1], o: [0, 1] },
+        { title: "Predicate pushdown", caption: "The filter moves into the orders scan.", w: [4], o: [0] },
+        { title: "Smaller join", caption: "Rows filtered and columns pruned first, so the join is cheaper.", w: [2], o: [2] }
+      ],
+      done: "Same result, cheaper plan. Call explain() to see PushedFilters and pruned columns."
+    }
+  };
+  
+  M["35 · UDFs, pandas UDFs & RDDs"] = {
+    vizType: "clusterRun",
+    vizData: {
+      executors: 3,
+      ops: [
+        { key: "read", label: "spark.read.parquet(...)", where: "executors", caption: "Each executor reads its splits as partitions." },
+        { key: "pyudf", label: ".withColumn('x', py_udf(col))", where: "executors", warn: true, caption: "A Python UDF ships every row to a Python worker and back — row by row, no codegen." },
+        { key: "pandas", label: ".withColumn('x', pandas_udf(col))", where: "executors", caption: "A pandas UDF crosses the boundary in Arrow batches — far fewer round-trips." },
+        { key: "native", label: ".withColumn('x', F.native(col))", where: "executors", caption: "A native column expression stays in the JVM with codegen — fastest." },
+        { key: "write", label: ".write.parquet(...)", where: "executors", caption: "Action: executors write their partitions in parallel." }
+      ]
+    }
+  };
+  Object.keys(M).forEach(function (k) {
+    if (T[k]) { T[k].vizType = M[k].vizType; T[k].vizData = M[k].vizData; }
+  });
+  // <<<VIZMAP_END>>>
   window.PYSPARK.PATTERN35_THEORY = T;
 })();
