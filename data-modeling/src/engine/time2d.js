@@ -101,7 +101,7 @@ export function timeDefs() {
       .tm-drawn { stroke-dasharray: 1600; stroke-dashoffset: 1600; animation: tm-draw .55s ease forwards; }
       .tm-sweep { opacity: 0; animation: tm-sweep .7s cubic-bezier(.3,.6,.4,1) forwards; }
       .tm-pulse { animation: tm-pulse 1.5s ease-in-out infinite; }
-      .tm-travel{ opacity: 0; animation: tm-travel 1.9s cubic-bezier(.4,.1,.5,1) forwards; }
+      .tm-travel{ opacity: 0; visibility: hidden; animation: tm-travel 1.9s cubic-bezier(.4,.1,.5,1) forwards; }
       @keyframes tm-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
       @keyframes tm-drop { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
       @keyframes tm-pop { 0% { opacity: 0; transform: scale(.5); } 100% { opacity: 1; transform: scale(1); } }
@@ -112,7 +112,7 @@ export function timeDefs() {
       @keyframes tm-draw { to { stroke-dashoffset: 0; } }
       @keyframes tm-sweep { 0% { opacity: 0; transform: translateX(-34px); } 30% { opacity: 1; } 100% { opacity: 1; transform: none; } }
       @keyframes tm-pulse { 0%,100% { filter: none; } 50% { filter: url(#tm-glow); } }
-      @keyframes tm-travel { 0% { opacity: 0; offset-distance: 0%; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; offset-distance: 100%; } }
+      @keyframes tm-travel { 0% { opacity: 0; offset-distance: 0%; visibility: visible; } 12% { opacity: 1; } 88% { opacity: 1; visibility: visible; } 100% { opacity: 0; offset-distance: 100%; visibility: hidden; } }
       @media (prefers-reduced-motion: reduce) {
         .tm-rise, .tm-drop, .tm-pop, .tm-fade, .tm-unfold, .tm-slide, .tm-growx, .tm-sweep { animation: none; opacity: 1; transform: none; }
         .tm-drawn { animation: none; stroke-dashoffset: 0; }
@@ -338,8 +338,12 @@ export function cursor(cx, yTop, yBot, opts = {}) {
 export function connector(a, b, opts = {}) {
   const ax = a.cx ?? a.x, ay = a.cy ?? a.y, bx = b.cx ?? b.x, by = b.cy ?? b.y;
   const dx = Math.max(28, Math.abs(bx - ax) * 0.42);
-  const ax2 = ax + (a.side === 'left' ? -dx : dx);
-  const bx2 = bx + (b.side === 'left' ? -dx : dx);
+  // an anchor with no side faces the other end: a sideless b used to default to
+  // 'right', so every left-to-right link hooked back into a loop at its arrow
+  const aSide = a.side || (bx < ax ? 'left' : 'right');
+  const bSide = b.side || (bx < ax ? 'right' : 'left');
+  const ax2 = ax + (aSide === 'left' ? -dx : dx);
+  const bx2 = bx + (bSide === 'left' ? -dx : dx);
   const d = `M${ax} ${ay} C${ax2} ${ay} ${bx2} ${by} ${bx} ${by}`;
   const delay = opts.delay || 0;
   const cls = `tm-conn tm-drawn${opts.hot ? ' tm-conn--hot' : ''}${opts.dashed ? ' tm-conn--ghost' : ''}`;

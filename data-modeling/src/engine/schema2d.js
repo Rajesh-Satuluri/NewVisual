@@ -146,9 +146,11 @@ function roundedTop(x, y, w, h, r) {
 
 /* ── a self-drawing relationship connector between two anchor points ──────────
    a, b: { x, y, side:'left'|'right' } edge anchors
-   opts: { from:'one'|'many', to:'one'|'many', label, delay, ghost } */
+   opts: { from:'one'|'many', to:'one'|'many', label, delay, ghost, bow }
+   bow (optional): the control-point reach. When set on a same-side link (a
+   self-loop), the label chip rides the loop's apex instead of its chord. */
 export function connector(a, b, opts = {}) {
-  const dx = Math.max(40, Math.abs(b.x - a.x) * 0.5);
+  const dx = opts.bow || Math.max(40, Math.abs(b.x - a.x) * 0.5);
   const ax2 = a.x + (a.side === 'left' ? -dx : dx);
   const bx2 = b.x + (b.side === 'left' ? -dx : dx);
   const d = `M${a.x} ${a.y} C${ax2} ${a.y} ${bx2} ${b.y} ${b.x} ${b.y}`;
@@ -158,7 +160,8 @@ export function connector(a, b, opts = {}) {
   let s = `<path class="${cls}" d="${d}" ${markers} style="animation-delay:${delay}s"/>`;
   let mid = null;
   if (opts.label) {
-    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    let mx = (a.x + b.x) / 2; const my = (a.y + b.y) / 2;
+    if (opts.bow && a.side === b.side) mx += (a.side === 'left' ? -1 : 1) * dx * 0.75;
     s += chip(mx, my, opts.label, { delay: delay + 0.5 });
     mid = { x: mx, y: my };
   }

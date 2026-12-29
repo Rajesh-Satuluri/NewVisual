@@ -39,6 +39,12 @@ export const functionalDependenciesLesson = {
         { kind: 'gotcha', text: `An FD holding in today's rows isn't proof of a rule — <code>zip → city</code> looks true until a zip spans two cities, and <code>name → customer_id</code> holds until two customers share a name. Mining finds candidates; only domain knowledge confirms them.` },
       ],
       metrics: { attributes: 3, columns: 3, constraints: 1, relations: 1 },
+      beats: [
+        { say: 'Pick a value of customer_id. That column is X, the determinant on the left of the arrow.', show: ['Customer.customer_id', 'X → Y (X determines Y)'], para: 0, fx: [{ pulse: 'Customer.customer_id' }, { tag: ['Customer.customer_id', 'X'], tone: 'info' }] },
+        { say: 'Follow the arrow: that one value settles both name and email.', show: ['Customer', '→', '{ name, email }'], para: 0, fx: [{ fly: ['Customer.customer_id', '{ name, email }'], kind: 'read', label: 'id' }, { tag: ['{ name, email }', 'Y'], tone: 'info', at: 900 }] },
+        { say: 'Any two rows that share a customer_id must share name and email too. Nothing is left open.', show: ['Customer.name', 'Customer.email', '{ name, email }'], para: 0, fx: [{ sweep: ['Customer.name', 'Customer.email'] }, { tag: ['{ name, email }', 'settled'], tone: 'good', at: 700 }] },
+        { say: 'The arrow is a rule about every row that could ever exist, not only the rows stored today.', show: ['X → Y (X determines Y)', 'Fix customer_id'], para: 1, fx: [{ pulse: 'X → Y (X determines Y)' }] },
+      ],
       scene: { view: 'fd', note: 'customer_id → {name, email} — the determinant on the left settles the attributes on the right.' },
     },
     { // 1 — KEYS ARE FDS
@@ -55,6 +61,13 @@ export const functionalDependenciesLesson = {
       ],
       changes: ['~ customer_id → all attributes', '+ superkey · candidate key'],
       metrics: { attributes: 4, columns: 4, constraints: 1, relations: 1 },
+      beats: [
+        { say: 'Start from customer_id on its own.', show: ['Customer.customer_id'], para: 0, fx: [{ pulse: 'Customer.customer_id' }, { tag: ['Customer.customer_id', 'K'], tone: 'info' }] },
+        { say: 'Knowing it settles name, then email, then signup_date: every other attribute.', show: ['Customer', 'name', 'email', 'signup_date'], para: 0, fx: [{ fly: ['Customer.customer_id', 'name'], kind: 'read' }, { fly: ['Customer.customer_id', 'email'], kind: 'read', at: 450 }, { fly: ['Customer.customer_id', 'signup_date'], kind: 'read', at: 900 }] },
+        { say: 'It determines the whole row, so customer_id is a superkey.', show: ['Customer', 'customer_id → whole row'], para: 0, fx: [{ pulse: 'customer_id → whole row', tone: 'good' }, { tint: ['Customer', 'green'] }] },
+        { say: 'It is one column with nothing to drop, so it is also minimal: a candidate key.', show: ['Customer.customer_id', 'candidate key is one'], para: 0, fx: [{ tag: ['Customer.customer_id', 'candidate key'], tone: 'good' }] },
+        { say: 'So "customer_id is a key" says exactly this: customer_id → every attribute.', show: ['customer_id → whole row', 'Customer'], para: 1, fx: [{ sweep: ['Customer.name', 'Customer.email', 'Customer.signup_date'] }] },
+      ],
       scene: { view: 'key-fd', note: 'customer_id fans out to every attribute — that is what "key" means.' },
     },
     { // 2 — PARTIAL & TRANSITIVE
@@ -71,6 +84,13 @@ export const functionalDependenciesLesson = {
       ],
       changes: ['! course_title ← course_id only (partial)', '! instructor_email ← instructor (transitive)'],
       metrics: { attributes: 6, columns: 6, constraints: 3, relations: 1 },
+      beats: [
+        { say: 'The key here is the pair (student_id, course_id). Together they pick out one enrollment.', show: ['enrollments.student_id', 'enrollments.course_id', 'composite key'], para: 0, fx: [{ sweep: ['enrollments.student_id', 'enrollments.course_id'] }, { pulse: 'composite key', at: 700 }] },
+        { say: 'course_title needs only course_id, half of the key. That is a partial dependency.', show: ['enrollments.course_id', 'enrollments.course_title', 'partial', 'course_id → title'], para: 0, fx: [{ fly: ['enrollments.course_id', 'enrollments.course_title'], kind: 'bad', side: 'right' }, { pulse: 'partial', tone: 'bad', at: 800 }] },
+        { say: 'instructor is not part of the key, yet it decides instructor_email.', show: ['enrollments.instructor', 'enrollments.instructor_email', 'transitive', 'instructor → email'], para: 1, fx: [{ fly: ['enrollments.instructor', 'enrollments.instructor_email'], kind: 'bad', side: 'right' }, { pulse: 'transitive', tone: 'bad', at: 800 }] },
+        { say: 'So the key reaches the email only by way of instructor: key → instructor → email.', show: ['enrollments.course_id', 'enrollments.instructor', 'enrollments.instructor_email'], para: 1, fx: [{ sweep: ['enrollments.course_id', 'enrollments.instructor', 'enrollments.instructor_email'] }] },
+        { say: 'Both shapes store a fact against the wrong thing, so it gets copied across many rows. 2NF and 3NF remove them.', show: ['partial', 'transitive', 'course_id → title', 'instructor → email'], para: 1, fx: [{ pulse: ['partial', 'transitive'], tone: 'bad' }] },
+      ],
       scene: { view: 'partial-transitive', note: 'course_title depends on part of the key; instructor_email depends via a non-key — the two villains.' },
     },
     { // 3 — CLOSURE
@@ -87,6 +107,13 @@ export const functionalDependenciesLesson = {
       ],
       changes: ['+ compute {A}⁺ = {A, B, C, D}', '~ A is a candidate key'],
       metrics: { attributes: 6, columns: 6, constraints: 3, relations: 1 },
+      beats: [
+        { say: 'Seed the closure with what you hold: just A.', show: ['{A}', 'Attribute closure of {A}'], para: 0, fx: [{ pulse: '{A}' }] },
+        { say: 'We hold A, so A → B fires. Add B.', show: ['A → B', '{A}', '{A, B}'], para: 0, fx: [{ pulse: 'A → B' }, { fly: ['{A}', '{A, B}'], kind: 'write', label: '+B', at: 400 }] },
+        { say: 'Now we hold B, so B → C fires. Add C.', show: ['B → C', '{A, B}', '{A, B, C}'], para: 0, fx: [{ pulse: 'B → C' }, { fly: ['{A, B}', '{A, B, C}'], kind: 'write', label: '+C', at: 400 }] },
+        { say: 'C → D fires too. Add D. Nothing else applies, so the closure stops.', show: ['C → D', '{A, B, C}', '{A, B, C, D}'], para: 0, fx: [{ pulse: 'C → D' }, { fly: ['{A, B, C}', '{A, B, C, D}'], kind: 'write', label: '+D', at: 400 }] },
+        { say: '{A}⁺ covers every attribute, and A alone cannot shrink. A is a candidate key.', show: ['{A, B, C, D}', 'A is a candidate key'], para: 1, fx: [{ pulse: 'A is a candidate key', tone: 'good' }, { tint: ['A is a candidate key', 'green'] }] },
+      ],
       scene: { view: 'closure', note: 'Apply A→B, B→C, C→D in turn: {A}⁺ grows to cover everything, so A is a candidate key.' },
     },
     { // 4 — WHY THEY MATTER
@@ -102,6 +129,12 @@ export const functionalDependenciesLesson = {
         { kind: 'gotcha', text: `BCNF isn't always reachable for free: some tables can't be split into BCNF while keeping every FD enforceable in one table, so dependency-preserving 3NF (which always can) is the practical stopping point. "Always go to BCNF" is a myth.` },
       ],
       metrics: { attributes: 6, columns: 6, constraints: 3, relations: 1 },
+      beats: [
+        { say: '2NF forbids one shape: a non-key attribute that depends on only part of a key.', show: ['2NF', 'no partial'], para: 0, fx: [{ pulse: '2NF' }, { fly: ['2NF', 'no partial'], kind: 'read', at: 300 }] },
+        { say: '3NF adds one more ban: no non-key depending on the key through another non-key.', show: ['3NF', 'no transitive'], para: 0, fx: [{ pulse: '3NF' }, { fly: ['3NF', 'no transitive'], kind: 'read', at: 300 }] },
+        { say: 'BCNF is the clean limit: the left side of every FD must be a key.', show: ['BCNF', 'determinant = key'], para: 1, fx: [{ pulse: 'BCNF' }, { fly: ['BCNF', 'determinant = key'], kind: 'read', at: 300 }, { tint: ['determinant = key', 'green'], at: 900 }] },
+        { say: 'Read top to bottom, it is one rule about FDs, tightened at each rung.', show: [], para: 1, fx: [{ sweep: ['no partial', 'no transitive', 'determinant = key'] }] },
+      ],
       scene: { view: 'why', note: '2NF = no partial · 3NF = no transitive · BCNF = every determinant is a key.' },
     },
     { // 5 — RECAP
@@ -117,6 +150,13 @@ export const functionalDependenciesLesson = {
         { kind: 'tryit', text: `You can't declare an FD in SQL, but you can <em>test</em> one: <code>SELECT x, COUNT(DISTINCT y) FROM t GROUP BY x HAVING COUNT(DISTINCT y) &gt; 1</code> returns rows only where <code>x → y</code> is violated. Zero rows back means it holds in your current data.` },
       ],
       metrics: { attributes: 6, columns: 6, constraints: 3, relations: 1 },
+      beats: [
+        { say: 'Determines: customer_id fixes the rest of its row. That is X → Y.', show: ['Customer', '→', 'X → Y'], para: 0, fx: [{ fly: ['Customer.customer_id', 'X → Y'], kind: 'read', label: 'X' }, { pulse: 'determines', at: 800 }] },
+        { say: 'Keys are FDs: an attribute set that determines the whole row.', show: ['Customer', 'keys are FDs'], para: 0, fx: [{ sweep: ['Customer.customer_id', 'Customer.name', 'Customer.email'] }, { pulse: 'keys are FDs', at: 700 }] },
+        { say: 'Closure is the procedure that finds those keys.', show: ['closure finds keys'], para: 0, fx: [{ pulse: 'closure finds keys' }] },
+        { say: 'And every normal form is one rule about which FDs may exist.', show: ['every NF is an FD rule'], para: 1, fx: [{ pulse: 'every NF is an FD rule', tone: 'good' }] },
+        { say: 'The key, the whole key, and nothing but the key: the same grammar, asked more strictly each time.', show: [], para: 1, fx: [{ sweep: ['determines', 'keys are FDs', 'closure finds keys', 'every NF is an FD rule'] }] },
+      ],
       scene: { view: 'recap', note: 'The four pieces — determines, keys, the two villains, closure — that the whole ladder is written from.' },
     },
   ],

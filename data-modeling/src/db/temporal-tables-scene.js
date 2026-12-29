@@ -24,16 +24,22 @@ function bars(ax, { closeGold, hotAt }) {
   return s;
 }
 
+/* key one <text> (found by its exact content) with a data-key, so lesson beats
+   can address — and relabel — that single value as '#key' */
+function keyText(svg, text, key) {
+  return svg.replace(`>${text}</text>`, ` data-key="${key}">${text}</text>`);
+}
+
 export function renderTemporalTablesScene(snap, opts = {}) {
   const view = snap.view || 'recap';
   let body = '';
 
   /* ── overwrite: a plain UPDATE destroys history ────────────────────────── */
   if (view === 'overwrite') {
-    body += box(400, 150, {
+    body += keyText(box(400, 150, {
       title: 'customer', sub: 'plain table', icon: 'app', tone: 'slate', w: 250, delay: 0.2,
       rows: [{ k: 'id', v: '42' }, { k: 'tier', v: 'gold' }],
-    }).svg;
+    }).svg, 'gold', 'tier-val');
     body += chip(205, 250, 'was bronze', { icon: 'trash', iconVar: '--red', w: 170, delay: 0.9 });
     body += chip(205, 310, 'was silver', { icon: 'trash', iconVar: '--red', w: 170, delay: 1.1 });
     body += chip(820, 250, 'UPDATE tier = gold', { icon: 'bolt', iconVar: '--amber', w: 230, delay: 1.0 });
@@ -56,11 +62,11 @@ export function renderTemporalTablesScene(snap, opts = {}) {
   if (view === 'close') {
     const ax = axis(0.3); body += ax.svg;
     body += validitySpan(ax.tx(F.jan), ax.tx(F.mar), BAR_Y, { label: 'bronze', tone: 'amber', delay: 0.5, sub: '[Jan, Mar)' }).svg;
-    body += validitySpan(ax.tx(F.mar), ax.tx(F.aug), BAR_Y, { label: 'silver', tone: 'slate', delay: 0.7, sub: 'valid_to ← Aug' }).svg;
+    body += keyText(validitySpan(ax.tx(F.mar), ax.tx(F.aug), BAR_Y, { label: 'silver', tone: 'slate', delay: 0.7, sub: 'valid_to ← Aug' }).svg, 'valid_to ← Aug', 'silver-to');
     body += validitySpan(ax.tx(F.aug), ax.tx(F.now), BAR_Y, { label: 'gold', tone: 'green', delay: 1.1, sub: '[Aug, now)', open: true, current: true }).svg;
     body += cursor(ax.tx(F.aug), 300, AX_Y + 6, { label: 'change @ Aug', tone: 'green', delay: 1.4 });
     body += chip(255, 275, 'close the open period', { icon: 'check', iconVar: '--slate', w: 240, delay: 1.0 });
-    body += chip(790, 275, 'insert a new open period', { icon: 'bolt', iconVar: '--green', w: 260, delay: 1.3 });
+    body += chip(790, 232, 'insert a new open period', { icon: 'bolt', iconVar: '--green', w: 260, delay: 1.3 });
     body += caption(VW / 2, 540, 'The write is append-and-close: silver’s valid_to is set to the change instant, and a new gold row opens there. Nothing is erased.', { delay: 1.7 });
     return assemble({ slug: 'temporal-tables', aria: 'An update closing one period and opening the next', body, note: snap.note });
   }

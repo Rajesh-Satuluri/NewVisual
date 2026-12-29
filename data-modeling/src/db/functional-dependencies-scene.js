@@ -79,14 +79,14 @@ export function renderFunctionalDependenciesScene(snap, opts = {}) {
     body += connector(
       { x: card.right, y: card.rowCy(1), side: 'right' },
       { x: card.right, y: card.rowCy(3), side: 'right' },
-      { label: 'partial', delay: 0.7 }).svg;
-    body += chip(card.right + 180, card.rowCy(3), 'course_id → title', { icon: 'alert', iconVar: '--red', w: 200, delay: 1.0 });
+      { label: 'partial', bow: 90, delay: 0.7 }).svg;
+    body += chip(card.right + 225, card.rowCy(3), 'course_id → title', { icon: 'alert', iconVar: '--red', w: 200, delay: 1.0 });
     // transitive: instructor_email ← instructor (non-key)
     body += connector(
       { x: card.right, y: card.rowCy(4), side: 'right' },
       { x: card.right, y: card.rowCy(5), side: 'right' },
-      { label: 'transitive', delay: 0.9 }).svg;
-    body += chip(card.right + 190, card.rowCy(5), 'instructor → email', { icon: 'alert', iconVar: '--red', w: 210, delay: 1.2 });
+      { label: 'transitive', bow: 90, delay: 0.9 }).svg;
+    body += chip(card.right + 240, card.rowCy(5), 'instructor → email', { icon: 'alert', iconVar: '--red', w: 210, delay: 1.2 });
     body += caption(VW / 2, card.bottom + 40, 'Partial depends on part of the key; transitive depends through a non-key. Both store a fact against the wrong thing.', { delay: 1.4 });
     return assemble({ slug: 'functional-dependencies', aria: 'Partial and transitive dependencies tinted on a composite-key table', body, note: snap.note });
   }

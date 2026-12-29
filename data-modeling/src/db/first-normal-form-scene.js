@@ -72,13 +72,13 @@ export function renderFirstNormalFormScene(snap, opts = {}) {
     ];
     fails.forEach(([a, b], i) => {
       body.s += chip(760, 170 + i * 64, `no ${a}`, { icon: 'alert', iconVar: '--red', w: 150, delay: 0.5 + i * 0.12 });
-      body.s += caption(760, 170 + i * 64 + 30, b, { delay: 0.6 + i * 0.12 });
+      body.s += caption(760, 170 + i * 64 + 34, b, { delay: 0.6 + i * 0.12 });
     });
     body.s += connector(
       { x: card.right, y: card.rowCy(2), side: 'right' },
       { x: 685, y: 300, side: 'left' },
       { ghost: true, delay: 0.4 }).svg;
-    body.s += caption(VW / 2, card.bottom + 44, 'A value buried in a list opts its column out of everything a relational engine is good at.', { delay: 1.2 });
+    body.s += caption(VW / 2, 446, 'A value buried in a list opts its column out of everything a relational engine is good at.', { delay: 1.2 });
     return assemble({ slug: 'first-normal-form', aria: 'Why a multi-valued cell cannot be queried', body: body.s, note: snap.note });
   }
 

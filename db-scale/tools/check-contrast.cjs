@@ -77,6 +77,7 @@ const srv = http.createServer((q, s) => {
             if (t.closest('defs')) continue;
             const r = t.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
             const cs = getComputedStyle(t);
+            if (cs.visibility === 'hidden' || cs.display === 'none') continue;   // not drawn: nothing to read
             let alpha = 1; for (let n = t; n && n !== svg; n = n.parentNode) { const o = parseFloat(getComputedStyle(n).opacity); if (!isNaN(o)) alpha *= o; }
             const fill = parse(cs.fill); if (!fill) continue;
             // background: the most common colour in the text's box (labels sit on one surface)

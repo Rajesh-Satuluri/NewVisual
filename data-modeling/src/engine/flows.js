@@ -7,7 +7,7 @@ const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion:
 export function createFlowSystem(layer) {
   // layer: an SVG <g> to hold particle dots
   let flows = [];          // { path, kind, speed, from, size, t, el, loop }
-  let raf = null, last = 0;
+  let raf = null, last = 0, paused = false;
 
   function dot(kind, size) {
     const ns = 'http://www.w3.org/2000/svg';
@@ -18,10 +18,12 @@ export function createFlowSystem(layer) {
     return c;
   }
 
-  function add({ path, kind = 'read', speed = 220, size = 4, loop = true, onArrive }) {
+  function add({ path, kind = 'read', speed = 220, size = 4, loop = true, onArrive, offset = 0 }) {
     if (!path) return;
     const total = path.getTotalLength();
-    const f = { path, kind, speed, size, total, t: 0, el: dot(kind, size), loop, onArrive, dead: false };
+    // offset (0..1) staggers a dot's start along the path, so several dots on
+    // one rail read as a continuous stream rather than a single blip.
+    const f = { path, kind, speed, size, total, t: total * (offset || 0), el: dot(kind, size), loop, onArrive, dead: false };
     flows.push(f);
     place(f);
     start();
@@ -56,8 +58,18 @@ export function createFlowSystem(layer) {
   }
 
   function start() {
-    if (REDUCED) { flows.forEach(place); return; }   // settle, don't loop
+    if (REDUCED || paused) { flows.forEach(place); return; }   // settle, don't loop
     if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
+  }
+
+  function pause() {
+    paused = true;
+    if (raf) { cancelAnimationFrame(raf); raf = null; }
+  }
+  function resume() {
+    if (!paused) return;
+    paused = false;
+    start();
   }
 
   function clear() {
@@ -67,5 +79,5 @@ export function createFlowSystem(layer) {
     while (layer.firstChild) layer.removeChild(layer.firstChild);
   }
 
-  return { add, clear, get count() { return flows.length; } };
+  return { add, clear, pause, resume, get paused() { return paused; }, get count() { return flows.length; } };
 }

@@ -70,8 +70,8 @@ export function renderSurrogateNaturalKeysScene(snap, opts = {}) {
     ], w: 250, delay: 0.2 });
     body += cust.svg + order.svg;
     body += connector({ x: cust.right, y: cust.rowCy(0), side: 'right' }, { x: order.left, y: order.rowCy(1), side: 'left' }, { from: 'one', to: 'many', label: 'FK', delay: 0.6 }).svg;
-    body += chip(cust.right + 140, cust.rowCy(1), 'UNIQUE(email)', { icon: 'key', iconVar: '--green', w: 190, delay: 0.85 });
-    body += connector({ x: cust.right, y: cust.rowCy(1), side: 'right' }, { x: cust.right + 42, y: cust.rowCy(1), side: 'left' }, { delay: 0.75, ghost: true }).svg;
+    // the natural key's guarantee sits under its own card, clear of the FK link
+    body += chip(cust.cx, cust.bottom + 34, 'UNIQUE(email)', { icon: 'key', iconVar: '--green', w: 190, delay: 0.85 });
     body += chip(VW / 2, 470, 'surrogate PK — stable · small FK', { icon: 'check', iconVar: '--green', w: 300, delay: 1.0 });
     body += caption(VW / 2, 548, 'The surrogate never changes, so the FK never moves; email stays UNIQUE, keeping its real-world guarantee.', { delay: 1.2 });
     return assemble({ slug: 'surrogate-natural-keys', aria: 'A surrogate primary key with a UNIQUE natural key', body, note: snap.note });

@@ -51,7 +51,7 @@ export function renderConceptMapScene(snap, opts = {}) {
     const rel = { x: 320, y: 215, r: 40 };
     const ent = { x: 130, y: 140, r: 30 }, key = { x: 155, y: 330, r: 30 }, er = { x: 470, y: 150, r: 30 };
     const nrm = { x: 715, y: 330, r: 40 };
-    const forms = { x: 905, y: 250, r: 30 }, anom = { x: 900, y: 420, r: 30 }, deps = { x: 650, y: 460, r: 30 };
+    const forms = { x: 905, y: 250, r: 30 }, anom = { x: 915, y: 385, r: 30 }, deps = { x: 640, y: 485, r: 30 };
     body += edge(rel, ent, { label: 'entities', tone: 'accent', delay: 0.5 }).svg;
     body += edge(rel, key, { label: 'keys', tone: 'amber', delay: 0.6 }).svg;
     body += edge(rel, er,  { label: 'ER model', tone: 'accent', delay: 0.7 }).svg;

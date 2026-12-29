@@ -122,7 +122,7 @@ export function renderRelationshipsCardinalityScene(snap, opts = {}) {
     body += connector(
       { x: emp.right, y: emp.rowCy(2), side: 'right' },
       { x: emp.right, y: emp.rowCy(0), side: 'right' },
-      { from: 'many', to: 'one', label: 'manages', delay: 0.7 }).svg;
+      { from: 'many', to: 'one', label: 'manages', bow: 110, delay: 0.7 }).svg;
     body += chip(emp.cx, emp.top - 34, 'unary · self-relationship', { icon: 'merge', w: 248, delay: 0.5 });
     // participation chips
     body += chip(VW / 2 - 160, 500, 'total — must take part', { icon: 'check', iconVar: '--green', w: 236, delay: 1.0 });

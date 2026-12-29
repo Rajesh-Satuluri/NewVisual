@@ -70,7 +70,7 @@ export function renderInmonVsKimballScene(snap, opts = {}) {
         rows: [{ k: 'fact', v: 'measures' }, { k: 'dims', v: 'conformed' }] }).svg;
       body += connector({ x: 220, y: 180 + i * 90 }, { x: 330, y: 200 + i * 150 }, { tone: 'slate', delay: 1.1 + i * 0.1 }).svg;
     });
-    const bus = box(680, 220, { title: 'bus matrix', sub: 'conformed dimensions', icon: 'merge', tone: 'green', w: 220, badge: 'shared', badgeTone: 'green', delay: 1.4,
+    const bus = box(680, 220, { title: 'bus matrix', sub: 'conformed dimensions', icon: 'merge', tone: 'green', w: 250, badge: 'shared', badgeTone: 'green', delay: 1.4,
       rows: [{ k: 'customer', v: 'one def' }, { k: 'date', v: 'one def' }, { k: 'product', v: 'one def' }] });
     body += bus.svg;
     [0, 1].forEach((i) => {
