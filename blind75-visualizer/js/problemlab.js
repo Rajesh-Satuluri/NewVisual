@@ -71,7 +71,7 @@
   // ---- state ----
   var cur = { stack: null, id: null };
   var query = "";
-  var groupMode = "pattern";   // "pattern" (byCategory) | "domain" (by business subject)
+  var groupMode = "pattern";   // "pattern" (byCategory) | "domain" (business subject) | "patterns35" (PDF 35-pattern taxonomy)
   var warmed = false;   // Pyodide preloaded once for runnable stacks
   var approachIndex = {};   // nsId -> selected approach index
   var fuseCache = {};       // stack -> Fuse
@@ -118,13 +118,35 @@
     if (extra.length) out.push({ category: "Other", problems: extra });
     return out;
   }
+  // ---- third lens: the PDF's 35 interview patterns (grouped by lc) -----------
+  // A stack "supports patterns35" when its registry ships a PATTERNS35 map
+  // (lc -> pattern label) plus a PATTERN35_ORDER. Only PySpark does today.
+  function supportsPatterns35() { var r = reg(); return !!(r && r.PATTERNS35 && r.PATTERN35_ORDER); }
+  function groupsByPatterns35() {
+    var r = reg(), map = r.PATTERNS35 || {}, order = r.PATTERN35_ORDER || [], fam = r.PATTERN35_FAMILY || {};
+    var buckets = {}; order.forEach(function (d) { buckets[d] = []; });
+    var extra = [];
+    all().forEach(function (p) {
+      var key = map[p.lc != null ? p.lc : p.id];
+      if (key && buckets[key]) buckets[key].push(p);
+      else extra.push(p);   // any lc the PDF doesn't map -> "Other"
+    });
+    // Within each pattern, order by lc (the PDF's Q-order).
+    order.forEach(function (d) { buckets[d].sort(function (a, b) { return (a.lc || 0) - (b.lc || 0); }); });
+    var out = [];
+    order.forEach(function (d) { if (buckets[d].length) out.push({ category: d, problems: buckets[d], family: fam[d] }); });
+    if (extra.length) out.push({ category: "Other", problems: extra, family: "Other" });
+    return out;
+  }
   // The group set actually shown, honoring the current lens.
   function activeGroups() {
+    if (groupMode === "patterns35" && supportsPatterns35()) return groupsByPatterns35();
     if (groupMode === "domain" && supportsDomains()) return groupsByDomain();
     return groups();
   }
   function groupIcon(name) {
     var r = reg();
+    if (groupMode === "patterns35" && r.PATTERN35_ICON) return r.PATTERN35_ICON[name] || "•";
     if (groupMode === "domain" && r.DOMAIN_ICON) return r.DOMAIN_ICON[name] || "•";
     return (r.CATEGORY_ICON && r.CATEGORY_ICON[name]) || "•";
   }
@@ -505,19 +527,27 @@
   // ============================================================ SIDEBAR
   // Collapse state is namespaced by lens so Pattern and Domain remember their own
   // open/closed sections independently (and "Other" can never clash across lenses).
-  function catCollapseKey(cat) { return cur.stack + "::" + (groupMode === "domain" ? "dom::" : "") + cat; }
+  function catCollapseKey(cat) {
+    var pre = groupMode === "domain" ? "dom::" : (groupMode === "patterns35" ? "p35::" : "");
+    return cur.stack + "::" + pre + cat;
+  }
   function renderSidebar() {
     var nav = el("nav");
     if (!nav) return;
     updateFilterCounts();
     nav.innerHTML = "";
 
-    // Group-by lens toggle (only for stacks that ship a DOMAINS map).
-    if (supportsDomains()) {
-      var gb = h("div", { class: "nav-groupby" });
+    // Group-by lens toggle. Pattern is always available; Domain and the PDF's
+    // "35 Patterns" lens appear only when the stack ships their maps. With 3+
+    // buttons the control wraps to a full-width row (gb-wrap) so nothing overflows.
+    var modes = [["pattern", "Pattern"]];
+    if (supportsDomains()) modes.push(["domain", "Domain"]);
+    if (supportsPatterns35()) modes.push(["patterns35", "35 Patterns"]);
+    if (modes.length > 1) {
+      var gb = h("div", { class: "nav-groupby" + (modes.length >= 3 ? " gb-wrap" : "") });
       gb.appendChild(h("span", { class: "ngb-label" }, "Group by"));
       var seg = h("div", { class: "ngb-seg" });
-      [["pattern", "Pattern"], ["domain", "Domain"]].forEach(function (m) {
+      modes.forEach(function (m) {
         var b = h("button", { class: "ngb-btn" + (groupMode === m[0] ? " on" : ""), "data-mode": m[0] }, m[1]);
         b.addEventListener("click", function () {
           if (groupMode === m[0]) return;
@@ -533,9 +563,17 @@
     }
 
     var vis = {}; visibleList().forEach(function (p) { vis[p.id] = true; });
+    var lastFamily = null;
     activeGroups().forEach(function (g) {
       var matching = g.problems.filter(function (p) { return vis[p.id]; });
       if (!matching.length) return;
+      // In the "35 Patterns" lens, print a thin family divider above the first
+      // visible pattern of each of the PDF's 7 families.
+      if (groupMode === "patterns35" && g.family && g.family !== lastFamily) {
+        nav.appendChild(h("div", { class: "cat-family-divider" },
+          '<span class="cfd-label">' + esc(g.family) + "</span>"));
+        lastFamily = g.family;
+      }
       var collapsed = store.isCatCollapsed(catCollapseKey(g.category));
       var solved = matching.filter(function (p) { return store.getStatus(nsId(p.id)) === "solved"; }).length;
       var block = h("div", { class: "cat-block" + (collapsed ? " collapsed" : ""), "data-cat": g.category });
@@ -1132,7 +1170,10 @@
       if (!STACKS[stack]) return;
       cur.stack = stack;
       // Restore this stack's saved grouping lens; stacks without domains stay on Pattern.
-      groupMode = (supportsDomains() && store.getPref("labGroupMode_" + stack) === "domain") ? "domain" : "pattern";
+      var savedLens = store.getPref("labGroupMode_" + stack);
+      if (savedLens === "patterns35" && supportsPatterns35()) groupMode = "patterns35";
+      else if (savedLens === "domain" && supportsDomains()) groupMode = "domain";
+      else groupMode = "pattern";
       var list = all();
       if (!list.length) {
         cur.id = null;
