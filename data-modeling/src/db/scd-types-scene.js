@@ -39,8 +39,8 @@ export function renderScdTypesScene(snap, opts = {}) {
 
   /* ── Type 2: two versioned rows (hero) ─────────────────────────────────── */
   if (view === 'type2') {
-    const v1 = tableCard(110, 160, {
-      name: 'dim_customer · v1', icon: 'app', tone: 'slate', w: 390,
+    const v1 = tableCard(80, 160, {
+      name: 'dim_customer · v1', icon: 'app', tone: 'slate', w: 340,
       cols: [
         { name: 'customer_sk = 1', type: 'int', key: true },
         { name: 'customer_id = 42', type: 'int' },
@@ -50,8 +50,8 @@ export function renderScdTypesScene(snap, opts = {}) {
         { name: 'is_current', type: 'false' },
       ],
     });
-    const v2 = tableCard(540, 230, {
-      name: 'dim_customer · v2', icon: 'app', tone: 'accent', w: 390, delay: 0.3,
+    const v2 = tableCard(620, 230, {
+      name: 'dim_customer · v2', icon: 'app', tone: 'accent', w: 340, delay: 0.3,
       cols: [
         { name: 'customer_sk = 2', type: 'int', key: true },
         { name: 'customer_id = 42', type: 'int' },

@@ -76,6 +76,9 @@ export function renderGrainScene(snap, opts = {}) {
       const gap = 180, startX = VW / 2 - (checks.length - 1) * gap / 2;
       checks.forEach((t, i) => { body += chip(startX + i * gap, 548, t, { icon: 'check', iconVar: '--green', w: 158, delay: 1.3 + i * 0.12 }); });
     } else {
+      /* the dimension the grain rules out: customer is below "per product per store per day" */
+      const customer = dimCard(770, 400, 'dim_customer', 'app', 'rose', 'customer_key', 0.75);
+      body += `<g class="is-ghost">${customer.svg}</g>`;
       body += caption(VW / 2, 560, 'Each noun in the grain — product, store, day — is one dimension. Customer is below the grain and cannot attach.', { delay: 1.4 });
     }
     return assemble({ slug: 'grain', aria: 'A fact at its declared grain with the dimensions it allows', body, note: snap.note });

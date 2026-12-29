@@ -64,8 +64,9 @@ export function renderSemanticLayerScene(snap, opts = {}) {
 
   /* ── layer / consumers / governance / recap: the three-tier stack ──────── */
   const pulling = view === 'consumers' || view === 'governance' || view === 'recap';
-  // consumers → layer
-  CON.forEach((c, i) => { body += edge({ ...c, r: 32 }, { ...SL, r: 46 }, { label: i === 1 ? 'revenue' : '', tone: 'accent', delay: 0.6 + i * 0.1, hot: pulling }).svg; });
+  // consumers → layer (the 'revenue' tags ride the two diagonal edges: the short
+  // centre edge has no room clear of the Notebook node's sub-label)
+  CON.forEach((c, i) => { body += edge({ ...c, r: 32 }, { ...SL, r: 46 }, { label: i === 1 ? '' : 'revenue', tone: 'accent', delay: 0.6 + i * 0.1, hot: pulling }).svg; });
   // layer → tables
   TBL.forEach((t, i) => { body += edge({ ...SL, r: 46 }, { ...t, r: 34 }, { tone: 'slate', delay: 0.9 + i * 0.1 }).svg; });
 

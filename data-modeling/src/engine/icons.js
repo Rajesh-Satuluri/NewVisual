@@ -2,6 +2,14 @@
    font, no raster). 24×24 viewBox paths, stroke uses currentColor. */
 
 const P = {
+  split: '<path d="M12 3v18"/><path d="m8 8-4 4 4 4M16 8l4 4-4 4"/>',
+  zap: '<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
+  prev: '<path d="m18 5-8 7 8 7Z"/><path d="M6 5v14"/>',
+  next: '<path d="m6 5 8 7-8 7Z"/><path d="M18 5v14"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  replay: '<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M3 4v4h4"/>',
+  pause: '<path d="M8 4.5v15M16 4.5v15"/>',
+  play: '<path d="M7 4.5v15l12-7.5Z"/>',
   database: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
   layers: '<path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="M2 13l10 5 10-5"/>',
   wal: '<path d="M4 5h16M4 10h16M4 15h10M4 20h7"/>',

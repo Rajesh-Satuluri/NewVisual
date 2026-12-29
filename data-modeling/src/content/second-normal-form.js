@@ -38,6 +38,12 @@ export const secondNormalFormLesson = {
         { kind: 'gotcha', text: `Bolting a surrogate <code>line_id</code> onto the front does not dissolve the problem — <code>(order_id, product_id)</code> is still a candidate key, and <code>product_name</code> still depends on part of it. A surrogate PK can <em>hide</em> a partial dependency rather than remove it; normalization is judged against every candidate key, not just the declared one.` },
       ],
       metrics: { normalForm: '1NF', redundancy: 55, anomalies: 2, duplication: 8 },
+      beats: [
+        { say: 'order_lines holds the line items on orders.', show: ['order_lines'], para: 0, fx: [{ pulse: 'order_lines' }] },
+        { say: 'A line is which order plus which product, so the key is the pair (order_id, product_id).', show: ['order_lines.order_id', 'order_lines.product_id', 'composite key: (order_id, product_id)'], para: 0, fx: [{ sweep: ['order_lines.order_id', 'order_lines.product_id'] }, { pulse: 'composite key: (order_id, product_id)', at: 700 }] },
+        { say: 'Neither column is unique on its own. Only the pair picks out one line.', show: ['order_lines.order_id', 'order_lines.product_id'], para: 0, fx: [{ pulse: ['order_lines.order_id', 'order_lines.product_id'], tone: 'warn' }] },
+        { say: 'Next to the key sit qty, product_name and product_price. Atomic and keyed: already 1NF.', show: ['order_lines', 'Already in 1NF'], para: 1, fx: [{ sweep: ['order_lines.qty', 'order_lines.product_name', 'order_lines.product_price'] }] },
+      ],
       scene: { view: 'table', note: 'order_lines keyed on the pair (order_id, product_id), carrying qty, product_name and product_price.' },
     },
     { // 1 — PARTIAL DEPENDENCY
@@ -54,6 +60,13 @@ export const secondNormalFormLesson = {
       ],
       changes: ['! product_name ← product_id only (partial)', '! product_price ← product_id only (partial)'],
       metrics: { normalForm: '1NF', redundancy: 55, anomalies: 2, duplication: 8 },
+      beats: [
+        { say: 'Ask each column what it depends on. qty needs both: this product on this order.', show: ['order_lines.order_id', 'order_lines.product_id', 'order_lines.qty'], para: 0, fx: [{ fly: ['order_lines.order_id', 'order_lines.qty'], kind: 'read', side: 'right' }, { fly: ['order_lines.product_id', 'order_lines.qty'], kind: 'read', side: 'right', at: 300 }, { tag: ['order_lines.qty', 'whole key'], tone: 'good', at: 900 }] },
+        { say: 'product_name needs only product_id. The product is called "Widget" on every order.', show: ['order_lines.product_id', 'order_lines.product_name', 'product_id →'], para: 0, fx: [{ fly: ['order_lines.product_id', 'order_lines.product_name'], kind: 'bad', side: 'right' }] },
+        { say: 'product_price too: it costs $9 whichever order the line belongs to.', show: ['order_lines.product_id', 'order_lines.product_price', 'name & price need only product_id'], para: 0, fx: [{ fly: ['order_lines.product_id', 'order_lines.product_price'], kind: 'bad', side: 'right' }, { pulse: 'name & price need only product_id', tone: 'bad', at: 800 }] },
+        { say: 'That is a partial dependency. Every line selling the product stores its name and price again.', show: ['order_lines.product_name', 'order_lines.product_price', 'partial dependency → repeated'], para: 1, fx: [{ pulse: 'partial dependency → repeated', tone: 'bad' }, { tag: ['order_lines.product_price', 'copied per line'], tone: 'bad', at: 400 }] },
+        { say: 'Change the price and every copy must change. Miss one and the data contradicts itself.', show: ['order_lines.product_price'], para: 1, fx: [{ cross: 'order_lines.product_price' }] },
+      ],
       scene: { view: 'partial', note: 'product_name and product_price depend only on product_id — a partial dependency that repeats in every line.' },
     },
     { // 2 — SPLIT IT OUT
@@ -70,6 +83,12 @@ export const secondNormalFormLesson = {
       ],
       changes: ['+ products table (product_id, product_name, product_price)', '+ FK order_lines.product_id → products.product_id', '~ 1:N relationship'],
       metrics: { normalForm: '2NF', redundancy: 10, anomalies: 0, duplication: 0 },
+      beats: [
+        { say: 'Lift the product facts into a new table, products, keyed on product_id.', show: ['products', 'partial deps → products table'], para: 0, fx: [{ grow: 'products' }, { sweep: ['products.product_id', 'products.product_name', 'products.product_price'], at: 500 }] },
+        { say: 'order_lines keeps its key and qty. product_id stays, now as a foreign key.', show: ['order_lines'], para: 0, fx: [{ sweep: ['order_lines.order_id', 'order_lines.product_id', 'order_lines.qty'] }, { tag: ['order_lines.product_id', 'FK'], tone: 'info', at: 700 }] },
+        { say: 'Each line points at its product: one product, many lines, 1:N.', show: ['order_lines.product_id', 'products.product_id', '1 : N'], para: 1, fx: [{ fly: ['order_lines.product_id', 'products.product_id'], kind: 'read' }, { pulse: '1 : N', at: 800 }] },
+        { say: 'A price now lives in one place. Update it once and every line sees the change.', show: ['products.product_price', 'Each product stored once'], para: 1, fx: [{ pulse: 'products.product_price', tone: 'good' }, { tint: ['products', 'green'] }] },
+      ],
       scene: { view: '2nf', note: 'order_lines 1:N products — the partial attributes split out and joined by a foreign key.' },
     },
     { // 3 — THE RULE
@@ -85,6 +104,12 @@ export const secondNormalFormLesson = {
         { kind: 'gotcha', text: `Reaching 2NF does not mean you are done. A table can be flawless on partial dependencies yet still hide a <span class="term">transitive dependency</span> — a non-key column determined by <em>another non-key column</em>. That is <b>3NF</b>'s target, a separate rung; 2NF closes only the partial-dependency door.` },
       ],
       metrics: { normalForm: '2NF', redundancy: 10, anomalies: 0, duplication: 0 },
+      beats: [
+        { say: 'After the split, qty is the only non-key column left in order_lines.', show: ['order_lines'], para: 0, fx: [{ pulse: 'order_lines.qty' }] },
+        { say: 'To pin down qty you need order_id and product_id together.', show: ['order_lines', '(order_id, product_id) → qty', '→ qty'], para: 0, fx: [{ sweep: ['order_lines.order_id', 'order_lines.product_id', 'order_lines.qty'] }, { pulse: '(order_id, product_id) → qty', at: 800 }] },
+        { say: 'It needs the whole key, so it stays. order_lines is in 2NF.', show: ['order_lines', 'needs the WHOLE key'], para: 0, fx: [{ pulse: 'needs the WHOLE key', tone: 'good' }, { tint: ['order_lines', 'green'] }] },
+        { say: 'Ask every column the same thing: the entire key, or just a piece? A piece means a table of its own.', show: ['order_lines.order_id', 'order_lines.product_id', 'order_lines.qty'], para: 1, fx: [{ pulse: ['order_lines.order_id', 'order_lines.product_id'] }] },
+      ],
       scene: { view: 'rule', note: 'qty depends on the whole key (order_id, product_id) — the only non-key attribute left, and legitimately so.' },
     },
     { // 4 — COMPOSITE ONLY
@@ -100,6 +125,12 @@ export const secondNormalFormLesson = {
         { kind: 'gotcha', text: `A surrogate PK clears 2NF <em>as declared</em> but can mask a real partial dependency against the natural key. If <code>(order_id, product_id)</code> still uniquely identifies the row, <code>product_name</code> depending on <code>product_id</code> is a genuine anomaly the surrogate merely hides — theory weighs every candidate key, not just the one you chose.` },
       ],
       metrics: { normalForm: '2NF', redundancy: 10, anomalies: 0, duplication: 0 },
+      beats: [
+        { say: 'products has a single-column key: product_id.', show: ['products.product_id'], para: 0, fx: [{ pulse: 'products.product_id' }] },
+        { say: 'A partial dependency needs part of a key, and one column has no parts.', show: ['products.product_id', 'single-column key — no part to depend on'], para: 0, fx: [{ pulse: 'single-column key — no part to depend on' }] },
+        { say: 'So once a table like this reaches 1NF, it is already in 2NF.', show: ['products', 'already in 2NF'], para: 0, fx: [{ pulse: 'already in 2NF', tone: 'good' }, { tint: ['products', 'green'] }] },
+        { say: '2NF only bites on composite keys. A non-key depending on a non-key is still possible, and that is 3NF’s job.', show: ['products', 'only composite keys'], para: 1, fx: [{ sweep: ['products.product_name', 'products.product_price'] }] },
+      ],
       scene: { view: 'note', note: 'A single-column primary key has no part to depend on, so it satisfies 2NF automatically.' },
     },
     { // 5 — RECAP
@@ -115,6 +146,12 @@ export const secondNormalFormLesson = {
         { kind: 'tryit', text: `Audit a table by hand: list every non-key column, and beside each write the smallest set of columns that determines it. Any column whose determinant is a <em>proper subset</em> of the primary key is a 2NF violation — and names exactly the table it should be split into.` },
       ],
       metrics: { normalForm: '2NF', redundancy: 10, anomalies: 0, duplication: 0 },
+      beats: [
+        { say: 'order_lines keeps only what needs the whole key: qty.', show: ['order_lines', 'whole-key dependency'], para: 0, fx: [{ pulse: 'order_lines.qty', tone: 'good' }, { pulse: 'whole-key dependency', at: 400 }] },
+        { say: 'The product facts that hung on part of the key now live in products, stored once.', show: ['products', 'no partial deps', 'order_lines.product_id'], para: 0, fx: [{ fly: ['order_lines.product_id', 'products.product_id'], kind: 'read' }, { pulse: 'no partial deps', tone: 'good', at: 800 }] },
+        { say: 'Only a composite key like (order_id, product_id) can break this rule.', show: ['order_lines.order_id', 'order_lines.product_id', 'composite keys only'], para: 0, fx: [{ sweep: ['order_lines.order_id', 'order_lines.product_id'] }, { pulse: 'composite keys only', at: 700 }] },
+        { say: 'What is left is the other kind of duplication, a non-key depending on a non-key. That is for 3NF.', show: [], para: 1, fx: [{ sweep: ['no partial deps', 'whole-key dependency', 'composite keys only'] }] },
+      ],
       scene: { view: 'recap', note: 'order_lines 1:N products — no partial dependencies, each product fact stored once.' },
     },
   ],

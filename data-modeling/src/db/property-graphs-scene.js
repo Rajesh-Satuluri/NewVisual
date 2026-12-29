@@ -13,6 +13,13 @@ const ADA = { x: 250, y: 300 };
 const LIN = { x: 560, y: 220 };
 const CRS = { x: 820, y: 360 };
 
+/* give the n-th `<g class="CLS"` group in an svg string a data-key, so lesson
+   beats can address one line / row / item as '#key' */
+function keyed(svg, cls, keys) {
+  let i = 0;
+  return svg.replace(new RegExp(`<g class="${cls}"[^>]*>`, 'g'), m => { const k = keys[i++]; return k ? m.replace(/>$/, ` data-key="${k}">`) : m; });
+}
+
 export function renderPropertyGraphsScene(snap, opts = {}) {
   const view = snap.view || 'recap';
   let body = '';
@@ -33,9 +40,9 @@ export function renderPropertyGraphsScene(snap, opts = {}) {
   const hotTrav = view === 'traverse';
   // EDGES first (under the nodes)
   const eKnows = { label: view === 'nodes' ? ':KNOWS' : ':KNOWS', tone: 'accent', delay: 0.5, hot: hotTrav };
-  body += edge({ ...ADA, r: 36 }, { ...LIN, r: 36 }, { label: ':KNOWS', tone: 'accent', delay: 0.55, hot: hotTrav }).svg;
-  body += edge({ ...LIN, r: 36 }, { ...CRS, r: 40 }, { label: ':ENROLLED_IN', tone: 'violet', delay: 0.7, hot: hotTrav }).svg;
-  body += edge({ ...ADA, r: 36 }, { ...CRS, r: 40 }, { label: ':ENROLLED_IN', tone: 'violet', delay: 0.85, curve: -70, hot: false, dashed: view === 'traverse' }).svg;
+  body += keyed(edge({ ...ADA, r: 36 }, { ...LIN, r: 36 }, { label: ':KNOWS', tone: 'accent', delay: 0.55, hot: hotTrav }).svg, 'gr-fade', ['e-knows']);
+  body += keyed(edge({ ...LIN, r: 36 }, { ...CRS, r: 40 }, { label: ':ENROLLED_IN', tone: 'violet', delay: 0.7, hot: hotTrav }).svg, 'gr-fade', ['e-lin-crs']);
+  body += keyed(edge({ ...ADA, r: 36 }, { ...CRS, r: 40 }, { label: ':ENROLLED_IN', tone: 'violet', delay: 0.85, curve: -70, hot: false, dashed: view === 'traverse' }).svg, 'gr-fade', ['e-ada-crs']);
 
   // traversal route (under nodes, over edges)
   if (view === 'traverse') {
@@ -48,12 +55,12 @@ export function renderPropertyGraphsScene(snap, opts = {}) {
   body += node(CRS.x, CRS.y, { label: 'Course', name: 'Graphs 101', tone: 'green', r: 40, delay: 0.35, icon: 'book', hot: hotTrav }).svg;
 
   if (view === 'labels') {
-    body += propBox(150, 365, { title: ':Person', tone: 'accent', w: 180, delay: 1.0, rows: [{ k: 'name', v: '"Ada"' }, { k: 'since', v: '2019' }] }).svg;
-    body += propBox(760, 430, { title: ':Course', tone: 'green', w: 180, delay: 1.15, rows: [{ k: 'code', v: '"G101"' }, { k: 'credits', v: '4' }] }).svg;
+    body += propBox(150, 365, { title: ':Person', tone: 'accent', w: 180, delay: 1.0, rows: [{ k: 'name', v: '"Ada"' }, { k: 'since', v: '2019' }] }).svg.replace('<g class="gr-fade"', '<g class="gr-fade" data-key="p-person"');
+    body += propBox(760, 430, { title: ':Course', tone: 'green', w: 180, delay: 1.15, rows: [{ k: 'code', v: '"G101"' }, { k: 'credits', v: '4' }] }).svg.replace('<g class="gr-fade"', '<g class="gr-fade" data-key="p-course"');
     body += caption(VW / 2, 540, 'A node carries a label (its type) and a schema-free bag of key/value properties.', { delay: 1.4 });
   } else if (view === 'edges') {
-    body += propBox(360, 150, { title: ':KNOWS', tone: 'accent', w: 160, delay: 1.0, rows: [{ k: 'since', v: '2021' }] }).svg;
-    body += propBox(690, 250, { title: ':ENROLLED_IN', tone: 'violet', w: 180, delay: 1.15, rows: [{ k: 'grade', v: '"A"' }] }).svg;
+    body += propBox(360, 150, { title: ':KNOWS', tone: 'accent', w: 160, delay: 1.0, rows: [{ k: 'since', v: '2021' }] }).svg.replace('<g class="gr-fade"', '<g class="gr-fade" data-key="p-knows"');
+    body += propBox(690, 250, { title: ':ENROLLED_IN', tone: 'violet', w: 180, delay: 1.15, rows: [{ k: 'grade', v: '"A"' }] }).svg.replace('<g class="gr-fade"', '<g class="gr-fade" data-key="p-enrolled"');
     body += caption(VW / 2, 540, 'Edges are typed, directed records with their own properties — the relationship as first-class data.', { delay: 1.4 });
   } else if (view === 'traverse') {
     body += caption(VW / 2, 540, 'Start at Ada, walk :KNOWS to Lin, then :ENROLLED_IN to the course — each hop a constant-time pointer step.', { delay: 1.6 });

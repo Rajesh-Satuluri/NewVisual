@@ -15,6 +15,19 @@ const TABLE_ITEMS = [
   { pk: 'PROD#A1', sk: 'PROFILE', type: 'Product', tone: 'green', cells: ['name=Widget', 'price=$40'] },
 ];
 
+/* give the n-th `<g class="CLS">` group in an svg string a data-key, so lesson
+   beats can address one line / row / item as '#key' */
+function keyed(svg, cls, keys, hit) {
+  let i = 0;
+  return svg.replace(new RegExp(`<g class="${cls}"[^>]*>`, 'g'), m => {
+    const j = i++, k = keys[j];
+    return k ? m.replace(/>$/, ` data-key="${k}">`) + (hit ? hit(j) : '') : m;
+  });
+}
+/* an invisible box spanning a card's full width (a hair wider) at row j, so a
+   beat's pulse rings the whole row and its tag lands beside the card */
+const rowHit = (card, cyOf, h) => j => `<rect x="${card.x - 5}" y="${cyOf(j) - h / 2}" width="${card.w + 10}" height="${h}" fill="none"/>`;
+
 export function renderSingleTableDesignScene(snap, opts = {}) {
   const view = snap.view || 'recap';
   let body = '';
@@ -24,7 +37,7 @@ export function renderSingleTableDesignScene(snap, opts = {}) {
     const users = kvStore(80, 180, { title: 'users', icon: 'grid', tone: 'slate', w: 240, rows: [{ k: 'user_id', v: '42' }, { k: 'name', v: 'Ada' }] });
     const orders = kvStore(400, 165, { title: 'orders', icon: 'grid', tone: 'slate', w: 240, rows: [{ k: 'order_id', v: '1001' }, { k: 'user_id', v: '42' }] });
     const items = kvStore(720, 180, { title: 'order_items', icon: 'grid', tone: 'slate', w: 240, rows: [{ k: 'order_id', v: '1001' }, { k: 'sku', v: 'A1' }] });
-    body += users.svg + orders.svg + items.svg;
+    body += keyed(users.svg, 'ns-drop', ['u-uid', 'u-name'], rowHit(users, users.rowCy, 28)) + keyed(orders.svg, 'ns-drop', ['o-oid', 'o-uid'], rowHit(orders, orders.rowCy, 28)) + keyed(items.svg, 'ns-drop', ['i-oid', 'i-sku'], rowHit(items, items.rowCy, 28));
     body += arrow({ x: users.right, y: users.rowCy(0), side: 'right' }, { x: orders.left, y: orders.rowCy(1), side: 'left' }, { label: 'join', delay: 0.9 }).svg;
     body += arrow({ x: orders.right, y: orders.rowCy(0), side: 'right' }, { x: items.left, y: items.rowCy(0), side: 'left' }, { label: 'join', delay: 1.1 }).svg;
     body += chip(VW / 2, 110, 'no join operator in NoSQL', { icon: 'alert', iconVar: '--red', w: 260, delay: 1.4 });
@@ -35,7 +48,8 @@ export function renderSingleTableDesignScene(snap, opts = {}) {
   /* ── items: the one heterogeneous table ────────────────────────────────── */
   if (view === 'items') {
     body += chip(VW / 2, 92, 'one table · AppData', { icon: 'database', delay: 0.3 });
-    TABLE_ITEMS.forEach((it, i) => { body += itemRow(200, 150 + i * 52, { ...it, w: 640, delay: 0.3 + i * 0.12 }).svg; });
+    const IT_KEYS = ['it-user', 'it-o1', 'it-o2', 'it-prod'];
+    TABLE_ITEMS.forEach((it, i) => { body += keyed(itemRow(200, 150 + i * 52, { ...it, w: 640, delay: 0.3 + i * 0.12 }).svg, 'ns-drop', [IT_KEYS[i]]); });
     body += caption(VW / 2, 420, 'Users, orders and a product in one table — told apart only by overloaded PK and SK values.', { delay: 1.1 });
     return assemble({ slug: 'single-table-design', aria: 'One table holding heterogeneous item types', body, note: snap.note });
   }
@@ -50,7 +64,7 @@ export function renderSingleTableDesignScene(snap, opts = {}) {
         { t: 'SK=ORDER#1002   · $20 new', tone: 'violet' },
       ],
     });
-    body += part.svg;
+    body += keyed(part.svg, 'ns-drop', ['c-profile', 'c-o1', 'c-o2']);
     if (view === 'collection') {
       body += chip(part.right + 130, part.slotCy(0), 'sorted by SK', { icon: 'layers', iconVar: '--accent', w: 164, delay: 1.0 });
       body += tag(part.cx, part.top - 22, 'item collection', { tone: 'violet', delay: 1.2 });
@@ -76,12 +90,12 @@ export function renderSingleTableDesignScene(snap, opts = {}) {
       { t: 'orders by status   — not planned', done: false, hot: true },
     ],
   });
-  body += al.svg;
+  body += keyed(al.svg, 'ns-unfold', ['ap-0', 'ap-1', 'ap-2', 'ap-3'], rowHit(al, al.rowCy, 26));
   const part = partition(560, 150, {
     label: 'encoded keys', sub: 'opaque', tone: 'rose', w: 300, delay: 0.5,
     items: [{ t: 'USER#42 / ORDER#1001', tone: 'slate' }, { t: 'needs a data dictionary', tone: 'rose', hot: true }],
   });
-  body += part.svg;
+  body += keyed(part.svg, 'ns-drop', ['k-0', 'k-1']);
   body += chip(710, 360, 'new pattern → index or migration', { icon: 'alert', iconVar: '--amber', w: 300, delay: 1.3 });
   body += caption(VW / 2, 500, 'Known patterns are instant; a query the key design never anticipated needs a secondary index or a key migration.', { delay: 1.6 });
   return assemble({ slug: 'single-table-design', aria: 'The rigidity tradeoff of single-table design', body, note: snap.note });

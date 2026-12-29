@@ -72,12 +72,12 @@ export function renderSecondNormalFormScene(snap, opts = {}) {
     body.s += connector(
       { x: card.right, y: card.rowCy(1), side: 'right' },
       { x: card.right, y: card.rowCy(3), side: 'right' },
-      { label: 'product_id →', delay: 0.8 }).svg;
+      { bow: 60, delay: 0.8 }).svg;
     body.s += connector(
       { x: card.right, y: card.rowCy(1), side: 'right' },
       { x: card.right, y: card.rowCy(4), side: 'right' },
-      { delay: 1.0 }).svg;
-    body.s += chip(card.right + 210, card.rowCy(3) + 16, 'name & price need only product_id', { icon: 'alert', iconVar: '--red', w: 330, delay: 1.2 });
+      { label: 'product_id →', bow: 110, delay: 1.0 }).svg;
+    body.s += chip(card.right + 300, card.rowCy(3) + 16, 'name & price need only product_id', { icon: 'alert', iconVar: '--red', w: 330, delay: 1.2 });
     body.s += caption(VW / 2, card.bottom + 44, 'Both depend on product_id alone, so every line selling the product repeats its name and price.', { delay: 1.4 });
     return assemble({ slug: 'second-normal-form', aria: 'Partial dependencies tinted on a composite-key table', body: body.s, note: snap.note });
   }

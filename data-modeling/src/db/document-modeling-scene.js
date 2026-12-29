@@ -33,6 +33,19 @@ const USER_EMBED = [
   { v: ']', depth: 0, embed: true },
 ];
 
+/* give the n-th `<g class="CLS">` group in an svg string a data-key, so lesson
+   beats can address one line / row / item as '#key' */
+function keyed(svg, cls, keys, hit) {
+  let i = 0;
+  return svg.replace(new RegExp(`<g class="${cls}"[^>]*>`, 'g'), m => {
+    const j = i++, k = keys[j];
+    return k ? m.replace(/>$/, ` data-key="${k}">`) + (hit ? hit(j) : '') : m;
+  });
+}
+/* an invisible box spanning a card's full width (a hair wider) at row j, so a
+   beat's pulse rings the whole row and its tag lands beside the card */
+const rowHit = (card, cyOf, h) => j => `<rect x="${card.x - 5}" y="${cyOf(j) - h / 2}" width="${card.w + 10}" height="${h}" fill="none"/>`;
+
 export function renderDocumentModelingScene(snap, opts = {}) {
   const view = snap.view || 'recap';
   let body = '';
@@ -40,7 +53,7 @@ export function renderDocumentModelingScene(snap, opts = {}) {
   /* ── setup: one document unfolding ─────────────────────────────────────── */
   if (view === 'doc') {
     const card = docCard(370, 150, { name: 'user', icon: 'file', tone: 'accent', w: 300, lines: USER_FLAT });
-    body += card.svg;
+    body += keyed(card.svg, 'ns-unfold', ['doc-id', 'doc-name', 'doc-email', 'doc-address', 'doc-city', 'doc-zip', 'doc-close'], rowHit(card, card.lineY, 24));
     body += chip(card.cx, card.top - 30, 'one document', { icon: 'file', delay: 0.9 });
     body += caption(VW / 2, card.bottom + 44, 'Scalars plus a nested address object — the whole record is one self-contained tree.', { delay: 1.1 });
     return assemble({ slug: 'document-modeling', aria: 'A user document as a nested JSON tree', body, note: snap.note });
@@ -57,7 +70,7 @@ export function renderDocumentModelingScene(snap, opts = {}) {
     const orders = kvStore(710, 170, { title: 'orders', icon: 'grid', tone: 'slate', w: 250, rows: [
       { k: 'user_id', v: '42' }, { k: 'sku', v: 'A1' },
     ] });
-    body += users.svg + addr.svg + orders.svg;
+    body += keyed(users.svg, 'ns-drop', ['u-uid', 'u-name'], rowHit(users, users.rowCy, 28)) + keyed(addr.svg, 'ns-drop', ['a-uid', 'a-city', 'a-zip'], rowHit(addr, addr.rowCy, 28)) + keyed(orders.svg, 'ns-drop', ['o-uid', 'o-sku'], rowHit(orders, orders.rowCy, 28));
     body += arrow({ x: users.right, y: users.rowCy(0), side: 'right' }, { x: addr.left, y: addr.rowCy(0), side: 'left' }, { label: 'join', delay: 0.9 }).svg;
     body += arrow({ x: addr.right, y: addr.rowCy(0), side: 'right' }, { x: orders.left, y: orders.rowCy(0), side: 'left' }, { label: 'join', delay: 1.1 }).svg;
     body += caption(VW / 2, 500, 'One object, three tables — reassembling the user the app wants means a join across all three.', { delay: 1.5 });
@@ -75,7 +88,7 @@ export function renderDocumentModelingScene(snap, opts = {}) {
       { k: 'product', v: '{ … copied per order }', depth: 0, embed: true },
     ];
     const card = docCard(360, 140, { name: 'user', icon: 'file', tone: 'rose', w: 330, lines });
-    body += card.svg;
+    body += keyed(card.svg, 'ns-unfold', ['g-id', 'g-name', 'g-events', 'g-many', 'g-close', 'g-product'], rowHit(card, card.lineY, 24));
     body += chip(card.right + 120, card.lineY(3), 'unbounded growth', { icon: 'alert', iconVar: '--red', w: 192, delay: 1.0 });
     body += chip(card.right + 120, card.lineY(5), 'duplicated fact', { icon: 'alert', iconVar: '--amber', w: 176, delay: 1.2 });
     body += caption(VW / 2, card.bottom + 40, 'An unbounded array strains the size limit; a shared sub-object is duplicated across every document.', { delay: 1.4 });
@@ -85,7 +98,7 @@ export function renderDocumentModelingScene(snap, opts = {}) {
   /* ── embed / nested / recap: the embedded aggregate, one read ──────────── */
   const name = view === 'nested' ? 'user · orders[]' : 'user';
   const card = docCard(370, 120, { name, icon: 'file', tone: 'accent', w: 320, lines: USER_EMBED });
-  body += card.svg;
+  body += keyed(card.svg, 'ns-unfold', ['e-id', 'e-name', 'e-address', 'e-city', 'e-zip', 'e-aclose', 'e-orders', 'e-o0', 'e-o1', 'e-oclose'], rowHit(card, card.lineY, 24));
   if (view === 'nested') {
     body += chip(card.right + 110, card.lineY(7), 'array of sub-objects', { icon: 'layers', iconVar: '--violet', w: 206, delay: 1.2 });
     body += caption(VW / 2, card.bottom + 36, 'orders is a nested array — an owned one-to-many, stored in place with no join table.', { delay: 1.5 });

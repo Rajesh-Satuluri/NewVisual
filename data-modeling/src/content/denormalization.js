@@ -37,6 +37,13 @@ export const denormalizationLesson = {
         { kind: 'gotcha', text: `Joins on indexed foreign keys are often cheap — the optimizer turns a 4-table join into a few index lookups. Many "slow because of joins" diagnoses are really a missing index or a bad plan; fix those first, since they cost nothing in consistency.` },
       ],
       metrics: { redundancy: 2, joins: 5, normalForm: '3NF', scanRows: 48000 },
+      beats: [
+        { say: 'Each fact lives in exactly one table: Customer, Order, OrderLine, Product.', show: [], para: 0, fx: [{ sweep: ['Customer', 'Order', 'OrderLine', 'Product'] }] },
+        { say: 'That is ideal for writes: changing a customer name touches one row.', show: ['Customer'], para: 0, fx: [{ pulse: 'Customer.name', tone: 'good' }, { tag: ['Customer.name', '1 row'], tone: 'good' }] },
+        { say: 'But showing one order means stitching tables back together: Customer joins Order…', show: ['Customer', 'Order'], para: 1, fx: [{ fly: ['Customer.customer_id', 'Order.customer_id'], kind: 'read' }] },
+        { say: '…Order joins OrderLine, and Product joins OrderLine.', show: ['Order', 'OrderLine', 'Product'], para: 1, fx: [{ fly: ['Order.order_id', 'OrderLine.order_id'], kind: 'read' }, { fly: ['Product.product_id', 'OrderLine.product_id'], kind: 'read', at: 600 }] },
+        { say: 'That join tax is paid on every read, and the page is read thousands of times per write.', show: ['one order view = 3 joins'], para: 1, fx: [{ pulse: 'one order view = 3 joins', tone: 'bad' }, { tag: ['one order view = 3 joins', 'every read'], tone: 'warn' }] },
+      ],
       scene: { view: 'normalized', note: 'Four normalized tables — one order view costs several joins to assemble.' },
     },
     { // 1 — PRECOMPUTE & DUPLICATE
@@ -53,6 +60,12 @@ export const denormalizationLesson = {
       ],
       changes: ['+ OrderView wide table', '~ customer + product facts copied in', '~ 3NF → below normal form'],
       metrics: { redundancy: 34, joins: 1, normalForm: '2NF', scanRows: 9000 },
+      beats: [
+        { say: 'Copy the customer and product facts into the order row: one wide OrderView.', show: ['OrderView', 'facts copied in'], para: 0, fx: [{ sweep: ['OrderView.customer_name', 'OrderView.customer_email', 'OrderView.product_name', 'OrderView.product_price'] }, { pulse: 'facts copied in', at: 900 }] },
+        { say: 'The four-table join collapses into a single read of one row.', show: ['OrderView', 'one read · no join'], para: 0, fx: [{ sweep: ['OrderView.order_id', 'OrderView.customer_id', 'OrderView.customer_name', 'OrderView.customer_email', 'OrderView.product_name', 'OrderView.product_price', 'OrderView.qty'], each: 120 }, { pulse: 'one read · no join', tone: 'good', at: 900 }] },
+        { say: 'The price is redundancy: the same customer name now sits on every one of their orders.', show: ['OrderView.customer_name'], para: 1, fx: [{ tag: ['OrderView.customer_name', 'copied per order'], tone: 'warn' }] },
+        { say: 'The schema drops below 3NF and uses more storage. Disk and write effort buy read speed, on purpose.', show: ['OrderView'], para: 1, fx: [{ tint: ['OrderView', 'amber'] }] },
+      ],
       scene: { view: 'denorm', note: 'One wide OrderView folds the joined data together — a single read, no join tangle.' },
     },
     { // 2 — COMMON PATTERNS
@@ -69,6 +82,13 @@ export const denormalizationLesson = {
       ],
       changes: ['+ summary / rollup tables', '+ derived (computed) columns', '+ materialized views'],
       metrics: { redundancy: 40, joins: 0, normalForm: '1NF', scanRows: 1200 },
+      beats: [
+        { say: 'Summary tables store pre-aggregated totals, so a dashboard reads one small row instead of scanning millions.', show: ['Summary / rollup tables', 'pre-aggregated'], para: 0, fx: [{ pulse: 'Summary / rollup tables' }, { tag: ['Summary / rollup tables', 'one small row'], tone: 'good' }] },
+        { say: 'Derived columns store a computed value such as order_total once, instead of re-summing on every read.', show: ['Derived columns', 'store order_total'], para: 0, fx: [{ pulse: 'Derived columns' }, { tag: ['Derived columns', 'computed once'], tone: 'good' }] },
+        { say: 'Materialized views persist a join result on disk; the database refreshes it incrementally.', show: ['Materialized views', 'a join result'], para: 1, fx: [{ pulse: 'Materialized views' }, { tag: ['Materialized views', 'DB-managed cache'], tone: 'good' }] },
+        { say: 'Precomputed wide tables fold related rows into one, so the read skips every join.', show: ['Precomputed wide tables', 'fold related rows'], para: 1, fx: [{ pulse: 'Precomputed wide tables' }, { tag: ['Precomputed wide tables', 'zero joins'], tone: 'good' }] },
+        { say: 'Each pattern trades a different amount of staleness and storage for read speed.', show: [], para: 1, fx: [{ sweep: ['Summary / rollup tables', 'Derived columns', 'Materialized views', 'Precomputed wide tables'] }] },
+      ],
       scene: { view: 'patterns', note: 'Four denormalization patterns, each precomputing the work a read would otherwise do.' },
     },
     { // 3 — THE COST RETURNS
@@ -85,6 +105,13 @@ export const denormalizationLesson = {
       ],
       changes: ['~ update anomalies return', '+ refresh / trigger to keep copies in sync', '~ drift risk on every copy'],
       metrics: { redundancy: 40, joins: 0, normalForm: '1NF', scanRows: 1200 },
+      beats: [
+        { say: 'The wide rows repeat the customer and product facts on every order.', show: ['OrderView', 'repeated every row'], para: 0, fx: [{ sweep: ['OrderView.customer_name', 'OrderView.customer_email', 'OrderView.product_name', 'OrderView.product_price'] }, { pulse: 'repeated every row', tone: 'bad', at: 900 }] },
+        { say: 'Now a customer changes their email. Each of their orders holds its own copy.', show: ['OrderView.customer_email', 'one customer, 3 orders'], para: 0, fx: [{ fly: ['OrderView.customer_email', 'one customer, 3 orders'], kind: 'write' }] },
+        { say: 'Some keeper (a trigger, a refresh or app code) must rewrite every copy: order 1, order 2…', show: ['one customer, 3 orders'], para: 1, fx: [{ relabel: ['#o1', 'order 1 · new email'] }, { relabel: ['#o2', 'order 2 · new email'], at: 600 }] },
+        { say: '…but one path was forgotten. Order 3 keeps the old email, and the copies have drifted.', show: ['one customer, 3 orders'], para: 1, fx: [{ pulse: '#o3', tone: 'bad' }, { tag: ['#o3', 'stale'], tone: 'bad' }] },
+        { say: 'A drifted copy is a confidently wrong answer. The update anomaly normalization removed is back.', show: ['update anomaly returns', 'one customer, 3 orders'], para: 1, fx: [{ pulse: 'update anomaly returns', tone: 'bad' }, { cross: '#o3' }] },
+      ],
       scene: { view: 'cost', note: 'The redundant copies can drift — the update anomalies normalization removed are back.' },
     },
     { // 4 — WHEN TO DO IT
@@ -101,6 +128,13 @@ export const denormalizationLesson = {
       ],
       changes: ['~ reads ≫ writes, measured', '~ copied facts change rarely', '~ normalized tables stay the source of truth'],
       metrics: { redundancy: 40, joins: 0, normalForm: '1NF', scanRows: 1200 },
+      beats: [
+        { say: 'Denormalization is a last resort. The signals that justify it are specific.', show: ['denormalize when…'], para: 0, fx: [{ pulse: 'denormalize when…' }] },
+        { say: 'Reads vastly outnumber writes, and a measured join is the proven bottleneck.', show: ['denormalize when…', 'reads ≫ writes', 'join is measured'], para: 0, fx: [{ sweep: ['reads ≫ writes', 'join is measured'] }, { tint: ['reads ≫ writes', 'green'], at: 300 }, { tint: ['join is measured', 'green'], at: 700 }] },
+        { say: 'And the copied facts change rarely, like a reporting table rebuilt nightly.', show: ['copied facts rarely change'], para: 0, fx: [{ pulse: 'copied facts rarely change', tone: 'good' }, { tint: ['copied facts rarely change', 'green'] }] },
+        { say: 'A hot transactional row rewritten constantly is the opposite case.', show: ['never when writes dominate'], para: 0, fx: [{ pulse: 'never when writes dominate', tone: 'bad' }] },
+        { say: 'Keep it controlled: denormalize the one query that hurts and keep the normalized tables as the truth.', show: ['keep it controlled', 'Denormalize only the query'], para: 1, fx: [{ pulse: 'keep it controlled', tone: 'good' }] },
+      ],
       scene: { view: 'when', note: 'Denormalize when reads dominate, the join is measured, and the trade stays controlled.' },
     },
     { // 5 — RECAP
@@ -116,6 +150,12 @@ export const denormalizationLesson = {
         { kind: 'tryit', text: `Measure the trade: <code>EXPLAIN ANALYZE</code> the join-heavy query, then the same query against a materialized view of it, and compare total time and rows scanned. The view's win — and its staleness — is the whole trade in two numbers.` },
       ],
       metrics: { redundancy: 40, joins: 0, normalForm: '1NF', scanRows: 1200 },
+      beats: [
+        { say: 'Start normalized. Those tables stay the source of truth: correct, with cheap writes.', show: ['Normalized'], para: 1, fx: [{ pulse: 'Normalized', tone: 'good' }] },
+        { say: 'Drop the wide read layer and nothing is lost…', show: ['OrderView', 'Normalized'], para: 1, fx: [{ ghost: 'OrderView' }] },
+        { say: '…because it can be rebuilt from the normalized tables at any time. The trade is reversible.', show: ['Normalized', 'OrderView', '⇄ reversible'], para: 1, fx: [{ fly: ['Normalized', 'OrderView'], kind: 'write', label: 'rebuild' }, { fill: 'OrderView', at: 900 }] },
+        { say: 'Deliberate, measured, reversible: a dial you set per workload, not a choice made once.', show: ['deliberate', 'measured', 'reversible'], para: 0, fx: [{ sweep: ['deliberate', 'measured', 'reversible'] }] },
+      ],
       scene: { view: 'recap', note: 'Normalized source of truth and a denormalized read layer — a reversible trade.' },
     },
   ],

@@ -3,7 +3,8 @@
    Denormalization is normalization run in reverse: the 'normalized' view is a
    tangle of small tables and FK connectors (many joins); the 'denorm' view folds
    them into one wide card (redundancy, no joins). 'patterns' lists the shapes,
-   'cost' flags the returning update anomalies (rose tint + warn), 'when' gives the
+   'cost' flags the returning update anomalies (rose tint + warn, plus three
+   sample rows holding copies of one customer's email), 'when' gives the
    decision, and 'recap' shows the reversible trade. Motion is CSS: cards rise in,
    connectors draw, chips pop.
 
@@ -55,7 +56,7 @@ export function renderDenormalizationScene(snap, opts = {}) {
     body += connector({ x: cust.right, y: cust.rowCy(0), side: 'right' }, { x: order.left, y: order.rowCy(1), side: 'left' }, { from: 'one', to: 'many', delay: 0.5 }).svg;
     body += connector({ x: order.right, y: order.rowCy(0), side: 'right' }, { x: line.left, y: line.rowCy(0), side: 'left' }, { from: 'one', to: 'many', delay: 0.6 }).svg;
     body += connector({ x: prod.right, y: prod.rowCy(0), side: 'right' }, { x: line.left, y: line.rowCy(1), side: 'left' }, { from: 'one', to: 'many', delay: 0.7 }).svg;
-    body += chip(VW / 2, 560, 'one order view = 5 joins', { icon: 'merge', iconVar: '--amber', w: 250, delay: 1.1 });
+    body += chip(VW / 2, 560, 'one order view = 3 joins', { icon: 'merge', iconVar: '--amber', w: 250, delay: 1.1 });
     body += caption(VW / 2, 40, 'Every fact in one place — ideal for writes, but one read must stitch four tables back together.', { delay: 1.0 });
     return assemble({ slug: 'denormalization', aria: 'Four normalized tables joined to build one view', body, note: snap.note });
   }
@@ -89,11 +90,21 @@ export function renderDenormalizationScene(snap, opts = {}) {
   /* ── cost: the wide card, redundant cells tinted, consistency warning ─────── */
   if (view === 'cost') {
     const cols = WIDE_COLS.map((c, i) => ({ ...c, hot: i >= 2 && i <= 5 }));
-    const card = tableCard(320, 130, { name: 'OrderView', icon: 'merge', tone: 'rose', cols, w: 400 });
+    // the wide card sits left; on the right, three of one customer's order rows,
+    // each holding its own copy of the email — the copies the beats update and let drift.
+    const card = tableCard(60, 130, { name: 'OrderView', icon: 'merge', tone: 'rose', cols, w: 380 });
     body += card.svg;
-    body += chip(card.right + 150, card.rowCy(3), 'repeated every row', { icon: 'alert', iconVar: '--red', w: 210, delay: 0.9 });
+    body += chip(card.right + 125, card.rowCy(3), 'repeated every row', { icon: 'alert', iconVar: '--red', w: 210, delay: 0.9 });
+    const rows = tableCard(700, card.rowCy(1) - 42 - 16, { name: 'one customer, 3 orders', icon: 'listOrdered', tone: 'rose', w: 280, delay: 0.3, cols: [
+      { name: 'order 1 · old email', type: 'copy', hot: true },
+      { name: 'order 2 · old email', type: 'copy', hot: true },
+      { name: 'order 3 · old email', type: 'copy', hot: true },
+    ] });
+    // key each sample row so beats can still address it after relabelling it
+    let k = 0;
+    body += rows.svg.replace(/<g class="sc-row"/g, () => `<g data-key="${['o1', 'o2', 'o3'][k++]}" class="sc-row"`);
     body += chip(card.cx, card.top - 34, 'update anomaly returns', { icon: 'alert', iconVar: '--red', w: 230, delay: 0.7 });
-    body += caption(card.cx, card.bottom + 44, 'Change one email and every copy must be rewritten in lockstep — forget a path and the copies drift.', { delay: 1.1 });
+    body += caption(VW / 2, card.bottom + 44, 'Change one email and every copy must be rewritten in lockstep — forget a path and the copies drift.', { delay: 1.1 });
     return assemble({ slug: 'denormalization', aria: 'The denormalized card with redundant cells flagged', body, note: snap.note });
   }
 

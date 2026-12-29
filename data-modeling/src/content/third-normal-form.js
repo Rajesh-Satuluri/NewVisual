@@ -41,6 +41,12 @@ export const thirdNormalFormLesson = {
         { kind: 'gotcha', text: `<code>city</code> and <code>zip</code> are themselves a famous trap — <code>zip → city</code> usually holds, so a table carrying both can violate 3NF (or BCNF) in a second, hidden way. Real addresses are messier than they look; "obvious" columns often carry extra FDs.` },
       ],
       metrics: { normalForm: '2NF', redundancy: 64, anomalies: 3, duplication: 9 },
+      beats: [
+        { say: 'orders is keyed on order_id. Each row is one order.', show: ['orders.order_id'], para: 0, fx: [{ pulse: 'orders.order_id' }] },
+        { say: 'order_id determines customer_id: each order belongs to one customer.', show: ['orders.order_id', 'orders.customer_id'], para: 1, fx: [{ fly: ['orders.order_id', 'orders.customer_id'], kind: 'read', side: 'left' }] },
+        { say: 'customer_id in turn determines customer_city and customer_zip.', show: ['orders.customer_id', 'orders.customer_city', 'orders.customer_zip'], para: 1, fx: [{ fly: ['orders.customer_id', 'orders.customer_city'], kind: 'read', side: 'left' }, { fly: ['orders.customer_id', 'orders.customer_zip'], kind: 'read', side: 'left', at: 350 }] },
+        { say: 'City and zip describe the customer, not the order. key → non-key → non-key is a transitive dependency.', show: ['orders.customer_city', 'orders.customer_zip', 'describe the customer'], para: 1, fx: [{ pulse: 'describe the customer', tone: 'bad' }, { tint: ['orders', 'amber'] }] },
+      ],
       scene: { view: 'table', note: 'orders keyed on order_id — but customer_city and customer_zip depend on customer_id, not order_id.' },
     },
     { // 1 — PROBLEM
@@ -57,6 +63,13 @@ export const thirdNormalFormLesson = {
       ],
       changes: ['~ customer_city / customer_zip repeated per order', '! one move → N rows to rewrite'],
       metrics: { normalForm: '2NF', redundancy: 78, anomalies: 3, duplication: 14 },
+      beats: [
+        { say: 'Customer 42 places many orders, and every order row carries its own copy of Denver 80202.', show: ['order rows'], para: 0, fx: [{ sweep: ['#r1001', '#r1002', '#r1003'] }, { tag: ['order rows', 'same fact ×3'], tone: 'bad', at: 900 }] },
+        { say: 'They are copies because city and zip hang off customer_id, not off the order.', show: ['orders.customer_id', 'orders.customer_city', 'orders.customer_zip', 'transitive dependency'], para: 0, fx: [{ fly: ['orders.customer_id', 'orders.customer_city'], kind: 'bad', side: 'left' }, { pulse: 'transitive dependency', tone: 'bad', at: 700 }] },
+        { say: 'Now customer 42 moves. Every order row must be found and rewritten: 1001, then 1002…', show: ['order rows'], para: 1, fx: [{ relabel: ['#r1001', '1001 · new address'] }, { relabel: ['#r1002', '1002 · new address'], at: 600 }] },
+        { say: 'Miss one and the table contradicts itself: 1003 still says Denver. That is an update anomaly.', show: ['order rows'], para: 1, fx: [{ pulse: '#r1003', tone: 'bad' }, { tag: ['#r1003', 'stale'], tone: 'bad' }] },
+        { say: 'Its siblings: no address until a first order (insert), and deleting the last order erases it (delete).', show: ['orders'], para: 1, fx: [{ tag: ['orders', 'insert + delete anomalies'], tone: 'warn' }] },
+      ],
       scene: { view: 'problem', note: 'customer_city and customer_zip depend on customer_id — the transitive attributes repeat and drift.' },
     },
     { // 2 — TECHNIQUE (decompose)
@@ -73,6 +86,13 @@ export const thirdNormalFormLesson = {
       ],
       changes: ['+ customers(customer_id PK, customer_city, customer_zip)', '~ orders.customer_id → customers.customer_id (FK)'],
       metrics: { normalForm: '3NF', redundancy: 9, anomalies: 0, duplication: 1 },
+      beats: [
+        { say: 'Pull customer_city and customer_zip into a new customers table, keyed on customer_id.', show: ['customers'], para: 0, fx: [{ grow: 'customers' }, { sweep: ['customers.customer_id', 'customers.customer_city', 'customers.customer_zip'], at: 500 }] },
+        { say: 'In orders, customer_id stays behind as a foreign key.', show: ['orders.customer_id'], para: 0, fx: [{ pulse: 'orders.customer_id' }, { tag: ['orders.customer_id', 'FK'], tone: 'info' }] },
+        { say: 'Many orders point at one customer: N:1.', show: ['orders.customer_id', 'customers.customer_id', 'N : 1'], para: 1, fx: [{ fly: ['orders.customer_id', 'customers.customer_id'], kind: 'read' }, { pulse: 'N : 1', at: 800 }] },
+        { say: 'A move is now a single-row update in customers. Every order sees it through the join.', show: ['customers.customer_city', 'customers.customer_zip'], para: 1, fx: [{ pulse: 'customers.customer_city', tone: 'good' }, { tag: ['customers', '1 row to update'], tone: 'good' }] },
+        { say: 'Joining on customer_id rebuilds the wide row, so nothing is lost. The chain is broken: 3NF.', show: ['orders', 'customers', 'N : 1'], para: 1, fx: [{ fly: ['customers.customer_id', 'orders.customer_id'], kind: 'read', label: 'join' }, { tint: ['orders', 'green'], at: 900 }] },
+      ],
       scene: { view: '3nf', note: 'orders and customers, split on customer_id — each customer fact stored exactly once.' },
     },
     { // 3 — TECHNIQUE (the rule)
@@ -88,6 +108,13 @@ export const thirdNormalFormLesson = {
         { kind: 'gotcha', text: `The "whole key" clause only bites when the key is <em>composite</em> — a single-column key is automatically in 2NF. So for a surrogate-keyed table the only real question is 3NF; don't spend time proving 2NF on a table keyed by one id column.` },
       ],
       metrics: { normalForm: '3NF', redundancy: 9, anomalies: 0, duplication: 1 },
+      beats: [
+        { say: '1NF: every non-key attribute depends on the key. Atomic values, a key per row.', show: ['1NF — depend on the key', '1NF'], para: 0, fx: [{ pulse: '1NF', tone: 'good' }] },
+        { say: '2NF: on the whole key, never on part of a composite key.', show: ['2NF — depend on the whole key', '2NF'], para: 0, fx: [{ pulse: '2NF', tone: 'good' }] },
+        { say: '3NF: on nothing but the key, never on another non-key attribute.', show: ['3NF — depend on nothing but the key', '3NF'], para: 0, fx: [{ pulse: '3NF' }] },
+        { say: 'Formally: for every FD X → A with A non-key, X must contain a key. A non-key determinant is not allowed.', show: ['3NF — depend on nothing but the key', '3NF'], para: 1, fx: [{ tag: ['3NF', 'X must hold a key'], tone: 'info' }] },
+        { say: 'The key, the whole key, and nothing but the key. 3NF owns the last clause.', show: [], para: 0, fx: [{ sweep: ['1NF', '2NF', '3NF'] }] },
+      ],
       scene: { view: 'rule', note: 'The key · the whole key · nothing but the key — 1NF, 2NF, 3NF in one line.' },
     },
     { // 4 — TRADEOFF
@@ -103,6 +130,12 @@ export const thirdNormalFormLesson = {
         { kind: 'gotcha', text: `Over-normalizing hurts too — shattering a schema into dozens of tiny tables makes every read a 6-way join. 3NF is a <em>floor</em> for integrity, not a trophy; past it, a deliberate cached column (with a trigger to keep it true) can be right for a hot read path.` },
       ],
       metrics: { normalForm: '3NF', redundancy: 9, anomalies: 0, duplication: 1 },
+      beats: [
+        { say: 'For OLTP systems that write all day, 3NF is the pragmatic stopping point.', show: ['OLTP default', 'orders', 'customers'], para: 0, fx: [{ pulse: 'OLTP default', tone: 'good' }] },
+        { say: 'No redundancy: each fact is written in one place, so writes stay clean.', show: ['customers'], para: 0, fx: [{ tag: ['customers', 'one copy per fact'], tone: 'good' }] },
+        { say: 'The cost is a join: to show an order with its city, reunite the two tables.', show: ['orders.customer_id', 'customers.customer_id', 'customers.customer_city'], para: 1, fx: [{ fly: ['orders.customer_id', 'customers.customer_id'], kind: 'read', label: 'join' }, { fly: ['customers.customer_city', 'orders.order_id'], kind: 'read', label: 'city', side: 'down', at: 1000 }] },
+        { say: 'On an indexed foreign key that join is small and predictable: the right trade for carefully written data.', show: ['N : 1', 'orders.customer_id', 'customers.customer_id'], para: 1, fx: [{ pulse: 'N : 1', tone: 'good' }, { tag: ['N : 1', 'indexed'], tone: 'good' }] },
+      ],
       scene: { view: 'target', note: '3NF: the operational default — redundancy gone, writes clean, one indexed join to rejoin.' },
     },
     { // 5 — RECAP
@@ -118,6 +151,12 @@ export const thirdNormalFormLesson = {
         { kind: 'tryit', text: `Audit a real table for the chain: <code>SELECT customer_id, COUNT(DISTINCT customer_city) FROM orders GROUP BY customer_id HAVING COUNT(DISTINCT customer_city) &gt; 1</code> returns the customers whose city "drifted" across order rows — live proof of the anomaly 3NF prevents.` },
       ],
       metrics: { normalForm: '3NF', redundancy: 9, anomalies: 0, duplication: 1 },
+      beats: [
+        { say: 'orders now holds only order facts.', show: ['orders'], para: 1, fx: [{ sweep: ['orders.order_id', 'orders.placed_at', 'orders.customer_id'] }] },
+        { say: 'customers holds only customer facts, each stored once.', show: ['customers'], para: 1, fx: [{ sweep: ['customers.customer_id', 'customers.customer_city', 'customers.customer_zip'] }] },
+        { say: 'A foreign key carries the N:1 link from orders to customers.', show: ['orders.customer_id', 'customers.customer_id', 'N : 1'], para: 1, fx: [{ fly: ['orders.customer_id', 'customers.customer_id'], kind: 'read', label: 'FK' }] },
+        { say: 'The transitive chain is decomposed, so 1NF, 2NF and 3NF all hold and the anomalies are gone.', show: ['1NF', '2NF', '3NF'], para: 0, fx: [{ sweep: ['1NF', '2NF', '3NF'] }] },
+      ],
       scene: { view: 'recap', note: 'orders N:1 customers — the transitive chain decomposed, 1NF · 2NF · 3NF all satisfied.' },
     },
   ],

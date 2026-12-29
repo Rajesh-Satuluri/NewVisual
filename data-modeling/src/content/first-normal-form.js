@@ -38,6 +38,12 @@ export const firstNormalFormLesson = {
         { kind: 'gotcha', text: `The comma-list hides worse bugs than it looks: a phone number that itself contains a comma, or a stray space after a delimiter, silently breaks every parse. The engine can't validate what it stores as one opaque <code>TEXT</code> value.` },
       ],
       metrics: { normalForm: 'UNF', redundancy: 60, anomalies: 3, columns: 4 },
+      beats: [
+        { say: 'Customer starts out ordinary: an id, a name, an email.', show: ['Customer'], para: 0, fx: [{ sweep: ['Customer.customer_id', 'Customer.name', 'Customer.email'] }] },
+        { say: 'Then comes phones. One cell holds "555-1, 555-2, 555-3".', show: ['Customer.phones', 'repeating group — many values in one cell'], para: 0, fx: [{ pulse: 'Customer.phones', tone: 'bad' }, { tag: ['Customer.phones', '3 values'], tone: 'bad' }] },
+        { say: 'A column should hold one value from a domain. The engine sees one opaque string here, not three phones.', show: ['Customer.phones', 'The phones cell'], para: 1, fx: [{ tag: ['Customer.phones', 'one string'], tone: 'warn' }] },
+        { say: 'phone1, phone2, phone3 would be the same mistake in a second costume: many facts where one belongs.', show: ['repeating group — many values in one cell'], para: 1, fx: [{ pulse: 'repeating group — many values in one cell', tone: 'bad' }] },
+      ],
       scene: { view: 'unf', note: 'A Customer table whose phones cell holds a comma-packed list — un-normalized.' },
     },
     { // 1 — PROBLEM
@@ -53,6 +59,12 @@ export const firstNormalFormLesson = {
         { kind: 'gotcha', text: `<code>LIKE '%555-2%'</code> is wrong twice over: it matches <code>555-20</code> and <code>1555-2</code>, and its leading wildcard forbids index use, forcing a full table scan. "It mostly worked in testing" is how this ships to production.` },
       ],
       metrics: { normalForm: 'UNF', redundancy: 60, anomalies: 3, columns: 4 },
+      beats: [
+        { say: 'Ask for customers with phone 555-2. The cell is the whole list, so an exact match never hits.', show: ['Customer.phones', 'no filter', "WHERE phone = '555-2'"], para: 0, fx: [{ fly: ["WHERE phone = '555-2'", 'Customer.phones'], kind: 'bad', label: '555-2' }, { tag: ['Customer.phones', "LIKE '%555-2%'"], tone: 'warn', at: 900 }] },
+        { say: 'UNIQUE and NOT NULL cannot reach one phone inside the string.', show: ['Customer.phones', 'no constrain', 'UNIQUE / NOT NULL'], para: 1, fx: [{ fly: ['UNIQUE / NOT NULL', 'Customer.phones'], kind: 'bad' }, { pulse: 'no constrain', tone: 'bad', at: 800 }] },
+        { say: 'No index either: there is no single phone value to look up fast.', show: ['Customer.phones', 'no index', 'fast lookup'], para: 1, fx: [{ fly: ['fast lookup', 'Customer.phones'], kind: 'bad' }, { pulse: 'no index', tone: 'bad', at: 800 }] },
+        { say: 'And no join on a single phone. The column has opted out of everything the engine does well.', show: ['Customer', 'no join', 'on a single phone'], para: 1, fx: [{ fly: ['on a single phone', 'Customer.phones'], kind: 'bad' }, { pulse: 'no join', tone: 'bad', at: 800 }, { tint: ['Customer', 'rose'], at: 1000 }] },
+      ],
       scene: { view: 'problem', note: 'You cannot filter, constrain or index a value buried inside a comma-list.' },
     },
     { // 2 — ATOMIC
@@ -69,6 +81,13 @@ export const firstNormalFormLesson = {
       ],
       changes: ['~ split the list into atomic values', '! phone1 · phone2 · phone3 is a repeating group'],
       metrics: { normalForm: 'UNF', redundancy: 45, anomalies: 2, columns: 6 },
+      beats: [
+        { say: 'First attempt: break the list into separate columns phone1, phone2, phone3.', show: ['Customer.phone1', 'Customer.phone2', 'Customer.phone3'], para: 0, fx: [{ sweep: ['Customer.phone1', 'Customer.phone2', 'Customer.phone3'] }] },
+        { say: 'Each cell now holds one value, so a single phone can be constrained and indexed.', show: ['Customer.phone1'], para: 0, fx: [{ tag: ['Customer.phone1', 'atomic'], tone: 'good' }] },
+        { say: 'But most rows leave phone3 empty.', show: ['Customer.phone3'], para: 1, fx: [{ tag: ['Customer.phone3', 'NULL'], tone: 'warn' }] },
+        { say: 'And a fourth phone has no column to go to.', show: ['a 4th phone? no column', 'Customer.phone3'], para: 1, fx: [{ fly: ['a 4th phone? no column', 'Customer.phone3'], kind: 'bad', label: '4th' }, { pulse: 'a 4th phone? no column', tone: 'bad', at: 900 }] },
+        { say: 'Numbered columns are a repeating group, a list turned sideways. 1NF forbids that too.', show: ['Customer', 'atomic — but still a repeating group'], para: 1, fx: [{ pulse: 'atomic — but still a repeating group', tone: 'bad' }, { tint: ['Customer', 'amber'] }] },
+      ],
       scene: { view: 'atomic', note: 'Atomic values at last — but phone1/phone2/phone3 is still a repeating group.' },
     },
     { // 3 — 1NF
@@ -85,6 +104,13 @@ export const firstNormalFormLesson = {
       ],
       changes: ['+ phones table (phone_id, customer_id, phone)', '+ FK phones.customer_id → customers.customer_id', '~ 1:N relationship'],
       metrics: { normalForm: '1NF', redundancy: 10, anomalies: 0, columns: 6 },
+      beats: [
+        { say: 'customers keeps only its own facts: id, name, email.', show: ['customers'], para: 0, fx: [{ sweep: ['customers.customer_id', 'customers.name', 'customers.email'] }] },
+        { say: 'Phones move into their own table, one row per phone.', show: ['phones'], para: 0, fx: [{ grow: 'phones' }, { sweep: ['phones.phone_id', 'phones.customer_id', 'phones.phone'], at: 500 }] },
+        { say: 'Each phone row carries customer_id, a foreign key back to its customer.', show: ['phones.customer_id', 'customers.customer_id'], para: 1, fx: [{ fly: ['phones.customer_id', 'customers.customer_id'], kind: 'read', label: 'FK' }] },
+        { say: 'One customer, many phones: 1:N. Four phones are four rows, and no phones is zero rows.', show: ['customers', 'phones', '1 : N'], para: 1, fx: [{ pulse: '1 : N' }, { tint: ['phones', 'green'], at: 500 }] },
+        { say: 'This split-and-link move is the decomposition every later normal form repeats.', show: ['repeating group → child table', 'customers', 'phones'], para: 1, fx: [{ pulse: 'repeating group → child table', tone: 'good' }] },
+      ],
       scene: { view: '1nf', note: 'customers 1:N phones — the repeating group split out into its own table and joined by a foreign key.' },
     },
     { // 4 — FLOOR
@@ -100,6 +126,12 @@ export const firstNormalFormLesson = {
         { kind: 'gotcha', text: `Don't over-correct either: splitting <em>every</em> column into its own table to feel "more normal" just manufactures joins. 1NF asks only for atomic cells and no repeating groups — not maximal fragmentation.` },
       ],
       metrics: { normalForm: '1NF', redundancy: 10, anomalies: 0, columns: 6 },
+      beats: [
+        { say: 'customers and phones now meet 1NF: atomic cells and a key on every row.', show: ['customers', 'phones', '1NF ✓ atomic + keyed'], para: 0, fx: [{ pulse: '1NF ✓ atomic + keyed', tone: 'good' }] },
+        { say: 'But that is only the floor. 1NF says nothing about redundancy.', show: ['1NF — the floor', '1NF ✓ atomic + keyed'], para: 0, fx: [{ pulse: '1NF — the floor', tone: 'warn' }] },
+        { say: 'Climb one rung: 2NF removes dependencies on part of a key.', show: ['1NF ✓ atomic + keyed', '2NF · no partial dep'], para: 1, fx: [{ fly: ['1NF ✓ atomic + keyed', '2NF · no partial dep'], kind: 'read' }, { pulse: '2NF · no partial dep', at: 800 }] },
+        { say: 'Then 3NF removes dependencies through a non-key column.', show: ['2NF · no partial dep', '3NF · no transitive dep'], para: 1, fx: [{ fly: ['2NF · no partial dep', '3NF · no transitive dep'], kind: 'read' }, { pulse: '3NF · no transitive dep', at: 800 }] },
+      ],
       scene: { view: 'floor', note: '1NF is the entry rung: atomic and keyed, but redundancy can still remain for the higher forms.' },
     },
     { // 5 — RECAP
@@ -115,6 +147,12 @@ export const firstNormalFormLesson = {
         { kind: 'tryit', text: `Audit a real table for 1NF with two questions: does any cell hold a list or delimited string, and is there a <code>col1/col2/col3</code> family? Either one is a repeating group — run <code>\\d</code> on the table in <code>psql</code> and scan the column list for the pattern.` },
       ],
       metrics: { normalForm: '1NF', redundancy: 10, anomalies: 0, columns: 6 },
+      beats: [
+        { say: 'Atomic cells: every phone is its own value in its own row.', show: ['atomic cells', 'phones.phone'], para: 0, fx: [{ pulse: 'phones.phone' }, { pulse: 'atomic cells', tone: 'good', at: 400 }] },
+        { say: 'No repeating groups: a list of phones became rows linked by a foreign key.', show: ['no repeating groups', 'phones.customer_id', 'customers.customer_id'], para: 0, fx: [{ fly: ['phones.customer_id', 'customers.customer_id'], kind: 'read', label: 'FK' }, { pulse: 'no repeating groups', tone: 'good', at: 800 }] },
+        { say: 'A key per row: customer_id for customers, phone_id for phones.', show: ['a key per row', 'customers.customer_id', 'phones.phone_id'], para: 0, fx: [{ sweep: ['customers.customer_id', 'phones.phone_id'] }, { pulse: 'a key per row', tone: 'good', at: 700 }] },
+        { say: 'Every value can now be filtered, constrained, indexed and joined. Next, 2NF goes after redundancy.', show: [], para: 1, fx: [{ sweep: ['atomic cells', 'no repeating groups', 'a key per row'] }] },
+      ],
       scene: { view: 'recap', note: 'customers 1:N phones — atomic cells and a key per row, the 1NF floor.' },
     },
   ],

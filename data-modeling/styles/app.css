@@ -148,7 +148,7 @@ button { font-family: inherit; }
 
 /* ── Scene (rounded isometric, Designed-to-Scale vocabulary) ── */
 .scene-box { border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
-  padding: 6px 12px 2px; overflow: hidden; background: var(--scene-bg); }
+  padding: 48px 12px 2px; overflow: hidden; background: var(--scene-bg); }   /* top: room for the transport */
 .scene { width: 100%; height: auto; display: block; max-height: 66vh; }
 .scene-note { font: 12px var(--mono); color: var(--ink-2); padding: 6px 2px 6px; }
 
@@ -335,3 +335,127 @@ svg .rail { fill: none; stroke: none; }
 .placeholder__cta { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; padding: 10px 18px; cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) { .is-pulse rect, .is-pulse .sst__top { animation: none !important; } }
+
+/* ── Scene transport · beats · captions · explain mode (ported from db-scale) ── */
+@keyframes value-in  { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes guide-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes fx-pop { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+.scene-wrap { position: relative; }
+.scene-transport { position: absolute; top: 12px; right: 14px; z-index: 3; display: flex; gap: 6px; }
+.transport-btn { display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
+  font: 600 11.5px var(--sans, system-ui); padding: 5px 10px; border-radius: 8px;
+  border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--ink-2); box-shadow: var(--shadow); backdrop-filter: blur(3px);
+  transition: background .15s, color .15s, border-color .15s; }
+.transport-btn:hover { color: var(--ink); border-color: var(--accent); }
+.transport-btn__ic { display: inline-flex; } .transport-btn__ic .ic { width: 13px; height: 13px; display: block; }
+/* Pause freezes every CSS animation inside the scene; particles stop via flows.pause() */
+.scene-box.is-paused, .scene-box.is-paused * { animation-play-state: paused !important; }
+
+/* beats: dim everything on the stage but the beat's focus. `filter` (not
+   opacity) so it composes with the entrance animations that own opacity. */
+.scene [class$="-stage"] > * { transition: filter .38s ease; }
+.scene.beat-dim [class$="-stage"] > *:not(.is-beat-focus) { filter: opacity(.28) saturate(.45); }
+.scene .is-beat-focus > rect[class$="-card"], .scene .is-beat-focus > rect[class$="-chip"], .scene .is-beat-focus > rect[class$="-pill"] { stroke: var(--accent); stroke-width: 2.2; }
+.scene .is-beat-focus > circle.gr-node { stroke: var(--accent); stroke-width: 3; }
+.scene g.sc-row.is-beat-focus rect, .scene .fx-pulse.sc-row { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 55%, transparent)); }
+.scene .fx-tint--green > rect[class$="-card"], .scene .fx-tint--green > rect[class$="-chip"], .scene .fx-tint--green > circle { stroke: var(--green); stroke-width: 2.4; fill: color-mix(in srgb, var(--green) 12%, var(--surface)); }
+.scene .fx-tint--amber > rect[class$="-card"], .scene .fx-tint--amber > rect[class$="-chip"], .scene .fx-tint--amber > circle { stroke: var(--amber); stroke-width: 2.4; fill: color-mix(in srgb, var(--amber) 12%, var(--surface)); }
+.scene .fx-tint--rose > rect[class$="-card"], .scene .fx-tint--rose > rect[class$="-chip"], .scene .fx-tint--rose > circle { stroke: var(--red); stroke-width: 2.4; fill: color-mix(in srgb, var(--red) 10%, var(--surface)); }
+.scene .fx-tint--lilac > rect[class$="-card"], .scene .fx-tint--lilac > rect[class$="-chip"], .scene .fx-tint--lilac > circle { stroke: var(--violet); stroke-width: 2.4; fill: color-mix(in srgb, var(--violet) 12%, var(--surface)); }
+.scene .fx-tint--blue > rect[class$="-card"], .scene .fx-tint--blue > rect[class$="-chip"], .scene .fx-tint--blue > circle { stroke: var(--accent); stroke-width: 2.4; fill: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.scene .fx-tint--slate > rect[class$="-card"], .scene .fx-tint--slate > rect[class$="-chip"], .scene .fx-tint--slate > circle { stroke: var(--gray); stroke-width: 2.4; }
+.scene .is-ghost { filter: opacity(.35) grayscale(.6); }
+.scene .fx-crash { filter: grayscale(1) opacity(.42); }
+.fx-trail { fill: none; stroke-width: 2.4; stroke-linecap: round; opacity: .55; }
+.fx-trail.is-done { opacity: .28; }
+.fx-trail--read { stroke: var(--accent); } .fx-trail--write { stroke: var(--amber); }
+.fx-trail--flush { stroke: var(--green); } .fx-trail--compact { stroke: var(--violet); } .fx-trail--bad { stroke: var(--red); }
+.fx-token circle { stroke: var(--surface); stroke-width: 2; filter: drop-shadow(0 1px 4px rgba(0,0,0,.28)); }
+.fx-token--read circle { fill: var(--accent); } .fx-token--write circle { fill: var(--amber); }
+.fx-token--flush circle { fill: var(--green); } .fx-token--compact circle { fill: var(--violet); } .fx-token--bad circle { fill: var(--red); }
+.fx-tag rect { fill: var(--surface); stroke: var(--fx-c, var(--accent)); stroke-width: 1.8; filter: drop-shadow(0 2px 5px rgba(0,0,0,.14)); }
+.fx-tag text { fill: var(--fx-c, var(--accent)); font: 700 12px var(--sans); }
+.fx-tag { animation: fx-pop .38s cubic-bezier(.2,1.6,.4,1) both; transform-box: fill-box; transform-origin: center; }
+.fx-tag--bad { --fx-c: var(--red); } .fx-tag--good { --fx-c: var(--green); } .fx-tag--warn { --fx-c: var(--amber); } .fx-tag--info { --fx-c: var(--accent); }
+.fx-ring { fill: none; stroke: var(--accent); stroke-width: 2.5; transform-box: fill-box; transform-origin: center;
+  animation: fx-ring 1.1s ease-out 2 both; }
+.fx-ring--bad { stroke: var(--red); } .fx-ring--good { stroke: var(--green); } .fx-ring--warn { stroke: var(--amber); }
+@keyframes fx-ring { from { opacity: .9; transform: scale(.75); } to { opacity: 0; transform: scale(1.45); } }
+.fx-scan { filter: brightness(1.08) drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 70%, transparent)) !important; }
+.fx-scanned .iso-outline { stroke: color-mix(in srgb, var(--accent) 70%, var(--iso-line)); }
+.fx-lock circle { fill: var(--amber-bg); stroke: var(--amber); stroke-width: 2; }
+.fx-lock { color: var(--amber); animation: fx-pop .38s cubic-bezier(.2,1.6,.4,1) both; transform-box: fill-box; transform-origin: center; }
+.fx-lock text { fill: var(--amber); font: 700 11.5px var(--mono); }
+.fx-lock--bad circle { fill: var(--red-bg, #fde8e6); stroke: var(--red); } .fx-lock--bad { color: var(--red); } .fx-lock--bad text { fill: var(--red); }
+.fx-cross { fill: none; stroke: var(--red); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1;
+  animation: guide-draw .45s ease forwards; }
+.fx-seam { fill: none; stroke: var(--red); stroke-width: 3; stroke-dasharray: 1; stroke-dashoffset: 1; animation: guide-draw .5s ease .45s forwards; }
+.fx-arrow { fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-dasharray: 1; stroke-dashoffset: 1; animation: guide-draw .55s ease forwards; }
+.fx-arrow--bad { stroke: var(--red); } .fx-arrow--good { stroke: var(--green); }
+.fx-bolt { color: var(--red); animation: fx-pop .35s cubic-bezier(.2,1.6,.4,1) both; transform-box: fill-box; transform-origin: center; }
+.fx-relabel { animation: fx-relabel .6s ease 1; }
+@keyframes fx-relabel { 0% { opacity: .2; } 100% { opacity: 1; } }
+.fx-lock--open circle { fill: var(--green-bg); stroke: var(--green); } .fx-lock--open { color: var(--green); } .fx-lock--open text { fill: var(--green); }
+@media (prefers-reduced-motion: reduce) {
+  .fx-tag, .fx-ring, .fx-lock, .fx-bolt, .fx-relabel { animation: none !important; }
+  .fx-cross, .fx-seam, .fx-arrow { animation: none !important; stroke-dashoffset: 0; }
+}
+
+/* caption bar: one dot per beat + the sentence for the current beat */
+.beatcap { display: flex; align-items: center; gap: 12px; margin: 2px 2px 0; padding: 9px 12px; border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 86%, transparent); border: 1px solid var(--line); min-height: 42px; }
+.beatcap[hidden] { display: none; }
+.beatcap__dots { display: flex; gap: 5px; flex: none; }
+.beatbar__dot { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--line-2); background: var(--surface-2);
+  padding: 0; cursor: pointer; transition: background .2s, transform .2s, border-color .2s; }
+.beatbar__dot:hover { border-color: var(--accent); }
+.beatbar__dot.is-done { background: color-mix(in srgb, var(--accent) 45%, var(--surface)); border-color: var(--accent); }
+.beatbar__dot.is-on { background: var(--accent); border-color: var(--accent); transform: scale(1.3); }
+.beatcap__say { display: flex; align-items: baseline; gap: 9px; min-width: 0; font-size: 13.5px; line-height: 1.4; color: var(--ink); }
+.beatcap__n { flex: none; font: 700 11px var(--mono); color: var(--accent); }
+.beatcap__t { animation: value-in .35s ease both; }
+.beatcap.is-callout .beatcap__t { font-weight: 600; }
+.beatcap.is-done .beatcap__t { color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) { .beatcap__t { animation: none; } }
+
+/* the narrative sentence that matches the playing beat */
+.rail__body p { transition: background .35s, box-shadow .35s; border-radius: 6px; margin-left: -8px; margin-right: -8px; padding: 2px 8px; }
+.rail__body p.is-speaking { background: color-mix(in srgb, var(--accent) 8%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
+
+.transport-btn--speed { min-width: 40px; justify-content: center; }
+.transport-btn--speed .transport-btn__t { font-family: var(--mono); }
+/* ── Explain mode + transcript ── */
+.beatcap-wrap { margin: 2px 2px 0; }
+.beatcap-wrap .beatcap { margin: 0; }
+.beatcap__tx { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 5px; font: 600 11px var(--sans);
+  padding: 4px 9px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); cursor: pointer; }
+.beatcap__tx .ic { width: 13px; height: 13px; display: block; }
+.beatcap__tx:hover, .beatcap__tx.is-on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.beatlist { list-style: none; counter-reset: beat; margin: 6px 0 0; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 86%, transparent); display: flex; flex-direction: column; gap: 2px; }
+.beatlist[hidden] { display: none; }
+.beatlist li { counter-increment: beat; }
+.beatlist__item { display: flex; gap: 8px; width: 100%; text-align: left; border: 0; background: none; cursor: pointer;
+  font-size: 12.5px; line-height: 1.45; color: var(--ink-2); padding: 3px 6px; border-radius: 6px; }
+.beatlist__item::before { content: counter(beat); flex: none; width: 18px; font: 700 11px var(--mono); color: var(--gray); padding-top: 1px; }
+.beatlist__item:hover { background: var(--surface-2); color: var(--ink); }
+.beatlist li.is-done .beatlist__item { color: var(--ink-2); }
+.beatlist li.is-on .beatlist__item { color: var(--ink); background: color-mix(in srgb, var(--accent) 9%, transparent); font-weight: 600; }
+.beatlist li.is-on .beatlist__item::before { color: var(--accent); }
+.transport-btn--explain.is-on { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.is-explain .beatcap__say { font-size: 15.5px; line-height: 1.45; }
+.is-explain .beatcap { padding: 12px 14px; }
+
+/* small tone-coloured text inside scenes (pill labels, node labels, change
+   marks, row types) reads its colour from the tone tokens; give that text a
+   deeper (light theme) / brighter (dark theme) shade of each tone so it meets
+   WCAG AA on its pastel card or pill, without changing the shapes' colours. */
+.scene :is(.tm-pillt, .ns-pillt, .gr-node__label, .tm-mark, .tm-v, .tm-k, .tm-v--strike, .tm-k--strike, .tm-sub, .tm-spant, .gr-prop__t, .ns-val, .ns-punct, .sc-rowtype, .tm-chipt, .ns-chipt, .sc-chip__t, .gr-chip__t) {
+  --accent: #1d6155; --violet: #553a9f; --amber: #8a5a10; --green: #22683a; --red: #9e2c1f; --ink-2: #554d40; --gray: #5f584b; }
+:root[data-theme="dark"] .scene :is(.tm-pillt, .ns-pillt, .gr-node__label, .tm-mark, .tm-v, .tm-k, .tm-v--strike, .tm-k--strike, .tm-sub, .tm-spant, .gr-prop__t, .ns-val, .ns-punct, .sc-rowtype, .tm-chipt, .ns-chipt, .sc-chip__t, .gr-chip__t) {
+  --accent: #6ad6c2; --violet: #bcadf2; --amber: #efc274; --green: #7fd994; --red: #f29a90; --ink-2: #bdb6aa; --gray: #aaa396; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .scene :is(.tm-pillt, .ns-pillt, .gr-node__label, .tm-mark, .tm-v, .tm-k, .tm-v--strike, .tm-k--strike, .tm-sub, .tm-spant, .gr-prop__t, .ns-val, .ns-punct, .sc-rowtype, .tm-chipt, .ns-chipt, .sc-chip__t, .gr-chip__t) {
+    --accent: #6ad6c2; --violet: #bcadf2; --amber: #efc274; --green: #7fd994; --red: #f29a90; --ink-2: #bdb6aa; --gray: #aaa396; }
+}

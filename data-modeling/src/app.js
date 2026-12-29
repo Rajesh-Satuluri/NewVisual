@@ -6,6 +6,8 @@ import { h, mount } from './engine/h.js';
 import { createStore } from './engine/store.js';
 import { onRoute, go, parseHash } from './engine/router.js';
 import { createFlowSystem } from './engine/flows.js';
+import { createBeatPlayer, autoBeats } from './engine/beats.js';
+import { fitScene, contentBox } from './engine/layout.js';
 import { renderDataModelBasicsScene } from './db/data-model-basics-scene.js';
 import { renderConceptualLogicalPhysicalScene } from './db/conceptual-logical-physical-scene.js';
 import { renderEntitiesAttributesScene } from './db/entities-attributes-scene.js';
@@ -413,6 +415,142 @@ function nextConcept(slug) {
 
 const store = createStore({ slug: 'data-model-basics', step: 0, expanded: new Set([sectionOf('data-model-basics')]) });
 let flows = null;
+let _paused = false;
+
+/* scene transport. A step plays as a sequence of beats (engine/beats.js):
+   ⟲ replay · ⏮ previous beat · ▶/⏸ play-pause (beats, particles and CSS
+   motion together) · ⏭ next beat · speed. */
+let player = null;
+const SPEEDS = [0.5, 0.75, 1, 1.5, 2];
+let _speed = (() => { try { const v = JSON.parse(localStorage.getItem('dbs:speed')); return SPEEDS.includes(v) ? v : 1; } catch { return 1; } })();
+function tbtn(id, ic, label, title, onClick) {
+  return h('button.transport-btn', { id, title, 'aria-label': title, onClick },
+    [h('span.transport-btn__ic', { html: icon(ic) }), label ? h('span.transport-btn__t', label) : null]);
+}
+function renderTransport() {
+  return h('div.scene-transport', [
+    tbtn('btnReplay', 'replay', 'Replay', 'Replay this step from the first beat', () => restartStep()),
+    tbtn('btnPrevBeat', 'prev', '', 'Previous beat  ( , )', () => player && player.prev()),
+    tbtn('btnPlayPause', 'pause', 'Pause', 'Play / pause  (Space)', togglePause),
+    tbtn('btnNextBeat', 'next', '', 'Next beat  ( . )', () => player && player.next()),
+    h('button.transport-btn.transport-btn--speed', { id: 'btnSpeed', title: 'Playback speed', 'aria-label': 'Playback speed', onClick: cycleSpeed },
+      [h('span.transport-btn__t', speedLabel())]),
+    h('button.transport-btn.transport-btn--explain' + (_explain ? '.is-on' : ''), { id: 'btnExplain', 'aria-pressed': String(_explain),
+      title: 'Explain mode: slower, bigger captions, narration follows along', 'aria-label': 'Explain mode', onClick: toggleExplain },
+      [h('span.transport-btn__ic', { html: icon('book') }), h('span.transport-btn__t', 'Explain')]),
+  ]);
+}
+const speedLabel = () => (_speed === 1 ? '1×' : String(_speed).replace(/^0/, '') + '×');
+/* Explain mode: everything plays at 55% of the chosen speed, captions get
+   bigger, and the narrative scrolls to the sentence being animated. */
+let _explain = (() => { try { return JSON.parse(localStorage.getItem('dbs:explain')) === true; } catch { return false; } })();
+const effSpeed = () => _speed * (_explain ? 0.55 : 1);
+function toggleExplain() {
+  _explain = !_explain;
+  try { localStorage.setItem('dbs:explain', JSON.stringify(_explain)); } catch {}
+  document.documentElement.classList.toggle('is-explain', _explain);
+  if (player) player.setSpeed(effSpeed());
+  const b = document.getElementById('btnExplain');
+  if (b) { b.classList.toggle('is-on', _explain); b.setAttribute('aria-pressed', String(_explain)); }
+}
+function cycleSpeed() {
+  _speed = SPEEDS[(SPEEDS.indexOf(_speed) + 1) % SPEEDS.length];
+  try { localStorage.setItem('dbs:speed', JSON.stringify(_speed)); } catch {}
+  if (player) player.setSpeed(effSpeed());
+  const b = document.querySelector('#btnSpeed .transport-btn__t'); if (b) b.textContent = speedLabel();
+}
+function restartStep() {
+  if (_paused) setPaused(false);
+  if (player) player.restart(); else render();
+}
+function setPaused(on) {
+  _paused = on;
+  const box = document.querySelector('.scene-box');
+  if (on) { if (flows) flows.pause(); if (box) box.classList.add('is-paused'); if (player) player.pause(); }
+  else { if (flows) flows.resume(); if (box) box.classList.remove('is-paused'); if (player) player.play(); }
+  syncTransport();
+}
+function togglePause() {
+  // finished sequence + Play = watch it again
+  if (!_paused && player && !player.playing) { player.play(); syncTransport(); return; }
+  setPaused(!_paused);
+}
+function syncTransport() {
+  const btn = document.getElementById('btnPlayPause');
+  if (!btn) return;
+  const showPlay = _paused || (player && !player.playing);
+  btn.innerHTML = `<span class="transport-btn__ic">${icon(showPlay ? 'play' : 'pause')}</span>`
+    + `<span class="transport-btn__t">${showPlay ? 'Play' : 'Pause'}</span>`;
+}
+
+/* caption bar under the scene: one dot per beat + what is happening now */
+let _transcript = (() => { try { return JSON.parse(localStorage.getItem('dbs:transcript')) === true; } catch { return false; } })();
+function renderBeatCap() {
+  return h('div.beatcap-wrap', [
+    h('div.beatcap', { id: 'beatcap' }, [
+      h('div.beatcap__dots', { id: 'beatdots' }),
+      h('div.beatcap__say', { id: 'beatsay', 'aria-live': 'polite' }),
+      h('button.beatcap__tx' + (_transcript ? '.is-on' : ''), { id: 'btnTranscript', title: 'Show every beat of this step as text',
+        'aria-expanded': String(_transcript), 'aria-controls': 'beatlist', onClick: toggleTranscript }, [h('span', { html: icon('listOrdered') }), h('span', 'Transcript')]),
+    ]),
+    h('ol.beatlist', { id: 'beatlist', hidden: !_transcript }),
+  ]);
+}
+function toggleTranscript() {
+  _transcript = !_transcript;
+  try { localStorage.setItem('dbs:transcript', JSON.stringify(_transcript)); } catch {}
+  const l = document.getElementById('beatlist'), b = document.getElementById('btnTranscript');
+  if (l) l.hidden = !_transcript;
+  if (b) { b.classList.toggle('is-on', _transcript); b.setAttribute('aria-expanded', String(_transcript)); }
+}
+function onBeat(i, b, total, beats) {
+  const dots = document.getElementById('beatdots'), say = document.getElementById('beatsay');
+  if (!dots || !say) return;
+  if (dots.childElementCount !== total) {
+    dots.innerHTML = '';
+    for (let k = 0; k < total; k++) {
+      const d = h('button.beatbar__dot', { title: beats[k].say, 'aria-label': `Beat ${k + 1}: ${beats[k].say}`, onClick: () => { if (_paused) { _paused = false; const box = document.querySelector('.scene-box'); if (box) box.classList.remove('is-paused'); if (flows) flows.resume(); } player && player.goto(k); syncTransport(); } });
+      dots.appendChild(d);
+    }
+  }
+  [...dots.children].forEach((d, k) => { d.classList.toggle('is-on', k === i); d.classList.toggle('is-done', k < i); });
+  const list = document.getElementById('beatlist');
+  if (list) {
+    if (list.childElementCount !== total) {
+      list.innerHTML = '';
+      beats.forEach((bt, k) => list.appendChild(h('li', [h('button.beatlist__item', { onClick: () => { player && player.goto(k); syncTransport(); } }, bt.say)])));
+    }
+    [...list.children].forEach((li, k) => { li.classList.toggle('is-on', k === i); li.classList.toggle('is-done', k < i); });
+  }
+  // explain mode: keep the sentence being animated in view
+  if (_explain && b) { const sp = document.querySelector('#rail .rail__body p.is-speaking'); if (sp) sp.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  const cap = document.getElementById('beatcap');
+  if (b) {
+    say.innerHTML = `<span class="beatcap__n">${i + 1}/${total}</span><span class="beatcap__t"></span>`;
+    say.querySelector('.beatcap__t').textContent = b.say;
+    cap.classList.remove('is-done');
+    cap.classList.toggle('is-callout', b.kind === 'callout');
+  } else {
+    say.innerHTML = `<span class="beatcap__n">✓</span><span class="beatcap__t">That's the step. Press → for the next one, or Replay to watch again.</span>`;
+    cap.classList.add('is-done');
+  }
+  syncTransport();
+}
+function startBeats(L, st, svg) {
+  if (player) { player.destroy(); player = null; }
+  if (!svg) return;
+  const beats = (st.beats && st.beats.length) ? st.beats : autoBeats(st, svg);
+  const cap = document.getElementById('beatcap');
+  if (!beats.length) { if (cap) cap.hidden = true; return; }
+  const paras = [...document.querySelectorAll('#rail .rail__body p')];
+  player = createBeatPlayer({ svg, beats, speed: effSpeed(), paras,
+    onChange: (i, b) => onBeat(i, b, beats.length, beats) });
+  window.__dbsBeats = { player, beats, authored: !!(st.beats && st.beats.length) };   // test hook (tools/check-scenes.cjs --beats)
+  onBeat(-1, { say: beats[0].say }, beats.length, beats);
+  const say = document.getElementById('beatsay'); if (say) say.querySelector('.beatcap__n').textContent = '…';
+}
+
+
 
 /* Remember the last lesson + step the user had open, so a bare visit reopens it.
    Keyed per-app (db-scale and data-modeling share an origin). */
@@ -426,6 +564,10 @@ function saveLast(slug, step) {
 }
 
 function boot() {
+  document.documentElement.classList.toggle('is-explain', _explain);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => {
+    if (_framesStale) { _framesStale = false; _frames.clear(); render(); }
+  });
   const app = document.getElementById('app');
   mount(app, h('div.shell', [
     renderTopbar(),
@@ -528,11 +670,65 @@ function toggleSection(i) {
 }
 
 /* ── Built lesson workspace ── */
+/* Frame each lesson's diagrams with ONE lesson-wide box (the union of every
+   step's drawing), so a sparse diagram fills the scene instead of floating in
+   empty space, and shapes that persist across steps keep their size/place. */
+const _frames = new Map();
+let _framesStale = false;
+function lessonFrame(L, width) {
+  const wpx = Math.round(width || 1040);
+  const key = L.id + '@' + wpx;
+  if (_frames.has(key)) return _frames.get(key);
+  const renderScene = SCENES[L.id] || renderDataModelBasicsScene;
+  const host = document.createElement('div');
+  host.style.cssText = `position:absolute;left:-20000px;top:0;width:${wpx}px;visibility:hidden;pointer-events:none`;
+  document.body.appendChild(host);
+  let box = null, base = null;
+  for (const st of L.steps) {
+    if (!st.scene || st.scene.lab) continue;
+    try {
+      const r = renderScene(st.scene, { hiKey: st.scene.hiKey, pulse: st.scene.pulse, probe: st.probe || [] });
+      host.appendChild(r.svg);
+      const vb = r.svg.viewBox.baseVal;
+      if (!base && vb && vb.width) base = { x: vb.x, y: vb.y, w: vb.width, h: vb.height };
+      fitScene(r.svg);
+      const b = contentBox(r.svg);
+      if (b) box = box ? { x: Math.min(box.x, b.x), y: Math.min(box.y, b.y),
+        w: Math.max(box.x + box.w, b.x + b.w) - Math.min(box.x, b.x),
+        h: Math.max(box.y + box.h, b.y + b.h) - Math.min(box.y, b.y) } : b;
+      r.svg.remove();
+    } catch (e) { /* a scene that cannot render off-screen keeps its own viewBox */ }
+  }
+  host.remove();
+  let frame = null;
+  if (box && base) {
+    const pad = 24;
+    let x = box.x - pad, y = box.y - pad, w = box.w + pad * 2, hh = box.h + pad * 2;
+    const minW = base.w * 0.72;               // never zoom past ~1.4x the authored scale
+    if (w < minW) { x -= (minW - w) / 2; w = minW; }
+    const minH = w * 0.34;                    // never a sliver
+    if (hh < minH) { y -= (minH - hh) / 2; hh = minH; }
+    frame = { x, y, w, h: hh };
+  }
+  if (!document.fonts || document.fonts.status === 'loaded') _frames.set(key, frame);
+  else _framesStale = true;
+  return frame;
+}
+function frameScene(svg, L) {
+  const f = lessonFrame(L, svg.getBoundingClientRect().width);
+  if (!f) return;
+  svg.setAttribute('viewBox', `${f.x.toFixed(1)} ${f.y.toFixed(1)} ${f.w.toFixed(1)} ${f.h.toFixed(1)}`);
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+}
+
 function renderBuilt(L, step) {
   step = Math.min(Math.max(0, step), L.steps.length - 1);
   const st = L.steps[step];
   const ws = document.getElementById('workspace');
+  _paused = false;   // a fresh render always starts playing
   if (flows) { flows.clear(); flows = null; }
+  if (player) { player.destroy(); player = null; }
+  window.__dbsBeats = null;   // a lab step (or a step with no beats) has none
 
   const header = h('div.ws-head', [
     h('div.breadcrumb', { text: `${L.group}  /  ${L.title}` }),
@@ -550,26 +746,35 @@ function renderBuilt(L, step) {
   ]);
 
   // scene
-  let sceneBox, legendEl;
+  let sceneBox, legendEl, sceneSvg = null;
   if (st.scene && st.scene.lab) { sceneBox = h('div', { id: 'labmount' }); }
   else {
     const renderScene = SCENES[L.id] || renderDataModelBasicsScene;
     const r = renderScene(st.scene, { hiKey: st.scene.hiKey, pulse: st.scene.pulse, probe: st.probe || [] });
-    sceneBox = h('div.scene-box', [r.svg, h('div.scene-note', { text: r.note })]);
+    sceneBox = h('div.scene-box', [r.svg, renderBeatCap(), h('div.scene-note', { text: r.note })]);
+    sceneSvg = r.svg;
     flows = createFlowSystem(r.layer);
-    (r.flows || []).forEach(f => { const p = r.rail(f.id); if (p) flows.add({ path: p, kind: f.kind, speed: f.speed, size: f.size }); });
-    legendEl = renderLegend(L.legend);
+    const renderedKinds = new Set();
+    (r.flows || []).forEach(f => { const p = r.rail(f.id); if (!p) return; renderedKinds.add(f.kind); flows.add({ path: p, kind: f.kind, speed: f.speed, size: f.size }); });
+    // the legend names only the particle kinds actually moving in this step
+    const legendKinds = renderedKinds.size
+      ? [...(L.legend || []).filter(k => renderedKinds.has(k)), ...[...renderedKinds].filter(k => !(L.legend || []).includes(k))]
+      : null;
+    legendEl = legendKinds ? renderLegend(legendKinds) : null;
   }
 
+  const isLab = !!(st.scene && st.scene.lab);
   mount(ws, h('div', [
     header,
     st.metrics ? h('div.hud-row', [renderHud(st.metrics, L.metrics, step > 0 ? L.steps[step - 1].metrics : null)]) : h('div'),
-    sceneBox,
+    h('div.scene-wrap', [isLab ? null : renderTransport(), sceneBox]),
     legendEl || h('div'),
     renderStepRail(L, step),
   ]));
 
+  if (sceneSvg) { fitScene(sceneSvg); frameScene(sceneSvg, L); }
   renderNarrative(L, step);
+  if (!isLab) startBeats(L, st, sceneSvg);
 }
 
 /* horizontal step scrubber ("IN THIS LESSON") */
@@ -633,6 +838,7 @@ function renderNarrative(L, step) {
       })(),
       h('div.nav-hint', [
         h('kbd', '←'), h('kbd', '→'), h('span', 'step'),
+        h('span.nav-hint__dot', '·'), h('kbd', ','), h('kbd', '.'), h('span', 'beat'),
         h('span.nav-hint__dot', '·'), h('kbd', 'Home'), h('span', 'restart'),
       ]),
       h('div.youll', [
@@ -700,6 +906,9 @@ function wireKeys() {
     if (e.key === 'ArrowRight' && step < L.steps.length - 1) { e.preventDefault(); go({ lesson: slug, step: step + 1 }); }
     else if (e.key === 'ArrowLeft' && step > 0) { e.preventDefault(); go({ lesson: slug, step: step - 1 }); }
     else if (e.key === 'Home' && step !== 0) { e.preventDefault(); go({ lesson: slug, step: 0 }); }
+    else if (e.key === ' ' && document.getElementById('btnPlayPause')) { if (/^(BUTTON|A)$/.test(tag)) return; e.preventDefault(); togglePause(); }
+    else if (e.key === ',' && player) { e.preventDefault(); player.prev(); }
+    else if (e.key === '.' && player) { e.preventDefault(); player.next(); }
   });
 }
 

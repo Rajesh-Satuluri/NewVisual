@@ -7,6 +7,9 @@
    Input: a view-snapshot { view, note }.
    Output: { svg, layer, rail, flows, note } (shell contract).
 
+   'problem' also draws three sample order rows for customer 42, each carrying
+   its own copy of the city and zip.
+
    Views: 'table', 'problem', '3nf', 'rule', 'target', 'recap'.
    Any unknown view falls through to the 'recap' path. */
 
@@ -41,7 +44,9 @@ export function renderThirdNormalFormScene(snap, opts = {}) {
   if (view === 'table' || view === 'problem') {
     const problem = view === 'problem';
     const cols = ORDERS_WIDE.map((c, i) => ({ ...c, hot: problem && i >= 3 }));
-    const x = 300, y = 150, w = 270;
+    // 'problem' makes room on the right for a few sample rows, so the beats can
+    // show the same customer fact copied onto every order — and drifting.
+    const x = problem ? 70 : 300, y = 150, w = 270;
     const card = tableCard(x, y, { name: 'orders', icon: 'listOrdered', tone: problem ? 'rose' : 'accent', cols, w });
     body += card.svg;
 
@@ -54,7 +59,15 @@ export function renderThirdNormalFormScene(snap, opts = {}) {
 
     if (problem) {
       body += chip(card.right + 150, braceY, 'transitive dependency', { icon: 'alert', iconVar: '--red', w: 236, delay: 0.7 });
-      body += caption(card.cx, card.bottom + 44, 'customer_id → customer_city, customer_zip — repeated on every order, so one move means many rewrites.', { delay: 0.95 });
+      const rows = tableCard(680, y + 16, { name: 'order rows', icon: 'listOrdered', tone: 'rose', w: 290, delay: 0.3, cols: [
+        { name: '1001 · Denver 80202', type: 'customer 42', hot: true },
+        { name: '1002 · Denver 80202', type: 'customer 42', hot: true },
+        { name: '1003 · Denver 80202', type: 'customer 42', hot: true },
+      ] });
+      // key each sample row so beats can still address it after relabelling it
+      let k = 0;
+      body += rows.svg.replace(/<g class="sc-row"/g, () => `<g data-key="${['r1001', 'r1002', 'r1003'][k++]}" class="sc-row"`);
+      body += caption(VW / 2, card.bottom + 44, 'customer_id → customer_city, customer_zip — repeated on every order, so one move means many rewrites.', { delay: 0.95 });
     } else {
       body += chip(card.right + 150, braceY, 'describe the customer', { icon: 'merge', iconVar: '--accent', w: 222, delay: 0.7 });
       body += caption(card.cx, card.bottom + 44, 'order_id → customer_id → customer_city, customer_zip — a non-key attribute depends on a non-key.', { delay: 0.95 });

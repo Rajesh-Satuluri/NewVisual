@@ -94,7 +94,7 @@ export function renderWideColumnModelingScene(snap, opts = {}) {
       ],
     });
     body += grid.svg;
-    body += chip(755, 155, 'NULLs stored & scanned', { icon: 'alert', iconVar: '--amber', w: 220, delay: 1.3 });
+    body += chip(755, 408, 'NULLs stored & scanned', { icon: 'alert', iconVar: '--amber', w: 220, delay: 1.3 });
     body += caption(VW / 2, 500, 'Absent columns cost nothing on the left; the relational grid materializes a NULL for every column a row lacks.', { delay: 1.6 });
     return assemble({ slug: 'wide-column-modeling', aria: 'Sparse rows versus a null-padded relational grid', body, note: snap.note });
   }
