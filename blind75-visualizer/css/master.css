@@ -710,6 +710,15 @@ body.sidebar-open .ham i:nth-child(3) { top: 6px; transform: rotate(-45deg); }
 .nav-groupby.gb-wrap .ngb-seg { margin-left: 0; width: 100%; justify-content: space-between; }
 .nav-groupby.gb-wrap .ngb-btn { flex: 1 1 0; text-align: center; padding: 4px 6px; font-size: 11px; }
 
+/* Family divider in the "35 Patterns" practice lens: a thin, non-clickable
+   super-header that groups the 35 pattern sections into the PDF's 7 families. */
+.cat-family-divider { display: flex; align-items: center; gap: 8px; padding: 12px 14px 4px; }
+.cat-family-divider:first-child { padding-top: 4px; }
+.cat-family-divider .cfd-label { font-size: 10px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: .9px; color: var(--brand-2); white-space: nowrap; }
+.cat-family-divider::after { content: ""; flex: 1 1 auto; height: 1px;
+  background: linear-gradient(to right, var(--border), transparent); }
+
 /* ---- Interview Postmortem modal ------------------------------------------- */
 /* Reuses the Rosetta overlay shell (.ros/.ros-box/.ros-head/.ros-body); these
  * are the postmortem-specific card internals. */
