@@ -3,12 +3,43 @@
    callout, changes?, metrics, scene }. `scene` is a view-snapshot consumed by
    db/nested-loop-join-scene.js. Rendered through the shared course shell. */
 
+import { fmt } from '../db/learn-cards.js';
+
+/* Shared page-I/O cost model: identical in hash-join.js, sort-merge-join.js and
+   nested-loop-join.js, so the three lessons' calculators always agree.
+   Pages are 8 KB; r and s are table sizes in pages, b is memory in pages (b ≥ 3).
+   The smaller table is always the outer / build side. Costs count page reads and
+   writes and ignore writing the final result (the same for every algorithm). */
+const JOIN_IO = {
+  /* page-at-a-time nested loop: one full scan of the inner per outer page */
+  pageNL: (r, s) => { const m = Math.min(r, s); return m + m * Math.max(r, s); },
+  /* block nested loop: b − 2 outer pages per block, one inner scan per block */
+  blockNL: (r, s, b) => { const m = Math.min(r, s); return m + Math.ceil(m / (b - 2)) * Math.max(r, s); },
+  /* grace hash: partition (b − 1 ways) until each build partition fits in b − 2 pages */
+  hashPasses: (r, s, b) => { let m = Math.min(r, s), p = 0; while (m > b - 2) { m = Math.ceil(m / (b - 1)); p++; } return p; },
+  hash: (r, s, b) => (2 * JOIN_IO.hashPasses(r, s, b) + 1) * (r + s),
+  /* external merge sort: pass 0 writes runs of b pages, each later pass merges b − 1 runs */
+  sortPasses: (n, b) => { let runs = Math.ceil(n / b), p = 1; while (runs > 1) { runs = Math.ceil(runs / (b - 1)); p++; } return p; },
+  sort: (n, b) => 2 * n * JOIN_IO.sortPasses(n, b),
+  /* sorted: 'none' | 'orders' (s is already in key order) | 'both' */
+  sortMerge: (r, s, b, sorted = 'none') =>
+    (sorted === 'both' ? 0 : JOIN_IO.sort(r, b)) + (sorted === 'none' ? JOIN_IO.sort(s, b) : 0) + r + s,
+};
+const ioFmt = n => fmt.big(n);
+const pagesBytes = p => fmt.bytes(p * 8 * 1024);
+/* the cheapest of the three plans, for the live sentence */
+const cheapest = (r, s, b, sorted = 'none') => [
+  { name: 'block nested loop', io: JOIN_IO.blockNL(r, s, b) },
+  { name: 'hash join', io: JOIN_IO.hash(r, s, b) },
+  { name: 'sort-merge join', io: JOIN_IO.sortMerge(r, s, b, sorted) },
+].reduce((a, c) => (c.io < a.io ? c : a));
+
 export const nestedLoopJoinLesson = {
   id: 'nested-loop-join',
   title: 'Nested Loop Join',
   group: 'Query Engine',
   summary: 'The simplest join algorithm — for every row of one table, look through the other for rows that match. Always correct, and with the right index, surprisingly fast.',
-  minutes: 8,
+  minutes: 11,
   level: 'intermediate',
   metrics: ['rows', 'pages', 'latency'],
   legend: ['read', 'write'],
@@ -18,7 +49,19 @@ export const nestedLoopJoinLesson = {
     { text: 'How an index on the inner side turns a scan into a lookup', step: 2 },
     { text: 'Where the cost really goes — the comparison count', step: 3 },
     { text: 'When a nested loop wins, and when it is a disaster', step: 4 },
+    { text: 'Count page I/O: page vs. block nested loop vs. hash and sort-merge', step: 5 },
   ],
+
+  check: {
+    q: `A query looks up 5 users by email (an index finds them) and joins them to orders, 10 million rows with an index on orders.user_id. Which join plan is cheapest?`,
+    answer: 0,
+    options: [
+      { text: 'Index nested loop: one index lookup per user', why: 'Right. Five descents of the user_id index plus the matching order rows: a few dozen page reads, and nothing else in orders is touched.' },
+      { text: 'Hash join: hash the 5 users, then scan orders', why: 'The build is tiny, but the probe side has to stream every page of orders, millions of rows, to find a handful of matches.' },
+      { text: 'Sort-merge join on user_id after sorting orders', why: 'Sorting (or even just walking) all of orders in user_id order reads the whole table to keep a few rows; the merge cannot skip ahead the way an index lookup can.' },
+      { text: 'Block nested loop with a big memory buffer', why: 'All 5 users fit in one block, so orders is scanned once, but once is still every page of a 10-million-row table.' },
+    ],
+  },
 
   steps: [
     { // 0 — IDEA
@@ -156,7 +199,89 @@ export const nestedLoopJoinLesson = {
       ],
       scene: { view: 'when', note: 'Small + indexed: a win. Big + unindexed: a disaster.' },
     },
-    { // 5 — RECAP
+    { // 5 — IN NUMBERS
+      chapter: 'numbers', short: 'In numbers',
+      title: 'Counting the inner scans',
+      body: [
+        `On disk, a nested loop is priced in <b>page I/Os</b>, and what matters is how many times the inner table is scanned. Done one outer page at a time, every page of users triggers a full scan of orders: <b>R&nbsp;+&nbsp;R&nbsp;×&nbsp;S</b>. A <span class="term">block nested loop</span> fills the memory budget with B&nbsp;−&nbsp;2 pages of users and scans orders once per block: <b>R&nbsp;+&nbsp;⌈R&nbsp;/&nbsp;(B&nbsp;−&nbsp;2)⌉&nbsp;×&nbsp;S</b>.`,
+        `Give the join enough memory to hold all of users and orders is read just once, as cheap as any join can be. Starve it of memory and the inner scans multiply. Try shrinking B, then growing users, and compare against hash and sort-merge join.`,
+      ],
+      callout: { kind: 'insight', text: 'A nested loop costs one inner scan per outer block. Memory decides the number of blocks, so memory decides whether it is the best plan or the worst.' },
+      calc: {
+        title: 'users ⋈ orders: page I/O without an index',
+        intro: `Pages are <b>8&nbsp;KB</b>; B is the join's memory in pages (512 pages = 4&nbsp;MB); the smaller table is the outer one. Same model as the hash-join and sort-merge lessons.`,
+        inputs: [
+          { id: 'r', label: 'users (R), pages', min: 10, max: 1000000, value: 1000, log: true, step: 1 },
+          { id: 's', label: 'orders (S), pages', min: 10, max: 1000000, value: 10000, log: true, step: 1 },
+          { id: 'b', label: 'Memory (B), pages', min: 3, max: 100000, value: 512, log: true, step: 1 },
+        ],
+        outputs: [
+          { label: 'Block nested loop', value: v => JOIN_IO.blockNL(v.r, v.s, v.b), fmt: ioFmt,
+            tone: v => (cheapest(v.r, v.s, v.b).io >= JOIN_IO.blockNL(v.r, v.s, v.b) ? 'good' : 'warn'), hint: 'page reads' },
+          { label: 'Scans of the inner', value: v => Math.ceil(Math.min(v.r, v.s) / (v.b - 2)), fmt: fmt.int,
+            hint: '⌈outer / (B − 2)⌉' },
+          { label: 'Page-at-a-time loop', value: v => JOIN_IO.pageNL(v.r, v.s), fmt: ioFmt, tone: () => 'bad', hint: 'one inner scan per outer page' },
+          { label: 'Hash or merge, best', value: v => Math.min(JOIN_IO.hash(v.r, v.s, v.b), JOIN_IO.sortMerge(v.r, v.s, v.b)), fmt: ioFmt },
+        ],
+        bars: {
+          title: 'Page I/Os for each algorithm',
+          log: true, fmt: ioFmt,
+          items: v => [
+            { label: 'Page-at-a-time NLJ', value: JOIN_IO.pageNL(v.r, v.s), tone: 'bad' },
+            { label: 'Block nested loop', value: JOIN_IO.blockNL(v.r, v.s, v.b), tone: 'good' },
+            { label: 'Hash join', value: JOIN_IO.hash(v.r, v.s, v.b), tone: 'warn' },
+            { label: 'Sort-merge join', value: JOIN_IO.sortMerge(v.r, v.s, v.b), tone: 'warn' },
+          ],
+        },
+        note: v => {
+          const m = Math.min(v.r, v.s), scans = Math.ceil(m / (v.b - 2)), bnl = JOIN_IO.blockNL(v.r, v.s, v.b), best = cheapest(v.r, v.s, v.b);
+          const head = scans === 1
+            ? `The outer table (${fmt.int(m)} pages) fits in one block, so the inner is scanned once: <b>${ioFmt(bnl)}</b> I/Os.`
+            : `The outer table needs <b>${fmt.int(scans)}</b> blocks, so the inner is scanned ${fmt.int(scans)} times: <b>${ioFmt(bnl)}</b> I/Os, versus <b>${ioFmt(JOIN_IO.pageNL(v.r, v.s))}</b> page at a time.`;
+          const tail = best.io < bnl ? ` Here <b>${best.name}</b> is cheaper at <b>${ioFmt(best.io)}</b>.`
+            : Math.min(JOIN_IO.hash(v.r, v.s, v.b), JOIN_IO.sortMerge(v.r, v.s, v.b)) === bnl ? ` That ties the best of hash and sort-merge.`
+            : ` That beats both hash and sort-merge join.`;
+          return head + tail;
+        },
+      },
+      beats: [
+        { say: 'Page at a time, every outer page sets off a full scan of the inner table.', show: ['#u1', '#c00', '#c01', '#c02', '#c03', '#c04', 'for u in users'], para: 0,
+          fx: [{ sweep: ['#c00', '#c01', '#c02', '#c03', '#c04'], each: 300 }, { tag: ['#u1', '1 inner scan'], tone: 'warn' }] },
+        { say: 'A block nested loop loads several outer pages at once and checks them all during a single inner scan.', show: ['#u1', '#u2', '#c00', '#c01', '#c02', '#c03', '#c04', '#c10', '#c11', '#c12', '#c13', '#c14'], para: 0,
+          fx: [{ pulse: ['#u1', '#u2'], tone: 'info' }, { tag: ['#u2', 'one block'], tone: 'info' }, { sweep: ['#c00', '#c10', '#c01', '#c11', '#c02', '#c12', '#c03', '#c13', '#c04', '#c14'], each: 160 }] },
+        { say: 'Fewer blocks, fewer scans: ⌈R / (B − 2)⌉ of them. If the outer fits in one block, the inner is read just once.', show: ['#u1', '#u2', '#u3', '#u4', 'N × M comparisons'], para: 1,
+          fx: [{ tag: ['#u4', '⌈R / (B − 2)⌉ scans'], tone: 'good' }] },
+      ],
+      metrics: { rows: 8, pages: 3, latency: 12 },
+      scene: { view: 'loops', note: 'Each outer block costs one full scan of the inner table.' },
+    },
+    { // 6 — MISCONCEPTION
+      chapter: 'myth', short: 'Misconception',
+      title: '“A nested loop is always the bad plan”',
+      myth: {
+        wrong: 'Seeing Nested Loop in a query plan means the optimizer made a mistake; hash or merge joins are always better.',
+        right: 'With a small outer side and an index on the inner join key, an index nested loop is the cheapest join there is: it reads only the matching rows and never scans either table.',
+        why: 'Ten outer rows × about 4 page reads each (index descent plus row fetch) is roughly 40 I/Os. A hash or merge join must read both tables in full: 11,000 pages at this lesson’s sizes. The nested loop also returns its first row immediately.',
+      },
+      body: [
+        `The reputation comes from the runaway case: two big tables, no index, and an inner table scanned thousands of times. That plan really is a disaster, and it is the one people remember.`,
+        `But most OLTP queries look like "this user's orders". There the outer side is a handful of rows and the inner has an index, so each outer row costs one short B-tree descent. Hash and merge joins cannot compete, because they read every page before they finish.`,
+      ],
+      callout: { kind: 'warn', text: 'Judge a Nested Loop by its inner side and its loop count: Index Scan with few loops is the best plan; Seq Scan with thousands of loops is the runaway.' },
+      beats: [
+        { say: 'The myth: a nested loop is always this, every row against every row.', show: ['#g00', '#g11', '#g22', '#g33', '#g44', '#g55', 'two big tables', 'a disaster'], para: 0,
+          fx: [{ pulse: 'a disaster', tone: 'bad' }, { tag: ['two big tables', 'always?'], tone: 'warn', below: true }] },
+        { say: 'But with a small outer and an index on orders.user_id, each outer row is one short index descent.', show: ['#w', '#widx', 'one user'], para: 1,
+          fx: [{ fly: ['#w', '#widx'], kind: 'read', label: 'id 7' }] },
+        { say: 'It fetches just the 3 matching orders: a handful of page reads, where a hash join would read every page of both tables.', show: ['#widx', '#wo0', '#wo1', '#wo2', 'a win'], para: 1,
+          fx: [{ fly: ['#widx', '#wo0'], kind: 'read' }, { fly: ['#widx', '#wo1'], kind: 'read' }, { fly: ['#widx', '#wo2'], kind: 'read' }, { tag: ['#wo1', '~4 page reads'], tone: 'good', below: true }] },
+        { say: 'Only the big, unindexed case needs hash or sort-merge.', show: ['reach for hash'], para: 1,
+          fx: [{ pulse: 'reach for hash' }] },
+      ],
+      metrics: { rows: 8, pages: 3, latency: 12 },
+      scene: { view: 'when', note: 'Small outer + indexed inner: the cheapest join there is.' },
+    },
+    { // 7 — RECAP
       chapter: 'recap', short: 'Recap',
       title: 'Simple, general, often slow',
       body: [

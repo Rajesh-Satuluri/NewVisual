@@ -3,12 +3,26 @@
    callout, changes?, metrics, scene }. `scene` is a view-snapshot consumed by
    db/buffer-pool-replacement-scene.js. */
 
+import { fmt } from '../db/learn-cards.js';
+
+/* Sequential flooding, worst case: a one-pass scan of S pages through a full
+   pool of B frames whose hot set (H pages) was used more recently than the
+   other B − H, and is not touched while the scan runs. Plain LRU evicts the
+   cold pages first, then the hot ones; a scan ring (PostgreSQL: 256 KB = 32
+   pages) takes at most RING frames and then recycles its own. */
+const RING = 32, PAGE = 8192, REREAD_MS = 0.1;   // re-read: ~100 µs random SSD read
+const hotOf = v => Math.round(v.pool * v.hot / 100);
+const lostWith = (v, used) => Math.min(hotOf(v), Math.max(0, used - (v.pool - hotOf(v))));
+const lruLost = v => lostWith(v, v.scan);
+const ringLost = v => lostWith(v, Math.min(v.scan, RING));
+const pagesFmt = n => `${fmt.big(n)} pages · ${fmt.bytes(n * PAGE)}`;
+
 export const bufferPoolReplacementLesson = {
   id: 'buffer-pool-replacement',
   title: 'Buffer Pool Replacement',
   group: 'Storage Engine',
   summary: 'The buffer pool is full and a new page needs a frame — so which resident page do you throw out? The eviction policy is the whole ballgame for hit rate.',
-  minutes: 9,
+  minutes: 12,
   level: 'intermediate',
   metrics: ['hitRate', 'evictions', 'pages', 'memory'],
   legend: ['read', 'write'],
@@ -18,7 +32,19 @@ export const bufferPoolReplacementLesson = {
     { text: 'Clock / second-chance: LRU’s cost without LRU’s bookkeeping', step: 2 },
     { text: 'Sequential flooding — the attack that breaks plain LRU', step: 3 },
     { text: 'Scan-resistant policies that protect the hot working set', step: 4 },
+    { text: 'How big a scan it takes to wipe out the hot set', step: 5 },
   ],
+
+  check: {
+    q: `A 1&nbsp;GB buffer pool holds a 400&nbsp;MB hot set that daytime queries hit constantly. Every night a report scans a 50&nbsp;GB table once, through plain LRU. What happens to the hot set, and what actually prevents it?`,
+    answer: 2,
+    options: [
+      { text: 'Nothing happens: the scan pages are new, so LRU evicts them first', why: 'LRU ranks by recency, and a page just read by the scan is the most recent of all. It is the hot pages, untouched during the scan, that drift to the cold end.' },
+      { text: 'The hot set is flushed, and doubling the pool to 2 GB stops it', why: 'A 50 GB scan is far bigger than a 2 GB pool too. With plain LRU, any scan larger than the pool’s spare frames still pushes the hot set out.' },
+      { text: 'The hot set is flushed; a small scan ring stops it', why: 'Right. Under LRU the 50 GB of use-once pages evict everything. A scan ring (or midpoint / probation insertion) lets the scan recycle a few frames and leaves the hot set alone.' },
+      { text: 'The hot set is flushed; switching from LRU to Clock stops it', why: 'Clock is an approximation of LRU: each scan page gets its reference bit set, so the hand clears and evicts the hot pages just the same.' },
+    ],
+  },
 
   steps: [
     { // 0 — PROBLEM
@@ -158,7 +184,81 @@ export const bufferPoolReplacementLesson = {
       ],
       scene: { view: 'lru-k', note: 'A second reference promotes a page; one-touch scan pages bounce off probation.' },
     },
-    { // 5 — RECAP
+    { // 5 — IN NUMBERS
+      chapter: 'numbers', short: 'In numbers',
+      title: 'How big a scan it takes',
+      body: [
+        `Under plain LRU each scan page enters as the most recent, and each miss evicts from the cold end. The pool's spare, non-hot frames go first; after that every further scan page costs one hot page. So the hot pages lost are <code>min(hot, max(0, scan − (pool − hot)))</code>: zero for a small scan, all of them once the scan is bigger than the pool.`,
+        `A scan ring changes the input to that formula: the scan may only take a few frames (32 here) and then recycles its own, so even a huge scan never reaches the hot set. Try growing the pool: unless it outgrows the table, LRU still loses everything.`,
+      ],
+      callout: { kind: 'insight', text: 'With plain LRU the damage depends on scan size versus spare frames, not on how valuable the hot pages are. Tables are routinely bigger than RAM, so one scan is enough.' },
+      calc: {
+        title: 'One table scan through the pool: hot pages lost',
+        intro: `8&nbsp;KB pages. The hot pages are assumed untouched while the scan runs (a nightly report, say). The ring is PostgreSQL's <b>256&nbsp;KB</b> scan ring (32 pages); a lost page costs a random SSD read of about <b>100&nbsp;µs</b> to bring back.`,
+        inputs: [
+          { id: 'pool', label: 'Buffer pool', min: 1000, max: 1000000, value: 131072, log: true, step: 1, fmt: pagesFmt },
+          { id: 'hot', label: 'Hot set, share of the pool', min: 10, max: 90, step: 5, value: 40, unit: '%' },
+          { id: 'scan', label: 'Table scanned once', min: 1000, max: 100000000, value: 1250000, log: true, step: 1, fmt: pagesFmt },
+        ],
+        outputs: [
+          { label: 'Hot pages lost · plain LRU', value: v => lruLost(v), fmt: fmt.big, tone: v => lruLost(v) > 0 ? 'bad' : 'good', hint: 'of the hot set' },
+          { label: 'Hot pages lost · scan ring', value: v => ringLost(v), fmt: fmt.big, tone: v => ringLost(v) > 0 ? 'warn' : 'good' },
+          { label: 'Hot-set hit rate just after · LRU', value: v => 1 - lruLost(v) / hotOf(v), fmt: n => fmt.pct(n, 0), tone: (v, n) => n < 0.5 ? 'bad' : n < 1 ? 'warn' : 'good' },
+          { label: 'Re-reading the lost pages', value: v => lruLost(v) * REREAD_MS, fmt: fmt.time, hint: 'random reads, one by one' },
+        ],
+        bars: {
+          title: 'Hot pages still in the pool after the scan',
+          fmt: fmt.big,
+          items: v => [
+            { label: 'Before the scan', value: hotOf(v) },
+            { label: 'After · plain LRU', value: hotOf(v) - lruLost(v), tone: 'bad' },
+            { label: 'After · scan ring', value: hotOf(v) - ringLost(v), tone: 'good' },
+          ],
+        },
+        note: v => {
+          const H = hotOf(v), spare = v.pool - H, L = lruLost(v);
+          if (L === 0) return `The scan (${fmt.big(v.scan)} pages) fits in the pool's ${fmt.big(spare)} spare frames, so even plain LRU keeps all ${fmt.big(H)} hot pages. Scan a table bigger than that to see flooding.`;
+          return `Scanning <b>${fmt.bytes(v.scan * PAGE)}</b> through plain LRU evicts <b>${fmt.big(L)}</b> of the ${fmt.big(H)} hot pages${L === H ? ' (all of them)' : ''}, and winning them back costs about <b>${fmt.time(L * REREAD_MS)}</b> of random reads. The 32-page ring loses <b>${fmt.big(ringLost(v))}</b>.`;
+        },
+      },
+      beats: [
+        { say: 'Under plain LRU every scan page enters at the hot end, as the most recently used.', show: ['#new', '#q0', 'HOT · most recent'], para: 0,
+          fx: [{ fly: ['#new', '#q0'], kind: 'read', label: 'scan page' }, { tag: ['#q0', 'most recent'], tone: 'warn' }] },
+        { say: 'Each one pushes the coldest page out. At first those are the pool’s spare pages, not the hot ones.', show: ['#q5', '#disk', 'COLD · least recent'], para: 0,
+          fx: [{ fly: ['#q5', '#disk'], kind: 'flush', label: 'evict' }, { cross: '#q5' }] },
+        { say: 'Once the scan outnumbers the spare frames, the hot pages reach the cold end and are evicted too.', show: ['#q1', '#q2', '#q3', '#q4', '#q5', 'COLD · least recent'], para: 0,
+          fx: [{ sweep: ['#q1', '#q2', '#q3', '#q4', '#q5'], each: 220 }, { tag: ['#q4', 'hot · next out'], tone: 'bad' }] },
+        { say: 'A scan ring keeps the scan in a few recycled frames, so the cold end never reaches the hot set.', show: ['#q0', '#q1', '#q2', 'HOT · most recent'], para: 1,
+          fx: [{ pulse: ['#q1', '#q2'], tone: 'good' }, { tag: ['#q1', 'kept'], tone: 'good', below: true }] },
+      ],
+      metrics: { hitRate: 74, evictions: 3, pages: 8, memory: 64 },
+      scene: { view: 'lru', note: 'Scan pages enter hot; the cold end feeds evictions, spare pages first, then the hot set.' },
+    },
+    { // 6 — MISCONCEPTION
+      chapter: 'myth', short: 'Misconception',
+      title: '“A bigger pool protects you from big scans”',
+      myth: {
+        wrong: 'Give the buffer pool enough memory and a full table scan can no longer flush the hot pages.',
+        right: 'With plain LRU, any scan larger than the pool’s spare frames evicts the hot set, and tables are routinely bigger than RAM. What protects the hot set is a policy change: a scan ring, or probation / midpoint insertion.',
+        why: 'LRU ranks pages only by when they were last touched, and a scan touches every page it reads. More memory only raises the threshold; the first table larger than that threshold floods the pool all the same.',
+      },
+      body: [
+        `Adding memory is the usual first fix for a cache problem, and here it seems to help: a scan that used to flood the pool now fits beside the hot set. Until the next, larger table.`,
+        `The scan wins whenever it reads more pages than the pool has spare frames, so the pool would have to outgrow your biggest table. Real engines fix the policy instead: PostgreSQL gives big scans a small ring, and InnoDB inserts new pages at a midpoint so one touch never makes a page "young".`,
+      ],
+      callout: { kind: 'warn', text: 'More RAM raises the bar a scan has to clear; it does not change who wins once it clears it. Scan resistance is a property of the policy, not the size.' },
+      beats: [
+        { say: 'The myth: with a big enough pool, p7 and p1 stay safe while the scan passes through.', show: ['p7', 'p1', 'scan'], para: 0,
+          fx: [{ pulse: ['p7', 'p1'], tone: 'good' }, { tag: ['p7', 'safe?'], tone: 'warn' }] },
+        { say: 'But the scan reads more pages than any pool holds, and to LRU each one is the most recent.', show: ['scan', 's1', 's2', 's3', 's4', 's5', 'POOL · flooded'], para: 1,
+          fx: [{ sweep: ['s1', 's2', 's3', 's4', 's5'], each: 200 }, { tag: ['s5', 'most recent'], tone: 'warn' }] },
+        { say: 'So once the spare frames are used up, p7 and p1 are pushed out, however large the pool was.', show: ['s5', 'p7', 'p1', 'working set evicted'], para: 1,
+          fx: [{ fly: ['s5', 'p7'], kind: 'bad', label: 'p7' }, { cross: 'p7' }, { cross: 'p1' }] },
+      ],
+      metrics: { hitRate: 74, evictions: 3, pages: 8, memory: 64 },
+      scene: { view: 'flooding', note: 'However big the pool, a scan bigger than its spare frames floods it under LRU.' },
+    },
+    { // 7 — RECAP
       chapter: 'recap', short: 'Recap',
       title: 'Pick a victim, keep the hot set',
       body: [

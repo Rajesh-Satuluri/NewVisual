@@ -56,7 +56,7 @@ export const readWriteQuorumLesson = {
       ],
       callout: { kind: 'insight', text: 'W is the durability/latency dial for writes: a bigger W means more copies are current before you call it done — at the cost of waiting for more replicas.' },
       aside: [
-        { kind: 'practice', text: `Cassandra exposes exactly this knob per statement: <code>CONSISTENCY QUORUM</code> waits for ⌈RF/2⌉+1 acks, while <code>CONSISTENCY ONE</code> returns after a single replica — you choose durability versus latency query by query.` },
+        { kind: 'practice', text: `Cassandra exposes exactly this knob per statement: <code>CONSISTENCY QUORUM</code> waits for ⌊RF/2⌋+1 acks, while <code>CONSISTENCY ONE</code> returns after a single replica — you choose durability versus latency query by query.` },
         { kind: 'gotcha', text: `A quorum write that times out is <em>not</em> a rollback. In Dynamo-style stores the replicas that already accepted the value keep it, so a "failed" write can still become visible later — the client must treat timeouts as ambiguous, not failed.` },
       ],
       changes: ['+ write fans out to all replicas', '~ success after W = 2 acks', '+ ≥ 2 copies now current'],

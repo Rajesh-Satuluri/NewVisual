@@ -3,12 +3,21 @@
    callout, changes?, metrics, scene }. `scene` is a view-snapshot consumed by
    db/crash-recovery-scene.js. Assumes the reader already knows the WAL. */
 
+import { fmt } from '../db/learn-cards.js';
+
+/* redo replay speed: an order-of-magnitude figure for single-threaded replay. */
+const REDO_MBS = 100;
+const MB = 1024 * 1024;
+/* worst case: the crash lands just before the next checkpoint */
+const walBytes = (everyMin, rateMBs) => everyMin * 60 * rateMBs * MB;
+const redoMs = (everyMin, rateMBs) => everyMin * 60 * rateMBs / REDO_MBS * 1000;
+
 export const crashRecoveryLesson = {
   id: 'crash-recovery',
   title: 'Crash Recovery',
   group: 'Transactions & Concurrency',
   summary: 'After the power dies mid-flight, the on-disk files are a mess — some committed work missing, some uncommitted work already written. ARIES turns the WAL into a recipe for the one correct state.',
-  minutes: 9,
+  minutes: 12,
   level: 'intermediate',
   metrics: ['recoveryT', 'lsn', 'txns', 'commits'],
   legend: ['read', 'write'],
@@ -18,7 +27,19 @@ export const crashRecoveryLesson = {
     { text: 'Analyze — rebuild who was in-flight and which pages were dirty', step: 2 },
     { text: 'Redo — repeat history forward to the instant of the crash', step: 3 },
     { text: 'Undo — roll back everything that never committed', step: 4 },
+    { text: 'How the checkpoint interval sets restart time', step: 5 },
   ],
+
+  check: {
+    q: `After a crash took 20 minutes to recover, a team cuts the checkpoint interval from 30 minutes to 2 minutes. What did they actually change?`,
+    answer: 0,
+    options: [
+      { text: 'Faster restarts, paid for with more background page writes', why: 'Right. Redo now starts at most 2 minutes back in the log, so restarts are short; in exchange dirty pages are flushed far more often.' },
+      { text: 'Fewer committed transactions are lost in a crash', why: 'None were being lost before. Every commit was already forced to the WAL, and Redo replays it whatever the interval.' },
+      { text: 'Nothing: recovery always replays the whole WAL from the start', why: 'The checkpoint is exactly what lets Redo skip the old log: it starts from the checkpoint, not from the beginning of time.' },
+      { text: 'They can now turn off fsync at commit, since checkpoints save the data', why: 'Checkpoints only flush pages periodically. Without the commit-time log flush, anything since the last flush is lost in a crash.' },
+    ],
+  },
 
   steps: [
     { // 0 — PROBLEM
@@ -166,7 +187,77 @@ export const crashRecoveryLesson = {
       ],
       scene: { view: 'undo', note: 'Walk backward: 2 unfinished txns reversed. Only committed work remains.' },
     },
-    { // 5 — RECAP
+    { // 5 — IN NUMBERS
+      chapter: 'numbers', short: 'In numbers',
+      title: 'How the checkpoint interval sets recovery time',
+      body: [
+        `Recovery starts at the last checkpoint, so the work it faces is all the WAL written since then. Crash just before the next checkpoint and that is the whole interval's worth of log: <b>interval × WAL write rate</b>, and Redo must get through every byte of it before the database opens.`,
+        `Checkpoint more often and that stretch shrinks, but each checkpoint has to flush every dirty page, and a page changed again afterwards is written again at the next one. Drag the sliders: restart time follows the interval almost linearly, and the committed data at risk stays at zero.`,
+      ],
+      callout: { kind: 'insight', text: 'The checkpoint interval is a restart-time dial, paid for in background write I/O. Postgres checkpoints every <code>checkpoint_timeout</code> (default 5 min) or when <code>max_wal_size</code> (default 1 GB) of WAL has built up, whichever comes first.' },
+      calc: {
+        title: 'Checkpoint interval → WAL to replay → restart time',
+        intro: `Assumes Redo replays about <b>${REDO_MBS}&nbsp;MB</b> of WAL per second, a typical order of magnitude for single-threaded replay on an SSD; your hardware will differ, but the proportions hold. Figures are the worst case: a crash just before the next checkpoint.`,
+        inputs: [
+          { id: 'every', label: 'Checkpoint every', min: 1, max: 60, value: 5, unit: 'min' },
+          { id: 'rate', label: 'WAL written', min: 1, max: 200, value: 10, log: true, step: 1, unit: 'MB/s' },
+        ],
+        outputs: [
+          { label: 'WAL to replay', value: v => walBytes(v.every, v.rate), fmt: fmt.bytes, hint: 'everything since the last checkpoint' },
+          { label: 'Restart time', value: v => redoMs(v.every, v.rate), fmt: fmt.time, tone: (v, ms) => ms > 600000 ? 'bad' : ms > 60000 ? 'warn' : 'good', hint: 'Redo has to finish first' },
+          { label: 'Checkpoints per hour', value: v => 60 / v.every, fmt: n => fmt.dec(n, 1), hint: 'each flushes every dirty page' },
+          { label: 'Committed data lost', value: () => 'none', tone: () => 'good', hint: 'at every setting' },
+        ],
+        bars: {
+          title: 'Worst-case restart time at this write rate',
+          log: true, fmt: fmt.time,
+          items: v => [...new Set([1, 5, 15, 30, 60, v.every])].sort((a, b) => a - b).map(m => ({
+            label: `every ${m} min${m === v.every ? ' · yours' : ''}`,
+            value: redoMs(m, v.rate),
+            tone: m === v.every ? 'warn' : undefined,
+          })),
+        },
+        note: v => `Checkpointing every <b>${v.every}&nbsp;min</b> while writing <b>${v.rate}&nbsp;MB/s</b> of WAL leaves up to <b>${fmt.bytes(walBytes(v.every, v.rate))}</b> to replay: about <b>${fmt.time(redoMs(v.every, v.rate))}</b> before the database opens (half that on average). Committed work lost: <b>none</b>, at any interval; what the interval buys is restart time, paid for with <b>${fmt.dec(60 / v.every, 1)}</b> checkpoint${v.every === 60 ? '' : 's'} an hour, each flushing every dirty page.`,
+      },
+      beats: [
+        { say: 'Recovery begins at the last checkpoint. Nothing before it needs replaying.', show: ['#r0', 'CKPT', 'scan forward'], para: 0,
+          fx: [{ pulse: '#r0' }, { tag: ['#r0', 'start here'], tone: 'info' }] },
+        { say: 'Everything logged after it must be read and redone. A longer interval means more records here.', show: ['#r0', '#r1', '#r2', '#r3', '#r4', '#r5', '#r6'], para: 0,
+          fx: [{ sweep: ['#r1', '#r2', '#r3', '#r4', '#r5', '#r6'], each: 260 }, { tag: ['#r6', 'crash'], tone: 'bad' }] },
+        { say: 'A checkpoint shortens that stretch by flushing the dirty pages, and that flushing is the I/O you pay each time.', show: ['#h0', '#h1', '#h2', '#h3'], para: 1,
+          fx: [{ sweep: ['#h0', '#h1', '#h2', '#h3'], each: 300 }, { tag: ['#h3', 'flushed each checkpoint'], tone: 'warn', below: true }] },
+        { say: 'Try the sliders below: restart time tracks the interval, and committed data lost stays at none.', show: ['#r0', 'CKPT'], para: 1 },
+      ],
+      metrics: { recoveryT: 4, lsn: 48730, txns: 3, commits: 3 },
+      scene: { view: 'analyze', note: 'Recovery reads the log from the last checkpoint to the crash.' },
+    },
+    { // 6 — MISCONCEPTION
+      chapter: 'myth', short: 'Misconception',
+      title: '“More frequent checkpoints lose less data”',
+      myth: {
+        wrong: 'A checkpoint is a save point: anything committed since the last checkpoint is lost in a crash, so checkpoint often to lose less.',
+        right: 'Committed work is never lost, whatever the interval. Every commit was already durable in the WAL; a checkpoint only moves the point where Redo starts, so it shortens recovery.',
+        why: 'Durability comes from forcing the log at commit. The checkpoint flushes dirty pages and records a safe starting LSN, so older log is no longer needed for redo. Change the interval and you change restart time and background I/O, not what survives.',
+      },
+      body: [
+        `The word "checkpoint" sounds like a video-game save, and that picture is wrong here. T2 committed after the checkpoint in this log, and Redo brings its change back all the same, because its records were fsynced before its commit returned.`,
+        `What a checkpoint actually buys is a shorter log to replay. Set it too far apart and restarts get slow; too close and the server spends its I/O flushing pages. Neither choice decides whether a committed transaction survives.`,
+      ],
+      callout: { kind: 'warn', text: 'If committed work disappears after a crash, the culprit is a broken durability setting (<code>fsync = off</code>, a lying disk cache, asynchronous commit), not the checkpoint interval.' },
+      beats: [
+        { say: 'The myth: everything after the checkpoint is lost when the power dies.', show: ['#r0', '#r2', 'CKPT', 'T2→P2'], para: 0,
+          fx: [{ tag: ['#r0', 'checkpoint'], tone: 'info' }, { cross: '#r2' }] },
+        { say: 'In fact T2 committed after the checkpoint, and its records were forced to the log first.', show: ['#r2', '#r5', 'T2 ✓'], para: 0,
+          fx: [{ pulse: ['#r2', '#r5'], tone: 'good' }, { tag: ['#r5', 'durable at commit'], tone: 'good' }] },
+        { say: 'Redo replays it onto P2. The committed change is back, checkpoint or not.', show: ['#r2', '#h1', 'repeat history'], para: 0,
+          fx: [{ fly: ['#r2', '#h1'], kind: 'write' }, { tag: ['#h1', 'restored'], tone: 'good' }] },
+        { say: 'What the checkpoint changed is only where Redo starts, and so how long the restart takes.', show: ['#r0', 'CKPT'], para: 1,
+          fx: [{ pulse: '#r0' }, { tag: ['#r0', 'redo starts here'], tone: 'info' }] },
+      ],
+      metrics: { recoveryT: 4, lsn: 48730, txns: 3, commits: 3 },
+      scene: { view: 'redo', note: 'Work committed after the checkpoint is replayed, not lost.' },
+    },
+    { // 7 — RECAP
       chapter: 'recap', short: 'Recap',
       title: 'A log becomes a guarantee',
       body: [

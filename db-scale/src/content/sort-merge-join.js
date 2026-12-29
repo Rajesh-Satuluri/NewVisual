@@ -3,12 +3,45 @@
    callout, changes?, metrics, scene }. `scene` is a view-snapshot consumed by
    db/sort-merge-join-scene.js. Rendered through the shared course shell. */
 
+import { fmt } from '../db/learn-cards.js';
+
+/* Shared page-I/O cost model: identical in hash-join.js, sort-merge-join.js and
+   nested-loop-join.js, so the three lessons' calculators always agree.
+   Pages are 8 KB; r and s are table sizes in pages, b is memory in pages (b ≥ 3).
+   The smaller table is always the outer / build side. Costs count page reads and
+   writes and ignore writing the final result (the same for every algorithm). */
+const JOIN_IO = {
+  /* page-at-a-time nested loop: one full scan of the inner per outer page */
+  pageNL: (r, s) => { const m = Math.min(r, s); return m + m * Math.max(r, s); },
+  /* block nested loop: b − 2 outer pages per block, one inner scan per block */
+  blockNL: (r, s, b) => { const m = Math.min(r, s); return m + Math.ceil(m / (b - 2)) * Math.max(r, s); },
+  /* grace hash: partition (b − 1 ways) until each build partition fits in b − 2 pages */
+  hashPasses: (r, s, b) => { let m = Math.min(r, s), p = 0; while (m > b - 2) { m = Math.ceil(m / (b - 1)); p++; } return p; },
+  hash: (r, s, b) => (2 * JOIN_IO.hashPasses(r, s, b) + 1) * (r + s),
+  /* external merge sort: pass 0 writes runs of b pages, each later pass merges b − 1 runs */
+  sortPasses: (n, b) => { let runs = Math.ceil(n / b), p = 1; while (runs > 1) { runs = Math.ceil(runs / (b - 1)); p++; } return p; },
+  sort: (n, b) => 2 * n * JOIN_IO.sortPasses(n, b),
+  /* sorted: 'none' | 'orders' (s is already in key order) | 'both' */
+  sortMerge: (r, s, b, sorted = 'none') =>
+    (sorted === 'both' ? 0 : JOIN_IO.sort(r, b)) + (sorted === 'none' ? JOIN_IO.sort(s, b) : 0) + r + s,
+};
+const ioFmt = n => fmt.big(n);
+const pagesBytes = p => fmt.bytes(p * 8 * 1024);
+/* the cheapest of the three plans, for the live sentence */
+const cheapest = (r, s, b, sorted = 'none') => [
+  { name: 'block nested loop', io: JOIN_IO.blockNL(r, s, b) },
+  { name: 'hash join', io: JOIN_IO.hash(r, s, b) },
+  { name: 'sort-merge join', io: JOIN_IO.sortMerge(r, s, b, sorted) },
+].reduce((a, c) => (c.io < a.io ? c : a));
+
+const SMJ_R = 1000; /* users, pages: fixed in this lesson's calculator */
+
 export const sortMergeJoinLesson = {
   id: 'sort-merge-join',
   title: 'Sort-Merge Join',
   group: 'Query Engine',
   summary: 'Join two relations by first sorting both on the join key, then walking them in lockstep with a pair of cursors — a single linear pass once they are ordered.',
-  minutes: 9,
+  minutes: 12,
   level: 'intermediate',
   metrics: ['rows', 'memory', 'latency'],
   legend: ['read', 'write'],
@@ -18,7 +51,19 @@ export const sortMergeJoinLesson = {
     { text: 'The lockstep merge that emits matches', step: 2 },
     { text: 'Why pre-sorted inputs make it nearly free', step: 3 },
     { text: 'When sort-merge is the right join', step: 4 },
+    { text: 'Count sort passes and page I/O against hash and nested loop', step: 5 },
   ],
+
+  check: {
+    q: `A merge join needs orders (10,000 pages) sorted on user_id, and the sort gets 101 pages of memory. How does the sort proceed?`,
+    answer: 3,
+    options: [
+      { text: 'It cannot: the table must fit in memory to be sorted', why: 'External merge sort exists exactly for this. Memory limits the size of each sorted run, not the size of the table.' },
+      { text: 'Two runs at a time, over about seven merge passes', why: 'A two-way merge wastes the memory: with 101 buffers it can merge 100 runs at once, so seven passes collapse into one.' },
+      { text: 'The planner must fall back to a hash join instead', why: 'Nothing forces a fallback: sorting works at any size. The planner may still prefer hashing on cost, but that is a choice, not a limit.' },
+      { text: 'Write 100 sorted runs, then merge them in one pass', why: 'Right. Pass 0 sorts 101-page chunks into 100 runs; one merge pass reads all 100 at once (one buffer each, plus one for output). Two passes, each reading and writing the table: 40,000 I/Os.' },
+    ],
+  },
 
   steps: [
     { // 0 — IDEA
@@ -156,7 +201,89 @@ export const sortMergeJoinLesson = {
       ],
       scene: { view: 'when', note: 'Range joins and sorted output favour sort-merge; small unsorted equi-joins favour hashing.' },
     },
-    { // 5 — RECAP
+    { // 5 — IN NUMBERS
+      chapter: 'numbers', short: 'In numbers',
+      title: 'Counting sort passes',
+      body: [
+        `An external sort over N pages with B pages of memory first writes sorted runs of B pages, then merges up to B&nbsp;−&nbsp;1 runs per pass. Every pass reads and writes the whole table, so sorting costs <b>2N × passes</b>, with passes = 1&nbsp;+&nbsp;⌈log<sub>B−1</sub>(N/B)⌉. The merge join then reads both sorted inputs once more: <b>+ R&nbsp;+&nbsp;S</b>.`,
+        `Because the merge fan-in is B&nbsp;−&nbsp;1, the pass count grows with the <em>logarithm</em> of the table size: two passes sort about B² pages. Drag orders up by 100× and watch the passes barely move; then mark the inputs as already sorted and watch the sort cost vanish.`,
+      ],
+      callout: { kind: 'insight', text: 'Sorting is a few sequential passes, not a memory requirement. And an input that is already in key order costs nothing to sort.' },
+      calc: {
+        title: 'users ⋈ orders: sort-merge page I/O',
+        intro: `Pages are <b>8&nbsp;KB</b>; users is fixed at <b>1,000</b> pages; B is the sort memory in pages (512 pages = 4&nbsp;MB). Sort runs are written out and read back by the merge; real engines often fuse the last merge pass into the join and save one more pass. Same model as the hash-join and nested-loop lessons.`,
+        inputs: [
+          { id: 's', label: 'orders (S), pages', min: 10, max: 1000000, value: 10000, log: true, step: 1 },
+          { id: 'b', label: 'Memory (B), pages', min: 3, max: 100000, value: 512, log: true, step: 1 },
+          { id: 'sorted', label: 'Already in join-key order', value: 'none', options: [
+            { label: 'Neither', value: 'none' }, { label: 'orders', value: 'orders' }, { label: 'Both', value: 'both' } ] },
+        ],
+        outputs: [
+          { label: 'Sort-merge join', value: v => JOIN_IO.sortMerge(SMJ_R, v.s, v.b, v.sorted), fmt: ioFmt,
+            tone: v => (cheapest(SMJ_R, v.s, v.b, v.sorted).io >= JOIN_IO.sortMerge(SMJ_R, v.s, v.b, v.sorted) ? 'good' : 'warn'), hint: 'sorts + merge, page I/Os' },
+          { label: 'Passes to sort orders', value: v => (v.sorted === 'none' ? JOIN_IO.sortPasses(v.s, v.b) : 0), fmt: fmt.int,
+            hint: 'each reads + writes all of orders' },
+          { label: 'Hash join', value: v => JOIN_IO.hash(SMJ_R, v.s, v.b), fmt: ioFmt },
+          { label: 'Block nested loop', value: v => JOIN_IO.blockNL(SMJ_R, v.s, v.b), fmt: ioFmt },
+        ],
+        bars: {
+          title: 'Page I/Os for each algorithm',
+          log: true, fmt: ioFmt,
+          items: v => [
+            { label: 'Sort-merge join', value: JOIN_IO.sortMerge(SMJ_R, v.s, v.b, v.sorted), tone: 'good' },
+            { label: 'Hash join', value: JOIN_IO.hash(SMJ_R, v.s, v.b), tone: 'warn' },
+            { label: 'Block nested loop', value: JOIN_IO.blockNL(SMJ_R, v.s, v.b), tone: 'warn' },
+          ],
+        },
+        note: v => {
+          const smj = JOIN_IO.sortMerge(SMJ_R, v.s, v.b, v.sorted), best = cheapest(SMJ_R, v.s, v.b, v.sorted);
+          const head = v.sorted === 'both'
+            ? `Both inputs arrive sorted, so only the merge is left: <b>${ioFmt(smj)}</b> I/Os, one read of each table.`
+            : v.sorted === 'orders'
+              ? `orders arrives sorted, so only users (${fmt.int(SMJ_R)} pages) is sorted: <b>${ioFmt(smj)}</b> I/Os in all.`
+              : `Sorting ${pagesBytes(v.s)} of orders with ${pagesBytes(v.b)} of memory takes <b>${JOIN_IO.sortPasses(v.s, v.b)}</b> pass${JOIN_IO.sortPasses(v.s, v.b) > 1 ? 'es' : ''}; the whole join costs <b>${ioFmt(smj)}</b> I/Os.`;
+          const alt = Math.min(JOIN_IO.hash(SMJ_R, v.s, v.b), JOIN_IO.blockNL(SMJ_R, v.s, v.b));
+          const tail = best.io < smj ? ` Here <b>${best.name}</b> would be cheaper at <b>${ioFmt(best.io)}</b>.`
+            : alt === smj ? ` That ties the cheapest alternative.` : ` That is the cheapest of the three here.`;
+          return head + tail;
+        },
+      },
+      beats: [
+        { say: 'Pass 0 cuts orders into chunks the size of memory, sorts each one and writes it out as a run.', show: ['#or1', '#or2', '#or3', '#or4', '#run0', '#run1', 'split + sort runs', 'disk · sorted runs'], para: 0,
+          fx: [{ fly: ['#or1', '#run0'], kind: 'write' }, { fly: ['#or3', '#run1'], kind: 'write' }, { tag: ['#run0', 'B pages per run'], tone: 'info' }] },
+        { say: 'Each later pass merges up to B − 1 runs at once, so even huge tables need only a few passes.', show: ['#run0', '#run1', '#os0', '#os1', '#os2', '#os3', 'merge runs'], para: 1,
+          fx: [{ fly: ['#run1', '#os0'], kind: 'read', label: '1' }, { sweep: ['#os0', '#os1', '#os2', '#os3'], each: 380 }, { tag: ['#os3', 'B − 1 runs per pass'], tone: 'good', below: true }] },
+        { say: 'Every pass reads and writes the whole table, 2N each. Then the merge join reads both sorted sides once more.', show: ['#us1', '#us2', '#us3', '#us4', '#os0', '#os1', '#os2', '#os3', 'sort: O(n log n)'], para: 0,
+          fx: [{ pulse: 'sort: O(n log n)', tone: 'warn' }, { tag: ['#us1', '+ R + S to merge'], tone: 'info' }] },
+      ],
+      metrics: { rows: 2000, memory: 64, latency: 40 },
+      scene: { view: 'sort', note: 'Runs the size of memory, merged B − 1 at a time: a few passes sort any table.' },
+    },
+    { // 6 — MISCONCEPTION
+      chapter: 'myth', short: 'Misconception',
+      title: '“Both tables have to fit in memory to be sorted”',
+      myth: {
+        wrong: 'A sort-merge join has to sort both tables in memory, so it only works when they fit in RAM.',
+        right: 'External merge sort handles any size with a fixed memory budget. With B pages it writes sorted runs of B pages and merges B − 1 of them per pass; two passes sort about B² pages, so 4 MB of sort memory covers roughly 2 GB.',
+        why: 'Memory bounds the size of each run and how many runs one pass can merge, not the size of the table. A bigger table only adds passes, and passes grow logarithmically.',
+      },
+      body: [
+        `The belief comes from the in-memory sort algorithms everyone learns first: quicksort needs the whole array at hand. Databases sort differently, in sequential passes over disk.`,
+        `With 512 pages (4&nbsp;MB), pass 0 turns a 1.5&nbsp;GB table into about 380 sorted runs, and one merge pass combines them all. The cost is a couple of sequential read-and-write sweeps, not a memory failure. Postgres reports exactly this as <code>Sort Method: external merge</code>.`,
+      ],
+      callout: { kind: 'warn', text: 'Too little sort memory makes a merge join slower (more passes), never impossible. Each doubling of the table adds far less than a doubling of the cost.' },
+      beats: [
+        { say: 'The myth: a table must fit in RAM before it can be sorted.', show: ['#or1', '#or2', '#or3', '#or4', 'in memory'], para: 0,
+          fx: [{ tag: ['#or1', 'too big for RAM?'], tone: 'bad' }, { cross: 'in memory' }] },
+        { say: 'Instead it sorts memory-sized chunks and writes each one to disk as a sorted run.', show: ['#or1', '#or2', '#or3', '#or4', '#run0', '#run1', 'disk · sorted runs'], para: 1,
+          fx: [{ fly: ['#or2', '#run0'], kind: 'write' }, { fly: ['#or4', '#run1'], kind: 'write' }] },
+        { say: 'Then it merges the runs by always taking the smallest head. Memory only holds one page per run.', show: ['#run0', '#run1', '#os0', '#os1', '#os2', '#os3', 'merge runs'], para: 1,
+          fx: [{ fly: ['#run1', '#os0'], kind: 'read', label: '1' }, { sweep: ['#os0', '#os1', '#os2', '#os3'], each: 380 }, { tag: ['#run1', '1 page per run in RAM'], tone: 'good', below: true }] },
+      ],
+      metrics: { rows: 2000, memory: 64, latency: 40 },
+      scene: { view: 'sort', note: 'A table far bigger than memory is sorted in runs, then merged.' },
+    },
+    { // 7 — RECAP
       chapter: 'recap', short: 'Recap',
       title: 'Sort once, merge linearly',
       body: [

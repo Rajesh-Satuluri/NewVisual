@@ -3,12 +3,21 @@
    callout, changes?, metrics, scene }. `scene` is a view-snapshot consumed by
    db/two-phase-commit-scene.js. Rendered through the shared course shell. */
 
+import { fmt } from '../db/learn-cards.js';
+
+/* typical figures: one forced log write (fsync) and a network round trip */
+const FSYNC_MS = 1;
+const RTT_MS = { dc: 0.5, az: 2, region: 80 };
+/* critical path of one commit: 2 round trips (prepare/vote, decision/ack) and
+   3 forced writes in sequence (prepare record, decision record, commit record) */
+const tpcMs = v => 2 * RTT_MS[v.net] + 3 * FSYNC_MS;
+
 export const twoPhaseCommitLesson = {
   id: 'two-phase-commit',
   title: 'Two-Phase Commit',
   group: 'Distributed Systems',
   summary: 'How a single transaction commits atomically across several machines — a coordinator, a round of votes, then one global decision — and why a crash mid-way can leave everyone stuck.',
-  minutes: 9,
+  minutes: 12,
   level: 'intermediate',
   metrics: ['nodes2', 'votes', 'latency', 'availability'],
   legend: ['read', 'write'],
@@ -18,7 +27,19 @@ export const twoPhaseCommitLesson = {
     { text: 'Phase 2 — one global COMMIT applied everywhere', step: 2 },
     { text: 'A single NO (or timeout) forces a global ABORT', step: 3 },
     { text: 'The blocking problem: a crashed coordinator freezes participants', step: 4 },
+    { text: 'The cost in numbers: 4P messages, 2P+1 forced writes, p^P to commit', step: 5 },
   ],
+
+  check: {
+    q: `All three participants voted YES, then the coordinator crashed before sending any decision. A participant's operator asks what that node should do with its prepared transaction right now.`,
+    answer: 0,
+    options: [
+      { text: 'Keep it prepared, locks held, until the decision is known', why: 'Right. Having voted YES it may not decide alone: the coordinator may already have logged COMMIT, or another node may have voted NO. It waits for the coordinator, or for a peer that learned the outcome.' },
+      { text: 'Roll it back after a timeout, since nothing was committed yet', why: 'Its YES vote was a promise to honour a COMMIT. If the coordinator logged COMMIT before crashing, the other nodes will commit and this one will have torn the transaction.' },
+      { text: 'Commit it, because every participant voted YES', why: 'This node knows only its own vote. Another participant may have voted NO or timed out, in which case the coordinator decided ABORT.' },
+      { text: 'Ask the other participants and follow the majority vote', why: '2PC needs every vote to be YES, not most of them, and the other nodes may be just as uninformed. Only a node that saw the decision, or voted NO, can settle it.' },
+    ],
+  },
 
   steps: [
     { // 0 — PROBLEM
@@ -160,7 +181,84 @@ export const twoPhaseCommitLesson = {
       ],
       scene: { view: 'blocking', note: 'Coordinator dies after the votes — participants freeze, locked, waiting for a decision that never comes.' },
     },
-    { // 5 — RECAP
+    { // 5 — IN NUMBERS
+      chapter: 'numbers', short: 'In numbers',
+      title: 'What one distributed commit costs',
+      body: [
+        `Each participant costs four messages: <b>PREPARE</b> out, a vote back, the decision out, an acknowledgement back. It also forces two log writes, its prepare record and its commit record, and the coordinator forces the decision once: <code>2P+1</code> fsyncs in all. That is two network round trips, and the locks taken before PREPARE stay held until the decision arrives.`,
+        `Unanimity has its own price. If each participant independently votes YES with probability <code>p</code>, all <code>P</code> of them do so with probability <code>p<sup>P</sup></code>. Push the participant count up, or move the nodes to another region, and watch the cost and the abort rate grow.`,
+      ],
+      callout: { kind: 'insight', text: 'Messages grow as 4P, forced writes as 2P+1, and the chance of a clean commit shrinks as p^P. Keep distributed transactions small and the participants close together.' },
+      calc: {
+        title: 'Participants vs. cost of one commit',
+        intro: `Typical figures: a forced log write (fsync) of about <b>1&nbsp;ms</b>; round trips of 0.5&nbsp;ms within a datacenter, 2&nbsp;ms across zones and 80&nbsp;ms across regions.`,
+        inputs: [
+          { id: 'p', label: 'Participants (P)', min: 2, max: 20, value: 3, step: 1 },
+          { id: 'net', label: 'Where the participants are', value: 'dc', options: [
+            { label: 'Same DC', value: 'dc' }, { label: 'Across zones', value: 'az' }, { label: 'Across regions', value: 'region' } ] },
+          { id: 'yes', label: 'Chance each participant votes YES', min: 0.9, max: 1, value: 0.99, step: 0.001, fmt: n => fmt.pct(n, 1) },
+        ],
+        outputs: [
+          { label: 'Messages', value: v => 4 * v.p, fmt: fmt.int, hint: 'prepare, vote, decision, ack' },
+          { label: 'Forced log writes', value: v => 2 * v.p + 1, fmt: fmt.int, hint: '2 per participant + 1 decision' },
+          { label: 'Protocol time', value: v => tpcMs(v), fmt: fmt.time, hint: '2 round trips + 3 fsyncs', tone: v => tpcMs(v) > 100 ? 'warn' : null },
+          { label: 'All vote YES', value: v => Math.pow(v.yes, v.p), fmt: n => fmt.pct(n, 1), hint: 'p^P', tone: (v, n) => n >= 0.95 ? 'good' : n >= 0.8 ? 'warn' : 'bad' },
+        ],
+        bars: {
+          title: 'Chance the commit succeeds, by number of participants',
+          fmt: n => fmt.pct(n, 1),
+          items: v => [2, 3, 5, 10, 20].map(k => {
+            const s = Math.pow(v.yes, k);
+            return { label: `${k} participants${k === v.p ? ' ◀' : ''}`, value: s, tone: s >= 0.95 ? 'good' : s >= 0.8 ? 'warn' : 'bad' };
+          }),
+        },
+        note: v => {
+          const s = Math.pow(v.yes, v.p);
+          return `With <b>${v.p}</b> participants one commit sends <b>${4 * v.p}</b> messages and forces <b>${2 * v.p + 1}</b> log writes, taking at least <b>${fmt.time(tpcMs(v))}</b>, with locks held for nearly all of it. At ${fmt.pct(v.yes, 1)} per participant, all vote YES <b>${fmt.pct(s, 1)}</b> of the time, so about <b>${fmt.pct(1 - s, 1)}</b> of attempts abort.`;
+        },
+      },
+      metrics: { nodes2: 3, votes: 3, latency: 41, availability: 100 },
+      beats: [
+        { say: 'Round trip one: PREPARE goes out and a vote comes back from each participant.', show: ['Coordinator', 'Node 1', 'Node 2', 'Node 3'], para: 0,
+          fx: [{ fly: ['Coordinator', 'Node 1'], kind: 'read', label: 'PREPARE' }, { fly: ['Coordinator', 'Node 2'], kind: 'read' }, { fly: ['Coordinator', 'Node 3'], kind: 'read' },
+            { fly: ['Node 1', 'Coordinator'], kind: 'flush', label: 'YES', at: 900 }, { fly: ['Node 2', 'Coordinator'], kind: 'flush', at: 900 }, { fly: ['Node 3', 'Coordinator'], kind: 'flush', at: 900 }] },
+        { say: 'Each participant forces its prepare record to disk before it votes: one fsync each.', show: ['Node 1', 'Node 2', 'Node 3'], para: 0,
+          fx: [{ tag: ['Node 1', 'fsync'], below: true }, { tag: ['Node 2', 'fsync'], below: true }, { tag: ['Node 3', 'fsync'], below: true }] },
+        { say: 'Round trip two, the decision and its ack, doubles it: four messages per participant, locks held throughout.', show: ['Coordinator', 'Node 1', 'Node 2', 'Node 3'], para: 0,
+          fx: [{ fly: ['Coordinator', 'Node 1'], kind: 'write', label: 'COMMIT' }, { fly: ['Coordinator', 'Node 2'], kind: 'write' }, { fly: ['Coordinator', 'Node 3'], kind: 'write' },
+            { lock: ['Node 1', 'Node 2', 'Node 3'] }] },
+        { say: 'And every vote must be YES: at 99% each, three participants all agree about 97% of the time.', show: ['Coordinator', 'all prepared'], para: 1,
+          fx: [{ tag: ['Coordinator', '0.99³ ≈ 97%'], tone: 'warn' }] },
+      ],
+      scene: { view: 'prepare', note: 'Two round trips per commit, and every participant must vote YES.' },
+    },
+    { // 6 — MISCONCEPTION
+      chapter: 'myth', short: 'Misconception',
+      title: '“2PC makes the system fault tolerant”',
+      myth: {
+        wrong: 'Running a transaction through 2PC across several nodes means it survives the failure of any one of them.',
+        right: '2PC gives atomicity, not availability. It needs every participant and the coordinator alive; one crash at the wrong moment blocks everyone who voted YES.',
+        why: 'Only the coordinator knows the decision once the votes are in. Prepared participants may not commit or abort on their own, so they hold their locks until the coordinator, or someone who learned its decision, comes back.',
+      },
+      body: [
+        `“Distributed” sounds like “redundant”, and 2PC is often listed next to replication and consensus, so it is easy to assume it buys resilience. It does the opposite: every node that takes part is one more machine whose failure can stop the transaction.`,
+        `A participant crash before voting aborts the transaction; a coordinator crash after the votes freezes every prepared participant with its locks held. Systems that need both atomicity and availability make the coordinator itself fault tolerant, as Spanner does by running it on a Paxos group.`,
+      ],
+      callout: { kind: 'warn', text: '2PC adds failure points instead of removing them: it needs all P participants and the coordinator up. Atomicity is what it guarantees, not uptime.' },
+      metrics: { nodes2: 3, votes: 3, latency: 999, availability: 0 },
+      beats: [
+        { say: 'The myth: the work is spread over three nodes and a coordinator, so one crash cannot hurt.', show: ['Coordinator', 'Node 1', 'Node 2', 'Node 3'], para: 0,
+          fx: [{ pulse: ['Node 1', 'Node 2', 'Node 3'] }, { tag: ['Node 2', 'survives a crash?'], tone: 'warn' }] },
+        { say: 'All three vote YES, then the one machine that knows the decision crashes.', show: ['Coordinator', 'coord log'], para: 1,
+          fx: [{ crash: 'Coordinator' }, { tag: ['coord log', 'no decision'], tone: 'bad' }] },
+        { say: 'None of the participants can finish or give up: one failure stopped all of them.', show: ['Node 1', 'Node 2', 'Node 3', 'BLOCKED'], para: 1,
+          fx: [{ lock: ['Node 1', 'Node 2', 'Node 3'], tone: 'bad' }, { cross: ['Node 1', 'Node 2', 'Node 3'] }] },
+        { say: 'Fault tolerance has to come from somewhere else: a replicated coordinator.', show: ['crashed after the votes'], para: 1,
+          fx: [{ pulse: 'crashed after the votes', tone: 'bad' }] },
+      ],
+      scene: { view: 'blocking', note: 'One crashed coordinator, three blocked participants.' },
+    },
+    { // 7 — RECAP
       chapter: 'recap', short: 'Recap',
       title: 'Atomic across nodes — at a cost',
       body: [

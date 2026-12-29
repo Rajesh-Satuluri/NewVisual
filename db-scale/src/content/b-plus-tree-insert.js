@@ -3,12 +3,27 @@
    body[], callout, changes?, metrics, scene }. `scene` is a view-snapshot
    consumed by db/b-plus-tree-insert-scene.js. */
 
+import { fmt } from '../db/learn-cards.js';
+
+/* average leaf fill after loading keys in a given order (B+ tree folklore,
+   well established): random keys with 50/50 splits settle near ln 2 ≈ 69%
+   (Yao 1978); ascending keys with a naive 50/50 split strand every left half
+   at 50%; engines that detect the rightmost split (Postgres, InnoDB) leave the
+   left page full — Postgres to its leaf fillfactor of 90%. */
+const PATTERN = {
+  seq:   { name: 'ascending keys (rightmost-split aware)', fill: 0.9 },
+  rand:  { name: 'random keys', fill: Math.LN2 },
+  naive: { name: 'ascending keys with a naive 50/50 split', fill: 0.5 },
+};
+const PAGE_BYTES = 8192;
+const leafPages = (rows, cap, fill) => Math.max(1, Math.ceil(rows / Math.max(1, Math.floor(cap * fill))));
+
 export const bPlusTreeInsertLesson = {
   id: 'b-plus-tree-insert',
   title: 'B+ Tree Insert',
   group: 'Storage Engine',
   summary: 'How a new key finds its place in a B+ tree — and how a full leaf splits in two so the tree stays perfectly balanced, without ever growing taller than it must.',
-  minutes: 10,
+  minutes: 12,
   level: 'intermediate',
   metrics: ['height', 'splits', 'pages', 'fanout'],
   legend: ['read', 'write'],
@@ -18,7 +33,23 @@ export const bPlusTreeInsertLesson = {
     { text: 'A full leaf cannot grow — it overflows and must split', step: 2 },
     { text: 'Splitting makes two half-full leaves and copies a separator up', step: 3 },
     { text: 'The parent absorbs the separator; the tree stays balanced', step: 4 },
+    { text: 'Key order decides how full leaves end up, and so the index size', step: 5 },
   ],
+
+  check: {
+    q: `Two Postgres indexes on the same <code>bigint</code> column receive the same 10 million distinct values: one in increasing order, one in random order. The random-order index ends up about 30% larger. Why?`,
+    answer: 2,
+    options: [
+      { text: 'Random order makes the tree taller, and every extra level of internal pages adds to the size of the index',
+        why: 'Height grows only with the logarithm of the row count, and internal pages are well under 1% of the index. The extra size is in the leaves.' },
+      { text: 'Every random insert stores its key twice, once in its leaf and once more as a separator in the parent',
+        why: 'Only a split copies a key up, once per new leaf page, so separators are hundreds of times rarer than leaf entries in both indexes.' },
+      { text: 'Random-key splits leave half-empty leaves that refill only partly: about 69% full instead of 90%',
+        why: 'Right. Each 50/50 split leaves two half-full pages that random inserts top up only partly (≈ ln 2 on average), while ascending keys fill each left page before moving right. 0.9 / 0.69 ≈ 1.3.' },
+      { text: 'Randomly ordered keys cannot be compressed by the engine, so each leaf entry takes more bytes',
+        why: 'Both indexes hold the same 8-byte values with the same per-entry overhead; how big an entry is does not depend on the order it arrived in.' },
+    ],
+  },
 
   steps: [
     { // 0 — PROBLEM
@@ -152,7 +183,84 @@ export const bPlusTreeInsertLesson = {
       ],
       scene: { view: 'parent', note: 'The root absorbs 26 with room to spare — still two levels tall.' },
     },
-    { // 5 — RECAP
+    { // 5 — IN NUMBERS
+      chapter: 'numbers', short: 'In numbers',
+      title: 'How full the leaves end up',
+      body: [
+        `Every leaf split leaves two pages that are only half full. What happens next depends on the <b>order</b> keys arrive in. Random keys top those halves back up only partly: on average a leaf settles near <b>69% full</b> (ln&nbsp;2). Ascending keys always hit the rightmost leaf, so a naive 50/50 split strands every left half at 50%; real engines spot this and leave the left page full (about 90% in Postgres).`,
+        `Fill decides how many leaf pages the same rows need, and since each split adds exactly one leaf, how many splits the load performs. Change the key pattern and the row count and watch the page count follow.`,
+      ],
+      callout: { kind: 'insight', text: 'Fewer, fuller leaves mean a smaller index, fewer splits and fewer pages per range scan. The order you insert in is a storage decision.' },
+      calc: {
+        title: 'Loading rows into a B+ tree index',
+        intro: `Assumes an <b>8&nbsp;KB</b> page holding about <b>400</b> small keys (8-byte key plus row pointer and overhead), as for a <code>bigint</code> index. Fill figures are the standard long-run averages.`,
+        inputs: [
+          { id: 'rows', label: 'Rows inserted', min: 1000, max: 1000000000, value: 10000000, log: true, step: 1 },
+          { id: 'cap', label: 'Keys that fit in a leaf page', min: 20, max: 800, value: 400, step: 10 },
+          { id: 'pat', label: 'Key order', value: 'rand', options: [
+            { label: 'Ascending', value: 'seq' }, { label: 'Random', value: 'rand' }, { label: 'Ascending, naive split', value: 'naive' } ] },
+        ],
+        outputs: [
+          { label: 'Average leaf fill', value: v => PATTERN[v.pat].fill, fmt: n => fmt.pct(n, 0),
+            tone: v => PATTERN[v.pat].fill >= 0.85 ? 'good' : PATTERN[v.pat].fill >= 0.65 ? 'warn' : 'bad', hint: 'keys stored ÷ slots' },
+          { label: 'Leaf pages', value: v => leafPages(v.rows, v.cap, PATTERN[v.pat].fill), fmt: fmt.big },
+          { label: 'Leaf splits', value: v => leafPages(v.rows, v.cap, PATTERN[v.pat].fill) - 1, fmt: fmt.big, hint: 'one new leaf per split' },
+          { label: 'Leaf level on disk', value: v => leafPages(v.rows, v.cap, PATTERN[v.pat].fill) * PAGE_BYTES, fmt: fmt.bytes },
+        ],
+        bars: {
+          title: 'Leaf pages needed for the same rows',
+          fmt: fmt.big,
+          items: v => [
+            { label: 'Ascending · ~90% full', value: leafPages(v.rows, v.cap, PATTERN.seq.fill), tone: 'good' },
+            { label: 'Random · ~69% full', value: leafPages(v.rows, v.cap, PATTERN.rand.fill), tone: 'warn' },
+            { label: 'Naive split · 50% full', value: leafPages(v.rows, v.cap, PATTERN.naive.fill), tone: 'bad' },
+          ],
+        },
+        note: v => {
+          const p = PATTERN[v.pat], n = leafPages(v.rows, v.cap, p.fill), best = leafPages(v.rows, v.cap, PATTERN.seq.fill);
+          const extra = n / best - 1;
+          return `With <b>${p.name}</b>, leaves end about <b>${fmt.pct(p.fill, 0)}</b> full: ${fmt.big(v.rows)} rows need <b>${fmt.big(n)}</b> leaf pages (${fmt.bytes(n * PAGE_BYTES)}) after <b>${fmt.big(n - 1)}</b> splits` +
+            (extra > 0.005 ? `, about <b>${fmt.pct(extra, 0)}</b> more than an ascending load.` : `, the densest of the three.`);
+        },
+      },
+      beats: [
+        { say: 'After this split every leaf holds 2 keys in 3 slots: 67% full, right around where random inserts settle on average.', show: ['5 · 11', '20 · 24', '26 · 31', '40 · 52'], para: 0,
+          fx: [{ sweep: ['5 · 11', '20 · 24', '26 · 31', '40 · 52'] }, { tag: ['20 · 24', '2 / 3 full'], tone: 'warn' }] },
+        { say: 'Each split added exactly one leaf page, so the number of splits is the number of leaves minus one.', show: ['20 · 24', '26 · 31', 'parent gains separator'], para: 1,
+          fx: [{ tag: ['26 · 31', '+1 page per split'], tone: 'info' }] },
+        { say: 'Fuller leaves mean fewer pages for the same rows. Switch the key order below and compare.', show: ['5 · 11', '20 · 24', '26 · 31', '40 · 52', 'still 2 levels'], para: 1,
+          fx: [{ pulse: ['5 · 11', '20 · 24', '26 · 31', '40 · 52'] }] },
+      ],
+      metrics: { height: 2, splits: 1, pages: 3, fanout: 5 },
+      scene: { view: 'parent', note: 'Every leaf here is 2 of 3 slots full; key order sets the long-run fill.' },
+    },
+    { // 6 — MISCONCEPTION
+      chapter: 'myth', short: 'Misconception',
+      title: '“A split moves the key up”',
+      myth: {
+        wrong: 'When a leaf splits, its middle key moves up into the parent and leaves the leaf.',
+        right: 'A leaf split copies the separator up: the key stays in the right leaf and the parent only gets a signpost. Only an internal-node split moves its middle key up.',
+        why: 'All data lives in the leaves, and range scans walk the leaf chain, so every key must stay there. Internal keys are routers only, so when an internal node splits its middle key can move up without losing anything.',
+      },
+      body: [
+        `The belief comes from the classic <b>B-tree</b>, where every node stores data and a split really does lift the middle key out of the node. Textbook pictures of “promoting the median” make it feel universal.`,
+        `In a B+ tree the leaves are the data. If <code>26</code> left its leaf, a range scan along the leaf chain would skip it and the row would vanish from every query that does not pass through the parent. So the leaf keeps <code>26</code> and the parent gets a copy whose only job is routing.`,
+      ],
+      callout: { kind: 'warn', text: 'Leaf split: copy up, key stays. Internal split: move up, key leaves. Mixing the two either loses data or duplicates a router.' },
+      beats: [
+        { say: 'The myth: the split lifts 26 out of the leaf and moves it into the parent.', show: ['26 · 31', '17 · 33'], para: 0,
+          fx: [{ fly: ['26 · 31', '17 · 33'], kind: 'bad', label: '26 moves?' }, { cross: '26 · 31' }] },
+        { say: 'Then a range scan along the leaf chain would go from 24 straight to 31 and never see 26.', show: ['20 · 24', '26 · 31'], para: 1,
+          fx: [{ draw: ['20 · 24', '26 · 31'], tone: 'warn' }, { tag: ['26 · 31', 'scan needs 26 here'], tone: 'bad' }] },
+        { say: 'What really happens: 26 is copied. The leaf keeps it, and the parent gets a signpost.', show: ['26 · 31', '17 · 33', 'copy 26 up', '26 is COPIED'], para: 1,
+          fx: [{ fly: ['26 · 31', '17 · 33'], kind: 'write', label: '26' }, { tag: ['26 · 31', '26 still here'], tone: 'good' }] },
+        { say: 'Only an internal-node split moves its middle key, because up there a key was only ever a router.', show: ['17 · 33'], para: 0,
+          fx: [{ pulse: '17 · 33' }] },
+      ],
+      metrics: { height: 2, splits: 1, pages: 3, fanout: 5 },
+      scene: { view: 'split', note: 'Leaf split: 26 is copied up and stays in the leaf.' },
+    },
+    { // 7 — RECAP
       chapter: 'recap', short: 'Recap',
       title: 'Insert, in one breath',
       body: [

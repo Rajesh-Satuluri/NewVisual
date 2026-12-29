@@ -3,12 +3,20 @@
    callout, changes?, metrics, scene }. `scene` is a view-snapshot consumed by
    db/slotted-pages-scene.js. Rendered through the shared course shell. */
 
+import { fmt } from '../db/learn-cards.js';
+
+/* PostgreSQL's page bookkeeping: a 24-byte page header and one 4-byte slot
+   (line pointer) per row. Alignment padding is ignored. */
+const SP_HDR = 24, SP_SLOT = 4;
+const spRows = (page, rec) => Math.max(0, Math.floor((page - SP_HDR) / (rec + SP_SLOT)));
+const spUnused = (page, rec) => page - SP_HDR - spRows(page, rec) * (rec + SP_SLOT);
+
 export const slottedPagesLesson = {
   id: 'slotted-pages',
   title: 'Slotted Pages',
   group: 'Storage Engine',
   summary: 'How a page stores variable-length records without the layout falling apart — a slot directory that lets records move while their row ids stay fixed.',
-  minutes: 9,
+  minutes: 12,
   level: 'intermediate',
   metrics: ['slots', 'fillFactor', 'pages', 'rows'],
   legend: ['read', 'write'],
@@ -18,7 +26,19 @@ export const slottedPagesLesson = {
     { text: 'Indirection — a row id names a slot, not a byte offset', step: 2 },
     { text: 'Deleting a record frees its slot without shifting others', step: 3 },
     { text: 'In-page compaction reclaims holes, row ids unchanged', step: 4 },
+    { text: 'How many rows fit in a page, and what the slots cost', step: 5 },
   ],
+
+  check: {
+    q: `An index entry points at row <code>(page 7, slot 3)</code>. Page 7 is then compacted, and the record behind slot 3 slides 200 bytes toward the end of the page. What has to change for the index to keep finding the row?`,
+    answer: 1,
+    options: [
+      { text: 'The index entry must be rewritten with the record’s new byte offset', why: 'The index never stored a byte offset: it stores (page, slot). Offsets live only inside the page, in the slot directory.' },
+      { text: 'Nothing in the index: only the offset stored in slot 3 is updated', why: 'Right. Compaction rewrites the offsets inside the slots, never the slot numbers, so (page 7, slot 3) still leads to the row.' },
+      { text: 'The row gets a new slot number, so the index has to be re-pointed', why: 'Slot numbers are exactly what compaction preserves. Renumbering them would break every pointer to the page, which is the problem slots solve.' },
+      { text: 'Nothing, because a record can never move once an index points at it', why: 'Records move all the time inside a page (updates, compaction). Indirection through the slot is what makes moving them safe.' },
+    ],
+  },
 
   steps: [
     { // 0 — PROBLEM
@@ -164,7 +184,83 @@ export const slottedPagesLesson = {
       ],
       scene: { view: 'compact', note: 'Records slide together; slot offsets updated, ids unchanged.' },
     },
-    { // 5 — RECAP
+    { // 5 — IN NUMBERS
+      chapter: 'numbers', short: 'In numbers',
+      title: 'How many rows fit in a page',
+      body: [
+        `A page does not hold <em>page size ÷ record size</em> rows. Before any record lands, the header takes its fixed bytes, and every row then costs its own bytes <b>plus</b> one slot in the directory. So the rows that fit are <code>⌊(page − header) ÷ (record + slot)⌋</code>, and whatever is left over is too small for one more row.`,
+        `Drag the record size down: with tiny rows the slots become a real share of the page, because each one is a fixed 4 bytes whatever the row holds. With wide rows the slots are negligible, but the unusable tail can grow to nearly a whole record.`,
+      ],
+      callout: { kind: 'insight', text: 'Per-row bookkeeping is fixed, so it hurts narrow rows most. That is one reason very narrow tables (a few integer columns) take more disk than their raw data suggests.' },
+      calc: {
+        title: 'Rows per page, and what the bookkeeping costs',
+        intro: `Sizes follow PostgreSQL: a <b>24-byte</b> page header and a <b>4-byte</b> slot per row. The record size includes the row's own header (23 bytes in Postgres); alignment padding is ignored.`,
+        inputs: [
+          { id: 'rec', label: 'Record size (incl. row header)', min: 8, max: 4000, value: 100, log: true, step: 1, unit: 'B' },
+          { id: 'page', label: 'Page size', value: 8192, options: [
+            { label: '4 KB', value: 4096 }, { label: '8 KB', value: 8192 }, { label: '16 KB', value: 16384 } ] },
+        ],
+        outputs: [
+          { label: 'Rows per page', value: v => spRows(v.page, v.rec), fmt: fmt.int, tone: () => 'good', hint: '(page − hdr) ÷ (record + slot)' },
+          { label: 'Slot directory', value: v => spRows(v.page, v.rec) * SP_SLOT, fmt: n => `${fmt.int(n)} B`, hint: '4 bytes per row' },
+          { label: 'Bookkeeping share', value: v => (SP_HDR + spRows(v.page, v.rec) * SP_SLOT) / v.page, fmt: n => fmt.pct(n), tone: (v, n) => n > 0.1 ? 'warn' : null, hint: 'header + slots' },
+          { label: 'Unusable tail', value: v => spUnused(v.page, v.rec), fmt: n => `${fmt.int(n)} B`, hint: 'too small for one more row' },
+        ],
+        bars: {
+          title: 'Where the page’s bytes go',
+          fmt: n => `${fmt.int(n)} B`,
+          items: v => [
+            { label: 'Header', value: SP_HDR, tone: 'warn' },
+            { label: 'Slot directory', value: spRows(v.page, v.rec) * SP_SLOT, tone: 'warn' },
+            { label: 'Records', value: spRows(v.page, v.rec) * v.rec, tone: 'good' },
+            { label: 'Unused tail', value: spUnused(v.page, v.rec), tone: 'bad' },
+          ],
+        },
+        note: v => {
+          const r = spRows(v.page, v.rec), b = (SP_HDR + r * SP_SLOT) / v.page;
+          return `A <b>${fmt.int(v.page / 1024)}&nbsp;KB</b> page holds <b>${fmt.int(r)}</b> records of ${fmt.int(v.rec)}&nbsp;bytes. Header and slots take <b>${fmt.pct(b)}</b> of it, and <b>${fmt.int(spUnused(v.page, v.rec))}&nbsp;bytes</b> are left over, too few for another row.`;
+        },
+      },
+      beats: [
+        { say: 'Every page spends a fixed 24 bytes on its header, whatever it holds.', show: ['#hdr'], para: 0,
+          fx: [{ pulse: '#hdr' }, { tag: ['#hdr', '24 B'], tone: 'info' }] },
+        { say: 'Each row then costs its own bytes plus one 4-byte slot in the directory.', show: ['#s0', '#r0', 'slot directory'], para: 0,
+          fx: [{ draw: ['#s0', '#r0'] }, { tag: ['#s0', '4 B'], tone: 'warn' }] },
+        { say: 'Rows keep fitting until the two ends meet: (page − header) ÷ (record + slot).', show: ['#s0', '#s1', '#s2', '#s3', '#s4', '#r0', '#r1', '#r2', '#r3', '#r4', 'free space'], para: 0,
+          fx: [{ sweep: ['#s0', '#s1', '#s2', '#s3', '#s4'], each: 160 }, { pulse: 'free space', tone: 'warn' }] },
+        { say: 'Shrink the rows and the fixed 4-byte slots become a bigger share of the page.', show: ['#s0', '#s1', '#s2', '#s3', '#s4', 'slot directory'], para: 1,
+          fx: [{ pulse: ['#s0', '#s1', '#s2', '#s3', '#s4'], tone: 'warn' }] },
+      ],
+      metrics: { slots: 4, fillFactor: 82, pages: 1, rows: 4 },
+      scene: { view: 'layout', note: 'Header + one slot per row + the rows themselves: that is what fills a page.' },
+    },
+    { // 6 — MISCONCEPTION
+      chapter: 'myth', short: 'Misconception',
+      title: '“Deleting rows makes the table smaller”',
+      myth: {
+        wrong: 'A DELETE gives the row’s bytes back, so the table shrinks on disk right away.',
+        right: 'A delete only marks the row’s slot dead. The bytes stay as a hole until the page is compacted, and even then the file usually keeps its pages: they are reused by later inserts, not returned to the operating system.',
+        why: 'Moving rows out of a page, or shrinking the file, would change row ids that indexes hold. So space is reclaimed <em>inside</em> each page (pruning, VACUUM) and only a full table rewrite such as <code>VACUUM FULL</code> hands it back.',
+      },
+      body: [
+        `It feels natural that deleting half the rows should halve the table. But the delete you saw earlier touches one slot and nothing else: the record's bytes are still in the page, now a hole that no query can see.`,
+        `Compaction later slides the live records together, so new inserts can reuse that space. The page itself, and the file it lives in, stays the same size. That is why a table can sit at the same size on disk after a large DELETE.`,
+      ],
+      callout: { kind: 'warn', text: 'DELETE makes space reusable, not smaller. Expect the file to stay the same size until a rewrite (VACUUM FULL, OPTIMIZE TABLE, a table copy) packs it.' },
+      beats: [
+        { say: 'Row 2 is deleted. The myth: its bytes go straight back, and the table shrinks.', show: ['#s2', '#hole'], para: 0,
+          fx: [{ pulse: '#s2', tone: 'bad' }, { tag: ['#hole', 'given back?'], tone: 'bad', below: true }] },
+        { say: 'In reality one thing changed: slot 2 is marked dead.', show: ['#s2', 'slot 2 freed'], para: 0,
+          fx: [{ tag: ['#s2', 'dead'], tone: 'bad' }] },
+        { say: 'The record’s bytes are still in the page, a hole waiting for compaction.', show: ['#hole', '#r3', '#r4'], para: 1,
+          fx: [{ pulse: '#hole', tone: 'warn' }, { tag: ['#hole', 'still here'], tone: 'warn', below: true }] },
+        { say: 'After compaction the space is reusable by new rows, but the page is still 8 KB and the file keeps its size.', show: ['one page · 8 KB', '#hole'], para: 1,
+          fx: [{ tag: ['one page · 8 KB', 'same size'], tone: 'info' }] },
+      ],
+      metrics: { slots: 5, fillFactor: 61, pages: 1, rows: 4 },
+      scene: { view: 'delete', note: 'A delete marks one slot dead; the bytes stay in the page.' },
+    },
+    { // 7 — RECAP
       chapter: 'recap', short: 'Recap',
       title: 'Movable records, stable ids',
       body: [

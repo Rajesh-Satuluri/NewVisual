@@ -3,12 +3,19 @@
    callout, changes?, metrics, scene }. `scene` is a view-snapshot consumed by
    db/raft-consensus-scene.js. */
 
+import { fmt } from '../db/learn-cards.js';
+
+/* majority of a configured cluster of n nodes, and the failures it survives */
+const raftMaj = n => Math.floor(n / 2) + 1;
+const raftTol = n => Math.floor((n - 1) / 2);
+const raftLive = v => Math.max(0, v.n - v.down);
+
 export const raftConsensusLesson = {
   id: 'raft-consensus',
   title: 'Raft Consensus',
   group: 'Distributed Systems',
   summary: 'How a cluster of unreliable machines agrees on one ordered history — an elected leader, a replicated log, and the quiet power of a majority.',
-  minutes: 11,
+  minutes: 14,
   level: 'intermediate',
   metrics: ['nodes2', 'term', 'votes', 'availability'],
   legend: ['read', 'write'],
@@ -18,7 +25,19 @@ export const raftConsensusLesson = {
     { text: 'The replicated log — the leader is the only writer', step: 2 },
     { text: 'Commit means a majority has it, not just the leader', step: 3 },
     { text: 'Under a partition, the minority stalls instead of diverging', step: 4 },
+    { text: 'N nodes survive ⌊(N−1)/2⌋ failures; even sizes add nothing', step: 5 },
   ],
+
+  check: {
+    q: `A 5-node Raft cluster has already lost two nodes. Then a network fault cuts the leader off from the two remaining followers. What happens to new writes?`,
+    answer: 2,
+    options: [
+      { text: 'The leader keeps committing: it is still the leader of its term', why: 'Being leader is not enough to commit. An entry needs copies on 3 of the 5 configured nodes, and the leader can reach only itself.' },
+      { text: 'The two followers elect a new leader and carry on', why: 'They can collect only 2 votes, and a leader of a 5-node cluster needs 3. They time out and retry, but never win.' },
+      { text: 'Writes stop until enough nodes return', why: 'Right. Neither side reaches a majority of five: one node on one side, two on the other. No leader can commit and none can be elected.' },
+      { text: 'The side with more live nodes takes over', why: 'Two beats one, but the majority is counted against the configured five nodes, not against the survivors. Two of five is not a majority.' },
+    ],
+  },
 
   steps: [
     { // 0 — PROBLEM
@@ -118,7 +137,7 @@ export const raftConsensusLesson = {
         `An entry is not safe just because the leader wrote it — the leader might crash next. Raft calls an entry <span class="term">committed</span> only once a <b>majority</b> of nodes have stored it. Then, and only then, the leader applies it to its state machine and tells followers to apply it too.`,
         `Because every future leader must be elected by a majority, and that majority already holds all committed entries, committed history can never be lost or reordered. Reads after commit see the same result everywhere.`,
       ],
-      callout: { kind: 'insight', text: 'Durability by quorum: once ⌈N/2⌉+1 nodes hold an entry, no election can produce a leader that lacks it. Commit is permanent.' },
+      callout: { kind: 'insight', text: 'Durability by quorum: once ⌊N/2⌋+1 nodes hold an entry, no election can produce a leader that lacks it. Commit is permanent.' },
       aside: [
         { kind: 'practice', text: `"Apply" is distinct from "commit": Raft commits by majority, then each node applies entries to its state machine in log order — etcd exposes exactly this split, replicating via Raft and then applying to its MVCC key-value store.` },
         { kind: 'gotcha', text: `A committed entry is durable only if the majority's writes actually reached stable storage: a node that acks before <code>fsync</code> can lose a "committed" entry on a power cut, silently violating the guarantee — correctness depends on honest durability.` },
@@ -172,7 +191,85 @@ export const raftConsensusLesson = {
       ],
       scene: { view: 'partition', note: 'Majority side keeps going; the minority stalls rather than diverge.' },
     },
-    { // 5 — RECAP
+    { // 5 — IN NUMBERS
+      chapter: 'numbers', short: 'In numbers',
+      title: 'How many failures a cluster survives',
+      body: [
+        `Every Raft decision needs a majority of the <em>configured</em> cluster: <code>⌊N/2⌋+1</code> nodes. Whatever is left over is your fault budget: a cluster of N nodes keeps electing and committing through <code>⌊(N−1)/2⌋</code> failures, and stops at the next one.`,
+        `Drag the cluster size and the number of nodes down. Notice that going from an odd N to the next even N raises the majority by one but leaves the fault budget unchanged: the extra node only adds another copy the leader must send.`,
+      ],
+      callout: { kind: 'insight', text: 'Failures tolerated = N − majority = ⌊(N−1)/2⌋. Three nodes survive one failure, five survive two, seven survive three; even sizes add nothing.' },
+      calc: {
+        title: 'Cluster size vs. failures survived',
+        intro: `The majority is counted against the <b>configured</b> cluster size N, not against the nodes that happen to be up.`,
+        inputs: [
+          { id: 'n', label: 'Nodes in the cluster (N)', min: 1, max: 9, value: 5, step: 1 },
+          { id: 'down', label: 'Nodes down or cut off', min: 0, max: 9, value: 2, step: 1 },
+        ],
+        outputs: [
+          { label: 'Majority needed', value: v => raftMaj(v.n), fmt: fmt.int, hint: '⌊N/2⌋+1 votes or copies' },
+          { label: 'Failures tolerated', value: v => raftTol(v.n), fmt: fmt.int, hint: '⌊(N−1)/2⌋', tone: v => raftTol(v.n) === 0 ? 'warn' : null },
+          { label: 'Nodes still up', value: v => raftLive(v), fmt: n => `${fmt.int(n)}`, hint: 'out of N configured' },
+          { label: 'Can it commit?', value: v => raftLive(v) >= raftMaj(v.n) ? 'Yes' : 'No, stalls', tone: v => raftLive(v) >= raftMaj(v.n) ? 'good' : 'bad', hint: 'nodes up ≥ majority' },
+        ],
+        bars: {
+          title: 'Failures tolerated by cluster size',
+          fmt: n => `${fmt.int(n)} failure${n === 1 ? '' : 's'}`,
+          items: v => [1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => ({
+            label: `${k} node${k === 1 ? '' : 's'}${k === v.n ? ' ◀' : ''}`, value: raftTol(k),
+            tone: k === v.n ? 'good' : (k % 2 === 0 ? 'warn' : null),
+            note: k % 2 === 0 ? 'same as ' + (k - 1) : null,
+          })),
+        },
+        note: v => {
+          const m = raftMaj(v.n), live = raftLive(v), t = raftTol(v.n);
+          const head = `With <b>${v.n}</b> node${v.n === 1 ? '' : 's'} a majority is <b>${m}</b>, so the cluster survives <b>${t}</b> failure${t === 1 ? '' : 's'}.`;
+          return live >= m
+            ? `${head} ${live} up is enough: it keeps electing and committing.`
+            : `${head} Only <b>${live}</b> up is below the majority: no leader can be elected and nothing new commits until nodes return.`;
+        },
+      },
+      metrics: { nodes2: 3, term: 1, votes: 3, availability: 60 },
+      beats: [
+        { say: 'Five nodes: a majority is ⌊5/2⌋+1 = 3, so the cluster can lose two.', show: ['leader', 'node 4', 'node 5', 'node 2', 'node 3'], para: 0,
+          fx: [{ pulse: ['leader', 'node 4', 'node 5', 'node 2', 'node 3'] }] },
+        { say: 'Nodes 2 and 3 are cut off. Three are left, exactly a majority, so commits continue.', show: ['leader', 'node 4', 'node 5', 'MAJORITY'], para: 0,
+          fx: [{ fly: ['leader', 'node 4'], kind: 'write' }, { fly: ['leader', 'node 5'], kind: 'write' }, { tag: ['leader', '3 up ≥ 3 ✓'], tone: 'good' }] },
+        { say: 'Lose one more and only two are up: below the majority, so the cluster stops committing.', show: ['leader', 'node 4', 'node 5'], para: 0,
+          fx: [{ crash: 'node 5' }, { tag: ['leader', '2 up < 3'], tone: 'bad' }] },
+        { say: 'A sixth node would raise the majority to 4 and still tolerate only two failures.', show: ['leader', 'node 4', 'node 5', 'node 2', 'node 3'], para: 1,
+          fx: [{ tag: ['node 4', '6 nodes → still 2'], tone: 'warn' }] },
+      ],
+      scene: { view: 'partition', note: 'Three of five is still a majority; two of five is not.' },
+    },
+    { // 6 — MISCONCEPTION
+      chapter: 'myth', short: 'Misconception',
+      title: '“More nodes means faster writes”',
+      myth: {
+        wrong: 'Adding nodes to a Raft cluster spreads the write load, so a bigger cluster commits more writes per second.',
+        right: 'Every write still goes through the single leader, and each extra node is one more copy the leader must send. Bigger clusters buy fault tolerance, and usually commit a little slower.',
+        why: 'Only the leader appends to the log, and an entry commits once a majority has stored it. More nodes means a larger majority to wait for and more <code>AppendEntries</code> traffic out of the leader, never a second writer.',
+      },
+      body: [
+        `It feels like any other cluster: add machines, get more capacity. That holds for read replicas and sharded systems, but inside one Raft group there is exactly one writer, and the followers are copies of it.`,
+        `Grow from 3 to 7 nodes and the leader sends 6 copies of every entry instead of 2, then waits for the 3 fastest followers instead of the fastest one. Systems that need more write throughput run <em>many</em> small Raft groups, one per shard, as CockroachDB and TiKV do.`,
+      ],
+      callout: { kind: 'warn', text: 'Raft scales fault tolerance, not writes. To scale writes, split the data into many Raft groups, each with its own leader.' },
+      metrics: { nodes2: 5, term: 1, votes: 3, availability: 100 },
+      beats: [
+        { say: 'The myth: a write can go to any node, so more nodes share the load.', show: ['client', 'F3'], para: 0,
+          fx: [{ fly: ['client', 'F3'], kind: 'bad', label: 'write?' }, { cross: 'F3' }] },
+        { say: 'In Raft every write goes to the one leader, however many nodes there are.', show: ['client', 'Leader'], para: 1,
+          fx: [{ fly: ['client', 'Leader'], kind: 'write', label: 'SET x=5' }, { tag: ['Leader', 'sole writer'], tone: 'info' }] },
+        { say: 'The leader then sends a copy to every follower: each extra node is one more message per write.', show: ['Leader', 'F1', 'F2', 'F3', 'F4'], para: 1,
+          fx: [{ fly: ['Leader', 'F1'], kind: 'write', lift: 20 }, { fly: ['Leader', 'F2'], kind: 'write', lift: 20 },
+            { fly: ['Leader', 'F3'], kind: 'write', lift: 20 }, { fly: ['Leader', 'F4'], kind: 'write', lift: 20 }, { tag: ['F4', '+1 copy per node'], tone: 'warn', below: true }] },
+        { say: 'And it commits only when a majority has stored the entry: the bigger the cluster, the more acks it waits for.', show: ['Leader', 'F1', 'F2'], para: 1,
+          fx: [{ fly: ['F1', 'Leader'], kind: 'flush', label: 'ack' }, { fly: ['F2', 'Leader'], kind: 'flush' }, { tag: ['Leader', 'waits for majority'], tone: 'warn', dx: -14 }] },
+      ],
+      scene: { view: 'log', note: 'One leader writes; every extra follower is one more copy to send.' },
+    },
+    { // 7 — RECAP
       chapter: 'recap', short: 'Recap',
       title: 'One log, agreed by majority',
       body: [

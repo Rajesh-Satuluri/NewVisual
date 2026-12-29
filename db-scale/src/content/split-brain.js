@@ -67,7 +67,7 @@ export const splitBrainLesson = {
       chapter: 'solution', short: 'Quorum',
       title: 'Only a majority may crown a leader',
       body: [
-        `The first defence is <span class="term">quorum</span>: a side may elect a leader or accept writes <b>only</b> if it holds a strict majority of nodes — <code>⌈N/2⌉+1</code>. Because two majorities of the same cluster always overlap, at most one side can ever hold one.`,
+        `The first defence is <span class="term">quorum</span>: a side may elect a leader or accept writes <b>only</b> if it holds a strict majority of nodes — <code>⌊N/2⌋+1</code>. Because two majorities of the same cluster always overlap, at most one side can ever hold one.`,
         `Split a 5-node cluster 3–2 and only the <b>3-side</b> can form a quorum; the 2-side cannot elect anyone and must step down. The minority can never grow a second brain. For even clusters a <span class="term">witness</span> (tiebreaker) node keeps the count odd.`,
       ],
       callout: { kind: 'insight', text: 'Require a majority to lead. Two majorities must share a node, so only one side can ever satisfy the rule — the minority is structurally unable to form a second leader.' },
@@ -75,7 +75,7 @@ export const splitBrainLesson = {
         { kind: 'practice', text: `This is exactly what <b>Raft</b> and <b>Paxos</b> enforce: a leader needs votes from a majority to be elected and a majority to commit each entry. It's also why quorum systems are nearly always sized <b>odd</b> — 3, 5, 7 — so a clean split always has a strict majority on one side.` },
         { kind: 'gotcha', text: `Adding a node to an even cluster can <em>lower</em> fault tolerance: both 3 and 4 nodes tolerate only 1 failure, but 4 nodes have more ways to fail. Going 3→5 raises tolerance to 2; going 3→4 does not — which is why you add nodes in pairs or use a lightweight <b>witness</b>.` },
       ],
-      changes: ['+ quorum = ⌈3/2⌉+1 = majority to lead', '~ 3-side holds quorum, acts', '− 2-side has no quorum, stands down'],
+      changes: ['+ quorum = ⌊3/2⌋+1 = majority to lead', '~ 3-side holds quorum, acts', '− 2-side has no quorum, stands down'],
       metrics: { nodes2: 5, conflicts: 0, availability: 60, votes: 3 },
       scene: { view: 'quorum', note: 'Only the majority side reaches quorum; the minority cannot elect anyone.' },
     },

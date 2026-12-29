@@ -3,12 +3,23 @@
    callout, changes?, metrics, scene }. `scene` is a view-snapshot consumed by
    db/buffer-pool-scene.js. Rendered through the shared course shell. */
 
+import { fmt } from '../db/learn-cards.js';
+
+/* typical single-read latencies, in ms (order of magnitude): a RAM page access
+   vs. the disk read a miss adds on top of it. */
+const RAM_MS = 0.0001;   // ~100 ns
+const DISK = {
+  hdd:  { name: 'spinning disk', ms: 10 },     // ~10 ms
+  ssd:  { name: 'SSD',           ms: 0.1 },    // ~100 µs
+};
+const avgMs = (hitPct, diskMs) => RAM_MS + (1 - hitPct / 100) * diskMs;
+
 export const bufferPoolLesson = {
   id: 'buffer-pool',
   title: 'Buffer Pool',
   group: 'Storage Engine',
   summary: 'The in-RAM cache of disk pages that sits between the storage engine and the disk — the single reason a database can answer most reads without ever touching a platter.',
-  minutes: 9,
+  minutes: 12,
   level: 'intermediate',
   metrics: ['hitRate', 'pages', 'memory', 'ioOps'],
   legend: ['read', 'write'],
@@ -18,7 +29,19 @@ export const bufferPoolLesson = {
     { text: 'The page table that finds a cached page in O(1)', step: 2 },
     { text: 'Cache hit vs miss — the two paths a read can take', step: 3 },
     { text: 'Pinned and dirty frames: what must not be evicted yet', step: 4 },
+    { text: 'What the hit rate does to average read latency', step: 5 },
   ],
+
+  check: {
+    q: `A buffer pool serves <b>99%</b> of page reads from RAM (about 100&nbsp;ns each). The other 1% miss and go to a spinning disk (about 10&nbsp;ms each). Roughly what does an average page read cost?`,
+    answer: 0,
+    options: [
+      { text: 'About 100 µs, around 1,000× a RAM read', why: 'Right. 0.01 × 10 ms = 100 µs, plus a negligible 100 ns. The rare misses make up almost all of the average.' },
+      { text: 'About 100 ns: a 99% hit rate means RAM speed', why: 'That ignores what the misses cost. Each one is 100,000× a hit, so one in a hundred adds 100 µs to the average read.' },
+      { text: 'About 200 ns: the misses roughly double the cost', why: 'That treats a miss as costing about the same as a hit. A disk read is five orders of magnitude slower, so the 1% weighs far more.' },
+      { text: 'About 10 ms, because the disk read dominates every request', why: 'Only 1 read in 100 goes to disk. The other 99 finish in nanoseconds, so the average is one hundredth of a disk read.' },
+    ],
+  },
 
   steps: [
     { // 0 — PROBLEM
@@ -159,14 +182,91 @@ export const bufferPoolLesson = {
       ],
       scene: { view: 'dirty', note: 'One frame pinned (in use), one dirty (must flush before reuse).' },
     },
-    { // 5 — RECAP
+    { // 5 — IN NUMBERS
+      chapter: 'numbers', short: 'In numbers',
+      title: 'What the hit rate is worth',
+      body: [
+        `Every read pays the RAM access; a miss also pays a disk read. So the average read costs <code>RAM + (1 − hit rate) × disk</code>. Because a disk read is a thousand to a hundred thousand times a RAM read, that second term is almost always the whole story.`,
+        `Push the hit rate from 99% to 99.9% and watch the average fall about tenfold: you removed nine misses in every ten. Then switch to the spinning disk, where every remaining miss costs 100× more again.`,
+      ],
+      callout: { kind: 'insight', text: 'Think in misses, not hits: going from 99% to 99.9% cuts the misses, and with them the average read, about tenfold. That is why the last fraction of a percent is worth so much RAM.' },
+      calc: {
+        title: 'Hit rate → average cost of a page read',
+        intro: `Typical figures: a page in RAM takes about <b>100&nbsp;ns</b>, a page read from an SSD about <b>100&nbsp;µs</b>, from a spinning disk about <b>10&nbsp;ms</b>.`,
+        inputs: [
+          { id: 'hit', label: 'Buffer-pool hit rate', min: 80, max: 100, step: 0.1, value: 99, fmt: v => `${fmt.dec(v, 1)}%` },
+          { id: 'dev', label: 'Misses go to', value: 'ssd', options: [
+            { label: 'SSD · 100 µs', value: 'ssd' }, { label: 'Spinning disk · 10 ms', value: 'hdd' } ] },
+        ],
+        outputs: [
+          { label: 'Average page read', value: v => avgMs(v.hit, DISK[v.dev].ms), fmt: fmt.time,
+            tone: v => avgMs(v.hit, DISK[v.dev].ms) / RAM_MS < 3 ? 'good' : avgMs(v.hit, DISK[v.dev].ms) / RAM_MS < 100 ? 'warn' : 'bad' },
+          { label: 'Slower than pure RAM', value: v => avgMs(v.hit, DISK[v.dev].ms) / RAM_MS, fmt: n => `${fmt.dec(n, n < 10 ? 1 : 0)}×` },
+          { label: 'Time spent on misses', value: v => (1 - v.hit / 100) * DISK[v.dev].ms / avgMs(v.hit, DISK[v.dev].ms), fmt: n => fmt.pct(n), hint: 'share of all read time' },
+          { label: 'Disk reads per 1,000 page reads', value: v => (100 - v.hit) * 10, fmt: n => fmt.dec(n, 1) },
+        ],
+        bars: {
+          title: 'Average page read at different hit rates',
+          log: true, fmt: fmt.time,
+          items: v => [
+            { label: `Your pool · ${fmt.dec(v.hit, 1)}%`, value: avgMs(v.hit, DISK[v.dev].ms), tone: 'warn' },
+            { label: 'Every read a hit', value: RAM_MS, tone: 'good' },
+            { label: '99.9% hits', value: avgMs(99.9, DISK[v.dev].ms), tone: 'good' },
+            { label: '99% hits', value: avgMs(99, DISK[v.dev].ms) },
+            { label: '90% hits', value: avgMs(90, DISK[v.dev].ms), tone: 'bad' },
+            { label: 'Every read a miss', value: RAM_MS + DISK[v.dev].ms, tone: 'bad' },
+          ],
+        },
+        note: v => {
+          const d = DISK[v.dev], a = avgMs(v.hit, d.ms), share = (1 - v.hit / 100) * d.ms / a;
+          return v.hit >= 100
+            ? `With every read a hit the pool runs at RAM speed, <b>${fmt.time(a)}</b> a read. Any miss at all changes that.`
+            : `At <b>${fmt.dec(v.hit, 1)}%</b> hits with misses going to the ${d.name}, an average read costs <b>${fmt.time(a)}</b>, <b>${fmt.dec(a / RAM_MS, a / RAM_MS < 10 ? 1 : 0)}×</b> a RAM read, and <b>${fmt.pct(share)}</b> of that time is the ${fmt.dec(100 - v.hit, 1)}% of reads that missed.`;
+        },
+      },
+      beats: [
+        { say: 'A hit costs one RAM read: about 100 nanoseconds.', show: ['Query', 'frame resident', 'HIT · from RAM'], para: 0,
+          fx: [{ fly: ['frame resident', 'Query'], kind: 'read', label: 'p42' }, { tag: ['Query', '~100 ns'], tone: 'good' }] },
+        { say: 'A miss adds a disk read on top: a thousand times longer on an SSD, a hundred thousand on a spinning disk.', show: ['#disk', 'frame free', 'MISS · evict + disk read'], para: 0,
+          fx: [{ fly: ['#disk', 'frame free'], kind: 'read', label: 'p88', dur: 1800 }, { tag: ['#disk', '100 µs – 10 ms'], tone: 'warn', below: true }] },
+        { say: 'Average = RAM + miss rate × disk. Even one miss in a hundred dominates that sum.', show: ['HIT · from RAM', 'MISS · evict + disk read'], para: 1,
+          fx: [{ pulse: 'MISS · evict + disk read', tone: 'bad' }] },
+      ],
+      metrics: { hitRate: 93, pages: 9, memory: 64, ioOps: 13 },
+      scene: { view: 'hitmiss', note: 'Every read pays for RAM; only a miss pays for the disk, and that is where the time goes.' },
+    },
+    { // 6 — MISCONCEPTION
+      chapter: 'myth', short: 'Misconception',
+      title: '“A 99% hit rate means RAM speed”',
+      myth: {
+        wrong: 'If 99% of reads are served from the buffer pool, the database runs at memory speed.',
+        right: 'With misses going to disk, the 1% that miss set the average: at 99% hits on a spinning disk an average read costs about 100 µs, a thousand times a RAM read.',
+        why: 'A miss costs 1,000× (SSD) to 100,000× (spinning disk) a hit, so the miss rate multiplied by the disk latency outweighs everything else. The hit rate looks almost perfect while the misses take nearly all the time.',
+      },
+      body: [
+        `A hit rate of 99% sounds like a cache that has basically won. But averages are weighted by time, not by count, and a single miss to a spinning disk takes as long as a hundred thousand hits.`,
+        `So 99% hits means about 100&nbsp;µs per read on average, and 99.9% means about 10&nbsp;µs. Each extra "9" is a tenfold win. That is why tuning guides chase the last fraction of a percent, and why a pool that is slightly too small hurts far more than its hit rate suggests.`,
+      ],
+      callout: { kind: 'warn', text: 'Judge a buffer pool by its miss rate times the disk latency, not by how close the hit rate looks to 100%.' },
+      beats: [
+        { say: 'The myth: with a hit rate this high, reads run at RAM speed.', show: ['hit rate 96%', 'RAM speed', 'BUFFER POOL'], para: 0,
+          fx: [{ pulse: 'hit rate 96%', tone: 'good' }, { cross: 'RAM speed' }] },
+        { say: 'But every miss still pays a full disk read: about 10 ms on a spinning disk, 100,000 RAM reads.', show: ['#disk', '#f7', 'miss → disk'], para: 1,
+          fx: [{ fly: ['#disk', '#f7'], kind: 'read', label: 'miss', dur: 1800 }, { tag: ['#disk', '~10 ms'], tone: 'bad', below: true }] },
+        { say: '4 misses in 100 × 10 ms = 400 µs per read on average: about 4,000 RAM reads, nearly all of it misses.', show: ['hit rate 96%', '#disk', 'miss → disk'], para: 1,
+          fx: [{ pulse: '#disk', tone: 'bad' }, { tag: ['hit rate 96%', '≈ 400 µs / read'], tone: 'bad' }] },
+      ],
+      metrics: { hitRate: 93, pages: 9, memory: 64, ioOps: 13 },
+      scene: { view: 'recap', note: 'A high hit rate still leaves the misses in charge of the average.' },
+    },
+    { // 7 — RECAP
       chapter: 'recap', short: 'Recap',
       title: 'Most reads never reach the disk',
       body: [
         `The buffer pool is the storage engine's working memory: fixed frames caching disk pages, a page table that locates any cached page in O(1), and per-frame pin counts and dirty bits that keep eviction safe.`,
         `Together they turn a 100,000× penalty into a rounding error — when the hit rate is high, the disk barely moves. How the pool chooses <em>which</em> frame to evict when it runs out is the next lesson: buffer pool replacement.`,
       ],
-      callout: { kind: 'insight', text: 'Frames · page table · pin & dirty. A high hit rate means the database runs at RAM speed and only falls to disk on a miss.' },
+      callout: { kind: 'insight', text: 'Frames · page table · pin & dirty. Hits are served from RAM; every miss pays a disk read, and even a few misses dominate the average.' },
       aside: [
         { kind: 'practice', text: `This frames + page-table + pin/dirty design is in InnoDB, PostgreSQL, Oracle, SQL Server and RocksDB's block cache — the canonical "database caching" interview topic, and the direct reason the first thing to check on a slow database is its buffer-pool hit rate.` },
         { kind: 'tryit', text: `In MySQL, <code>SHOW ENGINE INNODB STATUS</code>'s BUFFER POOL section shows frames, dirty pages, hit rate and pending reads live; in Postgres, the <code>pg_buffercache</code> extension lists every page currently resident, by relation.` },
@@ -177,7 +277,7 @@ export const bufferPoolLesson = {
           fx: [{ sweep: ['#f0', '#f1', '#f2', '#f3', '#f4', '#f5', '#f6', '#f7'], each: 140 }] },
         { say: 'A page table finds any cached page in O(1); pin counts and dirty bits keep eviction safe.', show: ['BUFFER POOL', 'page table · pin counts'], para: 0,
           fx: [{ pulse: 'BUFFER POOL' }] },
-        { say: 'With a 96% hit rate almost every read is served right here, at RAM speed.', show: ['hit rate 96%', 'RAM speed', 'BUFFER POOL'], para: 1,
+        { say: 'With a 96% hit rate almost every read is a RAM hit, but the 4% that miss each pay a full disk read.', show: ['hit rate 96%', 'RAM speed', 'BUFFER POOL'], para: 1,
           fx: [{ pulse: ['hit rate 96%', 'RAM speed'], tone: 'good' }] },
         { say: 'Only the rare miss falls through to disk.', show: ['#disk', '#f7', 'miss → disk', 'disk barely moves'], para: 1,
           fx: [{ fly: ['#disk', '#f7'], kind: 'read', label: 'miss' }] },

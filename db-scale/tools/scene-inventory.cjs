@@ -33,7 +33,7 @@ const srv = http.createServer((q, s) => {
     await pg.waitForTimeout(250);
     const r = await pg.evaluate(async () => {
       const svg = document.querySelector('.scene-box svg'); if (!svg) return null;
-      const { resolve } = await import('./src/engine/beats.js');
+      const B = await import('./src/engine/beats.js'); const { resolve } = B;
       const T = s => (s || '').replace(/\s+/g, ' ').trim();
       const cubes = [...svg.querySelectorAll('.solids g.iso-cube')].map((g, k) => {
         const l = g.querySelector(':scope > text.iso-label'), sub = g.querySelector(':scope > text.iso-sub, :scope > text.iso-label > tspan');
@@ -58,14 +58,25 @@ const srv = http.createServer((q, s) => {
         const bad = [...new Set(specs)].filter(s => !resolve(svg, s).length);
         return `  ${k + 1}. ${bt.say}${bad.length ? `   ⚠ unresolved: ${bad.map(x => JSON.stringify(x)).join(', ')}` : ''}`;
       });
-      return { cubes, pills, caps, rails, beats, authored: !!(H.beats.length && H.beats === H.beats) };
+      // Data Modeling (2D engines): list stage things by name, plus card rows
+      let things = null;
+      if (B.things) {
+        const TS = 'text.sc-ename, text.ns-title, text.tm-title, text.gr-node__name, text[class$="chip__t"], text.ns-chipt, text.tm-chipt, text.ns-pillt, text.tm-pillt, text[class$="band__t"], text.ns-bandt, text.tm-bandt, text.tm-spant, text.gr-elabel, text.gr-prop__t, text.gr-term__t, text.ns-binlabel, text.ns-kv-kt, text.tm-stept, text.tm-logt';
+        things = B.things(svg).map((el, k) => {
+          const t = el.tagName === 'text' ? el : el.querySelector(TS);
+          const rows = [...el.querySelectorAll('g.sc-row text.sc-rowname, g.ns-item text.ns-itemt, g.ns-item text.ns-key')].map(r => T(r.textContent).replace(/:$/, ''));
+          return `item:${k} ${(el.getAttribute('class') || el.tagName).split(' ')[0]} "${t ? T(t.textContent) : T(el.textContent).slice(0, 30)}"${el.dataset.key ? ' #' + el.dataset.key : ''}${rows.length ? ' rows[' + rows.join(', ') + ']' : ''}`;
+        });
+      }
+      return { things, cubes, pills, caps, rails, beats, authored: !!(H.beats.length && H.beats === H.beats) };
     });
     const st = await pg.evaluate(() => { const t = document.querySelector('.rail__title'); return t ? t.textContent : ''; });
     console.log(`\n── step ${i}: ${st}`);
     if (!r) { console.log('  (no scene)'); continue; }
-    console.log('  cubes:  ' + (r.cubes.join(' · ') || '—'));
-    console.log('  pills:  ' + (r.pills.join(' · ') || '—'));
-    console.log('  texts:  ' + (r.caps.join(' · ') || '—'));
+    if (r.things) console.log('  things:\n    ' + (r.things.join('\n    ') || '—'));
+    else console.log('  cubes:  ' + (r.cubes.join(' · ') || '—'));
+    if (!r.things) { console.log('  pills:  ' + (r.pills.join(' · ') || '—'));
+    console.log('  texts:  ' + (r.caps.join(' · ') || '—')); }
     console.log('  rails:  ' + (r.rails.join(', ') || '—'));
     console.log('  beats:\n' + (r.beats.join('\n') || '  —'));
   }

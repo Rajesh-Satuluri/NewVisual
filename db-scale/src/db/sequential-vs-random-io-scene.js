@@ -155,11 +155,11 @@ export function renderSequentialVsRandomIoScene(snap, opts = {}) {
       const t = isoTile(rx, baseY - i * 30, 70, 'rose', { h: 15, key: 'rand' + i });
       shadows.push(t.shadow); solids.push(t.g);
     }
-    badges.push(pill(sx, baseY - seqN * 30 - 24, '≈ 520 MB/s', { icon: 'bolt' }));
-    badges.push(pill(rx, baseY - randN * 30 - 24, '≈ 6 MB/s', { cls: 'pill--sst' }));
+    badges.push(pill(sx, baseY - seqN * 30 - 24, '≈ 160 MB/s', { icon: 'bolt' }));
+    badges.push(pill(rx, baseY - randN * 30 - 24, '< 1 MB/s', { cls: 'pill--sst' }));
     badges.push(`<text class="iso-region__t" x="${sx}" y="${baseY + 52}" text-anchor="middle">SEQUENTIAL</text>`);
     badges.push(`<text class="iso-region__t" x="${rx}" y="${baseY + 52}" text-anchor="middle">RANDOM</text>`);
-    badges.push(pill(VW / 2, 300, '~100× on HDD · still several× on SSD', { icon: 'scale', cls: 'pill--sst' }));
+    badges.push(pill(VW / 2, 300, '100×+ on HDD · still several× on SSD', { icon: 'scale', cls: 'pill--sst' }));
 
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn: null, railOut: null,
       flows: [], note: snap.note });

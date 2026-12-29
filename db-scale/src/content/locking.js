@@ -3,12 +3,14 @@
    callout, changes?, metrics, scene }. `scene` is a view-snapshot consumed by
    db/locking-scene.js. Rendered through the shared course shell. */
 
+import { fmt } from '../db/learn-cards.js';
+
 export const lockingLesson = {
   id: 'locking',
   title: 'Locking & Deadlocks',
   group: 'Transactions & Concurrency',
   summary: 'How a database lets many transactions touch the same data at once without corrupting it — serialize the conflicts with locks, and untangle the cycles those locks can create.',
-  minutes: 9,
+  minutes: 12,
   level: 'intermediate',
   metrics: ['locks', 'waiting', 'deadlocks', 'txns'],
   legend: ['read', 'write'],
@@ -18,7 +20,19 @@ export const lockingLesson = {
     { text: 'Two-phase locking and serializability', step: 2 },
     { text: 'How a wait-for cycle deadlocks', step: 3 },
     { text: 'Detecting a cycle and aborting a victim', step: 4 },
+    { text: 'Why a hot row caps throughput at 1 ÷ lock hold time', step: 5 },
   ],
+
+  check: {
+    q: `Every checkout runs <code>UPDATE stock SET qty = qty - 1 WHERE sku = 'X'</code>, then calls a payment API before committing, so the row lock is held for about 20 ms. You scale from 50 to 100 app servers. What happens to checkouts of item X?`,
+    answer: 0,
+    options: [
+      { text: 'Still about 50 per second, each waiting about twice as long', why: 'Right. One row lock held 20 ms allows at most 1 ÷ 20 ms = 50 commits a second; more clients only make the queue, and each wait, longer.' },
+      { text: 'About 100 per second, since twice as many servers are now working', why: 'The servers are not the bottleneck: they all queue on the same row lock, and only one can hold it at a time.' },
+      { text: 'Deadlocks start, because the database is now under more load', why: 'Every checkout takes the same single lock, so no wait-for cycle can form. Deadlocks come from opposite lock orders, not from load.' },
+      { text: 'Faster, because MVCC lets the updates run in parallel', why: 'MVCC frees readers from writers, but two UPDATEs of the same row still take turns on its row lock.' },
+    ],
+  },
 
   steps: [
     { // 0 — PROBLEM
@@ -163,7 +177,76 @@ export const lockingLesson = {
       ],
       scene: { view: 'detect', note: 'T2 is rolled back; T1 takes row B and finishes.' },
     },
-    { // 5 — RECAP
+    { // 5 — IN NUMBERS
+      chapter: 'numbers', short: 'In numbers',
+      title: 'What one hot row can carry',
+      body: [
+        `When every transaction must take the <b>same</b> exclusive lock, say an <code>UPDATE</code> of one counter or one account row, only one of them can hold it at a time. If each holds it for <i>t</i>, the row completes at most <b>1&nbsp;÷&nbsp;t</b> transactions a second. That ceiling does not move when you add clients.`,
+        `More clients only lengthen the queue: with <i>N</i> of them always waiting their turn, each transaction takes about <b>N&nbsp;×&nbsp;t</b>. Drag the clients up and watch latency climb while throughput stays flat, then shrink the hold time, the only lever that raises the ceiling.`,
+      ],
+      callout: { kind: 'insight', text: 'A hot lock is a single-lane road: throughput = 1 ÷ hold time, latency ≈ clients × hold time. Shorten the hold (no network calls inside the transaction), or split the row.' },
+      calc: {
+        title: 'N clients, one exclusively locked row',
+        intro: `A closed loop: each client retries as soon as it finishes, and every transaction holds the row's X-lock for the whole hold time (until commit). Lock-manager overhead is ignored.`,
+        inputs: [
+          { id: 'n', label: 'Clients updating the row', min: 1, max: 1000, value: 20, log: true, step: 1 },
+          { id: 't', label: 'Lock hold time per transaction', min: 0.1, max: 1000, value: 5, log: true, step: 0.1, fmt: fmt.time },
+        ],
+        outputs: [
+          { label: 'Row throughput', value: v => 1000 / v.t, fmt: n => `${fmt.big(n)}/s`, hint: '1 ÷ hold time, for any N' },
+          { label: 'Latency per transaction', value: v => v.n * v.t, fmt: fmt.time, tone: v => v.n * v.t > 1000 ? 'bad' : v.n * v.t > 100 ? 'warn' : 'good', hint: '≈ N × hold time' },
+          { label: 'Share of it spent waiting', value: v => (v.n - 1) / v.n, fmt: n => fmt.pct(n, 1), tone: v => v.n > 10 ? 'bad' : v.n > 1 ? 'warn' : 'good', hint: '(N − 1) ÷ N' },
+          { label: 'Each client gets', value: v => 1000 / (v.n * v.t), fmt: n => `${fmt.dec(n, n < 10 ? 2 : 0)}/s` },
+        ],
+        bars: {
+          title: 'Latency per transaction as clients are added (same hold time)',
+          log: true, fmt: fmt.time,
+          items: v => [1, 10, 100, 1000].map(n => ({
+            label: `${fmt.int(n)} client${n > 1 ? 's' : ''}`, value: n * v.t,
+            tone: n * v.t > 1000 ? 'bad' : n * v.t > 100 ? 'warn' : 'good',
+            note: `${fmt.big(1000 / v.t)}/s total`,
+          })),
+        },
+        note: v => `Holding the lock for <b>${fmt.time(v.t)}</b> caps the row at <b>${fmt.big(1000 / v.t)}</b> transactions a second. With <b>${fmt.int(v.n)}</b> client${v.n > 1 ? 's' : ''} in the queue, each one waits about <b>${fmt.time(v.n * v.t)}</b> for its turn and its own work.`,
+      },
+      beats: [
+        { say: 'Every transaction that updates the hot row must first get its X-lock from the lock manager.', show: ['Lock manager', '#lrow'], para: 0,
+          fx: [{ fly: ['Lock manager', '#lrow'], kind: 'write', label: 'X-lock' }] },
+        { say: 'While one holds it for t, the row serves nobody else: at most 1 ÷ t transactions a second, however many clients there are.', show: ['Lock manager', '#lrow'], para: 0,
+          fx: [{ lock: '#lrow', label: 'X · held for t' }, { tag: ['#lrow', '≤ 1 ÷ t per s'], tone: 'warn', below: true }] },
+        { say: 'Adding clients only lengthens the queue: each waits about N × t. Try it with the sliders below.', show: ['#lrow', 'latency ↑ when hot'], para: 1,
+          fx: [{ pulse: 'latency ↑ when hot', tone: 'bad' }] },
+      ],
+      metrics: { locks: 2, waiting: 0, deadlocks: 0, txns: 2 },
+      scene: { view: 'recap', note: 'One hot row, one X-lock at a time: the queue grows, the rate does not.' },
+    },
+    { // 6 — MISCONCEPTION
+      chapter: 'myth', short: 'Misconception',
+      title: '“Deadlocks are a load problem”',
+      myth: {
+        wrong: 'Deadlocks show up when the database is overloaded, so adding capacity or retrying at a quieter time makes them go away.',
+        right: 'A deadlock is a lock-ordering bug. Two transactions that take the same locks in opposite orders can deadlock on an idle server; locking in one consistent order makes the cycle impossible.',
+        why: 'A cycle needs only two transactions whose lock windows overlap, each holding what the other wants next. Load makes overlaps more frequent, so the bug shows more often, but it never creates or removes the cycle.',
+      },
+      body: [
+        `Deadlocks tend to be noticed during traffic peaks, so they get filed under capacity. But the graph on the right has two transactions and two rows, nothing more. The only ingredient is that T1 locks <code>A</code> then <code>B</code> while T2 locks <code>B</code> then <code>A</code>.`,
+        `More hardware shortens the window and makes the collision rarer, never impossible. The real fix is in the code: always acquire locks in one global order (lowest id first, or sort the rows before updating), keep transactions short, and retry the victim.`,
+      ],
+      callout: { kind: 'warn', text: 'Fix deadlocks with ordering, not capacity: if every transaction locks rows in the same order, no wait-for cycle can form at any load.' },
+      beats: [
+        { say: 'Two transactions are all it takes. T1 locks row A; T2 locks row B.', show: ['T1', 'T2', '#rowA', '#rowB'], para: 0,
+          fx: [{ fly: ['T1', '#rowA'], kind: 'write', label: 'lock A' }, { fly: ['T2', '#rowB'], kind: 'write', label: 'lock B' }] },
+        { say: 'Each then asks for the other’s row, in the opposite order. The cycle closes with no load at all.', show: ['T1', 'T2', '#rowA', '#rowB', 'T1 waits for B', 'T2 waits for A', 'WAIT-FOR CYCLE'], para: 0,
+          fx: [{ draw: ['T1', '#rowB'], tone: 'bad' }, { draw: ['T2', '#rowA'], tone: 'bad' }, { pulse: 'WAIT-FOR CYCLE', tone: 'bad' }] },
+        { say: 'So “add capacity” is the wrong model: a faster server still lets these two windows overlap.', show: ['T1', 'T2', 'WAIT-FOR CYCLE'], para: 1,
+          fx: [{ tag: ['T1', 'fast, idle server'], tone: 'info' }, { tag: ['T2', 'still deadlocks'], tone: 'bad', below: true }] },
+        { say: 'The fix is ordering: if both lock A before B, T2 simply waits for T1, and no cycle can form.', show: ['T1', 'T2', '#rowA'], para: 1,
+          fx: [{ tag: ['#rowA', 'always lock A first'], tone: 'good', below: true }, { fly: ['T2', '#rowA'], kind: 'read', label: 'wait' }] },
+      ],
+      metrics: { locks: 2, waiting: 2, deadlocks: 1, txns: 2 },
+      scene: { view: 'deadlock', note: 'Two transactions, opposite lock order: a cycle at any load.' },
+    },
+    { // 7 — RECAP
       chapter: 'recap', short: 'Recap',
       title: 'Correctness, paid for in waiting',
       body: [

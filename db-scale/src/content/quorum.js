@@ -3,22 +3,38 @@
    changes?, metrics, scene }. `scene` is a view-snapshot consumed by
    db/quorum-scene.js. */
 
+import { fmt } from '../db/learn-cards.js';
+
+const qMaj = n => Math.floor(n / 2) + 1;
+
 export const quorumLesson = {
   id: 'quorum',
   title: 'Quorum',
   group: 'Distributed Systems',
   summary: 'How a cluster agrees without a central boss: require a majority for every decision, and lean on the fact that any two majorities must overlap.',
-  minutes: 8,
+  minutes: 11,
   level: 'intermediate',
   metrics: ['nodes2', 'votes', 'availability', 'latency'],
   legend: ['read', 'write'],
   goals: [
     { text: 'Why a lone node must never decide alone', step: 0 },
-    { text: 'A quorum is a majority: ⌈N/2⌉+1', step: 1 },
+    { text: 'A quorum is a majority: ⌊N/2⌋+1', step: 1 },
     { text: 'Any two majorities always intersect', step: 2 },
     { text: 'A partition lets only the majority side act', step: 3 },
     { text: 'Why odd cluster sizes beat even ones', step: 4 },
+    { text: 'Overlap 2Q − N and failures N − Q: why the majority is the sweet spot', step: 5 },
   ],
+
+  check: {
+    q: `A 5-node cluster is tuned to decide once any 2 nodes agree, to cut latency. Then a partition splits it 3 | 2. What can go wrong?`,
+    answer: 3,
+    options: [
+      { text: 'Nothing: every decision is still stored on two nodes', why: 'Two copies make a decision durable, but that is not the problem. The question is whether two different decisions can both be made.' },
+      { text: 'The two-node side stalls while the three-node side carries on', why: 'That is what a majority quorum of 3 would do. With Q = 2 the two-node side has enough votes and keeps deciding.' },
+      { text: 'Fewer failures are tolerated than with a majority', why: 'The opposite: with Q = 2, three of five nodes can fail. Lowering Q buys availability; what it gives up is safety.' },
+      { text: 'Both sides decide, and they can conflict', why: 'Right. 2Q = 4 is not more than N = 5, so two quorums can be disjoint: each side of the split gathers 2 votes and commits on its own.' },
+    ],
+  },
 
   steps: [
     { // 0 — PROBLEM
@@ -52,10 +68,10 @@ export const quorumLesson = {
       chapter: 'solution', short: 'Majority',
       title: 'Require a majority — a quorum',
       body: [
-        `The rule: no decision counts until a <span class="term">quorum</span> of nodes agrees, where a quorum is a strict majority — <code>⌈N/2⌉+1</code>. For five nodes, that is three.`,
+        `The rule: no decision counts until a <span class="term">quorum</span> of nodes agrees, where a quorum is a strict majority — <code>⌊N/2⌋+1</code>. For five nodes, that is three.`,
         `Now a single node, or any minority, simply <b>cannot</b> commit anything. To make a change you must round up more than half the cluster, so the decision is never one machine’s private opinion.`,
       ],
-      callout: { kind: 'insight', text: 'A quorum is a majority: ⌈N/2⌉+1. Require one for every decision and, at most, only one group can ever hold it at a time.' },
+      callout: { kind: 'insight', text: 'A quorum is a majority: ⌊N/2⌋+1. Require one for every decision and, at most, only one group can ever hold it at a time.' },
       aside: [
         { kind: 'practice', text: `A 3-node ensemble needs 2 to agree, a 5-node ensemble needs 3. In Cassandra you pick this per query: <code>QUORUM</code> on an <code>RF=3</code> table waits for 2 of the 3 replicas, giving strong consistency when combined with quorum writes.` },
         { kind: 'gotcha', text: `More nodes does <em>not</em> mean faster writes. Every commit must reach a majority, so a 7-node cluster pays higher write latency than a 3-node one — you add nodes for fault tolerance, not throughput.` },
@@ -63,7 +79,7 @@ export const quorumLesson = {
       changes: ['+ quorum rule: majority to act', '~ minorities can no longer commit', '+ 3 of 5 = a quorum'],
       metrics: { nodes2: 5, votes: 3, availability: 100, latency: 30 },
       beats: [
-        { say: 'The rule: nothing counts until a quorum agrees. For 5 nodes that is ⌈5/2⌉+1 = 3.', show: ['quorum = '], para: 0,
+        { say: 'The rule: nothing counts until a quorum agrees. For 5 nodes that is ⌊5/2⌋+1 = 3.', show: ['quorum = '], para: 0,
           fx: [{ pulse: 'quorum = ' }] },
         { say: 'The proposer sends its proposal to the nodes and waits for votes.', show: ['proposer', 'N1', 'N2', 'N3'], para: 0,
           fx: [{ fly: ['proposer', 'N1'], kind: 'write', label: 'propose' }, { fly: ['proposer', 'N2'], kind: 'write' }, { fly: ['proposer', 'N3'], kind: 'write' }] },
@@ -147,7 +163,7 @@ export const quorumLesson = {
       ],
       metrics: { nodes2: 6, votes: 3, availability: 0, latency: 999 },
       beats: [
-        { say: 'Six nodes. A majority of six is ⌈6/2⌉+1 = 4.', show: ['N1', 'N2', 'N3', 'N4', 'N5', 'N6'], para: 0,
+        { say: 'Six nodes. A majority of six is ⌊6/2⌋+1 = 4.', show: ['N1', 'N2', 'N3', 'N4', 'N5', 'N6'], para: 0,
           fx: [{ sweep: ['N1', 'N2', 'N3', 'N4', 'N5', 'N6'], each: 220 }] },
         { say: 'The network splits cleanly down the middle: three and three.', show: ['even split'], para: 0,
           fx: [{ pulse: 'even split', tone: 'bad' }] },
@@ -162,7 +178,86 @@ export const quorumLesson = {
       ],
       scene: { view: 'even', note: 'Six nodes, split 3–3: no majority, no progress. Prefer odd N.' },
     },
-    { // 5 — RECAP
+    { // 5 — IN NUMBERS
+      chapter: 'numbers', short: 'In numbers',
+      title: 'Choosing the quorum size',
+      body: [
+        `Call the quorum size <code>Q</code>. Two quorums together claim <code>2Q</code> seats among <code>N</code> nodes, so they must share at least <code>2Q − N</code> of them. If that is zero or less (<code>2Q ≤ N</code>), two groups with no node in common can both decide: split-brain is possible.`,
+        `A bigger Q is safer, but every node in it must answer, so only <code>N − Q</code> nodes may be down. The majority <code>⌊N/2⌋+1</code> is the smallest Q with a guaranteed overlap, and therefore the one that tolerates the most failures. Slide Q below and above it.`,
+      ],
+      callout: { kind: 'insight', text: 'Overlap = 2Q − N must be at least 1 for safety; failures tolerated = N − Q. The majority is exactly where both are as good as they can be together.' },
+      calc: {
+        title: 'Quorum size vs. safety and availability',
+        intro: `Q is counted against the <b>configured</b> cluster of N nodes. Any Q ≤ N is allowed here, even unsafe ones, so you can see what goes wrong.`,
+        inputs: [
+          { id: 'n', label: 'Nodes in the cluster (N)', min: 1, max: 9, value: 5, step: 1 },
+          { id: 'q', label: 'Votes needed to decide (Q)', min: 1, max: 9, value: 3, step: 1 },
+        ],
+        outputs: [
+          { label: 'Majority for this N', value: v => qMaj(v.n), fmt: fmt.int, hint: '⌊N/2⌋+1' },
+          { label: 'Two quorums share', value: v => v.q > v.n ? 'Q > N' : (2 * v.q - v.n > 0 ? `${2 * v.q - v.n} node${2 * v.q - v.n === 1 ? '' : 's'}` : 'nothing'),
+            hint: '2Q − N', tone: v => v.q > v.n ? 'warn' : 2 * v.q > v.n ? 'good' : 'bad' },
+          { label: 'Split-brain possible?', value: v => v.q > v.n ? 'No' : 2 * v.q <= v.n ? 'Yes' : 'No', hint: 'when 2Q ≤ N',
+            tone: v => v.q > v.n ? null : 2 * v.q <= v.n ? 'bad' : 'good' },
+          { label: 'Nodes that can fail', value: v => v.q > v.n ? 'none: never decides' : fmt.int(v.n - v.q), hint: 'N − Q',
+            tone: v => v.q > v.n || v.n - v.q === 0 ? 'warn' : null },
+        ],
+        bars: {
+          title: 'Nodes that can fail, for each quorum size Q',
+          fmt: n => `${fmt.int(n)} can fail`,
+          items: v => Array.from({ length: v.n }, (_, i) => i + 1).map(k => ({
+            label: `Q = ${k}${k === v.q ? ' ◀' : ''}`, value: v.n - k,
+            tone: 2 * k <= v.n ? 'bad' : k === qMaj(v.n) ? 'good' : 'warn',
+            note: 2 * k <= v.n ? 'split-brain' : k === qMaj(v.n) ? 'majority' : 'safe',
+          })),
+        },
+        note: v => {
+          if (v.q > v.n) return `A quorum of <b>${v.q}</b> cannot be reached with only <b>${v.n}</b> node${v.n === 1 ? '' : 's'}: the cluster could never decide anything.`;
+          const o = 2 * v.q - v.n, m = qMaj(v.n);
+          if (o <= 0) return `With N = ${v.n} and Q = ${v.q}, two quorums need share no node (2Q − N = ${o}), so both sides of a partition can decide: <b>split-brain</b>. Raise Q to at least ${m}.`;
+          return `With N = ${v.n} and Q = ${v.q}, any two quorums share at least <b>${o}</b> node${o === 1 ? '' : 's'}, so decisions never conflict, and up to <b>${v.n - v.q}</b> node${v.n - v.q === 1 ? '' : 's'} can be down.${v.q > m ? ` The majority, Q = ${m}, would be just as safe and survive ${v.q - m} more failure${v.q - m === 1 ? '' : 's'}.` : ''}`;
+        },
+      },
+      metrics: { nodes2: 5, votes: 3, availability: 100, latency: 30 },
+      beats: [
+        { say: 'N = 5, Q = 3: two quorums claim 3 + 3 = 6 seats among only 5 nodes.', show: ['N1', 'N2', 'N3', 'N4', 'N5', 'majority A', 'majority B'], para: 0,
+          fx: [{ sweep: ['N1', 'N2', 'N3'], each: 300 }, { sweep: ['N3', 'N4', 'N5'], each: 300, at: 1000 }] },
+        { say: 'So they must share at least 2Q − N = 1 node: here, N3.', show: ['N3', 'shared node'], para: 0,
+          fx: [{ pulse: 'N3', tone: 'good' }, { tag: ['N3', '2·3 − 5 = 1'], tone: 'good' }] },
+        { say: 'Drop Q to 2 and {N1, N2} and {N4, N5} are both quorums with nothing in common: split-brain.', show: ['N1', 'N2', 'N4', 'N5'], para: 0,
+          fx: [{ tag: ['N1', 'Q = 2'], tone: 'bad' }, { tag: ['N5', 'Q = 2'], tone: 'bad' }, { pulse: ['N1', 'N2', 'N4', 'N5'], tone: 'bad' }] },
+        { say: 'With Q = 3, any two nodes can be down and three are still left to decide.', show: ['N1', 'N2', 'N3'], para: 1,
+          fx: [{ tag: ['N2', 'N − Q = 2 can fail'], tone: 'info' }] },
+      ],
+      scene: { view: 'intersect', note: 'Q = 3 of 5: any two quorums share at least one node.' },
+    },
+    { // 6 — MISCONCEPTION
+      chapter: 'myth', short: 'Misconception',
+      title: '“A quorum is a majority of the nodes still alive”',
+      myth: {
+        wrong: 'When nodes fail, the cluster just needs a majority of the nodes it can still reach.',
+        right: 'A quorum is a majority of the <b>configured</b> membership. With 5 members you need 3, no matter how many you can currently see.',
+        why: 'A node cannot tell a crashed peer from one on the other side of a partition. If each side counted only the nodes it can reach, both sides of a split would find a “majority” and both would decide.',
+      },
+      body: [
+        `It sounds like sensible self-healing: two nodes died, so three is the new cluster and two of them should be enough. The trouble is that “died” and “unreachable” look exactly the same from inside a node.`,
+        `Split five nodes 3 | 2. Counting reachable nodes, the three-side needs 2 and the two-side also needs 2, so both commit. Shrinking the membership is possible, but only as a deliberate reconfiguration that itself goes through a quorum of the old configuration.`,
+      ],
+      callout: { kind: 'warn', text: 'Never compute the quorum from the nodes you can see. Count against the configured membership, and change membership only through consensus.' },
+      metrics: { nodes2: 5, votes: 3, availability: 60, latency: 45 },
+      beats: [
+        { say: 'The myth: count the majority among the nodes you can still reach.', show: ['N4', 'N5', 'MINORITY'], para: 0,
+          fx: [{ tag: ['N4', 'I see 2 nodes'], tone: 'warn' }] },
+        { say: 'N4 and N5 see only each other. Two of two looks like a majority, so they commit.', show: ['N4', 'N5'], para: 1,
+          fx: [{ fly: ['N4', 'N5'], kind: 'bad', label: 'write' }, { tag: ['N5', '2 of 2?'], tone: 'bad' }] },
+        { say: 'The other side commits too, with no node in common: two “quorums”, split-brain.', show: ['N1', 'N2', 'N3', 'N4', 'N5'], para: 1,
+          fx: [{ pulse: ['N1', 'N2', 'N3'], tone: 'warn' }, { cross: ['N4', 'N5'] }] },
+        { say: 'Counted against the configured five, only the side with 3 of 5 may decide.', show: ['N1', 'N2', 'N3', 'MAJORITY'], para: 1,
+          fx: [{ tag: ['N1', '3 / 5 ✓'], tone: 'good' }, { tag: ['N4', '2 / 5 ✗'], tone: 'bad' }] },
+      ],
+      scene: { view: 'partition', note: 'Counting only reachable nodes would let both sides “win”.' },
+    },
+    { // 7 — RECAP
       chapter: 'recap', short: 'Recap',
       title: 'Majorities that overlap act as one',
       body: [

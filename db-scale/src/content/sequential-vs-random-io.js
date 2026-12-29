@@ -3,12 +3,27 @@
    body[], callout, changes?, metrics, scene }. `scene` is a view-snapshot
    consumed by db/sequential-vs-random-io-scene.js. */
 
+import { fmt } from '../db/learn-cards.js';
+
+/* typical per-device figures (order of magnitude, one request at a time), the
+   same ones the Database Files lesson uses: a random page pays a positioning
+   delay, then transfers; a page inside a long sequential run only transfers. */
+const DEV = {
+  hdd:  { name: 'HDD 7,200 rpm', randMs: 10,   seqMBs: 160 },
+  sata: { name: 'SATA SSD',      randMs: 0.1,  seqMBs: 520 },
+  nvme: { name: 'NVMe SSD',      randMs: 0.08, seqMBs: 3000 },
+};
+const PAGE_MB = 8 / 1024;                                  // 8 KB pages
+const xferMs = d => PAGE_MB / d.seqMBs * 1000;
+const pageMs = (d, f) => f * d.randMs + xferMs(d);          // f = random fraction
+const mbps = (d, f) => PAGE_MB / pageMs(d, f) * 1000;
+
 export const sequentialVsRandomIoLesson = {
   id: 'sequential-vs-random-io',
   title: 'Sequential vs Random I/O',
   group: 'Storage Engine',
   summary: 'The single most important performance fact about storage: reading 1000 adjacent pages is dramatically faster than reading the same 1000 pages scattered around. Nearly every storage structure is built around it.',
-  minutes: 8,
+  minutes: 11,
   level: 'intermediate',
   metrics: ['throughput', 'seeks', 'ioOps', 'latency'],
   legend: ['read', 'write'],
@@ -18,7 +33,19 @@ export const sequentialVsRandomIoLesson = {
     { text: 'Random reads: a seek and a rotation for every page', step: 2 },
     { text: 'The throughput gap, on spinning disks and on SSDs', step: 3 },
     { text: 'How databases design around it — logs, sorted runs, scans', step: 4 },
+    { text: 'Why a few random reads cost far more than their share', step: 5 },
   ],
+
+  check: {
+    q: `A batch job on a spinning disk reads 8&nbsp;KB pages: <b>99%</b> of them in one long sequential run, <b>1%</b> by random lookups elsewhere on the disk. Compared with reading everything sequentially, roughly how fast is it?`,
+    answer: 3,
+    options: [
+      { text: 'About 99% as fast: 1% random reads cost about 1% of the time', why: 'That counts reads instead of time. A random read costs about 10 ms, roughly 200 times a streamed page, so the 1% weighs far more.' },
+      { text: 'About as slow as fully random, since any random read breaks the stream', why: 'The 99% still stream at full bandwidth. Fully random would be around 1 MB/s on a disk; this job is far faster than that.' },
+      { text: 'Just as fast, because read-ahead hides the occasional random read', why: 'Read-ahead prefetches the next pages of a sequential run. It cannot guess where a random lookup will land, so each one still pays a seek.' },
+      { text: 'About 3× slower: the 1% take twice as long as the 99% together', why: 'Right. Per page: 0.01 × 10 ms = 0.1 ms of seeking versus about 0.05 ms of transfer. Positioning is two thirds of the time.' },
+    ],
+  },
 
   steps: [
     { // 0 — PROBLEM
@@ -106,10 +133,10 @@ export const sequentialVsRandomIoLesson = {
       chapter: 'tradeoff', short: 'The gap',
       title: 'The throughput gap',
       body: [
-        `Put the two side by side. On a spinning disk, sequential throughput is measured in hundreds of MB/s while random throughput — the same pages, scattered — can be a <b>few MB/s</b>. That is the famous ~100× gap.`,
+        `Put the two side by side. On a spinning disk, sequential throughput is well over a hundred MB/s while random throughput — the same 8&nbsp;KB pages, scattered — can fall <b>below 1&nbsp;MB/s</b>. That is the famous gap of 100× and more.`,
         `SSDs shrink the gap but do not close it: with no seek time, random reads are far better than on an HDD, yet sequential still wins — often several times over — because large sequential transfers saturate the device's internal channels. The lesson holds on every medium: <span class="term">lay data out the way you will read it</span>.`,
       ],
-      callout: { kind: 'tip', text: 'HDD: sequential ≈ 100× random. SSD: still several× better. The gap shrinks but never disappears.' },
+      callout: { kind: 'tip', text: 'HDD: sequential ≥ 100× random. SSD: still several× better. The gap shrinks but never disappears.' },
       aside: [
         { kind: 'practice', text: `On SSD-backed Postgres the standard tuning is to lower <code>random_page_cost</code> from 4.0 to around <b>1.1</b> — close to <code>seq_page_cost</code> because there's no seek. Leave it at 4.0 on flash and the planner wrongly shuns perfectly good index scans.` },
         { kind: 'gotcha', text: `Don't drop it all the way to 1.0: even on NVMe, sequential still wins severalfold, and setting random exactly equal to sequential tells the planner a lie that can push it toward index plans that thrash the cache.` },
@@ -118,12 +145,12 @@ export const sequentialVsRandomIoLesson = {
       beats: [
         { say: 'Same pages, measured as throughput. Sequential on a spinning disk: hundreds of MB/s.', show: ['#n0', '#n1', '#n2', '#n3', '#n4', '#n5', '#n6', '#n7', '#n8', 'SEQUENTIAL'], para: 0,
           fx: [{ sweep: ['#n0', '#n1', '#n2', '#n3', '#n4', '#n5', '#n6', '#n7', '#n8'], each: 110 }] },
-        { say: 'It streams at roughly 520 MB/s.', show: ['≈ 520 MB/s', '#n8', 'SEQUENTIAL'], para: 0,
-          fx: [{ pulse: '≈ 520 MB/s', tone: 'good' }] },
-        { say: 'Random, the same pages scattered: a few MB/s.', show: ['#rand0', '≈ 6 MB/s', 'RANDOM'], para: 0,
-          fx: [{ pulse: '≈ 6 MB/s', tone: 'bad' }, { pulse: '#rand0', tone: 'bad' }] },
-        { say: 'That is the famous ~100× gap on HDDs. SSDs shrink it, but sequential still wins several times over.', show: ['~100× on HDD', '≈ 520 MB/s', '≈ 6 MB/s'], para: 1,
-          fx: [{ pulse: '~100× on HDD', tone: 'warn' }] },
+        { say: 'It streams at roughly 160 MB/s.', show: ['≈ 160 MB/s', '#n8', 'SEQUENTIAL'], para: 0,
+          fx: [{ pulse: '≈ 160 MB/s', tone: 'good' }] },
+        { say: 'Random, the same pages scattered: under 1 MB/s, one 10 ms seek per 8 KB page.', show: ['#rand0', '< 1 MB/s', 'RANDOM'], para: 0,
+          fx: [{ pulse: '< 1 MB/s', tone: 'bad' }, { pulse: '#rand0', tone: 'bad' }] },
+        { say: 'That is the famous 100×-plus gap on HDDs. SSDs shrink it, but sequential still wins several times over.', show: ['100×+ on HDD', '≈ 160 MB/s', '< 1 MB/s'], para: 1,
+          fx: [{ pulse: '100×+ on HDD', tone: 'warn' }] },
         { say: 'The lesson holds on every medium: lay data out the way you will read it.', show: ['#n8', '#rand0', 'SEQUENTIAL', 'RANDOM'], para: 1,
           fx: [{ pulse: '#n8', tone: 'good' }] },
       ],
@@ -155,11 +182,86 @@ export const sequentialVsRandomIoLesson = {
       ],
       scene: { view: 'design', note: 'Append-only logs, sorted runs, and ordered scans — all sequential-friendly.' },
     },
-    { // 5 — RECAP
+    { // 5 — IN NUMBERS
+      chapter: 'numbers', short: 'In numbers',
+      title: 'What a little randomness costs',
+      body: [
+        `Real workloads are mixed: mostly a scan, plus some lookups elsewhere. If a fraction <code>f</code> of page reads is random, the average page costs <code>f × positioning + transfer</code>, and throughput is the page size divided by that time. Positioning is tiny for a page inside a run and huge for a random one, so the random share of the <em>time</em> is far bigger than its share of the reads.`,
+        `Start at 1% random on the HDD: throughput already falls about threefold. Then try the SSDs: positioning is 100× cheaper there, so the same mix costs much less, though it still takes a visible bite out of sequential speed.`,
+      ],
+      callout: { kind: 'insight', text: 'Throughput follows time, not counts. On a disk one random read costs as much as about 200 streamed pages, so even a small random share sets the pace.' },
+      calc: {
+        title: 'A mixed workload: effective throughput',
+        intro: `8&nbsp;KB pages, one request at a time. Typical figures: positioning about <b>10&nbsp;ms</b> on an HDD, <b>0.1&nbsp;ms</b> on SATA SSD, <b>0.08&nbsp;ms</b> on NVMe; streaming at <b>160</b>, <b>520</b> and <b>3,000&nbsp;MB/s</b>.`,
+        inputs: [
+          { id: 'rnd', label: 'Reads that are random', min: 0.1, max: 100, value: 1, log: true, step: 0.1, fmt: v => `${fmt.dec(v, 1)}%` },
+          { id: 'dev', label: 'Device', value: 'hdd', options: [
+            { label: 'HDD', value: 'hdd' }, { label: 'SATA SSD', value: 'sata' }, { label: 'NVMe SSD', value: 'nvme' } ] },
+        ],
+        outputs: [
+          { label: 'Effective throughput', value: v => mbps(DEV[v.dev], v.rnd / 100), fmt: n => `${fmt.dec(n, n < 10 ? 1 : 0)} MB/s`,
+            tone: v => mbps(DEV[v.dev], v.rnd / 100) / DEV[v.dev].seqMBs > 0.8 ? 'good' : mbps(DEV[v.dev], v.rnd / 100) / DEV[v.dev].seqMBs > 0.3 ? 'warn' : 'bad' },
+          { label: 'Pages per second', value: v => 1000 / pageMs(DEV[v.dev], v.rnd / 100), fmt: fmt.big },
+          { label: 'Slower than all-sequential', value: v => pageMs(DEV[v.dev], v.rnd / 100) / xferMs(DEV[v.dev]), fmt: n => `${fmt.dec(n, n < 10 ? 1 : 0)}×` },
+          { label: 'Time spent positioning', value: v => (v.rnd / 100) * DEV[v.dev].randMs / pageMs(DEV[v.dev], v.rnd / 100), fmt: n => fmt.pct(n, 0), hint: 'vs. its share of the reads' },
+        ],
+        bars: {
+          title: 'Throughput: all sequential vs. your mix',
+          log: true, fmt: n => `${fmt.dec(n, n < 10 ? 1 : 0)} MB/s`,
+          items: v => [
+            { label: 'HDD · sequential', value: mbps(DEV.hdd, 0), tone: 'good' },
+            { label: 'HDD · your mix', value: mbps(DEV.hdd, v.rnd / 100), tone: 'bad' },
+            { label: 'SATA SSD · sequential', value: mbps(DEV.sata, 0), tone: 'good' },
+            { label: 'SATA SSD · your mix', value: mbps(DEV.sata, v.rnd / 100), tone: 'warn' },
+            { label: 'NVMe · sequential', value: mbps(DEV.nvme, 0), tone: 'good' },
+            { label: 'NVMe · your mix', value: mbps(DEV.nvme, v.rnd / 100), tone: 'warn' },
+          ],
+        },
+        note: v => {
+          const d = DEV[v.dev], f = v.rnd / 100, t = mbps(d, f), share = f * d.randMs / pageMs(d, f);
+          return `On the <b>${d.name}</b>, making <b>${fmt.dec(v.rnd, 1)}%</b> of reads random cuts throughput from ${fmt.int(d.seqMBs)} to <b>${fmt.dec(t, t < 10 ? 1 : 0)}&nbsp;MB/s</b>. Positioning takes <b>${fmt.pct(share, 0)}</b> of the time while being ${fmt.dec(v.rnd, 1)}% of the reads.`;
+        },
+      },
+      beats: [
+        { say: 'Inside a sequential run a page only pays its transfer: about 0.05 ms on a disk.', show: ['SEQUENTIAL · one sweep', '#s0', '#s1', '#s2', '#s3', '#s4', '#s5'], para: 0,
+          fx: [{ sweep: ['#s0', '#s1', '#s2', '#s3', '#s4', '#s5'], each: 120 }, { tag: ['#s5', '~0.05 ms'], tone: 'good', below: true }] },
+        { say: 'A random page first pays positioning: about 10 ms, as much as some 200 streamed pages.', show: ['RANDOM · scattered', '#r4', 'a seek before every page'], para: 0,
+          fx: [{ pulse: '#r4', tone: 'bad' }, { tag: ['#r4', '~10 ms'], tone: 'bad' }] },
+        { say: 'Mix them and the average page costs f × positioning + transfer, so a small random share takes most of the time.', show: ['SEQUENTIAL · one sweep', 'RANDOM · scattered', '#s2', '#r4'], para: 0,
+          fx: [{ tag: ['#r4', 'most of the clock'], tone: 'bad', below: true }] },
+      ],
+      metrics: { throughput: 480, seeks: 3, ioOps: 12, latency: 3 },
+      scene: { view: 'two', note: 'Sequential pages pay only transfer; each random one pays positioning first.' },
+    },
+    { // 6 — MISCONCEPTION
+      chapter: 'myth', short: 'Misconception',
+      title: '“A few random reads cost only a few percent”',
+      myth: {
+        wrong: 'If 95% of my reads are sequential, I get about 95% of sequential throughput.',
+        right: 'On a spinning disk, 5% random reads make the job about 11× slower than a pure scan: those few reads take over 90% of the time.',
+        why: 'Time adds up per read, and the reads are not equal: a random read pays ~10 ms of positioning while a streamed 8 KB page takes ~0.05 ms. The share of time, not the share of reads, decides throughput.',
+      },
+      body: [
+        `It is natural to reason in counts: 95 good reads, 5 bad ones, so a 5% penalty. But each random read on a disk costs as much as about 200 sequential pages, so those 5 reads weigh like a thousand.`,
+        `That is why a scan interleaved with index lookups, or a log that has to seek elsewhere now and then, can lose most of its bandwidth. On SSDs the penalty is smaller because positioning is 100× cheaper, but the arithmetic is the same: time, not counts.`,
+      ],
+      callout: { kind: 'warn', text: 'Estimate I/O cost in time, not in number of reads. A small random fraction can dominate a mostly sequential job.' },
+      beats: [
+        { say: 'The myth: a handful of scattered reads only costs its share of the count.', show: ['#r4', 'SCATTERED · seek + rotate per page'], para: 0,
+          fx: [{ pulse: '#r4', tone: 'warn' }, { tag: ['#r4', 'just 5%?'], tone: 'warn' }] },
+        { say: 'But each one means a full seek and rotation, about 10 ms, before its tiny transfer.', show: ['arm', '#r4'], para: 1,
+          fx: [{ fly: ['arm', '#r4'], kind: 'bad' }, { tag: ['#r4', '~10 ms'], tone: 'bad', below: true }] },
+        { say: 'That is the time of some 200 streamed pages, so the few random reads take most of the clock.', show: ['#r0', '#r1', '#r2', '#r3', '#r4', '#r5', '#r6', 'every hop'], para: 1,
+          fx: [{ sweep: ['#r0', '#r6', '#r2', '#r5'], each: 380 }, { tag: ['#r2', 'most of the time'], tone: 'bad' }] },
+      ],
+      metrics: { throughput: 480, seeks: 3, ioOps: 12, latency: 3 },
+      scene: { view: 'random', note: 'Every scattered read pays a full seek; a few of them can own the clock.' },
+    },
+    { // 7 — RECAP
       chapter: 'recap', short: 'Recap',
       title: 'Lay it out the way you read it',
       body: [
-        `Sequential I/O crushes random I/O — by ~100× on spinning disks, by several× even on SSDs — because positioning, not transfer, is the real cost. The amount of data barely matters; the <b>shape</b> of the access does.`,
+        `Sequential I/O crushes random I/O — by 100× or more on spinning disks, by several× even on SSDs — because positioning, not transfer, is the real cost. The amount of data barely matters; the <b>shape</b> of the access does.`,
         `That one fact explains logs, sorted runs, read-ahead, batching and ordered scans. When you meet a storage structure later in the course, ask: <em>how is it turning random work into sequential work?</em> It almost always is.`,
       ],
       callout: { kind: 'insight', text: 'Positioning dominates transfer. Turn random into sequential and everything gets faster.' },
@@ -171,7 +273,7 @@ export const sequentialVsRandomIoLesson = {
       beats: [
         { say: 'Sequential pays the positioning cost once, then rides pure bandwidth.', show: ['Sequential'], para: 0,
           fx: [{ pulse: 'Sequential', tone: 'good' }] },
-        { say: 'Random pays seek and rotation on every page: ~100× slower on spinning disks, several× even on SSDs.', show: ['Random', 'SEQUENTIAL ≫ RANDOM'], para: 0,
+        { say: 'Random pays seek and rotation on every page: 100× or more slower on spinning disks, several× even on SSDs.', show: ['Random', 'SEQUENTIAL ≫ RANDOM'], para: 0,
           fx: [{ pulse: 'Random', tone: 'bad' }, { tag: ['Random', 'positioning'], tone: 'bad', below: true }] },
         { say: 'Logs, sorted runs, batching and ordered scans all exist to turn random work into sequential work.', show: ['append logs', 'sorted runs', 'batch writes', 'ordered scans'], para: 1,
           fx: [{ sweep: ['append logs', 'sorted runs', 'batch writes', 'ordered scans'], each: 320 }] },

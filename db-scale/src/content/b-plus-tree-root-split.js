@@ -7,12 +7,21 @@
    a full root — splits the root and grows the tree by one level. A root split is
    the only event that ever increases a B+ tree's height. */
 
+import { fmt } from '../db/learn-cards.js';
+
+/* levels needed for `rows` keys when every page (leaf or internal) holds
+   `fan` entries: a tree of h levels addresses fan^h rows, so h is the
+   smallest power that reaches `rows`. Counted by loop, not log(), so exact
+   powers never round the wrong way. */
+const levels = (rows, fan) => { let h = 1, cap = fan; while (cap < rows) { cap *= fan; h++; } return h; };
+const reach = (fan, h) => Math.pow(fan, h);
+
 export const bPlusTreeRootSplitLesson = {
   id: 'b-plus-tree-root-split',
   title: 'B+ Tree Split',
   group: 'Storage Engine',
   summary: 'How a single insert can ripple all the way up a B+ tree — and why splitting the root is the one and only way the tree ever gets taller.',
-  minutes: 10,
+  minutes: 12,
   level: 'advanced',
   metrics: ['height', 'splits', 'pages', 'fanout'],
   legend: ['read', 'write'],
@@ -22,7 +31,23 @@ export const bPlusTreeRootSplitLesson = {
     { text: 'When the parent is also full, the split must cascade upward', step: 2 },
     { text: 'An internal split moves its middle key up — it is not copied', step: 3 },
     { text: 'Splitting the root mints a new root and adds a level', step: 4 },
+    { text: 'Height grows with the logarithm of the row count', step: 5 },
   ],
+
+  check: {
+    q: `An index holds 50 million rows in 3 levels. One insert triggers a cascade that splits the root. Afterwards, how many page reads does a lookup of an old key, far from where the insert happened, take?`,
+    answer: 0,
+    options: [
+      { text: '4: every leaf is now one level deeper',
+        why: 'Right. The new level appears above the old root, so the path from the root to every leaf grows by one at once, including leaves the insert never touched.' },
+      { text: '3: only the path the insert travelled got longer, and the rest of the tree is unchanged',
+        why: 'There is a single root above everything. Once it is new, every search starts there, so every path is one page longer, not just the one that split.' },
+      { text: '3: the new level was added underneath the leaf that split, where the new key went',
+        why: 'B+ trees never grow at the bottom. Splits only add siblings and push keys up; the extra level is the new root at the top.' },
+      { text: '5: the leaf split and the root split each added a level, and a cascade adds one per node',
+        why: 'Leaf and internal splits only widen a level. Only the root split adds height, and it adds exactly one level however long the cascade was.' },
+    ],
+  },
 
   steps: [
     { // 0 — PROBLEM
@@ -169,7 +194,82 @@ export const bPlusTreeRootSplitLesson = {
       ],
       scene: { view: 'root-split', note: 'A new root is born above the old one — the tree gains a level.' },
     },
-    { // 5 — RECAP
+    { // 5 — IN NUMBERS
+      chapter: 'numbers', short: 'In numbers',
+      title: 'How rarely the root splits',
+      body: [
+        `Each level multiplies what the tree can address by its <span class="term">fanout</span>, the number of children a page holds. With fanout <i>F</i>, a tree of <i>h</i> levels reaches <i>F</i><sup><i>h</i></sup> rows, so height is the smallest <i>h</i> with <i>F</i><sup><i>h</i></sup> ≥ rows: it grows with the <b>logarithm</b> of the data.`,
+        `That is why root splits are rare. After one, the data has to grow by a factor of <i>F</i> before the next. Push the row count up and watch the height barely move; drop the fanout (wide keys, small pages) and watch it climb.`,
+      ],
+      callout: { kind: 'insight', text: 'Height ≈ log_F(rows). With hundreds of entries per page, three or four levels cover billions of rows, and each extra level costs one page read per lookup.' },
+      calc: {
+        title: 'Tree height from row count and fanout',
+        intro: `Fanout is the number of entries a page actually holds (capacity × fill). A few hundred is typical for an 8&nbsp;KB page of small keys; wide or text keys push it down.`,
+        inputs: [
+          { id: 'rows', label: 'Rows in the index', min: 1000, max: 10000000000, value: 20000000, log: true, step: 1 },
+          { id: 'fan', label: 'Fanout (entries per page)', min: 16, max: 1000, value: 300, log: true, step: 1 },
+        ],
+        outputs: [
+          { label: 'Tree height', value: v => levels(v.rows, v.fan), fmt: n => `${n} levels`, hint: '= page reads per lookup' },
+          { label: 'Leaf pages', value: v => Math.ceil(v.rows / v.fan), fmt: fmt.big },
+          { label: 'Rows before the next root split', value: v => reach(v.fan, levels(v.rows, v.fan)) - v.rows, fmt: fmt.big,
+            tone: v => reach(v.fan, levels(v.rows, v.fan)) / v.rows < 1.5 ? 'warn' : 'good', hint: 'then height + 1' },
+          { label: 'Growth needed first', value: v => reach(v.fan, levels(v.rows, v.fan)) / v.rows, fmt: n => `${fmt.dec(n, n < 10 ? 1 : 0)}×` },
+        ],
+        bars: {
+          title: 'Rows each height can hold, against your table',
+          log: true, fmt: fmt.big,
+          items: v => {
+            const h = levels(v.rows, v.fan), out = [];
+            for (let k = Math.max(1, h - 2); k <= h + 1; k++)
+              out.push({ label: `${k} level${k > 1 ? 's' : ''}`, value: reach(v.fan, k), tone: k === h ? 'good' : k > h ? 'warn' : null });
+            out.push({ label: 'your rows', value: v.rows, tone: 'violet' });
+            return out;
+          },
+        },
+        note: v => {
+          const h = levels(v.rows, v.fan), cap = reach(v.fan, h);
+          return `${fmt.big(v.rows)} rows at fanout ${fmt.int(v.fan)} need <b>${h} levels</b>, so a lookup reads ${h} pages. The root splits again only after about <b>${fmt.big(cap - v.rows)}</b> more rows (${fmt.dec(cap / v.rows, cap / v.rows < 10 ? 1 : 0)}× the data), and then every leaf moves one level deeper together.`;
+        },
+      },
+      beats: [
+        { say: 'Each level multiplies the reach by the fanout: one root, then F children, then F² grandchildren, and so on.', show: ['60', '30 · 44', '80'], para: 0,
+          fx: [{ draw: ['60', '30 · 44'], tone: 'good' }, { draw: ['60', '80'], tone: 'good' }] },
+        { say: 'Height rises only when the root itself splits, which happens after the data has grown by a factor of the fanout.', show: ['60', 'NEW ROOT', 'height 3 → 4'], para: 1,
+          fx: [{ pulse: 'height 3 → 4' }, { tag: ['60', '× fanout reach'], tone: 'good' }] },
+        { say: 'With hundreds of entries per page, three or four levels cover billions of rows. Try the sliders below.', show: ['#lf0', '#lf1', '#lf2', '#lf3', '#lf4', '#lf5', '#lf6', '#lf7'], para: 1,
+          fx: [{ sweep: ['#lf0', '#lf1', '#lf2', '#lf3', '#lf4', '#lf5', '#lf6', '#lf7'], each: 120 }] },
+      ],
+      metrics: { height: 4, splits: 3, pages: 11, fanout: 4 },
+      scene: { view: 'root-split', note: 'Each root split multiplies the tree’s reach by the fanout.' },
+    },
+    { // 6 — MISCONCEPTION
+      chapter: 'myth', short: 'Misconception',
+      title: '“The tree grows at the bottom”',
+      myth: {
+        wrong: 'When leaves fill up, the tree hangs new nodes beneath them, so the newest data sits deepest.',
+        right: 'A B+ tree only gets taller at the top: a root split creates a new root, and every leaf stays at the same depth.',
+        why: 'Splits only add a sibling beside a node and push one key up to its parent. The single place a new level can appear is above the old root, so every root-to-leaf path lengthens by exactly one at the same moment.',
+      },
+      body: [
+        `The picture most people carry is a binary search tree, which really does grow downward: each new key hangs a fresh node under a leaf, and a bad insert order makes one branch far deeper than the rest.`,
+        `A B+ tree never does that. A full node splits sideways into two, the overflow climbs to the parent, and only a split of the root itself adds height. That is why every lookup in a B+ tree costs the same number of page reads.`,
+      ],
+      callout: { kind: 'warn', text: 'Binary search trees grow at the leaves and can go lopsided. B+ trees grow at the root, so all leaves are always at the same depth.' },
+      beats: [
+        { say: 'The myth: when a leaf fills, a new level grows beneath it, the way a binary search tree grows.', show: ['#lf3'], para: 0,
+          fx: [{ tag: ['#lf3', 'new level below?'], tone: 'bad', below: true }, { cross: '#lf3' }] },
+        { say: 'That would leave some leaves deeper than others, and lookups would cost different numbers of page reads.', show: ['#lf0', '#lf1', '#lf2', '#lf3'], para: 0,
+          fx: [{ pulse: '#lf3', tone: 'bad' }] },
+        { say: 'In reality splits only widen a level and push a key up. The only new level ever created is a new root.', show: ['60', 'root split: +1 level'], para: 1,
+          fx: [{ grow: '60' }, { pulse: 'root split: +1 level', tone: 'good' }] },
+        { say: 'So every leaf moves down together, and all of them stay the same distance from the root.', show: ['#lf0', '#lf1', '#lf2', '#lf3', 'all leaves equidistant', 'B+ trees grow at the top'], para: 1,
+          fx: [{ sweep: ['#lf0', '#lf1', '#lf2', '#lf3'] }] },
+      ],
+      metrics: { height: 4, splits: 3, pages: 11, fanout: 4 },
+      scene: { view: 'recap', note: 'New levels appear only at the top; every leaf stays equidistant.' },
+    },
+    { // 7 — RECAP
       chapter: 'recap', short: 'Recap',
       title: 'Why B+ trees grow from the top',
       body: [

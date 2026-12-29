@@ -3,12 +3,43 @@
    callout, changes?, metrics, scene }. `scene` is a view-snapshot consumed by
    db/hash-join-scene.js. Rendered through the shared course shell. */
 
+import { fmt } from '../db/learn-cards.js';
+
+/* Shared page-I/O cost model: identical in hash-join.js, sort-merge-join.js and
+   nested-loop-join.js, so the three lessons' calculators always agree.
+   Pages are 8 KB; r and s are table sizes in pages, b is memory in pages (b ≥ 3).
+   The smaller table is always the outer / build side. Costs count page reads and
+   writes and ignore writing the final result (the same for every algorithm). */
+const JOIN_IO = {
+  /* page-at-a-time nested loop: one full scan of the inner per outer page */
+  pageNL: (r, s) => { const m = Math.min(r, s); return m + m * Math.max(r, s); },
+  /* block nested loop: b − 2 outer pages per block, one inner scan per block */
+  blockNL: (r, s, b) => { const m = Math.min(r, s); return m + Math.ceil(m / (b - 2)) * Math.max(r, s); },
+  /* grace hash: partition (b − 1 ways) until each build partition fits in b − 2 pages */
+  hashPasses: (r, s, b) => { let m = Math.min(r, s), p = 0; while (m > b - 2) { m = Math.ceil(m / (b - 1)); p++; } return p; },
+  hash: (r, s, b) => (2 * JOIN_IO.hashPasses(r, s, b) + 1) * (r + s),
+  /* external merge sort: pass 0 writes runs of b pages, each later pass merges b − 1 runs */
+  sortPasses: (n, b) => { let runs = Math.ceil(n / b), p = 1; while (runs > 1) { runs = Math.ceil(runs / (b - 1)); p++; } return p; },
+  sort: (n, b) => 2 * n * JOIN_IO.sortPasses(n, b),
+  /* sorted: 'none' | 'orders' (s is already in key order) | 'both' */
+  sortMerge: (r, s, b, sorted = 'none') =>
+    (sorted === 'both' ? 0 : JOIN_IO.sort(r, b)) + (sorted === 'none' ? JOIN_IO.sort(s, b) : 0) + r + s,
+};
+const ioFmt = n => fmt.big(n);
+const pagesBytes = p => fmt.bytes(p * 8 * 1024);
+/* the cheapest of the three plans, for the live sentence */
+const cheapest = (r, s, b, sorted = 'none') => [
+  { name: 'block nested loop', io: JOIN_IO.blockNL(r, s, b) },
+  { name: 'hash join', io: JOIN_IO.hash(r, s, b) },
+  { name: 'sort-merge join', io: JOIN_IO.sortMerge(r, s, b, sorted) },
+].reduce((a, c) => (c.io < a.io ? c : a));
+
 export const hashJoinLesson = {
   id: 'hash-join',
   title: 'Join Algorithms',
   group: 'Query Engine',
   summary: 'The hash join — build a hash table on the smaller input, then probe it with the larger — the fastest way to join two big, unsorted tables on an equality.',
-  minutes: 9,
+  minutes: 12,
   level: 'intermediate',
   metrics: ['rows', 'memory', 'latency'],
   legend: ['read', 'write'],
@@ -18,7 +49,19 @@ export const hashJoinLesson = {
     { text: 'The probe phase looks each row up in O(1)', step: 2 },
     { text: 'The hash table must fit in memory — or it spills', step: 3 },
     { text: 'When a hash join wins, and when it cannot be used', step: 4 },
+    { text: 'Count the page I/O: hash vs. nested loop vs. sort-merge', step: 5 },
   ],
+
+  check: {
+    q: `Postgres plans a Hash Join of users (2 GB) and orders (40 GB) on users.id = orders.user_id, but work_mem is only 64 MB. What does the join do?`,
+    answer: 1,
+    options: [
+      { text: 'Fails with an out-of-memory error', why: 'Hash joins are built for this case: when the build side exceeds work_mem they split the work into batches on disk instead of failing.' },
+      { text: 'Splits both sides into hash partitions on disk', why: 'Right. A key always hashes to the same partition number on both sides, so each users partition only has to meet its orders partition. The price is writing and re-reading both inputs once: about 3 × (R + S) page I/Os.' },
+      { text: 'Builds on orders instead, since probes are streamed', why: 'Swapping makes it worse: the build side is the one that has to fit in memory, and orders is 20 × bigger. The smaller input always builds.' },
+      { text: 'Builds the whole table and lets the OS page it out', why: 'Engines cap each hash table at work_mem precisely to avoid random paging; they spill in organised batches that are written and read sequentially.' },
+    ],
+  },
 
   steps: [
     { // 0 — IDEA
@@ -157,7 +200,91 @@ export const hashJoinLesson = {
       ],
       scene: { view: 'when', note: 'Great for equi-joins; useless for range joins.' },
     },
-    { // 5 — RECAP
+    { // 5 — IN NUMBERS
+      chapter: 'numbers', short: 'In numbers',
+      title: 'Counting the page I/O',
+      body: [
+        `Joins on big tables are priced in <b>page I/Os</b>. If the build side fits in memory, a hash join reads each table once: <b>R&nbsp;+&nbsp;S</b>. If it does not, grace hash join first partitions both tables to disk (read and write every page: 2(R&nbsp;+&nbsp;S)), then reads each partition pair back to join it: <b>3(R&nbsp;+&nbsp;S)</b> in total. One partitioning pass is enough while the build side is under about B² pages.`,
+        `The calculator prices the same join three ways. Shrink memory and block nested loop explodes while hash join barely moves; grow memory until users fits and the two tie. The interesting zone is in between, where users is a little larger than memory and block nested loop can still win.`,
+      ],
+      callout: { kind: 'insight', text: 'Hash join costs 3(R + S) almost regardless of memory, so it is the safe choice for big tables. It is not automatically the cheapest one.' },
+      calc: {
+        title: 'users ⋈ orders: page I/O by join algorithm',
+        intro: `Pages are <b>8&nbsp;KB</b>; B is the join's memory in pages (512 pages = 4&nbsp;MB). Grace hash join without the hybrid trick; sort runs are written out and read back by the merge. The same model is used in the nested-loop and sort-merge lessons.`,
+        inputs: [
+          { id: 'r', label: 'users (R), pages', min: 10, max: 1000000, value: 1000, log: true, step: 1 },
+          { id: 's', label: 'orders (S), pages', min: 10, max: 1000000, value: 10000, log: true, step: 1 },
+          { id: 'b', label: 'Memory (B), pages', min: 3, max: 100000, value: 512, log: true, step: 1 },
+        ],
+        outputs: [
+          { label: 'Hash join', value: v => JOIN_IO.hash(v.r, v.s, v.b), fmt: ioFmt,
+            tone: v => (cheapest(v.r, v.s, v.b).io >= JOIN_IO.hash(v.r, v.s, v.b) ? 'good' : 'warn'), hint: 'page reads + writes' },
+          { label: 'Partitioning passes', value: v => JOIN_IO.hashPasses(v.r, v.s, v.b), fmt: fmt.int,
+            hint: 'each one writes and re-reads R + S' },
+          { label: 'Block nested loop', value: v => JOIN_IO.blockNL(v.r, v.s, v.b), fmt: ioFmt },
+          { label: 'Sort-merge join', value: v => JOIN_IO.sortMerge(v.r, v.s, v.b), fmt: ioFmt },
+        ],
+        bars: {
+          title: 'Page I/Os for each algorithm',
+          log: true, fmt: ioFmt,
+          items: v => [
+            { label: 'Hash join', value: JOIN_IO.hash(v.r, v.s, v.b), tone: 'good' },
+            { label: 'Block nested loop', value: JOIN_IO.blockNL(v.r, v.s, v.b), tone: 'warn' },
+            { label: 'Sort-merge join', value: JOIN_IO.sortMerge(v.r, v.s, v.b), tone: 'warn' },
+          ],
+        },
+        note: v => {
+          const m = Math.min(v.r, v.s), p = JOIN_IO.hashPasses(v.r, v.s, v.b), h = JOIN_IO.hash(v.r, v.s, v.b);
+          const head = p === 0
+            ? `The build side (${fmt.int(m)} pages) fits in memory, so the hash join reads each table once: <b>${ioFmt(h)}</b> I/Os.`
+            : `The build side (${fmt.int(m)} pages, ${pagesBytes(m)}) is bigger than memory, so grace hash makes <b>${p}</b> partitioning pass${p > 1 ? 'es' : ''}: <b>${ioFmt(h)}</b> I/Os.`;
+          const others = [{ name: 'block nested loop', io: JOIN_IO.blockNL(v.r, v.s, v.b) }, { name: 'sort-merge join', io: JOIN_IO.sortMerge(v.r, v.s, v.b) }];
+          const alt = others.reduce((a, c) => (c.io < a.io ? c : a));
+          const tail = alt.io > h ? ` It is the cheapest of the three here.`
+            : alt.io === h ? ` Here <b>${alt.name}</b> ties it.`
+            : ` Here <b>${alt.name}</b> is cheaper at <b>${ioFmt(alt.io)}</b>.`;
+          return head + tail;
+        },
+      },
+      beats: [
+        { say: 'If users fits in the memory budget, the hash table is built once and orders streams past it: R + S page reads.', show: ['#ht', 'RAM · work_mem', '#u1', '#u2', '#u3', '#u4'], para: 0,
+          fx: [{ pulse: '#ht', tone: 'good' }, { tag: ['#ht', 'fits: R + S'], tone: 'good' }] },
+        { say: 'When it does not fit, both tables are partitioned to disk: every page read once and written once, 2(R + S).', show: ['#u1', '#u2', '#u3', '#u4', '#o1', '#o2', '#o3', '#o4', '#o5', '#up0', '#up1', '#up2', '#op0', '#op1', '#op2', 'disk · partitions'], para: 0,
+          fx: [{ fly: ['#u1', '#up1'], kind: 'write' }, { fly: ['#o2', '#op1'], kind: 'write' }, { fly: ['#o1', '#op2'], kind: 'write' }, { tag: ['#op2', '2(R + S)'], tone: 'warn', below: true }] },
+        { say: 'Each partition pair is then read back and joined in memory: one more R + S, so 3(R + S) in all.', show: ['#up1', '#op1', '#ht', 'partition & spill'], para: 0,
+          fx: [{ fly: ['#up1', '#ht'], kind: 'read' }, { fly: ['#op1', '#ht'], kind: 'read' }, { tag: ['#ht', '+ (R + S)'], tone: 'info' }] },
+        { say: 'Move the sliders: hash join stays near 3(R + S) while block nested loop swings by orders of magnitude.', show: ['partition & spill'], para: 1 },
+      ],
+      metrics: { rows: 142000, memory: 4, latency: 90 },
+      scene: { view: 'memory', note: 'Fits in memory: R + S. Spills: partition, then join pair by pair, 3(R + S).' },
+    },
+    { // 6 — MISCONCEPTION
+      chapter: 'myth', short: 'Misconception',
+      title: '“Hash join is always the fastest join”',
+      myth: {
+        wrong: 'Hash join is the fastest join algorithm, so a good planner should pick it for every large join.',
+        right: 'It is the best default for big, unsorted equality joins, not a universal winner. An index nested loop (small outer), a merge join (pre-sorted inputs) or a block nested loop (small side nearly fits in memory) can do less I/O, and a range join cannot be hashed at all.',
+        why: 'A hash join always reads both inputs in full, and writes and re-reads them once more when the build side spills. A plan that touches only the matching rows, or needs no extra pass, does less I/O.',
+      },
+      body: [
+        `Hash join earns its reputation on the classic analytics shape: two large tables, no useful index, no particular order. There it is linear and predictable.`,
+        `But "linear" still means reading every page of both tables. Fetching the orders of ten users through an index reads a few dozen pages; a hash join reads all 11,000. That is why optimizers price every plan instead of preferring one algorithm.`,
+      ],
+      callout: { kind: 'warn', text: 'Hash join is the safe default for big unsorted equi-joins, not a universal winner. Selective, pre-sorted and non-equality joins usually go to another plan.' },
+      beats: [
+        { say: 'The myth: whatever the query, hash join is the winner.', show: ['big, unsorted', 'ON users.id'], para: 0,
+          fx: [{ tag: ['big, unsorted', 'always?'], tone: 'warn', below: true }] },
+        { say: 'Even on its home ground it reads every page of both inputs: build all of users, probe with all of orders.', show: ['#qe', '#eb0', '#eb1', '#eb2', 'ON users.id'], para: 1,
+          fx: [{ fly: ['#qe', '#eb1'], kind: 'read' }, { tag: ['#eb1', 'reads both tables in full'], tone: 'warn', below: true }] },
+        { say: 'And a range predicate gives it no key to hash at all.', show: ['#qr', '#rb0', '#rb1', '#rb2', 'ON a.x'], para: 1,
+          fx: [{ sweep: ['#rb0', '#rb1', '#rb2'], each: 350 }, { cross: '#qr' }] },
+        { say: 'So the optimizer prices every plan; index nested loop and merge join win whenever they can skip work.', show: ['fall back'], para: 1,
+          fx: [{ pulse: 'fall back', tone: 'good' }] },
+      ],
+      metrics: { rows: 142000, memory: 4, latency: 90 },
+      scene: { view: 'when', note: 'Great for big unsorted equi-joins; not the answer to every join.' },
+    },
+    { // 7 — RECAP
       chapter: 'recap', short: 'Recap',
       title: 'O(N + M) for equi-joins',
       body: [

@@ -89,7 +89,7 @@ export const raftConceptsLesson = {
       title: 'One replicated log, committed by majority',
       body: [
         `The heart of Raft is the <span class="term">replicated log</span>: an ordered list of commands that every node stores. Only the leader appends; it then streams each new entry to followers (an <code>AppendEntries</code> RPC) so their logs become byte-for-byte copies in the same order.`,
-        `An entry is <span class="term">committed</span> the moment it is safely stored on a <b>majority</b> of nodes — ⌈N/2⌉+1. Once committed, it is applied to the state machine and can never be lost: any future leader is guaranteed to already have it. Each entry is tagged with the term it was created in, which is how nodes spot and repair divergence.`,
+        `An entry is <span class="term">committed</span> the moment it is safely stored on a <b>majority</b> of nodes — ⌊N/2⌋+1. Once committed, it is applied to the state machine and can never be lost: any future leader is guaranteed to already have it. Each entry is tagged with the term it was created in, which is how nodes spot and repair divergence.`,
       ],
       callout: { kind: 'insight', text: 'The leader owns the only log that matters; followers copy it in order. An entry commits once a majority holds it, and a committed entry is permanent — the single source of truth.' },
       aside: [
