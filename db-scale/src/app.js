@@ -7,6 +7,7 @@ import { onRoute, go, parseHash } from './engine/router.js';
 import { createFlowSystem } from './engine/flows.js';
 import { enterScene, captureRects, playFlip } from './engine/motion.js';
 import { declutter, contentBox } from './engine/layout.js';
+import { createBeatPlayer, autoBeats } from './engine/beats.js';
 import { renderLsmScene } from './db/lsm-scene.js';
 import { renderDbmsScene } from './db/dbms-scene.js';
 import { renderWhyDatabasesScene } from './db/why-databases-scene.js';
@@ -577,23 +578,99 @@ const store = createStore({ slug: 'lsm-tree', step: 0, expanded: new Set([sectio
 let flows = null;
 let _paused = false;
 
-/* scene transport: Pause/Play (halts particles + CSS motion) and Replay. */
+/* scene transport. A step plays as a sequence of beats (engine/beats.js):
+   ⟲ replay · ⏮ previous beat · ▶/⏸ play-pause (beats, particles and CSS
+   motion together) · ⏭ next beat · speed. */
+let player = null;
+const SPEEDS = [0.5, 0.75, 1, 1.5, 2];
+let _speed = (() => { try { const v = JSON.parse(localStorage.getItem('dbs:speed')); return SPEEDS.includes(v) ? v : 1; } catch { return 1; } })();
+function tbtn(id, ic, label, title, onClick) {
+  return h('button.transport-btn', { id, title, 'aria-label': title, onClick },
+    [h('span.transport-btn__ic', { html: icon(ic) }), label ? h('span.transport-btn__t', label) : null]);
+}
 function renderTransport() {
   return h('div.scene-transport', [
-    h('button.transport-btn', { id: 'btnPlayPause', title: 'Pause / play animation', 'aria-label': 'Pause or play animation', onClick: togglePause },
-      [h('span.transport-btn__ic', { html: icon('pause') }), h('span.transport-btn__t', 'Pause')]),
-    h('button.transport-btn', { title: 'Replay this step', 'aria-label': 'Replay this step', onClick: () => render() },
-      [h('span.transport-btn__ic', { html: icon('replay') }), h('span.transport-btn__t', 'Replay')]),
+    tbtn('btnReplay', 'replay', 'Replay', 'Replay this step from the first beat', () => restartStep()),
+    tbtn('btnPrevBeat', 'prev', '', 'Previous beat  ( , )', () => player && player.prev()),
+    tbtn('btnPlayPause', 'pause', 'Pause', 'Play / pause  (Space)', togglePause),
+    tbtn('btnNextBeat', 'next', '', 'Next beat  ( . )', () => player && player.next()),
+    h('button.transport-btn.transport-btn--speed', { id: 'btnSpeed', title: 'Playback speed', 'aria-label': 'Playback speed', onClick: cycleSpeed },
+      [h('span.transport-btn__t', speedLabel())]),
   ]);
 }
-function togglePause() {
-  _paused = !_paused;
+const speedLabel = () => (_speed === 1 ? '1×' : String(_speed).replace(/^0/, '') + '×');
+function cycleSpeed() {
+  _speed = SPEEDS[(SPEEDS.indexOf(_speed) + 1) % SPEEDS.length];
+  try { localStorage.setItem('dbs:speed', JSON.stringify(_speed)); } catch {}
+  if (player) player.setSpeed(_speed);
+  const b = document.querySelector('#btnSpeed .transport-btn__t'); if (b) b.textContent = speedLabel();
+}
+function restartStep() {
+  if (_paused) setPaused(false);
+  if (player) player.restart(); else render();
+}
+function setPaused(on) {
+  _paused = on;
   const box = document.querySelector('.scene-box');
+  if (on) { if (flows) flows.pause(); if (box) box.classList.add('is-paused'); if (player) player.pause(); }
+  else { if (flows) flows.resume(); if (box) box.classList.remove('is-paused'); if (player) player.play(); }
+  syncTransport();
+}
+function togglePause() {
+  // finished sequence + Play = watch it again
+  if (!_paused && player && !player.playing) { player.play(); syncTransport(); return; }
+  setPaused(!_paused);
+}
+function syncTransport() {
   const btn = document.getElementById('btnPlayPause');
-  if (_paused) { if (flows) flows.pause(); if (box) box.classList.add('is-paused'); }
-  else { if (flows) flows.resume(); if (box) box.classList.remove('is-paused'); }
-  if (btn) btn.innerHTML = `<span class="transport-btn__ic">${icon(_paused ? 'play' : 'pause')}</span>`
-    + `<span class="transport-btn__t">${_paused ? 'Play' : 'Pause'}</span>`;
+  if (!btn) return;
+  const showPlay = _paused || (player && !player.playing);
+  btn.innerHTML = `<span class="transport-btn__ic">${icon(showPlay ? 'play' : 'pause')}</span>`
+    + `<span class="transport-btn__t">${showPlay ? 'Play' : 'Pause'}</span>`;
+}
+
+/* caption bar under the scene: one dot per beat + what is happening now */
+function renderBeatCap() {
+  return h('div.beatcap', { id: 'beatcap', 'aria-live': 'polite' }, [
+    h('div.beatcap__dots', { id: 'beatdots' }),
+    h('div.beatcap__say', { id: 'beatsay' }),
+  ]);
+}
+function onBeat(i, b, total, beats) {
+  const dots = document.getElementById('beatdots'), say = document.getElementById('beatsay');
+  if (!dots || !say) return;
+  if (dots.childElementCount !== total) {
+    dots.innerHTML = '';
+    for (let k = 0; k < total; k++) {
+      const d = h('button.beatbar__dot', { title: beats[k].say, 'aria-label': `Beat ${k + 1}: ${beats[k].say}`, onClick: () => { if (_paused) { _paused = false; const box = document.querySelector('.scene-box'); if (box) box.classList.remove('is-paused'); if (flows) flows.resume(); } player && player.goto(k); syncTransport(); } });
+      dots.appendChild(d);
+    }
+  }
+  [...dots.children].forEach((d, k) => { d.classList.toggle('is-on', k === i); d.classList.toggle('is-done', k < i); });
+  const cap = document.getElementById('beatcap');
+  if (b) {
+    say.innerHTML = `<span class="beatcap__n">${i + 1}/${total}</span><span class="beatcap__t"></span>`;
+    say.querySelector('.beatcap__t').textContent = b.say;
+    cap.classList.remove('is-done');
+    cap.classList.toggle('is-callout', b.kind === 'callout');
+  } else {
+    say.innerHTML = `<span class="beatcap__n">✓</span><span class="beatcap__t">That's the step. Press → for the next one, or Replay to watch again.</span>`;
+    cap.classList.add('is-done');
+  }
+  syncTransport();
+}
+function startBeats(L, st, svg) {
+  if (player) { player.destroy(); player = null; }
+  if (!svg) return;
+  const beats = (st.beats && st.beats.length) ? st.beats : autoBeats(st, svg);
+  const cap = document.getElementById('beatcap');
+  if (!beats.length) { if (cap) cap.hidden = true; return; }
+  const paras = [...document.querySelectorAll('#rail .rail__body p')];
+  player = createBeatPlayer({ svg, beats, speed: _speed, paras,
+    onChange: (i, b) => onBeat(i, b, beats.length, beats) });
+  window.__dbsBeats = { player, beats, authored: !!(st.beats && st.beats.length) };   // test hook (tools/check-scenes.cjs --beats)
+  onBeat(-1, { say: beats[0].say }, beats.length, beats);
+  const say = document.getElementById('beatsay'); if (say) say.querySelector('.beatcap__n').textContent = '…';
 }
 
 /* Remember the last lesson + step the user had open, so a bare visit reopens it.
@@ -780,6 +857,7 @@ function renderBuilt(L, step) {
   // staying within the same lesson (cross-lesson glides would be nonsense).
   const flipPrev = ws.dataset.lesson === L.id ? captureRects(ws) : null;
   if (flows) { flows.clear(); flows = null; }
+  if (player) { player.destroy(); player = null; }
 
   const header = h('div.ws-head', [
     h('div.breadcrumb', { text: `${L.group}  /  ${L.title}` }),
@@ -802,7 +880,7 @@ function renderBuilt(L, step) {
   else {
     const renderScene = SCENES[L.id] || renderLsmScene;
     const r = renderScene(st.scene, { hiKey: st.scene.hiKey, pulse: st.scene.pulse, probe: st.probe || [] });
-    sceneBox = h('div.scene-box', [r.svg, h('div.scene-note', { text: r.note })]);
+    sceneBox = h('div.scene-box', [r.svg, renderBeatCap(), h('div.scene-note', { text: r.note })]);
     sceneSvg = r.svg;
     flows = createFlowSystem(r.layer);
     // emit several phased dots per rail so traffic reads as a continuous stream;
@@ -844,6 +922,7 @@ function renderBuilt(L, step) {
     enterScene(ws);
   }
   renderNarrative(L, step);
+  if (!isLab) startBeats(L, st, sceneSvg);
 }
 
 /* horizontal step scrubber ("IN THIS LESSON") */
@@ -910,7 +989,8 @@ function renderNarrative(L, step) {
       })(),
       h('div.nav-hint', [
         h('kbd', '←'), h('kbd', '→'), h('span', 'step'),
-        h('span.nav-hint__dot', '·'), h('kbd', 'Home'), h('span', 'restart'),
+        h('span.nav-hint__dot', '·'), h('kbd', 'Space'), h('span', 'play'),
+        h('span.nav-hint__dot', '·'), h('kbd', ','), h('kbd', '.'), h('span', 'beat'),
       ]),
       h('div.youll', [
         h('div.youll__label', 'You will learn'),
@@ -973,6 +1053,7 @@ function mountLab(host, L, step) {
 /* ── Placeholder for not-yet-built concepts ── */
 function renderPlaceholder(slug) {
   if (flows) { flows.clear(); flows = null; }
+  if (player) { player.destroy(); player = null; }
   const it = catalogItem(slug) || { title: slug, section: { name: '' } };
   mount(document.getElementById('workspace'), h('div', [
     h('div.ws-head', [
@@ -1018,6 +1099,9 @@ function wireKeys() {
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || e.metaKey || e.ctrlKey || e.altKey) return;
     const { slug, step } = store.get();
     const L = LESSONS[slug]; if (!L) return;
+    if (e.key === ' ' && !/^(BUTTON|A)$/.test(tag)) { e.preventDefault(); togglePause(); return; }
+    if (e.key === '.' || e.key === '>') { e.preventDefault(); if (player) { player.next(); syncTransport(); } return; }
+    if (e.key === ',' || e.key === '<') { e.preventDefault(); if (player) { player.prev(); syncTransport(); } return; }
     if (e.key === 'ArrowRight' && step < L.steps.length - 1) { e.preventDefault(); go({ lesson: slug, step: step + 1 }); }
     else if (e.key === 'ArrowLeft' && step > 0) { e.preventDefault(); go({ lesson: slug, step: step - 1 }); }
     else if (e.key === 'Home' && step !== 0) { e.preventDefault(); go({ lesson: slug, step: 0 }); }

@@ -8,10 +8,14 @@
      spill     a cube's own label wider/taller than the cube it names
      legend    a legend entry for a particle kind that is not moving
      error     any console error or uncaught exception
-   and reports (without failing) steps that have no motion at all.
+     still     a step with no motion at all (no particles and no beats)
+   With --beats, every AUTHORED beat is also played and checked for
+     target    a beat target that names nothing in the scene
+     tagclip   an effect tag drawn outside the visible scene
+     tagover   an effect tag sitting on top of a label
 
    Usage (from the repo root; Playwright must be resolvable):
-     NODE_PATH=$(npm root -g) node db-scale/tools/check-scenes.cjs [appDir] [--only slug,slug] [--json out.json] [--viewport 1440x900]
+     NODE_PATH=$(npm root -g) node db-scale/tools/check-scenes.cjs [appDir] [--only slug,slug] [--json out.json] [--viewport 1440x900] [--beats]
 */
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -23,6 +27,7 @@ const appDir = path.resolve(positional[0] || path.join(__dirname, '..'));
 const only = flagVal('--only') ? new Set(flagVal('--only').split(',')) : null;
 const jsonOut = flagVal('--json');
 const [VPW, VPH] = (flagVal('--viewport') || '1440x900').split('x').map(Number);
+const checkBeats = args.includes('--beats');
 
 const MIME = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.json': 'application/json' };
 const srv = http.createServer((q, s) => {
@@ -112,6 +117,33 @@ function inspect() {
   return { issues, flows: anim, beats };
 }
 
+/* runs in the page: checks the beat currently shown */
+async function inspectBeat(k) {
+  const { resolve } = await import('./src/engine/beats.js');
+  const svg = document.querySelector('.scene-box svg'); const H = window.__dbsBeats;
+  const b = H.beats[k]; const out = [];
+  const flat = v => [].concat(v).filter(x => typeof x === 'string');
+  const specs = flat(b.show || []);
+  (b.fx || []).forEach(f => {
+    if (f.fly) specs.push(...flat(f.fly.slice(0, 2)));
+    if (f.draw) specs.push(...flat(f.draw.slice(0, 2)));
+    if (f.tag) specs.push(...flat(f.tag[0]));
+    ['sweep', 'pulse', 'lock', 'cross', 'crash', 'split', 'grow'].forEach(n => { if (f[n]) specs.push(...flat(f[n])); });
+  });
+  [...new Set(specs)].forEach(sp => { if (!resolve(svg, sp).length) out.push(['target', JSON.stringify(sp)]); });
+  const sb = svg.getBoundingClientRect();
+  const labels = [...svg.querySelectorAll('text')].filter(t => !t.closest('.fx-layer') && !t.closest('defs')).map(t => t.getBoundingClientRect()).filter(r => r.width > 2);
+  svg.querySelectorAll('.fx-layer .fx-tag rect').forEach(r => {
+    const R = r.getBoundingClientRect(), txt = r.parentNode.textContent;
+    if (R.left < sb.left - 1 || R.right > sb.right + 1 || R.top < sb.top - 1 || R.bottom > sb.bottom + 1) out.push(['tagclip', `"${txt}"`]);
+    for (const L of labels) {
+      const ix = Math.min(R.right, L.right) - Math.max(R.left, L.left), iy = Math.min(R.bottom, L.bottom) - Math.max(R.top, L.top);
+      if (ix > 4 && iy > 4) { out.push(['tagover', `"${txt}"`]); break; }
+    }
+  });
+  return out;
+}
+
 (async () => {
   await new Promise(r => srv.listen(0, r));
   const port = srv.address().port;
@@ -145,7 +177,17 @@ function inspect() {
       steps++;
       const issues = r.issues || [];
       errs.slice(e0).forEach(e => issues.push(['error', e.slice(0, 120)]));
-      if (!r.none && !r.flows && !r.beats) still++;
+      if (!r.none && !r.flows && !r.beats) { still++; issues.push(['still', 'no motion: no particles and no beats']); }
+      if (checkBeats) {
+        const n = await pg.evaluate(() => (window.__dbsBeats && window.__dbsBeats.authored) ? window.__dbsBeats.beats.length : 0);
+        for (let k = 0; k < n; k++) {
+          await pg.evaluate(k => { const H = window.__dbsBeats; H.player.setSpeed(8); H.player.goto(k); }, k);
+          await pg.waitForTimeout(420);
+          await pg.evaluate(() => document.getAnimations().forEach(a => { try { const t = a.effect && a.effect.getComputedTiming(); if (t && isFinite(t.endTime)) a.finish(); } catch {} }));
+          const bi = await pg.evaluate(inspectBeat, k);
+          bi.forEach(x => issues.push([x[0], `beat ${k + 1}: ${x[1]}`]));
+        }
+      }
       if (issues.length) { fails++; report.push({ slug, step: i, issues }); }
     }
   }

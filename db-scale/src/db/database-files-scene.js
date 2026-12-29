@@ -102,53 +102,77 @@ export function renderDatabaseFilesScene(snap, opts = {}) {
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn: null, railOut: null, flows: [], note: snap.note });
   }
 
-  /* ── SEGMENTS: data / index / overflow segments of one table ──────────── */
-  if (view === 'segments') {
-    const rgX = 150, rgY = 96, rgW = 740, rgH = 300;
-    badges.push(region(rgX, rgY, rgW, rgH, '', {}));
-    badges.push(pill(rgX + rgW / 2, rgY - 4, 'users  ·  one table, many segments', { icon: 'database' }));
-
-    const segs = [
-      { cx: 300, tone: 'lilac', icon: 'layers',      label: 'Data',     sub: 'segment', n: 5 },
-      { cx: 520, tone: 'green', icon: 'search',      label: 'Index',    sub: 'segment', n: 3 },
-      { cx: 740, tone: 'amber', icon: 'merge',       label: 'Overflow', sub: 'segment', n: 2 },
-    ];
-    segs.forEach(s => {
-      const topY = 176, rx = 86;
-      const stack = pageStack(s.cx, topY, rx, s.tone, s.n);
-      stack.forEach(t => { shadows.push(t.shadow); solids.push(t.g); });
-      const bottom = stack[0];
-      badges.push(pill(s.cx, 140, s.label, { icon: s.icon, cls: 'pill--sst' }));
-      badges.push(`<text class="sst-cap" x="${s.cx}" y="${A(bottom.base[1] + 16)}" text-anchor="middle">${esc(s.sub)} · contiguous extent</text>`);
-    });
-    return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn: null, railOut: null, flows: [], note: snap.note });
+  /* a row of page tiles laid side by side, grouped into extents of `per`
+     pages, each extent wrapped in a dashed box with a caption. Tiles carry
+     data-keys (`${key}${i}`) so beats can sweep them page by page. */
+  function extentRow({ x0, y, n, per = 4, tone, key, ghostFrom = Infinity, newFrom = Infinity, capPrefix = 'extent', capBelow = true }) {
+    const rx = 30, step = 68, out = [];
+    for (let i = 0; i < n; i++) {
+      const isNew = i >= newFrom;
+      const t = isoTile(x0 + i * step + Math.floor(i / per) * 22, y, rx, isNew ? 'green' : tone,
+        { h: 17, key: key + i, ghost: i >= ghostFrom });
+      shadows.push(t.shadow); solids.push(t.g); out.push(t);
+    }
+    for (let e = 0; e * per < n; e++) {
+      const first = out[e * per], last = out[Math.min(n, (e + 1) * per) - 1];
+      const L = first.verts.W.x - 10, R = last.verts.E.x + 10;
+      badges.push(region(L, y - 30, R - L, 64, '', { r: 14 }));
+      if (capBelow) badges.push(`<text class="sst-cap" x="${A((L + R) / 2)}" y="${A(y + 52)}" text-anchor="middle">${esc(capPrefix)} ${e + 1} · ${per} pages</text>`);
+    }
+    return out;
   }
 
-  /* ── GROWTH: a file appending new extents at the end ──────────────────── */
+  /* ── SEGMENTS: data / index / overflow segments, each a run of extents ── */
+  if (view === 'segments') {
+    badges.push(pill(VW / 2, 70, 'users · one table, many segments', { icon: 'database' }));
+    const X0 = 320;
+    const rows = [
+      { y: 160, label: 'Data segment', sub: 'the rows', icon: 'layers', tone: 'lilac', key: 'd', n: 8 },
+      { y: 290, label: 'Index segment', sub: 'lookup trees', icon: 'search', tone: 'green', key: 'i', n: 4 },
+      { y: 420, label: 'Overflow segment', sub: 'rows that outgrew a page', icon: 'merge', tone: 'amber', key: 'o', n: 4, ghostFrom: 2 },
+    ];
+    let data = null;
+    rows.forEach(r => {
+      badges.push(pill(170, r.y - 6, r.label, { icon: r.icon, cls: 'pill--sst', w: 176 }));
+      badges.push(`<text class="sst-cap" x="170" y="${A(r.y + 24)}" text-anchor="middle">${esc(r.sub)}</text>`);
+      const tiles = extentRow({ x0: X0, y: r.y, n: r.n, tone: r.tone, key: r.key, ghostFrom: r.ghostFrom });
+      if (r.key === 'd') data = tiles;
+    });
+    // a sequential read sweeping the data segment's two extents, page by page
+    const yR = data[0].top[1] - 2;
+    railIn = `M${A(data[0].verts.W.x - 30)} ${A(yR)} L${A(data[data.length - 1].verts.E.x + 30)} ${A(yR)}`;
+    badges.push(pill(data[data.length - 1].verts.E.x + 96, 160 - 6, 'one sequential sweep', { icon: 'bolt' }));
+    return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut: null,
+      flows: [{ id: 'in', kind: 'read', speed: 170, size: 5, count: 2 }], note: snap.note });
+  }
+
+  /* ── GROWTH: the file appends a whole new extent at the end ───────────── */
   if (view === 'growth') {
-    const cx = 420, topY = 130, rx = 128;
-    // original extent (solid) + newly appended extents (one pulsing on top)
-    const base = pageStack(cx, topY + 4 * 15, rx, 'lilac', 4);
-    base.forEach(t => { shadows.push(t.shadow); solids.push(t.g); });
-    // appended extent on top — pulsing to read as "just allocated"
-    const grown = pageStack(cx, topY, rx, 'green', 4, { pulse: true, pulseAll: true });
-    grown.forEach((t, i) => { shadows.push(t.shadow); if (i === grown.length - 1) { /* no halo */ } solids.push(t.g); });
+    badges.push(pill(VW / 2, 92, 'users.dat · data segment', { icon: 'file', cls: 'pill--sst' }));
+    // extents 1–2 full; extent 3 just allocated: 1 page in use, 3 pages of slack
+    const tiles = extentRow({ x0: 110, y: 210, n: 12, tone: 'lilac', key: 'g', ghostFrom: 9, newFrom: 8, capBelow: false });
+    [['extent 1 · full', 0], ['extent 2 · full', 4], ['extent 3 · new', 8]].forEach(([t, i]) => {
+      const L = tiles[i].verts.W.x, R = tiles[i + 3].verts.E.x;
+      badges.push(`<text class="sst-cap" x="${A((L + R) / 2)}" y="${A(262)}" text-anchor="middle">${t}</text>`);
+    });
+    const slackL = tiles[9].verts.W.x, slackR = tiles[11].verts.E.x;
+    badges.push(`<text class="sst-cap" x="${A((slackL + slackR) / 2)}" y="${A(160)}" text-anchor="middle">slack: allocated, not yet used</text>`);
 
-    badges.push(pill(cx, 92, 'users.dat', { icon: 'file', cls: 'pill--sst' }));
-    const bottom = base[0];
-    badges.push(`<text class="sst-cap" x="${cx}" y="${A(bottom.base[1] + 16)}" text-anchor="middle">original extent (4 pages) + new extent appended</text>`);
-
-    badges.push(pill(cx + 360, 150, 'grows by extents', { icon: 'merge' }));
-    badges.push(pill(cx + 360, 202, 'not row-by-row', { w: 160 }));
-    badges.push(pill(cx + 360, 254, 'pages stay contiguous', { icon: 'check' }));
-    badges.push(pill(cx + 360, 306, 'some slack at the tail', { icon: 'alert' }));
-
-    // a write rail flowing into the new extent
-    const e = edge([V(cx + 300, 140), V(cx + 150, 150), V(cx + rx * 0.4, topY + 8)], { arrow: true, dashed: true });
+    // the write that triggered the growth lands in the new extent's first page
+    const tgt = tiles[8];
+    const e = edge([V(tgt.top[0] - 40, 120), V(tgt.top[0] - 10, 150), V(tgt.top[0], tgt.top[1] - 10)], { arrow: true, dashed: true });
     guides.push(e.guide); railOut = e.d;
+    badges.push(pill(tgt.top[0] - 120, 118, 'INSERT · no free page', { icon: 'alert', cls: 'pill--sst' }));
 
-    return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn: null, railOut,
-      flows: [{ id: 'out', kind: 'write', speed: 130, size: 6 }], note: snap.note });
+    const py = 340;
+    badges.push(pill(250, py, 'grows by extents', { icon: 'merge' }));
+    badges.push(pill(470, py, 'not row-by-row', { w: 160 }));
+    badges.push(pill(690, py, 'pages stay contiguous', { icon: 'check' }));
+    badges.push(pill(470, py + 48, 'some slack at the tail', { icon: 'alert' }));
+    // sequential read across all three extents
+    railIn = `M${A(tiles[0].verts.W.x - 24)} ${A(tiles[0].top[1] - 2)} L${A(tiles[11].verts.E.x + 24)} ${A(tiles[0].top[1] - 2)}`;
+    return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut,
+      flows: [{ id: 'out', kind: 'write', speed: 130, size: 6 }, { id: 'in', kind: 'read', speed: 190, size: 5, count: 2 }], note: snap.note });
   }
 
   /* ── RECAP: the three units, labelled ─────────────────────────────────── */
