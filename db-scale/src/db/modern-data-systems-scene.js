@@ -88,9 +88,9 @@ export function renderModernDataSystemsScene(snap, opts = {}) {
       if (i > 0) arrow(cols[i - 1].x + 30, c.y, c.x - 30, c.y, { lift: 10 });
     });
     // a couple of derived serving stores fanning off the serve column
-    node(900, 400, 'OLAP', 'green', { icon: 'grid', rx: 34, h: 30, sub: '' });
-    node(770, 400, 'cache', 'rose', { icon: 'bolt', rx: 34, h: 30, sub: '' });
-    node(1010 - 70, 400, 'search', 'lilac', { icon: 'search', rx: 34, h: 30, sub: '' });
+    node(760, 400, 'cache', 'rose', { icon: 'bolt', rx: 34, h: 30, sub: '' });
+    node(870, 400, 'OLAP', 'green', { icon: 'grid', rx: 34, h: 30, sub: '' });
+    node(980, 400, 'search', 'lilac', { icon: 'search', rx: 34, h: 30, sub: '' });
     badges.push(pill(VW / 2, 478, 'data flows one way: write once, derive the rest', { icon: 'check' }));
     cap(VW / 2, 516, 'each layer does one job well; nothing writes backwards');
     railOut = arrow(cols[0].x + 30, 250, cols[3].x - 30, 250, { lift: 10 }).d;

@@ -132,7 +132,7 @@ export function renderPartialFailureScene(snap, opts = {}) {
     guides.push(e.guide); railIn = e.d;
     badges.push(pill((cl.verts.E.x + safe.verts.W.x) / 2, 340, 'failover', { icon: 'check', cls: 'pill--sst' }));
     const tags = ['timeout every call', 'retry (idempotent)', 'bulkhead + breaker', 'redundant replica'];
-    tags.forEach((t, i) => badges.push(pill(i < 2 ? 250 : 800, 150 + (i % 2) * 44, t, { icon: 'check', w: 210 })));
+    tags.forEach((t, i) => badges.push(pill(200 + i * 214, 482, t, { icon: 'check', w: 200 })));
     flows.push({ id: 'in', kind: 'read', speed: 150, size: 5 });
     return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
   }

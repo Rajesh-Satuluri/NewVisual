@@ -73,7 +73,7 @@ export function renderVirtualNodesScene(snap, opts = {}) {
   if (view === 'single') {
     badges.push(pill(C.x, C.y - 6, 'hash ring · 0 … 2³²', { icon: 'merge', cls: 'pill--sst' }));
     // four nodes placed at deliberately uneven degrees → unequal clockwise arcs
-    const pts = [10, 70, 95, 240];
+    const pts = [10, 70, 112, 240];
     pts.forEach((d, i) => nodeAt(d, MATS[i].toUpperCase().slice(0, 1), MATS[i]));
     // mark the longest arc (from 240 clockwise round to 10) as a hotspot
     badges.push(pill(ringPt(320, 1.5, 1.72).x, ringPt(320, 1.5, 1.72).y, 'huge arc → hotspot', { icon: 'alert', cls: 'pill--sst' }));

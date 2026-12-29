@@ -92,7 +92,7 @@ export function renderWalScene(snap, opts = {}) {
   shadows.push(log.shadow); if (logHalo) halos.push(log.halo); solids.push(log.g);
 
   const pg1 = isoCube(810, 222, 70, 56, 'lilac', { icon: 'file', label: 'Page', sub: 'heap', iconSize: 20, ghost: ghostPage });
-  const pg2 = isoCube(832, 322, 70, 56, 'lilac', { icon: 'file', label: 'Page', sub: 'heap', iconSize: 20, ghost: ghostPage });
+  const pg2 = isoCube(832, 340, 70, 56, 'lilac', { icon: 'file', label: 'Page', sub: 'heap', iconSize: 20, ghost: ghostPage });
   [pg1, pg2].forEach(p => { shadows.push(p.shadow); solids.push(p.g); });
 
   badges.push(pill(LOGX, 168, 'LSN grows →', { icon: 'listOrdered', cls: 'pill--sst' }));
@@ -144,7 +144,7 @@ export function renderWalScene(snap, opts = {}) {
     guides.push(e.guide); railIn = e.d;
     flows.push({ id: 'in', kind: 'write', speed: 160, size: 5 });
     const tags = ['durable', 'fast recovery', 'ships to replicas'];
-    tags.forEach((t, i) => badges.push(pill(828, 150 + i * 56, t, { icon: 'check', w: 180 })));
+    tags.forEach((t, i) => badges.push(pill(300 + i * 200, 480, t, { icon: 'check', w: 180 })));
     badges.push(`<text class="sst-cap" x="820" y="${A(pg2.base[1] + 18)}" text-anchor="middle">pages are just a cache of the log</text>`);
   }
 

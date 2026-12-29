@@ -6,6 +6,7 @@ import { createStore } from './engine/store.js';
 import { onRoute, go, parseHash } from './engine/router.js';
 import { createFlowSystem } from './engine/flows.js';
 import { enterScene, captureRects, playFlip } from './engine/motion.js';
+import { declutter, contentBox } from './engine/layout.js';
 import { renderLsmScene } from './db/lsm-scene.js';
 import { renderDbmsScene } from './db/dbms-scene.js';
 import { renderWhyDatabasesScene } from './db/why-databases-scene.js';
@@ -607,6 +608,9 @@ function saveLast(slug, step) {
 }
 
 function boot() {
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => {
+    if (_framesStale) { _framesStale = false; _frames.clear(); render(); }
+  });
   const app = document.getElementById('app');
   mount(app, h('div.shell', [
     renderTopbar(),
@@ -709,6 +713,64 @@ function toggleSection(i) {
 }
 
 /* ── Built lesson workspace ── */
+/* Lesson-wide framing: every step of a lesson is rendered once off-screen,
+   decluttered exactly as it will be on screen, and the union of their drawn
+   content becomes the viewBox for all of them. Scenes fill their box instead
+   of floating in a 1040×600 canvas, and nothing changes scale between steps. */
+const _frames = new Map();
+function lessonFrame(L, width) {
+  // render at the on-screen width: Chrome's SVG text metrics shift slightly
+  // with scale, and declutter must make the same calls here as on screen.
+  const wpx = Math.round(width || 1040);
+  const key = L.id + '@' + wpx;
+  if (_frames.has(key)) return _frames.get(key);
+  const renderScene = SCENES[L.id] || renderLsmScene;
+  const host = document.createElement('div');
+  host.style.cssText = `position:absolute;left:-20000px;top:0;width:${wpx}px;visibility:hidden;pointer-events:none`;
+  document.body.appendChild(host);
+  let box = null, base = null;
+  for (const st of L.steps) {
+    if (!st.scene || st.scene.lab) continue;
+    try {
+      const r = renderScene(st.scene, { hiKey: st.scene.hiKey, pulse: st.scene.pulse, probe: st.probe || [] });
+      host.appendChild(r.svg);
+      const vb = r.svg.viewBox.baseVal;
+      if (!base && vb && vb.width) base = { x: vb.x, y: vb.y, w: vb.width, h: vb.height };
+      declutter(r.svg);
+      const b = contentBox(r.svg);
+      if (b) box = box ? { x: Math.min(box.x, b.x), y: Math.min(box.y, b.y),
+        w: Math.max(box.x + box.w, b.x + b.w) - Math.min(box.x, b.x),
+        h: Math.max(box.y + box.h, b.y + b.h) - Math.min(box.y, b.y) } : b;
+      r.svg.remove();
+    } catch (e) { /* a scene that cannot render off-screen keeps its own viewBox */ }
+  }
+  host.remove();
+  let frame = null;
+  if (box && base) {
+    const pad = 26;
+    let x = box.x - pad, y = box.y - pad, w = box.w + pad * 2, hh = box.h + pad * 2;
+    // never zoom a small diagram past ~1.45× the authored scale
+    const minW = base.w * 0.69;
+    if (w < minW) { x -= (minW - w) / 2; w = minW; }
+    // keep a sane aspect so the box never turns into a sliver
+    const minH = w * 0.34;
+    if (hh < minH) { y -= (minH - hh) / 2; hh = minH; }
+    frame = { x, y, w, h: hh };
+  }
+  // text metrics drive declutter + framing: only trust (cache) a frame measured
+  // with the real web fonts; boot() re-frames once they finish loading.
+  if (!document.fonts || document.fonts.status === 'loaded') _frames.set(key, frame);
+  else _framesStale = true;
+  return frame;
+}
+let _framesStale = false;
+function frameScene(svg, L) {
+  const f = lessonFrame(L, svg.getBoundingClientRect().width);
+  if (!f) return;
+  svg.setAttribute('viewBox', `${f.x.toFixed(1)} ${f.y.toFixed(1)} ${f.w.toFixed(1)} ${f.h.toFixed(1)}`);
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+}
+
 function renderBuilt(L, step) {
   step = Math.min(Math.max(0, step), L.steps.length - 1);
   const st = L.steps[step];
@@ -735,12 +797,13 @@ function renderBuilt(L, step) {
   ]);
 
   // scene
-  let sceneBox, legendEl;
+  let sceneBox, legendEl, sceneSvg = null;
   if (st.scene && st.scene.lab) { sceneBox = h('div', { id: 'labmount' }); }
   else {
     const renderScene = SCENES[L.id] || renderLsmScene;
     const r = renderScene(st.scene, { hiKey: st.scene.hiKey, pulse: st.scene.pulse, probe: st.probe || [] });
     sceneBox = h('div.scene-box', [r.svg, h('div.scene-note', { text: r.note })]);
+    sceneSvg = r.svg;
     flows = createFlowSystem(r.layer);
     // emit several phased dots per rail so traffic reads as a continuous stream;
     // track which kinds actually render (their rail path resolved on this step).
@@ -751,8 +814,11 @@ function renderBuilt(L, step) {
       const n = f.count || 3;
       for (let i = 0; i < n; i++) flows.add({ path: p, kind: f.kind, speed: f.speed, size: f.size, offset: i / n });
     });
-    // legend labels only the particle kinds actually moving in THIS step
-    const legendKinds = L.legend || (renderedKinds.size ? [...renderedKinds] : null);
+    // legend labels only the particle kinds actually moving in THIS step (a
+    // lesson-level legend just fixes their order); a still step shows none.
+    const legendKinds = renderedKinds.size
+      ? [...(L.legend || []).filter(k => renderedKinds.has(k)), ...[...renderedKinds].filter(k => !(L.legend || []).includes(k))]
+      : null;
     legendEl = legendKinds ? renderLegend(legendKinds) : null;
   }
 
@@ -770,6 +836,9 @@ function renderBuilt(L, step) {
 
   if (st.scene && st.scene.lab) mountLab(document.getElementById('labmount'), L, step);
   else {
+    // layout passes need live text metrics: de-collide labels, then frame the
+    // scene with the lesson-wide box so persistent shapes keep their scale.
+    if (sceneSvg) { declutter(sceneSvg); frameScene(sceneSvg, L); }
     // persistent keyed cubes glide to their new spot (FLIP); the rest cascade in.
     if (flipPrev) playFlip(ws, flipPrev);
     enterScene(ws);
@@ -812,6 +881,9 @@ function renderNarrative(L, step) {
         h('div.aside__label', [h('span.aside__ic', { html: icon(ASIDE_ICON[a.kind] || 'server') }), h('span', ASIDE_LABEL[a.kind] || 'In practice')]),
         h('div.aside__text', { html: a.text }),
       ])) : []),
+      h('button.rail__more', { 'aria-label': 'Scroll to read more', onClick: e => {
+        const sc = e.currentTarget.closest('.rail__scroll'); sc && sc.scrollBy({ top: sc.clientHeight * 0.7, behavior: 'smooth' });
+      } }, [h('span', 'More below'), h('span.rail__more-ar', '↓')]),
     ]),
     h('div.rail__foot', [
       (() => {
@@ -852,6 +924,22 @@ function renderNarrative(L, step) {
       ]),
     ]),
   ]));
+  wireRailOverflow();
+}
+
+/* the narrative pane scrolls when a step has more to say than fits; make that
+   visible (bottom fade + a "More below" chip) instead of letting a callout
+   look cut off. */
+function wireRailOverflow() {
+  const sc = document.querySelector('#rail .rail__scroll');
+  if (!sc) return;
+  const upd = () => sc.classList.toggle('has-more', sc.scrollHeight - sc.scrollTop - sc.clientHeight > 6);
+  sc.addEventListener('scroll', upd, { passive: true });
+  if (!wireRailOverflow._ro && window.ResizeObserver) {
+    wireRailOverflow._ro = new ResizeObserver(() => { const s2 = document.querySelector('#rail .rail__scroll'); if (s2) s2.dispatchEvent(new Event('scroll')); });
+    wireRailOverflow._ro.observe(document.getElementById('rail'));
+  }
+  requestAnimationFrame(upd);
 }
 
 /* ── Live lab ── */

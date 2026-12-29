@@ -90,12 +90,12 @@ export function renderQueryAnalysisScene(snap, opts = {}) {
   }
 
   if (view === 'error') {
-    const bad = node(648, 320, 'emial', 'rose', {});
+    const bad = node(700, 320, 'emial', 'rose', {});
     shadows.push(bad.shadow); solids.push(bad.g);
     guides.push(treeEdge(nWhere, bad).guide);
     const e = bindEdge(bad, 300, true);
     guides.push(e.guide);
-    badges.push(`<text class="iso-region__t" x="648" y="372" text-anchor="middle">unknown column — rejected</text>`);
+    badges.push(`<text class="iso-region__t" x="700" y="372" text-anchor="middle">unknown column — rejected</text>`);
   }
 
   if (view === 'expand') {
