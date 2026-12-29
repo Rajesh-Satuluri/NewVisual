@@ -473,5 +473,3017 @@
     ]
   };
 
+
+  // <<<FAMILIES_2_7_START>>>
+
+  // =====================================================================
+  // FAMILY 2 — Aggregation & Reshaping
+  // =====================================================================
+
+T["06 · GroupBy + Aggregate"] = {
+  number: "06", family: "Aggregation & Reshaping",
+  grain: "Many rows per key in, one row per key out. Put every metric in a single agg() so the data shuffles once.",
+  shuffles: 2, broadcasts: 0, verified: "Spark 4.0.1 · 1/1 checks pass",
+  keyApi: "groupBy · agg · max_by",
+  visualMechanics: "8 orders in, 3 customers out. Spark pre-sums inside each partition, so only one partial row per key per partition crosses the network.",
+  visual: {
+    note: "orders: 8 rows → result: 3 rows",
+    flow: [
+      { df: "orders", cols: ["order_id", "customer_id", "amount"], rows: [
+        ["101", "c1", "120"], ["102", "c1", "80"], ["103", "c2", "300"], ["104", "c1", "200"],
+        ["105", "c3", "50"], ["106", "c2", "450"], ["107", "c1", "90"], ["108", "c3", "75"]
+      ] },
+      { op: "groupBy\nagg" },
+      { df: "result", cols: ["customer_id", "revenue", "orders", "aov", "top_order"], rows: [
+        ["c2", "750", "2", "375", "106"], ["c1", "490", "4", "122.5", "104"], ["c3", "125", "2", "62.5", "108"]
+      ], hi: { 1: "accent" } }
+    ]
+  },
+  template:
+    'result = (orders.groupBy("customer_id")\n' +
+    '    .agg(F.sum("amount").alias("revenue"),\n' +
+    '         F.count("*").alias("orders"),\n' +
+    '         F.round(F.avg("amount"), 2).alias("aov"),\n' +
+    '         F.min("amount").alias("min_amt"),\n' +
+    '         F.max("amount").alias("max_amt"),\n' +
+    '         F.max_by("order_id", "amount").alias("top_order"))\n' +
+    '    .orderBy(F.desc("revenue")))',
+  dataTrace: [
+    { line: "—",    df: "orders",    step: "input",         rows: 8, note: "8 rows, 2 partitions" },
+    { line: "plan", df: "(partial)", step: "partial agg",   rows: 5, note: "each partition pre-sums its own keys" },
+    { line: "plan", df: "(shuffle)", step: "exchange",      rows: 5, note: "only 5 partial rows cross the network, not 8" },
+    { line: "L1",   df: "result",    step: "final agg",     rows: 3, note: "merge partials, 1 row per key" }
+  ],
+  returns: "3 rows · cols: customer_id, revenue, orders, aov, min_amt, max_amt, top_order",
+  whyOptimal: "sum, count, min, max and avg are algebraic: they merge from partial results. Spark runs a partial HashAggregate before the shuffle (like a combiner), so the network carries one row per key per partition, not every order.",
+  likelyFollowup: { q: "Same totals by customer AND by month AND overall?", a: "Use rollup('customer_id', 'month') or cube(...) for subtotals in one pass, or GROUPING SETS in SQL. grouping_id() tells subtotal rows apart." },
+  triggerSignals: ["\"per customer\", \"per department\", \"each\"", "total / count / average / min / max", "One output row per key"],
+  commonTraps: ["Selecting a column that is neither grouped nor aggregated fails.", "Do not groupBy().agg(F.collect_list(...)) on a hot key: one key's whole list must fit in one task."],
+  physicalPlan:
+    '*(3) Sort [revenue DESC NULLS LAST], true, 0\n' +
+    '+- Exchange rangepartitioning(revenue DESC NULLS LAST, 4)\n' +
+    '   +- *(2) HashAggregate(keys=[customer_id], functions=[sum(amount), count(1), avg(amount), min(amount), max(amount), max_by(order_id, amount)])\n' +
+    '      +- Exchange hashpartitioning(customer_id, 4)\n' +
+    '         +- *(1) HashAggregate(keys=[customer_id], functions=[partial_sum(amount), partial_count(1), partial_avg(amount), ...])\n' +
+    '            +- *(1) Project [order_id, customer_id, amount]\n' +
+    '               +- *(1) Scan ExistingRDD[order_id,customer_id,order_date,amount]',
+  planNotes: [
+    "Phase 1 runs in every map task. avg is carried as (sum, count); max_by as (value, ordering).",
+    "Shuffle: hash(key) mod partitions decides which task gets each partial.",
+    "Phase 2 merges the partials into final values.",
+    "The final orderBy is a second, small shuffle on the aggregated rows."
+  ],
+  sql:
+    'SELECT customer_id,\n' +
+    '       SUM(amount)              AS revenue,\n' +
+    '       COUNT(*)                 AS orders,\n' +
+    '       ROUND(AVG(amount), 2)    AS aov,\n' +
+    '       MIN(amount)              AS min_amt,\n' +
+    '       MAX(amount)              AS max_amt,\n' +
+    '       MAX_BY(order_id, amount) AS top_order\n' +
+    'FROM orders\n' +
+    'GROUP BY customer_id\n' +
+    'ORDER BY revenue DESC',
+  costModel: [
+    { factor: "Shuffle volume", detail: "About partitions × distinct keys per partition, not total rows." },
+    { factor: "Memory", detail: "A hash map of keys per task; spills to disk via the sort-based fallback when full." },
+    { factor: "Extra aggregates", detail: "Free: all six metrics share the same shuffle." }
+  ],
+  atScale: [
+    { symptom: "One task runs for hours", cause: "A hot key gets all its partials in one reducer", fix: "Two-stage salted aggregation (pattern 32)." },
+    { symptom: "Huge shuffle despite few keys", cause: "A non-algebraic aggregate, e.g. collect_list", fix: "Avoid collecting; aggregate to scalars." },
+    { symptom: "Spill to disk in the aggregate", cause: "Too many distinct keys per task", fix: "More shuffle partitions, or let AQE coalesce." }
+  ],
+  edgeCases: [
+    "avg ignores nulls; count(*) does not.",
+    "Grouping by a null key puts all nulls in one group.",
+    "The output partition count is spark.sql.shuffle.partitions (200) unless AQE coalesces.",
+    "rollup and cube compute subtotals in one pass, marked by grouping_id()."
+  ],
+  sayIt: "Spark aggregates map-side first, like a combiner, so only one partial row per key per partition is shuffled. That's why I put every metric in a single agg.",
+  followUps: [
+    { q: "HashAggregate vs SortAggregate vs ObjectHashAggregate?", a: "HashAggregate needs fixed-width mutable buffers (sum, count). Object-typed buffers like percentile use ObjectHashAggregate. SortAggregate is the fallback that sorts by key first." },
+    { q: "Why is collect_list risky?", a: "It cannot be partially reduced to a fixed size: every value travels and one key's whole list must fit in one task." }
+  ]
+};
+
+T["07 · Filter on Aggregates"] = {
+  number: "07", family: "Aggregation & Reshaping",
+  grain: "WHERE filters rows before grouping; HAVING filters groups after. In PySpark, HAVING is just a filter on the agg's output columns.",
+  shuffles: 1, broadcasts: 0, verified: "Spark 4.0.1 · 1/1 checks pass",
+  keyApi: "filter · groupBy · agg",
+  visualMechanics: "c3 loses its 50 order to the WHERE filter, then its one surviving group fails both HAVING tests.",
+  visual: {
+    note: "orders: 8 rows → per_cust: 3 → result: 2",
+    flow: [
+      { df: "orders", cols: ["customer_id", "amount"], rows: [
+        ["c1", "120"], ["c1", "80"], ["c2", "300"], ["c1", "200"],
+        ["c3", "50"], ["c2", "450"], ["c1", "90"], ["c3", "75"]
+      ], drop: [4] },
+      { op: "WHERE >= 60\ngroupBy · agg" },
+      { df: "per_cust", cols: ["customer_id", "n_orders", "spend", "avg_amt"], rows: [
+        ["c3", "1", "75", "75"], ["c2", "2", "750", "375"], ["c1", "4", "490", "122.5"]
+      ], drop: [0] },
+      { op: "HAVING\nn>=3 | spend>500" },
+      { df: "result", cols: ["customer_id", "n_orders", "spend", "avg_amt"], rows: [
+        ["c2", "2", "750", "375"], ["c1", "4", "490", "122.5"]
+      ] }
+    ]
+  },
+  template:
+    'per_cust = (orders\n' +
+    '    .filter(F.col("amount") >= 60)                      # WHERE\n' +
+    '    .groupBy("customer_id")\n' +
+    '    .agg(F.count("*").alias("n_orders"),\n' +
+    '         F.sum("amount").alias("spend"),\n' +
+    '         F.avg("amount").alias("avg_amt")))\n' +
+    '\n' +
+    'result = per_cust.filter(                                # HAVING\n' +
+    '    (F.col("n_orders") >= 3) | (F.col("spend") > 500))',
+  dataTrace: [
+    { line: "—",  df: "orders",   step: "input",         rows: 8, note: "8 orders" },
+    { line: "L2", df: "per_cust", step: "filter + agg",  rows: 3, note: "1 order under 60 removed first" },
+    { line: "L8", df: "result",   step: "filter (HAVING)", rows: 2, note: "keep busy or big spenders" }
+  ],
+  returns: "2 rows · cols: customer_id, n_orders, spend, avg_amt",
+  whyOptimal: "Filtering rows before groupBy shrinks the shuffle. The HAVING filter runs on already-aggregated rows, one per group, so it is nearly free.",
+  likelyFollowup: { q: "Customers above the company-wide average spend?", a: "Compute the average once with agg (or a window over all rows) and crossJoin or broadcast the one-row result, then filter." },
+  triggerSignals: ["\"more than N orders\"", "\"total exceeds\", \"average above\"", "Multi-condition customer segments"],
+  commonTraps: ["Filtering amount > 10000 before groupBy answers a different question than sum(amount) > 10000 after it. Know which one is asked."],
+  physicalPlan:
+    '*(2) Filter ((n_orders >= 3) OR (spend > 500.0))\n' +
+    '+- *(2) HashAggregate(keys=[customer_id], functions=[count(1), sum(amount), avg(amount)])\n' +
+    '   +- Exchange hashpartitioning(customer_id, 4)\n' +
+    '      +- *(1) HashAggregate(keys=[customer_id], functions=[partial_count(1), partial_sum(amount), partial_avg(amount)])\n' +
+    '         +- *(1) Project [customer_id, amount]\n' +
+    '            +- *(1) Filter (isnotnull(amount) AND (amount >= 60.0))\n' +
+    '               +- *(1) Scan ExistingRDD[order_id,customer_id,order_date,amount]',
+  planNotes: [
+    "WHERE: applied in the scan stage, before any aggregation.",
+    "Partial aggregation runs over the already-filtered rows.",
+    "The shuffle carries fewer partials thanks to the WHERE.",
+    "HAVING: a plain filter on the final aggregate output."
+  ],
+  sql:
+    'SELECT customer_id,\n' +
+    '       COUNT(*)    AS n_orders,\n' +
+    '       SUM(amount) AS spend,\n' +
+    '       AVG(amount) AS avg_amt\n' +
+    'FROM orders\n' +
+    'WHERE amount >= 60                             -- WHERE: rows\n' +
+    'GROUP BY customer_id\n' +
+    'HAVING COUNT(*) >= 3 OR SUM(amount) > 500      -- HAVING: groups',
+  costModel: [
+    { factor: "WHERE", detail: "Reduces the input of every later stage." },
+    { factor: "HAVING", detail: "Runs on one row per group: negligible." },
+    { factor: "Pushing HAVING down", detail: "Impossible: the aggregate must be complete first." }
+  ],
+  atScale: [
+    { symptom: "HAVING on a predicate that could be WHERE", cause: "Filtering a grouping column after aggregation", fix: "Catalyst pushes predicates on grouping keys below the aggregate anyway, but writing them as WHERE is clearer." },
+    { symptom: "Comparison to a global average is slow", cause: "A window over all rows to get the average", fix: "Compute the scalar once, broadcast it, then filter." },
+    { symptom: "Wrong answer, right code", cause: "A row filter used where a group filter was asked", fix: "Restate the question: rows or groups?" }
+  ],
+  edgeCases: [
+    "In PySpark there is no having(): filter the agg output.",
+    "You cannot reference an alias inside the same agg; filter afterwards.",
+    "A HAVING on count(*) > 0 is always true: groups only exist when they have rows."
+  ],
+  sayIt: "WHERE filters rows before the shuffle, HAVING filters groups after the final merge; I push every row-level condition into WHERE so the shuffle is as small as possible.",
+  followUps: [
+    { q: "Does Catalyst move a HAVING predicate below the aggregate?", a: "Only if it references just grouping columns. A condition on an aggregate value has to wait for the final aggregate." },
+    { q: "How do you filter groups against the overall average?", a: "agg the overall average once into a one-row DataFrame, crossJoin it (broadcast) and filter." }
+  ]
+};
+
+T["08 · Dates: Parse & Bucket"] = {
+  number: "08", family: "Aggregation & Reshaping",
+  grain: "Convert strings to DATE or TIMESTAMP once, with an explicit format. Truncate to a bucket (day, week, month), then group by the bucket.",
+  shuffles: 3, broadcasts: 0, verified: "Spark 4.0.1 · 2/2 checks pass",
+  keyApi: "to_date · date_trunc · countDistinct",
+  visualMechanics: "Seven dated strings parse once, then collapse into three month buckets.",
+  visual: {
+    note: "raw: 7 orders (dd/MM/yyyy) → monthly: 3 buckets",
+    flow: [
+      { df: "raw", cols: ["order_dt", "amount"], rows: [
+        ["03/01/2024", "120"], ["04/01/2024", "300"], ["09/01/2024", "200"],
+        ["01/02/2024", "450"], ["02/02/2024", "90"], ["15/02/2024", "75"], ["02/03/2024", "60"]
+      ] },
+      { op: "to_date\ndd/MM/yyyy" },
+      { df: "typed", cols: ["order_dt", "d", "amount"], rows: [
+        ["03/01/2024", "2024-01-03", "120"], ["04/01/2024", "2024-01-04", "300"],
+        ["09/01/2024", "2024-01-09", "200"], ["01/02/2024", "2024-02-01", "450"],
+        ["02/02/2024", "2024-02-02", "90"], ["15/02/2024", "2024-02-15", "75"], ["02/03/2024", "2024-03-02", "60"]
+      ], hi: { 1: "accent" } },
+      { op: "date_trunc\ngroupBy" },
+      { df: "monthly", cols: ["month", "revenue", "buyers", "orders"], rows: [
+        ["2024-01-01", "620", "2", "3"], ["2024-02-01", "615", "3", "3"], ["2024-03-01", "60", "1", "1"]
+      ], hi: { 0: "accent" } }
+    ]
+  },
+  template:
+    'typed = raw.withColumn("d", F.to_date("order_dt", "dd/MM/yyyy"))\n' +
+    '\n' +
+    'monthly = (typed\n' +
+    '    .withColumn("month", F.date_trunc("month", "d").cast("date"))\n' +
+    '    .groupBy("month")\n' +
+    '    .agg(F.sum("amount").alias("revenue"),\n' +
+    '         F.countDistinct("customer_id").alias("buyers"),\n' +
+    '         F.count("*").alias("orders"))\n' +
+    '    .orderBy("month"))\n' +
+    '\n' +
+    'recent = typed.filter(\n' +
+    '    F.col("d") >= F.date_sub(F.lit("2024-03-02"), 30))',
+  dataTrace: [
+    { line: "—",   df: "raw",     step: "input",       rows: 7, note: "strings, day first" },
+    { line: "L1",  df: "typed",   step: "to_date",     rows: 7, note: "explicit pattern dd/MM/yyyy" },
+    { line: "L3",  df: "monthly", step: "trunc + agg", rows: 3, note: "1 row per month" },
+    { line: "L11", df: "recent",  step: "filter",      rows: 4, note: "last 30 days" }
+  ],
+  returns: "monthly: 3 rows · cols: month, revenue, buyers, orders",
+  whyOptimal: "date_trunc gives one sortable key per bucket, so a single groupBy does the work. Parsing once into a typed column also allows partition pruning and range filters later.",
+  likelyFollowup: { q: "Months with zero sales must appear?", a: "Build a calendar with F.sequence(start, end, F.expr('interval 1 month')), explode it, left-join the aggregates onto it, then coalesce nulls to 0." },
+  triggerSignals: ["Daily, weekly or monthly counts", "\"in the last 30 days\"", "Year, month, day parts"],
+  commonTraps: ["In Spark 4 (ANSI on) a string that does not match the pattern raises an error instead of returning null. Use F.try_to_timestamp for dirty inputs.", "Set spark.sql.session.timeZone explicitly so bucket keys are stable."],
+  physicalPlan:
+    '*(4) Sort [month], true, 0\n' +
+    '+- Exchange rangepartitioning(month, 4)\n' +
+    '   +- *(3) HashAggregate(keys=[month], functions=[sum(amount), count(1), count(distinct customer_id)])\n' +
+    '      +- Exchange hashpartitioning(month, 4)\n' +
+    '         +- *(2) HashAggregate(keys=[month], functions=[merge_sum(amount), merge_count(1), partial_count(distinct customer_id)])\n' +
+    '            +- *(2) HashAggregate(keys=[month, customer_id], functions=[merge_sum(amount), merge_count(1)])\n' +
+    '               +- Exchange hashpartitioning(month, customer_id, 4)\n' +
+    '                  +- *(1) HashAggregate(keys=[month, customer_id], functions=[partial_sum(amount), partial_count(1)])\n' +
+    '                     +- *(1) Project [customer_id, amount, cast(date_trunc(month, cast(gettimestamp(order_dt, dd/MM/yyyy) as date)) as date) AS month]\n' +
+    '                        +- *(1) Scan ExistingRDD[order_dt,customer_id,amount]',
+  planNotes: [
+    "to_date became a parse with the explicit pattern; in ANSI mode bad strings throw.",
+    "countDistinct rewrites the query: first aggregate by (month, customer_id)...",
+    "...shuffle on both keys to dedupe customers...",
+    "...then count the now-unique customers per month.",
+    "A second shuffle does the final per-month merge, then a range shuffle for the sort."
+  ],
+  sql:
+    'WITH typed AS (\n' +
+    "  SELECT *, to_date(order_dt, 'dd/MM/yyyy') AS d FROM raw)\n" +
+    "SELECT CAST(date_trunc('month', d) AS DATE) AS month,\n" +
+    '       SUM(amount)                 AS revenue,\n' +
+    '       COUNT(DISTINCT customer_id) AS buyers,\n' +
+    '       COUNT(*)                    AS orders\n' +
+    'FROM typed\n' +
+    'GROUP BY 1\n' +
+    'ORDER BY 1',
+  costModel: [
+    { factor: "Parsing", detail: "Once per row; reuse the typed column." },
+    { factor: "countDistinct", detail: "An extra aggregation level and shuffle (visible in the plan)." },
+    { factor: "Calendar gaps", detail: "A join to a generated calendar if empty buckets must appear." }
+  ],
+  atScale: [
+    { symptom: "Counts shift by a day from the data's zone", cause: "Session time zone differs", fix: "Set spark.sql.session.timeZone explicitly (UTC)." },
+    { symptom: "Job fails on one bad date string", cause: "ANSI parsing in Spark 4", fix: "try_to_timestamp / try_to_date, then audit the nulls." },
+    { symptom: "Slow distinct counts over huge cardinality", cause: "Exact countDistinct", fix: "approx_count_distinct, or pre-aggregate daily distinct sets." }
+  ],
+  edgeCases: [
+    "Pattern letters are case sensitive: MM is month, mm minutes, DD day of year.",
+    "date_trunc returns a TIMESTAMP; cast to DATE for clean keys. trunc(date, 'month') returns a DATE.",
+    "TIMESTAMP is an instant (shown in session time); TIMESTAMP_NTZ (Spark 3.4+) is a wall-clock value with no zone.",
+    "datediff(end, start) counts days, end first."
+  ],
+  sayIt: "I parse once with an explicit pattern and a fixed session time zone, truncate to the bucket, and group by that key. Distinct counts cost an extra shuffle, so I use approx when exactness isn't required.",
+  followUps: [
+    { q: "Why does countDistinct add a shuffle?", a: "Spark first groups by (bucket, customer) to make customers unique, then counts per bucket: two aggregations, two exchanges." },
+    { q: "TIMESTAMP vs TIMESTAMP_NTZ?", a: "TIMESTAMP stores an instant and renders it in the session zone; TIMESTAMP_NTZ stores the local date-time as written and never converts." }
+  ]
+};
+
+T["09 · Percentiles & Outliers"] = {
+  number: "09", family: "Aggregation & Reshaping",
+  grain: "percentile is exact but holds every value of a group in memory. percentile_approx is bounded. Get the quartiles, then join them back to flag rows.",
+  shuffles: 2, broadcasts: 0, verified: "Spark 4.0.1 · 1/1 checks pass",
+  keyApi: "percentile · percentile_approx · join",
+  visualMechanics: "api has q1 = 13.75 and q3 = 19, so its Tukey fence is 26.88. Only the 95 ms row crosses it.",
+  visual: {
+    note: "lat: 14 rows, 2 services → one outlier flagged",
+    flow: [
+      { df: "lat", cols: ["svc", "ms"], rows: [
+        ["api", "14"], ["api", "15"], ["api", "16"], ["api", "95"], ["db", "41"], ["db", "43"]
+      ], warn: [3] },
+      { op: "groupBy\npercentile" },
+      { df: "fences", cols: ["svc", "q1", "p50", "q3", "hi"], rows: [
+        ["api", "13.75", "15.5", "19", "26.88"], ["db", "40.25", "41.5", "43.5", "48.38"]
+      ], hi: { 4: "accent" } },
+      { op: "join svc\nflag" },
+      { df: "result", cols: ["svc", "ms", "hi", "outlier"], rows: [
+        ["api", "14", "26.88", "false"], ["api", "95", "26.88", "true"], ["db", "41", "48.38", "false"], ["db", "43", "48.38", "false"]
+      ], warn: [1], hi: { 3: "accent" } }
+    ]
+  },
+  template:
+    'qs = lat.groupBy("svc").agg(\n' +
+    '    F.percentile("ms", 0.25).alias("q1"),\n' +
+    '    F.percentile("ms", 0.50).alias("p50"),\n' +
+    '    F.percentile("ms", 0.75).alias("q3"),\n' +
+    '    F.percentile_approx("ms", 0.95, 10000).alias("p95"))\n' +
+    '\n' +
+    'fences = qs.withColumn("hi",\n' +
+    '    F.col("q3") + 1.5 * (F.col("q3") - F.col("q1")))\n' +
+    '\n' +
+    'result = (lat.join(fences.select("svc", "p50", "hi"), "svc")\n' +
+    '             .withColumn("outlier", F.col("ms") > F.col("hi")))',
+  dataTrace: [
+    { line: "—",   df: "lat",    step: "input",       rows: 14, note: "14 latencies" },
+    { line: "L1",  df: "qs",     step: "agg",         rows: 2,  note: "4 quantiles per service" },
+    { line: "L7",  df: "fences", step: "withColumn",  rows: 2,  note: "Tukey upper fence q3 + 1.5·IQR" },
+    { line: "L10", df: "result", step: "join + flag", rows: 14, note: "each row vs its group fence" }
+  ],
+  returns: "14 rows · cols: svc, ms, p50, hi, outlier",
+  whyOptimal: "One groupBy computes every quantile in one shuffle. The fences table has one row per service, so the join back is small — broadcast it in real data.",
+  likelyFollowup: { q: "Assign every customer to a spend decile?", a: "F.ntile(10).over(Window.orderBy('spend')). Without partitionBy that puts all rows in one partition: for big data use percentile_approx to get cut points, then F.when bucketing." },
+  triggerSignals: ["median, p90, p95, p99", "quartiles, IQR, outliers", "stddev, coefficient of variation"],
+  commonTraps: ["percentile (exact) collects each group's values, so a huge group can run out of memory. Use percentile_approx or median() at scale, and say which one you used."],
+  physicalPlan:
+    '*(5) Project [svc, ms, p50, hi, (cast(ms as double) > hi) AS outlier]\n' +
+    '+- *(5) SortMergeJoin [svc], [svc], Inner\n' +
+    '   :- *(2) Sort [svc], false, 0\n' +
+    '   :  +- Exchange hashpartitioning(svc, 4)\n' +
+    '   :     +- *(1) Filter isnotnull(svc)\n' +
+    '   :        +- *(1) Scan ExistingRDD[svc,ms]\n' +
+    '   +- *(4) Sort [svc], false, 0\n' +
+    '      +- *(4) Project [svc, p50, (q3 + ((q3 - q1) * 1.5)) AS hi]\n' +
+    '         +- ObjectHashAggregate(keys=[svc], functions=[percentile(ms, 0.25), percentile(ms, 0.50), percentile(ms, 0.75)])\n' +
+    '            +- Exchange hashpartitioning(svc, 4)\n' +
+    '               +- ObjectHashAggregate(keys=[svc], functions=[partial_percentile(ms, 0.25), ...])\n' +
+    '                  +- *(3) Filter isnotnull(svc)\n' +
+    '                     +- *(3) Scan ExistingRDD[svc,ms]',
+  planNotes: [
+    "Exact percentile runs as ObjectHashAggregate: an object buffer of values per group, no codegen.",
+    "The partial buffers (all the values) are shuffled to one task per group.",
+    "The fence is plain arithmetic on the aggregated row.",
+    "Join the per-group stats back to every row. Broadcast the stats in real data."
+  ],
+  sql:
+    'WITH qs AS (\n' +
+    '  SELECT svc,\n' +
+    '         percentile(ms, 0.25) AS q1,\n' +
+    '         percentile(ms, 0.50) AS p50,\n' +
+    '         percentile(ms, 0.75) AS q3\n' +
+    '  FROM lat GROUP BY svc)\n' +
+    'SELECT l.svc, l.ms, q.p50,\n' +
+    '       q.q3 + 1.5 * (q.q3 - q.q1)        AS hi,\n' +
+    '       l.ms > q.q3 + 1.5 * (q.q3 - q.q1) AS outlier\n' +
+    'FROM lat l JOIN qs q USING (svc)',
+  costModel: [
+    { factor: "percentile (exact)", detail: "Memory and shuffle proportional to the group's values." },
+    { factor: "percentile_approx", detail: "A sketch of size about accuracy (default 10,000), relative error about 1/accuracy." },
+    { factor: "Join back", detail: "Cheap when the stats table is broadcast." }
+  ],
+  atScale: [
+    { symptom: "OOM in the percentile stage", cause: "Exact percentile on a huge group", fix: "percentile_approx or median at scale." },
+    { symptom: "p99 is noisy", cause: "Too few samples in the tail", fix: "Report counts next to tail quantiles." },
+    { symptom: "Deciles via ntile run in one task", cause: "A window without partitionBy", fix: "Compute cut points with percentile_approx, then bucket with when()." }
+  ],
+  edgeCases: [
+    "percentile interpolates between values; percentile_approx returns an actual data value.",
+    "median() (Spark 3.4+) is exact.",
+    "Pass an array of quantiles to compute several in one pass.",
+    "Nulls are ignored by both."
+  ],
+  sayIt: "Exact percentiles collect every value per group, so at scale I use percentile_approx with an accuracy I can justify, and I join the per-group fences back with a broadcast.",
+  followUps: [
+    { q: "Why did the site's median of (80, 90) come out as 80?", a: "percentile_approx returns an element of the data, not an interpolation. The exact median is 85." },
+    { q: "What does the accuracy argument control?", a: "The sketch size: relative error is about 1/accuracy, with memory growing linearly." }
+  ]
+};
+
+T["10 · Pivot & Conditional Aggregation"] = {
+  number: "10", family: "Aggregation & Reshaping",
+  grain: "pivot turns row values into columns. Pass the value list, or Spark runs an extra job to find it. unpivot reverses it, and sum(when(...)) gives one pivot cell by hand.",
+  shuffles: 2, broadcasts: 0, verified: "Spark 4.0.1 · 1/1 checks pass",
+  keyApi: "pivot · agg · when",
+  visualMechanics: "Long to wide: B has no February sale, so that cell is null, not 0.",
+  visual: {
+    note: "sales: 6 long rows ↔ 2×3 wide grid",
+    flow: [
+      { df: "sales (long)", cols: ["product", "month", "amount"], rows: [
+        ["A", "Jan", "100"], ["A", "Feb", "150"], ["B", "Jan", "80"],
+        ["B", "Mar", "120"], ["A", "Mar", "90"], ["B", "Jan", "40"]
+      ] },
+      { op: "pivot(month)\nsum(amount)" },
+      { df: "wide", cols: ["product", "Jan", "Feb", "Mar"], rows: [
+        ["A", "100", "150", "90"], ["B", "120", "null", "120"]
+      ], hi: { 2: "accent" } },
+      { op: "unpivot" },
+      { df: "long", cols: ["product", "month", "amount"], rows: [
+        ["B", "Jan", "120"], ["B", "Feb", "null"], ["B", "Mar", "120"],
+        ["A", "Jan", "100"], ["A", "Feb", "150"], ["A", "Mar", "90"]
+      ] }
+    ]
+  },
+  template:
+    'wide = (sales.groupBy("product")\n' +
+    '             .pivot("month", ["Jan", "Feb", "Mar"])\n' +
+    '             .agg(F.sum("amount")))\n' +
+    '\n' +
+    'long = wide.unpivot("product", ["Jan", "Feb", "Mar"],\n' +
+    '                    "month", "amount")\n' +
+    '\n' +
+    'cond = sales.groupBy("product").agg(\n' +
+    '    F.sum(F.when(F.col("month") == "Jan", F.col("amount")))\n' +
+    '     .alias("jan"),\n' +
+    '    F.count_if(F.col("amount") > 100).alias("big_sales"))',
+  dataTrace: [
+    { line: "—",  df: "sales", step: "input",    rows: 6, note: "6 long rows" },
+    { line: "L1", df: "wide",  step: "pivot",    rows: 2, note: "1 row per product, 1 col per month" },
+    { line: "L5", df: "long",  step: "unpivot",  rows: 6, note: "back to rows; null cells kept" },
+    { line: "L8", df: "cond",  step: "sum(when)", rows: 2, note: "one pivot cell by hand + a count_if" }
+  ],
+  returns: "wide: 2 rows · cols: product, Jan, Feb, Mar",
+  whyOptimal: "A pivot is a groupBy with one conditional aggregate per value, so it is one shuffle for the base aggregation. Giving the values up front skips the job that collects distinct pivot values.",
+  likelyFollowup: { q: "Unpivot on Spark before 3.4?", a: "selectExpr(\"product\", \"stack(3, 'Jan', Jan, 'Feb', Feb, 'Mar', Mar) as (month, amount)\")." },
+  triggerSignals: ["\"months as columns\", report layout", "\"count of X where Y\" per group", "Wide to long for modelling"],
+  commonTraps: ["Missing combinations become null, not 0: fill them for reports.", "Pivoting a high-cardinality column creates thousands of columns (the default limit is 10,000 values)."],
+  physicalPlan:
+    '*(3) Project [product, __pivot_sum(amount)[0] AS Jan, __pivot_sum(amount)[1] AS Feb, __pivot_sum(amount)[2] AS Mar]\n' +
+    '+- HashAggregate(keys=[product], functions=[pivotfirst(month, sum(amount), Jan, Feb, Mar, 0, 0)])\n' +
+    '   +- Exchange hashpartitioning(product, 4)\n' +
+    '      +- HashAggregate(keys=[product], functions=[partial_pivotfirst(month, sum(amount), Jan, Feb, Mar, 0, 0)])\n' +
+    '         +- *(2) HashAggregate(keys=[product, month], functions=[sum(amount)])\n' +
+    '            +- Exchange hashpartitioning(product, month, 4)\n' +
+    '               +- *(1) HashAggregate(keys=[product, month], functions=[partial_sum(amount)])\n' +
+    '                  +- *(1) Scan ExistingRDD[product,month,amount]',
+  planNotes: [
+    "First aggregate by (product, month): the normal two-phase aggregation...",
+    "...with its own shuffle...",
+    "...then pivotfirst places each month's value into its column slot.",
+    "A second shuffle gathers each product's slots into one row."
+  ],
+  sql:
+    'SELECT * FROM sales\n' +
+    "PIVOT (SUM(amount) FOR month IN ('Jan' AS Jan, 'Feb' AS Feb, 'Mar' AS Mar));\n" +
+    '-- unpivot back:\n' +
+    '-- SELECT * FROM wide UNPIVOT (amount FOR month IN (Jan, Feb, Mar))',
+  costModel: [
+    { factor: "With a value list", detail: "Two aggregations, no extra job." },
+    { factor: "Without a value list", detail: "One more job to collect the distinct pivot values first." },
+    { factor: "Width", detail: "One column per value: memory per row grows with cardinality." }
+  ],
+  atScale: [
+    { symptom: "Thousands of output columns", cause: "Pivoting a high-cardinality column", fix: "Keep it low; pivot only for presentation." },
+    { symptom: "Pivot fails on too many values", cause: "spark.sql.pivotMaxValues (10,000)", fix: "Pass the values you need explicitly." },
+    { symptom: "Column order changes run to run", cause: "Values discovered from the data", fix: "Fix the list in code." }
+  ],
+  edgeCases: [
+    "Missing combinations are null, not 0.",
+    "unpivot (3.4+) or stack() go back to long form; unpivot drops nothing, and keeps null cells.",
+    "count_if(cond) and sum(when(...)) are one-column pivots.",
+    "Pivot values are compared exactly: 'jan' and 'Jan' are different columns."
+  ],
+  sayIt: "Pivot is a groupBy on the row key with one conditional aggregate per value. I always pass the value list, so Spark doesn't run a job to discover it.",
+  followUps: [
+    { q: "How would you pivot without pivot()?", a: "groupBy(key).agg(F.sum(F.when(col == 'Jan', amount)).alias('Jan'), ...): same plan, full control." },
+    { q: "Why is pivot's column order nondeterministic without a list?", a: "The distinct values come back in whatever order the discovery job returns them." }
+  ]
+};
+
+  // =====================================================================
+  // FAMILY 3 — Joins
+  // =====================================================================
+
+T["11 · Equi Joins & Row Inflation"] = {
+    number: "11", family: "Joins",
+    grain: "Output rows = sum over keys of left matches times right matches. Make the dimension unique on its key first, or every duplicate copies the fact rows.",
+    shuffles: 3, broadcasts: 0, verified: "Spark 4.0.1 · 4/4 checks pass",
+    keyApi: "join · dropDuplicates · agg",
+    vizType: "joinExecLab",
+    vizData: {},
+    visualMechanics: "The dimension has c1 twice. Joining it as-is turns 2 orders into 4 and doubles c1's revenue.",
+    visual: {
+      note: "orders 5, customers 5 (c1 dup) → bad 6 rows → deduped result",
+      flow: [
+        { df: "orders", cols: ["order_id", "customer_id", "amount"], rows: [
+          ["101", "c1", "120"], ["102", "c1", "80"], ["103", "c2", "300"],
+          ["104", "c3", "50"], ["105", "c9", "70"]
+        ], drop: [4] },
+        { op: "join\non customer_id" },
+        { df: "customers", cols: ["customer_id", "name", "city"], rows: [
+          ["c1", "Ana", "Pune"], ["c1", "Ana", "Pune"], ["c2", "Ben", "Delhi"],
+          ["c3", "Cy", "Pune"], ["c4", "Dee", "Goa"]
+        ], warn: [1] },
+        { op: "fans out\n5 → 6 rows" },
+        { df: "bad", cols: ["order_id", "customer_id", "amount", "city"], rows: [
+          ["101", "c1", "120", "Pune"], ["101", "c1", "120", "Pune"],
+          ["102", "c1", "80", "Pune"], ["102", "c1", "80", "Pune"],
+          ["103", "c2", "300", "Delhi"], ["104", "c3", "50", "Pune"]
+        ], warn: [1, 3] },
+        { op: "dedupe dim\ngroupBy city" },
+        { df: "result", cols: ["city", "revenue"], rows: [["Pune", "250"], ["Delhi", "300"]] }
+      ]
+    },
+    template:
+      'bad = orders.join(customers, "customer_id")               # c1 twice!\n' +
+      '\n' +
+      'dim = customers.dropDuplicates(["customer_id"])\n' +
+      '\n' +
+      'joined = orders.join(dim, "customer_id", "inner")\n' +
+      'kept   = dim.join(orders, "customer_id", "left")\n' +
+      '\n' +
+      'result = (joined.groupBy("city")\n' +
+      '                .agg(F.sum("amount").alias("revenue")))',
+    dataTrace: [
+      { line: "—",  df: "orders", step: "input",          rows: 5, note: "5 orders, 1 orphan (c9)" },
+      { line: "L1", df: "bad",    step: "inner join",      rows: 6, note: "c1 matches 2 dim rows: 6 rows" },
+      { line: "L3", df: "dim",    step: "dropDuplicates",  rows: 4, note: "1 row per key" },
+      { line: "L5", df: "joined", step: "inner join",      rows: 4, note: "orphan dropped" },
+      { line: "L6", df: "kept",   step: "left join",       rows: 5, note: "every customer, null if no order" },
+      { line: "L8", df: "result", step: "groupBy city",    rows: 2, note: "revenue per city" }
+    ],
+    returns: "2 rows · cols: city, revenue",
+    whyOptimal: "A sort-merge join shuffles both sides by key once, then streams matching rows. Deduplicating the dimension first is a cheap groupBy on the small side.",
+    likelyFollowup: { q: "Keys have different names (cust_id vs id)?", a: "orders.join(customers, orders.cust_id == customers.id). Then drop one key, or select explicitly, to avoid ambiguous columns." },
+    triggerSignals: ["Combine facts with a lookup table", "\"for every customer, even without orders\"", "Multi-table revenue rollup"],
+    commonTraps: ["Always check count() before and after a join; duplicate dimension keys multiply fact rows.", "When joining on an expression both key columns survive. Use the string or list form on=\"key\" to keep just one."],
+    physicalPlan:
+      '*(6) HashAggregate(keys=[city], functions=[sum(amount)])\n' +
+      '+- Exchange hashpartitioning(city, 4)\n' +
+      '   +- *(5) HashAggregate(keys=[city], functions=[partial_sum(amount)])\n' +
+      '      +- *(5) Project [amount, city]\n' +
+      '         +- *(5) SortMergeJoin [customer_id], [customer_id], Inner\n' +
+      '            :- *(2) Sort [customer_id], false, 0\n' +
+      '            :  +- Exchange hashpartitioning(customer_id, 4)\n' +
+      '            :     +- *(1) Project [customer_id, amount]\n' +
+      '            :        +- *(1) Filter isnotnull(customer_id)\n' +
+      '            :           +- *(1) Scan ExistingRDD[order_id,customer_id,amount]\n' +
+      '            +- SortAggregate(key=[customer_id], functions=[first(city, false)])\n' +
+      '               +- *(4) Sort [customer_id], false, 0\n' +
+      '                  +- Exchange hashpartitioning(customer_id, 4)\n' +
+      '                     +- SortAggregate(key=[customer_id], functions=[partial_first(city, false)])\n' +
+      '                        +- *(3) Scan ExistingRDD[customer_id,name,city]',
+    planNotes: [
+      "dropDuplicates(['customer_id']) compiles to first(city) per key: Spark keeps an arbitrary row.",
+      "Deduplication needs its own shuffle before the join.",
+      "Sort-merge join: both sides hash-partitioned by key and sorted, then merged like a zipper.",
+      "Inferred: an inner equi-join can never match a null key, so nulls are dropped before the shuffle."
+    ],
+    sql:
+      'WITH dim AS (                -- one row per key first\n' +
+      '  SELECT * FROM (\n' +
+      '    SELECT *, ROW_NUMBER() OVER (PARTITION BY customer_id\n' +
+      '                                 ORDER BY name) AS rn\n' +
+      '    FROM customers) WHERE rn = 1)\n' +
+      'SELECT city, SUM(amount) AS revenue\n' +
+      'FROM orders JOIN dim USING (customer_id)\n' +
+      'GROUP BY city',
+    costModel: [
+      { factor: "Sort-merge join", detail: "Shuffle both sides once + sort; streams, so memory is bounded." },
+      { factor: "Output size", detail: "Sum of left x right matches per key: check it." },
+      { factor: "Dimension dedupe", detail: "One aggregation on the small side." }
+    ],
+    atScale: [
+      { symptom: "Join output is 10x the input", cause: "Duplicate keys on the dimension side", fix: "Dedupe or aggregate the dimension first; assert counts." },
+      { symptom: "One join task never finishes", cause: "Skewed key (often null or a default)", fix: "AQE skew join, salting, or filter that key out." },
+      { symptom: "Shuffle of a small table, no broadcast", cause: "Statistics unknown", fix: "F.broadcast hint, or keep statistics fresh." }
+    ],
+    edgeCases: [
+      "join(other, 'key') keeps one key column; an expression join keeps both.",
+      "left join keeps unmatched left rows with nulls on the right side.",
+      "A filter on right-side columns after a left join turns it into an inner join.",
+      "Joining on columns with different types adds a cast and may disable pruning."
+    ],
+    sayIt: "I check the key's uniqueness on the dimension before the join, because output rows are the product of matches per key. Spark's default for two large inputs is a sort-merge join: one shuffle per side.",
+    followUps: [
+      { q: "How does Spark choose a join strategy?", a: "With an equality key: broadcast hash if one side is under the threshold or hinted, otherwise sort-merge (shuffled hash if preferred and one side is much smaller). Without one: broadcast nested loop or cartesian." },
+      { q: "Why is dropDuplicates not deterministic?", a: "It is a first() aggregate per key: whichever row reaches the aggregate first wins, which depends on partitioning and task order." }
+    ]
+  };
+
+  T["12 · Anti, Semi & the NOT IN Trap"] = {
+    number: "12", family: "Joins",
+    grain: "left_anti keeps left rows with no match. left_semi keeps left rows with at least one match. Neither adds right columns nor duplicates rows.",
+    shuffles: 2, broadcasts: 0, verified: "Spark 4.0.1 · 4/4 checks pass",
+    keyApi: "left_anti · left_semi · eqNullSafe",
+    visualMechanics: "One null customer_id in orders makes NOT IN return nothing. left_anti still returns c2 and c4.",
+    visual: {
+      note: "customers 4, orders 5 (one null key) → anti 2, semi 2, NOT IN 0",
+      flow: [
+        { df: "customers", cols: ["customer_id"], rows: [["c1"], ["c2"], ["c3"], ["c4"]], drop: [0, 2] },
+        { op: "anti / semi\non customer_id" },
+        { df: "orders", cols: ["order_id", "customer_id"], rows: [
+          ["101", "c1"], ["102", "c1"], ["103", "c3"], ["104", "null"], ["105", "c9"]
+        ], warn: [3] },
+        { op: "→" },
+        { df: "never (left_anti)", cols: ["customer_id"], rows: [["c2"], ["c4"]] },
+        { df: "buyers (left_semi)", cols: ["customer_id"], rows: [["c1"], ["c3"]] }
+      ]
+    },
+    template:
+      'never   = customers.join(orders, "customer_id", "left_anti")\n' +
+      'buyers  = customers.join(orders, "customer_id", "left_semi")\n' +
+      'orphans = orders.join(customers, "customer_id", "left_anti")\n' +
+      '\n' +
+      'customers.createOrReplaceTempView("c")\n' +
+      'orders.createOrReplaceTempView("o")\n' +
+      'not_in = spark.sql("""\n' +
+      '     SELECT * FROM c WHERE customer_id NOT IN\n' +
+      '          (SELECT customer_id FROM o)""")           # 0 rows!\n' +
+      '\n' +
+      'result = never',
+    dataTrace: [
+      { line: "L1", df: "never",   step: "left_anti", rows: 2, note: "customers with no order" },
+      { line: "L2", df: "buyers",  step: "left_semi", rows: 2, note: "c1 once, not twice" },
+      { line: "L3", df: "orphans", step: "left_anti", rows: 2, note: "orders with unknown customer" },
+      { line: "L7", df: "not_in",  step: "NOT IN",    rows: 0, note: "one null in o: zero rows" }
+    ],
+    returns: "never: 2 rows · buyers: 2 rows · not_in: 0 rows",
+    whyOptimal: "Semi and anti joins stop at the first match per left row and never widen the output. Broadcast the right side when it is small and the join needs no shuffle.",
+    likelyFollowup: { q: "Join on a key that is itself nullable?", a: "Plain == never matches null to null. Use a.k.eqNullSafe(b.k) (SQL <=>) so nulls pair up." },
+    triggerSignals: ["\"never\", \"did not\", \"without\"", "\"exists in\", \"has at least one\"", "Orphan / referential-integrity checks"],
+    commonTraps: ["Do not answer \"customers without orders\" with a left join + filter isNull on a nullable column. Use left_anti.", "Never use NOT IN on a nullable subquery: one null and it returns no rows."],
+    physicalPlan:
+      '*(5) SortMergeJoin [customer_id], [customer_id], LeftAnti\n' +
+      ':- *(2) Sort [customer_id], false, 0\n' +
+      ':  +- Exchange hashpartitioning(customer_id, 4)\n' +
+      ':     +- *(1) Scan ExistingRDD[customer_id]\n' +
+      '+- *(4) Sort [customer_id], false, 0\n' +
+      '   +- Exchange hashpartitioning(customer_id, 4)\n' +
+      '      +- *(3) Project [customer_id]\n' +
+      '         +- *(3) Filter isnotnull(customer_id)\n' +
+      '            +- *(3) Scan ExistingRDD[order_id,customer_id]',
+    planNotes: [
+      "The anti join itself: emits left rows with no match on the right.",
+      "Only the right side drops null keys. Left rows with a null key are kept: they can never match, so they qualify.",
+      "Both sides shuffle by key, as in any sort-merge join."
+    ],
+    sql:
+      'SELECT c.*\n' +
+      'FROM customers c\n' +
+      'WHERE NOT EXISTS (SELECT 1 FROM orders o\n' +
+      '                  WHERE o.customer_id = c.customer_id);\n' +
+      '-- same as: customers LEFT ANTI JOIN orders USING (customer_id)\n' +
+      '-- left_semi: WHERE EXISTS (...)',
+    costModel: [
+      { factor: "Semi / anti", detail: "Same shuffle as a join, smaller output; no row multiplication." },
+      { factor: "Broadcast", detail: "If the right side is small, no shuffle at all." },
+      { factor: "NOT IN", detail: "Planned as a null-aware anti join, which can force a broadcast nested loop." }
+    ],
+    atScale: [
+      { symptom: "Anti join with a huge right side", cause: "Shuffling a big table to test existence", fix: "Distinct the right keys first, or broadcast if they fit." },
+      { symptom: "NOT IN query is very slow", cause: "Null-aware semantics block hash plans", fix: "Rewrite as NOT EXISTS / left_anti." },
+      { symptom: "Wrong orphan count", cause: "Comparing keys of different types", fix: "Cast both sides to one type before joining." }
+    ],
+    edgeCases: [
+      "NOT IN with any null in the subquery returns no rows.",
+      "left_anti is NOT EXISTS: nulls on the right are ignored.",
+      "left_semi does not duplicate left rows even if many right rows match.",
+      "eqNullSafe (<=>) makes null match null."
+    ],
+    sayIt: "For 'never' and 'exists' questions I use left_anti and left_semi: they don't multiply rows, they ignore right-side nulls, and they avoid the NOT IN null trap.",
+    followUps: [
+      { q: "Why does NOT IN return zero rows here?", a: "x NOT IN (1, null) means x <> 1 AND x <> null; the second comparison is null, so the predicate is never true." },
+      { q: "Semi join vs inner join + distinct?", a: "Same result for the left columns, but the semi join never builds the multiplied rows and skips the distinct." }
+    ]
+  };
+
+  T["13 · Self Joins: Managers & Pairs"] = {
+    number: "13", family: "Joins",
+    grain: "Alias the same table twice and join a row to a related row: employee to manager, or person to peer. Use a < b to get each pair once.",
+    shuffles: 2, broadcasts: 0, verified: "Spark 4.0.1 · 2/2 checks pass",
+    keyApi: "alias · self-join · col",
+    visualMechanics: "Each employee row is matched to its manager's row in the same table; the root keeps a null manager.",
+    visual: {
+      note: "employees 6 rows, 1 root → earns_more 2",
+      flow: [
+        { df: "e (employees)", cols: ["emp_id", "name", "salary", "manager_id"], rows: [
+          ["e1", "Asha", "165000", "null"], ["e2", "Ravi", "128000", "e1"],
+          ["e3", "Mei", "142000", "e1"], ["e4", "Tom", "95000", "e2"],
+          ["e5", "Kai", "131000", "e2"], ["e6", "Lena", "150000", "e3"]
+        ] },
+        { op: "join\ne.manager_id = m.emp_id" },
+        { df: "m (employees)", cols: ["emp_id", "name", "salary"], rows: [
+          ["e1", "Asha", "165000"], ["e2", "Ravi", "128000"], ["e3", "Mei", "142000"],
+          ["e4", "Tom", "95000"], ["e5", "Kai", "131000"], ["e6", "Lena", "150000"]
+        ] },
+        { op: "with_mgr →\nfilter salary > mgr_salary" },
+        { df: "earns_more", cols: ["name", "salary", "manager", "mgr_salary"], rows: [
+          ["Kai", "131000", "Ravi", "128000"], ["Lena", "150000", "Mei", "142000"]
+        ], hi: { 1: "accent" } }
+      ]
+    },
+    template:
+      'e = employees.alias("e")\n' +
+      'm = employees.alias("m")\n' +
+      '\n' +
+      'with_mgr = (e.join(m, F.col("e.manager_id") == F.col("m.emp_id"),\n' +
+      '                   "left")\n' +
+      '             .select("e.name", "e.salary",\n' +
+      '                     F.col("m.name").alias("manager"),\n' +
+      '                     F.col("m.salary").alias("mgr_salary")))\n' +
+      '\n' +
+      'earns_more = with_mgr.filter(F.col("salary") > F.col("mgr_salary"))\n' +
+      '\n' +
+      'pairs = (e.join(m, (F.col("e.dept") == F.col("m.dept")) &\n' +
+      '                   (F.col("e.emp_id") < F.col("m.emp_id")))\n' +
+      '          .select(F.col("e.name").alias("a"),\n' +
+      '                  F.col("m.name").alias("b")))\n' +
+      '\n' +
+      'result = earns_more',
+    dataTrace: [
+      { line: "L4",  df: "with_mgr",   step: "left self-join",  rows: 6, note: "root keeps a null manager" },
+      { line: "L10", df: "earns_more", step: "filter",          rows: 2, note: "salary vs manager's salary" },
+      { line: "L12", df: "pairs",      step: "self-join with <", rows: 7, note: "same dept, each pair once" }
+    ],
+    returns: "earns_more: 2 rows · cols: name, salary, manager, mgr_salary",
+    whyOptimal: "It is an ordinary equi-join, so one shuffle on each side. For pairs, the a < b condition halves the output and removes self-matches before they are materialized.",
+    likelyFollowup: { q: "Count direct reports and flag managers?", a: "employees.groupBy('manager_id').count(), then left-join back on emp_id. A null count means an individual contributor." },
+    triggerSignals: ["\"manager\", \"reports to\", \"same department\"", "\"earns more than their manager\"", "Pairs of users who share X"],
+    commonTraps: ["Without aliases, employees.salary is ambiguous after the join.", "Using != instead of < returns every pair twice."],
+    physicalPlan:
+      '*(5) Project [name, salary, name AS manager, salary AS mgr_salary]\n' +
+      '+- *(5) SortMergeJoin [manager_id], [emp_id], Inner, (salary > salary)\n' +
+      '   :- *(2) Sort [manager_id], false, 0\n' +
+      '   :  +- Exchange hashpartitioning(manager_id, 4)\n' +
+      '   :     +- *(1) Project [name, salary, manager_id]\n' +
+      '   :        +- *(1) Filter (isnotnull(salary) AND isnotnull(manager_id))\n' +
+      '   :           +- *(1) Scan ExistingRDD[emp_id,name,dept,salary,manager_id]\n' +
+      '   +- *(4) Sort [emp_id], false, 0\n' +
+      '      +- Exchange hashpartitioning(emp_id, 4)\n' +
+      '         +- *(3) Project [emp_id, name, salary]\n' +
+      '            +- *(3) Filter (isnotnull(salary) AND isnotnull(emp_id))\n' +
+      '               +- *(3) Scan ExistingRDD[emp_id,name,dept,salary,manager_id]',
+    planNotes: [
+      "The equality on manager_id = emp_id drives the join; salary > manager salary is evaluated as an extra condition during the merge.",
+      "The root (no manager) is dropped before the shuffle: an inner join cannot match it.",
+      "The same table is scanned and shuffled twice, once per alias."
+    ],
+    sql:
+      'SELECT e.name, e.salary,\n' +
+      '       m.name   AS manager,\n' +
+      '       m.salary AS mgr_salary\n' +
+      'FROM employees e\n' +
+      'JOIN employees m ON e.manager_id = m.emp_id\n' +
+      'WHERE e.salary > m.salary;\n' +
+      '-- pairs: JOIN employees m ON e.dept = m.dept AND e.emp_id < m.emp_id',
+    costModel: [
+      { factor: "Manager lookup", detail: "One join, both copies shuffled." },
+      { factor: "Pairs within a group", detail: "Quadratic in group size: n(n-1)/2 with a < b." },
+      { factor: "Reusing the scan", detail: "Cache the table if it is expensive to compute." }
+    ],
+    atScale: [
+      { symptom: "Pair generation explodes", cause: "A large department produces millions of pairs", fix: "Filter early, or pair within smaller keys." },
+      { symptom: "Ambiguous column errors", cause: "Both copies share column names", fix: "Alias both sides and select with col('e.x')." },
+      { symptom: "Mirrored duplicates", cause: "!= instead of < on the id", fix: "Use a < b to emit each pair once." }
+    ],
+    edgeCases: [
+      "Use a left join to keep the root employee with a null manager.",
+      "Spark 4 reports the string form 'c.customer_id' as ambiguous when both sides have it; use col().",
+      "A self join on a mutable column needs a stable snapshot (cache) for consistent results."
+    ],
+    sayIt: "I alias the table twice and join each row to its related row. For pairs, the a < b condition keeps each pair once and removes self-matches before they are built.",
+    followUps: [
+      { q: "How many pairs does a department of 1,000 produce?", a: "1,000 x 999 / 2 = 499,500 with a < b; twice that with !=." },
+      { q: "How do you count direct reports?", a: "groupBy(manager_id).count(), then left-join it back on emp_id: null means individual contributor." }
+    ]
+  };
+
+  T["14 · Hierarchies: Iterative Joins"] = {
+    number: "14", family: "Joins",
+    grain: "A tree of unknown depth is walked one level per join. Start at the roots and join children onto the frontier until it is empty, with a depth cap.",
+    shuffles: 8, broadcasts: 0, verified: "Spark 4.0.1 · 2/2 checks pass",
+    keyApi: "unionByName · localCheckpoint · isEmpty",
+    visualMechanics: "Each loop is one join: level k's employees become level k+1's managers.",
+    visual: {
+      note: "employees 8 rows, 4 levels → one join per level",
+      flow: [
+        { df: "employees", cols: ["emp_id", "name", "manager_id"], rows: [
+          ["1", "Asha", "null"], ["2", "Mei", "1"], ["3", "Ravi", "1"],
+          ["4", "Kai", "2"], ["5", "Lena", "2"], ["6", "Tom", "3"]
+        ] },
+        { op: "loop: join\nmanager_id = frontier.emp_id" },
+        { df: "level", cols: ["emp_id", "lvl"], rows: [
+          ["1", "0"], ["2", "1"], ["3", "1"], ["4", "2"], ["5", "2"], ["6", "2"]
+        ], hi: { 1: "accent" } },
+        { op: "groupBy lvl" },
+        { df: "per_level", cols: ["lvl", "people", "names"], rows: [
+          ["0", "1", "Asha"], ["1", "2", "Mei, Ravi"],
+          ["2", "3", "Kai, Lena, Tom"], ["3", "2", "Ian, Zoe"]
+        ] }
+      ]
+    },
+    template:
+      'level = (employees.filter(F.col("manager_id").isNull())\n' +
+      '                   .select("emp_id", F.lit(0).alias("lvl")))\n' +
+      'frontier = level\n' +
+      '\n' +
+      'for depth in range(1, 20):                 # hard cap on depth\n' +
+      '    kids = (employees\n' +
+      '        .join(frontier.select(F.col("emp_id").alias("manager_id")),\n' +
+      '              "manager_id")\n' +
+      '        .select("emp_id", F.lit(depth).alias("lvl")))\n' +
+      '    if kids.isEmpty():\n' +
+      '        break\n' +
+      '    level = level.unionByName(kids)\n' +
+      '    frontier = kids.localCheckpoint()      # cut the lineage\n' +
+      '\n' +
+      'result = level.join(employees.select("emp_id", "name"), "emp_id")',
+    dataTrace: [
+      { line: "L1",  df: "level",    step: "roots",          rows: 1, note: "manager_id is null: 1 root" },
+      { line: "L6",  df: "kids",     step: "join frontier",  rows: 2, note: "children of the current frontier" },
+      { line: "L10", df: "isEmpty",  step: "stop test",      rows: 0, note: "1 cheap job per level; stops when empty" },
+      { line: "L13", df: "frontier", step: "localCheckpoint", rows: 2, note: "cut the lineage so the plan stays flat" },
+      { line: "L15", df: "result",   step: "attach names",   rows: 8, note: "8 employees, depth 0..3" }
+    ],
+    returns: "8 rows · cols: emp_id, lvl, name",
+    whyOptimal: "Each level costs one small join against the current frontier, not the whole result. The depth d is usually small, so that is d joins. localCheckpoint keeps the plan from growing quadratically.",
+    likelyFollowup: { q: "Only the skip-level manager?", a: "No loop needed: chain two self-joins, e to m on e.manager_id, then m to mm on m.manager_id. Spark 4.1+ also supports recursive CTEs in SQL." },
+    triggerSignals: ["\"level in the hierarchy\", \"all descendants\"", "Unknown depth, parent/child table", "Bill of materials, category trees"],
+    commonTraps: ["Forgetting a depth cap turns a cyclic record (A manages B manages A) into an infinite loop.", "Without checkpointing, plan analysis time explodes after about 20 iterations."],
+    physicalPlan:
+      '*(26) Project [emp_id, lvl, name]\n' +
+      '+- *(26) SortMergeJoin [emp_id], [emp_id], Inner\n' +
+      '   :- *(22) Sort [emp_id], false, 0\n' +
+      '   :  +- Exchange hashpartitioning(emp_id, 4)\n' +
+      '   :     +- Union\n' +
+      '   :        :- *(1) Project [emp_id, 0 AS lvl]\n' +
+      '   :        :  +- *(1) Filter (isnull(manager_id) AND isnotnull(emp_id))\n' +
+      '   :        :     +- *(1) Scan ExistingRDD[emp_id,name,dept,salary,manager_id]\n' +
+      '   :        :- *(9) Project [emp_id, 1 AS lvl]\n' +
+      '   :        :  +- *(9) SortMergeJoin [manager_id], [manager_id], Inner\n' +
+      '   :        :     :- *(5) Sort [manager_id], false, 0\n' +
+      '   :        :     :  +- Exchange hashpartitioning(manager_id, 4)\n' +
+      '   :        :     :     +- *(5) Scan ExistingRDD[emp_id,manager_id]\n' +
+      '   :        :     +- *(8) Sort [manager_id], false, 0\n' +
+      '   :        :        +- Exchange hashpartitioning(manager_id, 4)\n' +
+      '   :        :           +- *(8) Scan localCheckpoint[manager_id]\n' +
+      '   :        :- ... level 2 join (2 more exchanges) ...\n' +
+      '   :        +- ... level 3 join (2 more exchanges) ...\n' +
+      '   +- *(25) Sort [emp_id], false, 0\n' +
+      '      +- Exchange hashpartitioning(emp_id, 4)\n' +
+      '         +- *(24) Scan ExistingRDD[emp_id,name]',
+    planNotes: [
+      "Each level is unioned into the result...",
+      "...and the plan still contains every earlier level: lineage grows with each iteration unless it is cut.",
+      "One join per level: children of the current frontier.",
+      "localCheckpoint truncates the lineage so plan analysis does not blow up."
+    ],
+    sql:
+      '-- Spark 4.0 SQL has no recursive CTE: unroll to a fixed depth\n' +
+      'SELECT e.emp_id,\n' +
+      '       CASE WHEN e.manager_id  IS NULL THEN 0\n' +
+      '            WHEN m1.manager_id IS NULL THEN 1\n' +
+      '            WHEN m2.manager_id IS NULL THEN 2\n' +
+      '            WHEN m3.manager_id IS NULL THEN 3 ELSE 4 END AS lvl,\n' +
+      '       e.name\n' +
+      'FROM employees e\n' +
+      'LEFT JOIN employees m1 ON e.manager_id  = m1.emp_id\n' +
+      'LEFT JOIN employees m2 ON m1.manager_id = m2.emp_id\n' +
+      'LEFT JOIN employees m3 ON m2.manager_id = m3.emp_id',
+    costModel: [
+      { factor: "Joins", detail: "One per level of depth d, against the frontier only." },
+      { factor: "Driver round trips", detail: "One isEmpty() job per level." },
+      { factor: "Plan size", detail: "Grows every loop unless the lineage is cut." }
+    ],
+    atScale: [
+      { symptom: "Analysis slows to a crawl after 20 loops", cause: "The plan nests deeper every iteration", fix: "localCheckpoint() (or checkpoint() with a directory) each loop." },
+      { symptom: "Infinite loop", cause: "A cycle in bad data", fix: "Cap the depth; detect repeated ids." },
+      { symptom: "checkpoint() fails", cause: "No checkpoint directory set", fix: "spark.sparkContext.setCheckpointDir, or localCheckpoint." }
+    ],
+    edgeCases: [
+      "Roots are rows with a null manager_id.",
+      "Orphans (manager not in the table) never get a level: report them.",
+      "Spark 4.0 SQL has no WITH RECURSIVE; Spark 4.1 adds recursive CTEs.",
+      "For a fixed depth, chained self-joins avoid the loop."
+    ],
+    sayIt: "I start from the roots and join children onto the frontier level by level, cutting lineage with localCheckpoint and capping the depth so bad data cannot loop forever.",
+    followUps: [
+      { q: "checkpoint vs localCheckpoint?", a: "checkpoint writes to reliable storage and survives executor loss; localCheckpoint keeps blocks on executors: faster, but lost if an executor dies." },
+      { q: "When is a graph library better?", a: "For many iterations or general graphs (cycles, shortest paths): GraphFrames' connected components or Pregel API." }
+    ]
+  };
+
+  T["15 · As-Of & Range Joins"] = {
+    number: "15", family: "Joins",
+    grain: "Join on the key plus a range condition, then keep the closest match per left row with row_number. The equality key keeps the join from becoming a cross product.",
+    shuffles: 3, broadcasts: 0, verified: "Spark 4.0.1 · 1/1 checks pass",
+    keyApi: "join · Window · row_number",
+    visualMechanics: "Trade 2 (Jan 20) sees both X prices. The Jan 15 one is newer, so it wins.",
+    visual: {
+      note: "trades 4, prices 3 → one effective price per trade",
+      flow: [
+        { df: "trades", cols: ["trade_id", "sym", "d"], rows: [
+          ["1", "X", "2024-01-05"], ["2", "X", "2024-01-20"],
+          ["3", "Y", "2024-01-03"], ["4", "Y", "2024-01-01"]
+        ] },
+        { op: "join\nsym = sym AND eff_from <= d" },
+        { df: "prices", cols: ["sym", "eff_from", "price"], rows: [
+          ["X", "2024-01-01", "10"], ["X", "2024-01-15", "12"], ["Y", "2024-01-02", "50"]
+        ] },
+        { op: "row_number\nrn = 1 (newest)" },
+        { df: "result", cols: ["trade_id", "sym", "d", "eff_from", "price"], rows: [
+          ["2", "X", "2024-01-20", "2024-01-15", "12"],
+          ["4", "Y", "2024-01-01", "null", "null"],
+          ["1", "X", "2024-01-05", "2024-01-01", "10"],
+          ["3", "Y", "2024-01-03", "2024-01-02", "50"]
+        ], hi: { 4: "accent" }, warn: [1] }
+      ]
+    },
+    template:
+      't, p = trades.alias("t"), prices.alias("p")\n' +
+      '\n' +
+      'cand = t.join(p, (F.col("t.sym") == F.col("p.sym")) &\n' +
+      '                 (F.col("p.eff_from") <= F.col("t.d")),\n' +
+      '                 "left")\n' +
+      '\n' +
+      'w = Window.partitionBy("t.trade_id").orderBy(F.desc("p.eff_from"))\n' +
+      '\n' +
+      'result = (cand.withColumn("rn", F.row_number().over(w))\n' +
+      '              .filter("rn = 1")\n' +
+      '              .select("t.trade_id", "t.sym", "t.d",\n' +
+      '                      "p.eff_from", "p.price"))',
+    dataTrace: [
+      { line: "—",  df: "trades", step: "input",               rows: 4, note: "4 trades" },
+      { line: "L3", df: "cand",   step: "range join",          rows: 5, note: "every earlier price per trade" },
+      { line: "L9", df: "result", step: "row_number, rn = 1",  rows: 4, note: "the price in effect per trade" }
+    ],
+    returns: "4 rows · cols: trade_id, sym, d, eff_from, price",
+    whyOptimal: "The equality on sym lets Spark use a sort-merge join with the range as a post-filter. Without the equality, Spark must do a nested-loop join. The window then picks one row per trade.",
+    likelyFollowup: { q: "Find January buyers who did not buy again within 30 days?", a: "Self-join orders on the customer with o2.d between o1.d + 1 and o1.d + 30, then left_anti the January buyers against those matches." },
+    triggerSignals: ["\"price / rule in effect at the time\"", "\"within N days after\"", "Event-to-dimension by validity window"],
+    commonTraps: ["A pure range join (no equality key) becomes a BroadcastNestedLoop or Cartesian join.", "Add a coarse key, such as a date bucket, to split the work."],
+    physicalPlan:
+      '*(7) Project [trade_id, sym, d, eff_from, price]\n' +
+      '+- *(7) Filter (rn = 1)\n' +
+      '   +- Window [row_number() windowspecdefinition(trade_id, eff_from DESC NULLS LAST)]\n' +
+      '      +- WindowGroupLimit [trade_id], [eff_from DESC NULLS LAST], row_number(), 1, Final\n' +
+      '         +- *(6) Sort [trade_id, eff_from DESC NULLS LAST], false, 0\n' +
+      '            +- Exchange hashpartitioning(trade_id, 4)\n' +
+      '               +- WindowGroupLimit [trade_id], [eff_from DESC NULLS LAST], row_number(), 1, Partial\n' +
+      '                  +- *(5) Sort [trade_id, eff_from DESC NULLS LAST], false, 0\n' +
+      '                     +- *(5) Project [trade_id, sym, d, eff_from, price]\n' +
+      '                        +- *(5) SortMergeJoin [sym], [sym], LeftOuter, (eff_from <= d)\n' +
+      '                           :- *(2) Sort [sym], false, 0\n' +
+      '                           :  +- Exchange hashpartitioning(sym, 4)\n' +
+      '                           :     +- *(1) Project [trade_id, sym, cast(d as date) AS d]\n' +
+      '                           :        +- *(1) Scan ExistingRDD[trade_id,sym,d]\n' +
+      '                           +- *(4) Sort [sym], false, 0\n' +
+      '                              +- Exchange hashpartitioning(sym, 4)\n' +
+      '                                 +- *(3) Scan ExistingRDD[sym,eff_from,price]',
+    planNotes: [
+      "The equality on sym drives a sort-merge join; the range condition filters candidate pairs.",
+      "Spark 3.5+: rn = 1 lets Spark keep only the top row per trade before the shuffle...",
+      "...and again after it, so the window sees at most one row per trade per task.",
+      "The final pick of the price in effect."
+    ],
+    sql:
+      'SELECT trade_id, sym, d, eff_from, price\n' +
+      'FROM (\n' +
+      '  SELECT t.trade_id, t.sym, t.d, p.eff_from, p.price,\n' +
+      '         ROW_NUMBER() OVER (PARTITION BY t.trade_id\n' +
+      '                            ORDER BY p.eff_from DESC) AS rn\n' +
+      '  FROM trades t\n' +
+      '  LEFT JOIN prices p\n' +
+      '    ON t.sym = p.sym AND p.eff_from <= t.d)\n' +
+      'WHERE rn = 1',
+    costModel: [
+      { factor: "Candidate pairs", detail: "Each event x earlier reference rows for its key." },
+      { factor: "Window", detail: "One shuffle by event id + a sort." },
+      { factor: "Without an equality key", detail: "Nested-loop join: events x references." }
+    ],
+    atScale: [
+      { symptom: "Candidates explode for long histories", cause: "Every event matches all earlier versions", fix: "Add a validity end (eff_to) and join on d < eff_to." },
+      { symptom: "BroadcastNestedLoopJoin in the plan", cause: "Only a range condition, no equality", fix: "Add the entity key or a coarse bucket (e.g. day)." },
+      { symptom: "Events with no reference vanish", cause: "Inner join", fix: "Use a left join and report the nulls." }
+    ],
+    edgeCases: [
+      "Ties on the effective date need a tie-breaker.",
+      "A reference table with eff_from and eff_to lets you join with a BETWEEN and skip the window.",
+      "Time zones must match on both sides."
+    ],
+    sayIt: "I join on the entity key plus eff_from <= event time, then keep row_number = 1 ordered by eff_from descending. The equality key keeps it a sort-merge join instead of a nested loop.",
+    followUps: [
+      { q: "What is WindowGroupLimit?", a: "A Spark 3.5 optimization: for rank-like functions filtered to the top k, it discards rows beyond k per group before and after the shuffle." },
+      { q: "How would you do this at scale?", a: "Store validity ranges (eff_from, eff_to) so each event matches exactly one row; or bucket both sides by day and join within buckets." }
+    ]
+  };
+
+  // =====================================================================
+  // FAMILY 4 — Window Functions
+  // =====================================================================
+
+T["16 · Running Totals & Share of Total"] = {
+    number: "16", family: "Window Functions",
+    grain: "A window keeps every row and adds a value computed over its partition. With orderBy, the default frame is RANGE up to the current row, so tied rows share one total.",
+    shuffles: 1, broadcasts: 0, verified: "Spark 4.0.1 · 2/2 checks pass",
+    keyApi: "sum().over · rowsBetween · partitionBy",
+    visualMechanics: "On 01-04, c1 has two orders. The ROWS frame steps one row at a time; the default RANGE frame gives both rows 250.",
+    visual: {
+      note: "orders: 6 rows → result: 6 rows (running highlighted)",
+      flow: [
+        { df: "orders", cols: ["customer_id", "order_date", "amount"], rows: [
+          ["c1", "2024-01-03", "120"], ["c1", "2024-01-04", "80"], ["c1", "2024-01-04", "50"],
+          ["c1", "2024-01-09", "200"], ["c2", "2024-01-04", "300"], ["c2", "2024-02-01", "450"]
+        ] },
+        { op: "window\nsum.over" },
+        { df: "result", cols: ["customer_id", "order_date", "amount", "running", "default", "pct_total"], rows: [
+          ["c1", "2024-01-03", "120", "120", "120", "10"],
+          ["c1", "2024-01-04", "80", "200", "250", "6.7"],
+          ["c1", "2024-01-04", "50", "250", "250", "4.2"],
+          ["c1", "2024-01-09", "200", "450", "450", "16.7"],
+          ["c2", "2024-01-04", "300", "300", "300", "25"],
+          ["c2", "2024-02-01", "450", "750", "750", "37.5"]
+        ], hi: { 3: "accent" } }
+      ]
+    },
+    template:
+      'by_date = Window.partitionBy("customer_id").orderBy("order_date")\n' +
+      '\n' +
+      'w_rows = by_date.rowsBetween(Window.unboundedPreceding,\n' +
+      '                             Window.currentRow)\n' +
+      'w_all = Window.partitionBy()          # whole table\n' +
+      '\n' +
+      'result = (orders\n' +
+      '    .withColumn("running", F.sum("amount").over(w_rows))\n' +
+      '    .withColumn("default", F.sum("amount").over(by_date))\n' +
+      '    .withColumn("n_so_far", F.count("*").over(w_rows))\n' +
+      '    .withColumn("pct_total", F.round(100 * F.col("amount")\n' +
+      '                    / F.sum("amount").over(w_all), 1)))',
+    dataTrace: [
+      { line: "—",  df: "orders",  step: "input",         rows: 6, note: "6 orders, 1 tie on 01-04" },
+      { line: "L1", df: "by_date", step: "window spec",   rows: 0, note: "partition by customer, order by date" },
+      { line: "L3", df: "w_rows",  step: "ROWS frame",    rows: 0, note: "one row at a time" },
+      { line: "L5", df: "w_all",   step: "empty partition", rows: 0, note: "every row in one partition" },
+      { line: "L7", df: "result",  step: "4 window exprs", rows: 6, note: "rows kept, columns added" }
+    ],
+    returns: "6 rows · cols: customer_id, order_date, amount, running, default, n_so_far, pct_total",
+    whyOptimal: "All windows sharing a partitionBy and orderBy are computed after one shuffle and one sort. Each running value is O(1) incremental work as the frame slides.",
+    likelyFollowup: { q: "Why does my running total jump on duplicate dates?", a: "The default frame is RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW, so peers with equal order keys are summed together. Use rowsBetween, or add a unique tie-breaker to orderBy." },
+    triggerSignals: ["\"cumulative\", \"running\", \"to date\"", "\"percent of total\" per row", "Count so far per key"],
+    commonTraps: ["Window.partitionBy() with no columns (or orderBy alone) moves the whole dataset into one partition: Spark warns, and big data will OOM. Prefer agg plus crossJoin for grand totals."],
+    physicalPlan:
+      '*(3) Project [customer_id, order_date, amount, running, default, n_so_far, round(((amount * 100...\n' +
+      '+- Window [sum(amount) windowspecdefinition(customer_id, order_date, specifiedwindowframe(RowFr...\n' +
+      '   +- *(2) Sort [customer_id, order_date], false, 0\n' +
+      '      +- Window [sum(amount) windowspecdefinition(specifiedwindowframe(RowFrame, unboundedprecedi...\n' +
+      '         +- Exchange SinglePartition\n' +
+      '            +- *(1) Project [customer_id, cast(order_date as date) AS order_date, amount]\n' +
+      '               +- *(1) Scan ExistingRDD[customer_id,order_date,amount]',
+    planNotes: [
+      "Window.partitionBy() with no keys: every row is moved into ONE partition (Exchange SinglePartition). This is the trap, visible in the plan.",
+      "The grand total for pct_total: a frame over the whole (single) partition.",
+      "Then sort by customer and date for the per-customer windows.",
+      "The running total: a ROWS frame from the start of the partition to the current row."
+    ],
+    sql:
+      'SELECT customer_id, order_date, amount,\n' +
+      '  SUM(amount) OVER (PARTITION BY customer_id ORDER BY order_date\n' +
+      '    ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running,\n' +
+      '  SUM(amount) OVER (PARTITION BY customer_id\n' +
+      '                    ORDER BY order_date)              AS `default`,\n' +
+      '  COUNT(*) OVER (PARTITION BY customer_id ORDER BY order_date\n' +
+      '    ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS n_so_far,\n' +
+      '  ROUND(100 * amount / SUM(amount) OVER (), 1)        AS pct_total\n' +
+      'FROM orders',
+    costModel: [
+      { factor: "Window", detail: "One shuffle by partition keys + one sort; frames are incremental." },
+      { factor: "Several windows", detail: "Same partitionBy and orderBy share one shuffle and sort." },
+      { factor: "Empty partitionBy", detail: "All data in one task: no parallelism." }
+    ],
+    atScale: [
+      { symptom: "One task Window holds all rows and OOMs", cause: "Grand total computed without partitionBy", fix: "Compute grand totals with agg + crossJoin(broadcast)." },
+      { symptom: "Skewed customer partition stalls the stage", cause: "One key with millions of rows", fix: "Pre-aggregate per day, or split the key." },
+      { symptom: "Running totals differ between runs", cause: "Ties in the order key with a ROWS frame", fix: "Add a unique tie-breaker to orderBy." }
+    ],
+    edgeCases: [
+      "With orderBy, the default frame is RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW: tied rows share a value.",
+      "Without orderBy, the default frame is the whole partition.",
+      "sum over an empty frame is null.",
+      "Window functions cannot appear in WHERE: compute, then filter."
+    ],
+    sayIt: "A window keeps every row and computes over a frame of its partition. I always state the frame: rowsBetween for a true running total, because the default RANGE frame lumps ties together.",
+    followUps: [
+      { q: "ROWS vs RANGE?", a: "ROWS counts physical rows around the current one; RANGE includes every row whose order value is within the offset, so peers with equal values are included together." },
+      { q: "How do you get percent of total without a single-partition window?", a: "Aggregate the total once (one row), broadcast-join it, then divide." }
+    ]
+  };
+
+  T["17 · Lag / Lead Deltas"] = {
+    number: "17", family: "Window Functions",
+    grain: "lag looks back n rows in the same partition and lead looks forward. The first row of each partition has no previous row, so it gets null.",
+    shuffles: 1, broadcasts: 0, verified: "Spark 4.0.1 · 2/2 checks pass",
+    keyApi: "lag · lead · datediff",
+    visualMechanics: "Each row reads its neighbour within the same customer. Nothing leaks across c1 and c2.",
+    visual: {
+      note: "orders: 6 rows (prev/next/delta highlighted)",
+      flow: [
+        { df: "orders", cols: ["customer_id", "order_date", "amount"], rows: [
+          ["c2", "2024-01-04", "300"], ["c2", "2024-03-01", "450"], ["c1", "2024-01-03", "120"],
+          ["c1", "2024-01-09", "80"], ["c1", "2024-02-02", "200"], ["c1", "2024-02-20", "150"]
+        ] },
+        { op: "lag · lead\nover(w)" },
+        { df: "result", cols: ["customer_id", "order_date", "amount", "prev_amt", "next_amt", "delta"], rows: [
+          ["c2", "2024-01-04", "300", "null", "450", "null"],
+          ["c2", "2024-03-01", "450", "300", "null", "150"],
+          ["c1", "2024-01-03", "120", "null", "80", "null"],
+          ["c1", "2024-01-09", "80", "120", "200", "-40"],
+          ["c1", "2024-02-02", "200", "80", "150", "120"],
+          ["c1", "2024-02-20", "150", "200", "null", "-50"]
+        ], hi: { 3: "accent", 4: "accent", 5: "accent" } }
+      ]
+    },
+    template:
+      'w = Window.partitionBy("customer_id").orderBy("order_date")\n' +
+      '\n' +
+      'prev = F.lag("amount").over(w)\n' +
+      '\n' +
+      'result = (orders\n' +
+      '    .withColumn("prev_amt", prev)\n' +
+      '    .withColumn("next_amt", F.lead("amount").over(w))\n' +
+      '    .withColumn("delta", F.col("amount") - prev)\n' +
+      '    .withColumn("pct", F.round(100 * (F.col("amount") - prev)\n' +
+      '                                     / prev, 1))\n' +
+      '    .withColumn("gap_days", F.datediff("order_date",\n' +
+      '                  F.lag("order_date").over(w))))',
+    dataTrace: [
+      { line: "—",  df: "orders", step: "input",       rows: 6, note: "6 orders, 2 customers" },
+      { line: "L1", df: "w",      step: "window spec",  rows: 0, note: "one shuffle + sort" },
+      { line: "L5", df: "result", step: "lag / lead",   rows: 6, note: "first row per customer: null prev" }
+    ],
+    returns: "6 rows · cols: customer_id, order_date, amount, prev_amt, next_amt, delta, pct, gap_days",
+    whyOptimal: "One shuffle by customer and one sort. Then lag and lead are offset reads in the sorted partition, which replaces a self-join on row number.",
+    likelyFollowup: { q: "Month-over-month revenue growth?", a: "First aggregate to one row per month, then lag over Window.orderBy('month'). Lag on raw orders compares orders, not months." },
+    triggerSignals: ["\"previous\", \"next\", \"compared to last\"", "\"days between consecutive orders\"", "MoM / YoY growth"],
+    commonTraps: ["Divide by prev only when it is non-null and non-zero. Under ANSI, divide-by-zero raises, so use F.try_divide. lag(col, 1, default) fills the first row."],
+    physicalPlan:
+      '*(3) Project [customer_id, order_date, amount, prev_amt, next_amt, (amount - _we0) AS delta, ro...\n' +
+      '+- Window [lag(amount, -1, null) windowspecdefinition(customer_id, order_date, specifiedwindowf...\n' +
+      '   +- *(2) Sort [customer_id, order_date], false, 0\n' +
+      '      +- Exchange hashpartitioning(customer_id, 4)\n' +
+      '         +- *(1) Project [customer_id, cast(order_date as date) AS order_date, amount]\n' +
+      '            +- *(1) Scan ExistingRDD[customer_id,order_date,amount]',
+    planNotes: [
+      "Shuffle by customer: all of a customer's orders in one task.",
+      "Sorted by date inside each customer.",
+      "lag(1) is a ROWS frame of exactly one row: offset -1."
+    ],
+    sql:
+      'SELECT customer_id, order_date, amount,\n' +
+      '       LAG(amount) OVER w                    AS prev_amt,\n' +
+      '       LEAD(amount) OVER w                   AS next_amt,\n' +
+      '       amount - LAG(amount) OVER w           AS delta,\n' +
+      '       ROUND(100 * (amount - LAG(amount) OVER w)\n' +
+      '              / LAG(amount) OVER w, 1)        AS pct,\n' +
+      '       DATEDIFF(order_date, LAG(order_date) OVER w) AS gap_days\n' +
+      'FROM orders\n' +
+      'WINDOW w AS (PARTITION BY customer_id ORDER BY order_date)',
+    costModel: [
+      { factor: "lag / lead", detail: "O(1) per row after one shuffle and sort." },
+      { factor: "Several offsets", detail: "All computed in the same Window operator." },
+      { factor: "Self-join alternative", detail: "An extra shuffle and a join on row_number." }
+    ],
+    atScale: [
+      { symptom: "Deltas compare unrelated rows", cause: "Missing partitionBy, so customers mix", fix: "Always partition by the entity." },
+      { symptom: "Growth looks wrong after a gap", cause: "Lag over raw rows, not over months", fix: "Aggregate to one row per period first; join a calendar to fill gaps." },
+      { symptom: "Divide-by-zero errors", cause: "ANSI mode on Spark 4", fix: "F.try_divide, or guard prev != 0." }
+    ],
+    edgeCases: [
+      "The first row of each partition has no previous row: null, or lag(col, 1, default).",
+      "lag ignores nothing: a null previous value is returned as null.",
+      "Order by a unique key, or ties make 'previous' ambiguous."
+    ],
+    sayIt: "I partition by the entity, order by time, and read neighbours with lag and lead. That's an offset read after one shuffle, instead of a self-join.",
+    followUps: [
+      { q: "Month-over-month growth with missing months?", a: "Build a month calendar per entity, left-join the totals, coalesce to 0, then lag: otherwise lag compares non-adjacent months." },
+      { q: "Can lag skip nulls?", a: "Not directly; use last(col, ignorenulls=True) over a frame ending one row before the current one." }
+    ]
+  };
+
+  T["18 · Ranking & Top-N per Group"] = {
+    number: "18", family: "Window Functions",
+    grain: "row_number is always 1,2,3. rank leaves gaps after ties (1,1,3). dense_rank does not (1,1,2). Choose by how the question treats ties, then filter.",
+    shuffles: 1, broadcasts: 0, verified: "Spark 4.0.1 · 2/2 checks pass",
+    keyApi: "row_number · rank · dense_rank",
+    visualMechanics: "Ravi and Kai tie at 128k. row_number splits them arbitrarily, rank skips 3, dense_rank does not.",
+    visual: {
+      note: "employees: 7 rows, 1 tie → top 2 per dept",
+      flow: [
+        { df: "employees", cols: ["name", "dept", "salary"], rows: [
+          ["Asha", "Eng", "165000"], ["Ravi", "Eng", "128000"], ["Kai", "Eng", "128000"],
+          ["Tom", "Eng", "95000"], ["Mei", "DS", "142000"], ["Lena", "DS", "121000"], ["Zoe", "DS", "90000"]
+        ] },
+        { op: "partitionBy dept\norderBy salary desc" },
+        { df: "ranked", cols: ["name", "dept", "salary", "row_number", "rank", "dense_rank"], rows: [
+          ["Asha", "Eng", "165000", "1", "1", "1"],
+          ["Ravi", "Eng", "128000", "2", "2", "2"],
+          ["Kai", "Eng", "128000", "3", "2", "2"],
+          ["Tom", "Eng", "95000", "4", "4", "3"],
+          ["Mei", "DS", "142000", "1", "1", "1"],
+          ["Lena", "DS", "121000", "2", "2", "2"],
+          ["Zoe", "DS", "90000", "3", "3", "3"]
+        ], hi: { 3: "accent", 4: "accent", 5: "accent" }, drop: [3, 6] }
+      ]
+    },
+    template:
+      'w = Window.partitionBy("dept").orderBy(F.desc("salary"))\n' +
+      '\n' +
+      'ranked = (employees\n' +
+      '    .withColumn("row_number", F.row_number().over(w))\n' +
+      '    .withColumn("rank", F.rank().over(w))\n' +
+      '    .withColumn("dense_rank", F.dense_rank().over(w)))\n' +
+      '\n' +
+      'top2 = ranked.filter("dense_rank <= 2")\n' +
+      'second_highest = ranked.filter("dense_rank = 2")\n' +
+      '\n' +
+      'result = ranked',
+    dataTrace: [
+      { line: "L1", df: "w",              step: "window spec", rows: 0, note: "shuffle by dept, sort by salary" },
+      { line: "L3", df: "ranked",         step: "3 rankers",   rows: 7, note: "same sort, 3 columns" },
+      { line: "L8", df: "top2",           step: "filter",      rows: 5, note: "ties included" },
+      { line: "L9", df: "second_highest", step: "filter",      rows: 3, note: "Ravi and Kai both, plus Lena" }
+    ],
+    returns: "7 rows · cols: name, dept, salary, row_number, rank, dense_rank",
+    whyOptimal: "One window = one shuffle by dept and a sort inside each partition. Spark's WindowGroupLimit (3.5+) can even drop rows past the limit before the full sort.",
+    likelyFollowup: { q: "Second-highest salary in the whole company?", a: "dense_rank over Window.orderBy(desc) works but uses a single partition. Cheaper: distinct salaries, orderBy desc, limit 2, then take the last one." },
+    triggerSignals: ["\"top N per\", \"highest in each\"", "\"Nth highest\"", "Rank with or without ties"],
+    commonTraps: ["row_number with tied order keys is non-deterministic: reruns can pick a different row. A globally ranked report (orderBy without partitionBy) runs in one task."],
+    physicalPlan:
+      '*(2) Window [row_number() windowspecdefinition(dept, salary DESC NULLS LAST, specifiedwindowframe(Ro...\n' +
+      '+- *(2) Sort [dept, salary DESC NULLS LAST], false, 0\n' +
+      '   +- Exchange hashpartitioning(dept, 4)\n' +
+      '      +- *(1) Scan ExistingRDD[name,dept,salary]',
+    planNotes: [
+      "One shuffle by department.",
+      "Sort inside each department, highest first.",
+      "All three rankers are computed by one Window operator over the same sort."
+    ],
+    sql:
+      'SELECT name, dept, salary,\n' +
+      '       ROW_NUMBER() OVER w AS row_number,\n' +
+      '       RANK()       OVER w AS rank,\n' +
+      '       DENSE_RANK() OVER w AS dense_rank\n' +
+      'FROM employees\n' +
+      'WINDOW w AS (PARTITION BY dept ORDER BY salary DESC);\n' +
+      '-- top 2 per dept: wrap it and keep dense_rank <= 2',
+    costModel: [
+      { factor: "Ranking", detail: "One shuffle + sort for all rankers sharing the spec." },
+      { factor: "Top-N filter", detail: "Spark 3.5+ WindowGroupLimit prunes rows beyond N early." },
+      { factor: "Global ranking", detail: "No partitionBy: one task." }
+    ],
+    atScale: [
+      { symptom: "Global top-N on billions of rows", cause: "Window.orderBy without partitionBy", fix: "orderBy(desc).limit(N): Spark does a TakeOrderedAndProject (top-N per partition, then merge)." },
+      { symptom: "Top-N differs between runs", cause: "row_number with ties", fix: "Add a unique tie-breaker column." },
+      { symptom: "A huge department stalls the job", cause: "One partition key holds most rows", fix: "Pre-filter (e.g. salary above a threshold), or salt." }
+    ],
+    edgeCases: [
+      "row_number: 1,2,3,4 (ties broken arbitrarily).",
+      "rank: 1,1,3 (gaps after ties).",
+      "dense_rank: 1,1,2 (no gaps).",
+      "Nulls sort last in descending order by default."
+    ],
+    sayIt: "Top N per group is a window ranked within the group, then a filter. I pick dense_rank when ties should share a place, and row_number with a tie-breaker when I need exactly N rows.",
+    followUps: [
+      { q: "How does Spark run orderBy().limit(10)?", a: "As TakeOrderedAndProject: each partition keeps its own top 10, then the driver merges them. No full sort." },
+      { q: "Second-highest salary per department?", a: "dense_rank over (partition by dept order by salary desc) = 2." }
+    ]
+  };
+
+  T["19 · Dedup: Keep the Latest"] = {
+    number: "19", family: "Window Functions",
+    grain: "Number each key's rows newest-first with a full tie-breaker, then keep row 1. dropDuplicates keeps an arbitrary row, so it cannot choose the latest.",
+    shuffles: 1, broadcasts: 0, verified: "Spark 4.0.1 · 2/2 checks pass",
+    keyApi: "row_number · partitionBy · filter",
+    visualMechanics: "c1 has two rows at the same instant. txn_id 7 wins for latest, but txn_id 4 has the email, so it wins most-complete.",
+    visual: {
+      note: "records: 6 rows, 3 customers → 1 latest per key",
+      flow: [
+        { df: "records", cols: ["customer_id", "updated_at", "txn_id", "city", "email"], rows: [
+          ["c1", "01-01 09:00", "1", "Pune", "null"],
+          ["c1", "03-01 10:00", "4", "Goa", "x@y.io"],
+          ["c1", "03-01 10:00", "7", "Goa", "null"],
+          ["c2", "02-10 08:00", "2", "Delhi", "b@b.io"],
+          ["c3", "01-05 12:00", "3", "null", "null"],
+          ["c3", "01-05 12:00", "5", "Pune", "c@c.io"]
+        ], drop: [0, 1, 4] },
+        { op: "row_number\nover(w)" },
+        { df: "numbered", cols: ["customer_id", "updated_at", "txn_id", "rn"], rows: [
+          ["c1", "01-01 09:00", "1", "3"],
+          ["c1", "03-01 10:00", "4", "2"],
+          ["c1", "03-01 10:00", "7", "1"],
+          ["c2", "02-10 08:00", "2", "1"],
+          ["c3", "01-05 12:00", "3", "2"],
+          ["c3", "01-05 12:00", "5", "1"]
+        ], hi: { 3: "accent" }, drop: [0, 1, 4] },
+        { op: "filter\nrn = 1" },
+        { df: "latest", cols: ["customer_id", "txn_id", "city", "email"], rows: [
+          ["c3", "5", "Pune", "c@c.io"], ["c2", "2", "Delhi", "b@b.io"], ["c1", "7", "Goa", "null"]
+        ] }
+      ]
+    },
+    template:
+      'w = (Window.partitionBy("customer_id")\n' +
+      '           .orderBy(F.desc("updated_at"), F.desc("txn_id")))\n' +
+      '\n' +
+      'latest = (records\n' +
+      '    .withColumn("rn", F.row_number().over(w))\n' +
+      '    .filter("rn = 1")\n' +
+      '    .drop("rn"))\n' +
+      '\n' +
+      'nulls = sum(F.col(c).isNull().cast("int") for c in ["city", "email"])\n' +
+      '\n' +
+      'w_full = (Window.partitionBy("customer_id")\n' +
+      '                .orderBy(nulls, F.desc("updated_at")))\n' +
+      'most_complete = (records.withColumn("rn", F.row_number().over(w_full))\n' +
+      '                        .filter("rn = 1").drop("rn"))\n' +
+      '\n' +
+      'result = latest',
+    dataTrace: [
+      { line: "—",   df: "records",       step: "input",       rows: 6, note: "6 rows, 3 keys" },
+      { line: "L1",  df: "w",             step: "window spec",  rows: 0, note: "newest first, txn_id breaks ties" },
+      { line: "L4",  df: "latest",        step: "rn = 1",       rows: 3, note: "1 row per customer" },
+      { line: "L12", df: "most_complete", step: "rn = 1",       rows: 3, note: "fewest nulls first" }
+    ],
+    returns: "latest: 3 rows · cols: customer_id, updated_at, txn_id, city, email",
+    whyOptimal: "One shuffle by key and a sort within each key. The filter runs per partition. It is deterministic because the ordering is total: the tie-breaker makes every row unique.",
+    likelyFollowup: { q: "A shorter way without a window?", a: "groupBy('customer_id').agg(F.max_by(F.struct('*'), F.struct('updated_at','txn_id'))) then select the struct fields. It is one aggregation, often cheaper than a sort." },
+    triggerSignals: ["\"remove duplicates keeping latest\"", "CDC / snapshot cleanup", "\"most recent record per key\""],
+    commonTraps: ["dropDuplicates([\"customer_id\"]) keeps whichever row arrives first, and that changes between runs. Ordering by timestamp alone, without a tie-breaker, has the same problem."],
+    physicalPlan:
+      '*(3) Project [customer_id, updated_at, txn_id, city, email]\n' +
+      '+- *(3) Filter (rn = 1)\n' +
+      '   +- Window [row_number() windowspecdefinition(customer_id, updated_at DESC NULLS LAST, txn_id ...\n' +
+      '      +- WindowGroupLimit [customer_id], [updated_at DESC NULLS LAST, txn_id DESC NULLS LAST], ro...\n' +
+      '         +- *(2) Sort [customer_id, updated_at DESC NULLS LAST, txn_id DESC NULLS LAST], false, 0\n' +
+      '            +- Exchange hashpartitioning(customer_id, 4)\n' +
+      '               +- WindowGroupLimit [customer_id], [updated_at DESC NULLS LAST, txn_id DESC NULLS LAST]...\n' +
+      '                  +- *(1) Sort [customer_id, updated_at DESC NULLS LAST, txn_id DESC NULLS LAST], false, 0\n' +
+      '                     +- *(1) Project [customer_id, cast(updated_at as timestamp) AS updated_at, txn_id...\n' +
+      '                        +- *(1) Scan ExistingRDD[customer_id,updated_at,txn_id,city,email]',
+    planNotes: [
+      "Before the shuffle each task keeps only its newest row per customer (Spark 3.5+).",
+      "So far fewer rows are shuffled.",
+      "The final pick after the window: Filter (rn = 1)."
+    ],
+    sql:
+      'SELECT customer_id, updated_at, txn_id, city, email\n' +
+      'FROM (\n' +
+      '  SELECT *, ROW_NUMBER() OVER (\n' +
+      '             PARTITION BY customer_id\n' +
+      '             ORDER BY updated_at DESC, txn_id DESC) AS rn\n' +
+      '  FROM records)\n' +
+      'WHERE rn = 1',
+    costModel: [
+      { factor: "Window dedup", detail: "One shuffle + sort, reduced by WindowGroupLimit." },
+      { factor: "max_by over a struct", detail: "One aggregation, no sort: often cheaper." },
+      { factor: "dropDuplicates", detail: "One aggregation with first(): the kept row is arbitrary." }
+    ],
+    atScale: [
+      { symptom: "Different winners on rerun", cause: "Timestamp ties and no tie-breaker", fix: "Order by a total key: (updated_at, txn_id)." },
+      { symptom: "Dedup on a stream grows state forever", cause: "dropDuplicates without a watermark", fix: "withWatermark + dropDuplicatesWithinWatermark." },
+      { symptom: "Slow dedup on wide rows", cause: "Sorting entire wide rows", fix: "Pick (key, max_by(id, ts)), then join back the id." }
+    ],
+    edgeCases: [
+      "dropDuplicates(subset) keeps an arbitrary row: compiles to first().",
+      "desc() puts nulls last: rows with a null timestamp sort to the bottom.",
+      "A completeness score (count of non-nulls) is just another sort key.",
+      "On a stream, dedup needs a watermark or state grows forever."
+    ],
+    sayIt: "I rank each key's rows newest-first with a full tie-breaker and keep row 1. dropDuplicates is fine only when any copy is acceptable, because it keeps whichever row comes first.",
+    followUps: [
+      { q: "Window vs max_by for dedup?", a: "max_by(struct('*'), struct('ts','id')) is a single aggregation with no sort: usually cheaper. The window is more flexible (keep top k, see ranks)." },
+      { q: "How do you dedupe a stream?", a: "withWatermark on event time, then dropDuplicatesWithinWatermark(['id']): state is evicted once the watermark passes." }
+    ]
+  };
+
+  T["20 · Rolling Time Windows"] = {
+    number: "20", family: "Window Functions",
+    grain: "rowsBetween counts rows, rangeBetween counts values of the order key. For \"last 7 days\" order by a day number and use rangeBetween(-6, 0), so missing days do not stretch the window.",
+    shuffles: 1, broadcasts: 0, verified: "Spark 4.0.1 · 2/2 checks pass",
+    keyApi: "rangeBetween · rowsBetween · unix_date",
+    visualMechanics: "On 01-15 the 7-day window holds 01-09 and 01-15 (110). A 7-row window reaches back to 01-01 (210).",
+    visual: {
+      note: "daily: 6 days with gaps → sum_7d highlighted",
+      flow: [
+        { df: "daily", cols: ["store", "d", "amt"], rows: [
+          ["s1", "2024-01-01", "10"], ["s1", "2024-01-02", "20"], ["s1", "2024-01-04", "30"],
+          ["s1", "2024-01-08", "40"], ["s1", "2024-01-09", "50"], ["s1", "2024-01-15", "60"]
+        ] },
+        { op: "unix_date\nrangeBetween(-6,0)" },
+        { df: "result", cols: ["d", "amt", "sum_7d", "avg_7d", "rows_7"], rows: [
+          ["2024-01-01", "10", "10", "1.43", "10"],
+          ["2024-01-02", "20", "30", "4.29", "30"],
+          ["2024-01-04", "30", "60", "8.57", "60"],
+          ["2024-01-08", "40", "90", "12.86", "100"],
+          ["2024-01-09", "50", "120", "17.14", "150"],
+          ["2024-01-15", "60", "110", "15.71", "210"]
+        ], hi: { 2: "accent" } }
+      ]
+    },
+    template:
+      'days = daily.withColumn("day", F.unix_date("d"))      # int day no.\n' +
+      '\n' +
+      'w7 = (Window.partitionBy("store").orderBy("day")\n' +
+      '            .rangeBetween(-6, 0))                      # 7 calendar days\n' +
+      'r7 = (Window.partitionBy("store").orderBy("day")\n' +
+      '            .rowsBetween(-6, 0))                       # 7 rows (wrong)\n' +
+      '\n' +
+      'result = (days\n' +
+      '    .withColumn("sum_7d", F.sum("amt").over(w7))\n' +
+      '    .withColumn("avg_7d", F.round(F.sum("amt").over(w7) / 7, 2))\n' +
+      '    .withColumn("rows_7", F.sum("amt").over(r7))\n' +
+      '    .drop("day"))',
+    dataTrace: [
+      { line: "L1", df: "days",   step: "unix_date",   rows: 6, note: "date to an integer for range math" },
+      { line: "L3", df: "w7",     step: "RANGE frame",  rows: 0, note: "day-6 .. day" },
+      { line: "L5", df: "r7",     step: "ROWS frame",   rows: 0, note: "previous 6 rows, any age" },
+      { line: "L8", df: "result", step: "window sums",  rows: 6, note: "gap days change the answer" }
+    ],
+    returns: "6 rows · cols: store, d, amt, sum_7d, avg_7d, rows_7",
+    whyOptimal: "One shuffle and sort per store. Spark slides the frame through the sorted rows, so each output row needs only the rows inside the frame, not a self-join.",
+    likelyFollowup: { q: "Rolling 30-day distinct active users?", a: "countDistinct is not allowed over a window. Use F.size(F.collect_set('user').over(w30)), or approx_count_distinct over the window, or a daily-grain self-join for exact results at scale." },
+    triggerSignals: ["\"7-day rolling\", \"trailing 30 days\"", "Moving average or sum", "Missing days in the series"],
+    commonTraps: ["rowsBetween(-6, 0) means 7 rows, not 7 days, which is wrong whenever days are missing. Aggregate to one row per day first, otherwise rangeBetween counts several rows per day."],
+    physicalPlan:
+      '*(3) Project [store, d, amt, sum_7d, round((cast(_we0 as double) / 7.0), 2) AS avg_7d, rows_7]\n' +
+      '+- Window [sum(amt) windowspecdefinition(store, day, specifiedwindowframe(RangeFrame, -6, curre...\n' +
+      '   +- *(2) Sort [store, day], false, 0\n' +
+      '      +- Exchange hashpartitioning(store, 4)\n' +
+      '         +- *(1) Project [store, d, amt, unix_date(d) AS day]\n' +
+      '            +- *(1) Project [store, cast(d as date) AS d, amt]\n' +
+      '               +- *(1) Scan ExistingRDD[store,d,amt]',
+    planNotes: [
+      "The date becomes an integer day number, so the frame can do arithmetic on it.",
+      "RangeFrame -6..0: rows whose day is within 6 of the current day.",
+      "Partitioned by store, sorted by day: one shuffle for both frames."
+    ],
+    sql:
+      'SELECT store, d, amt,\n' +
+      '       SUM(amt) OVER w7                     AS sum_7d,\n' +
+      '       ROUND(SUM(amt) OVER w7 / 7, 2)       AS avg_7d,\n' +
+      '       SUM(amt) OVER (PARTITION BY store ORDER BY unix_date(d)\n' +
+      '                      ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) AS rows_7\n' +
+      'FROM daily\n' +
+      'WINDOW w7 AS (PARTITION BY store ORDER BY unix_date(d)\n' +
+      '             RANGE BETWEEN 6 PRECEDING AND CURRENT ROW)',
+    costModel: [
+      { factor: "Sliding frame", detail: "Spark maintains the frame incrementally as it moves." },
+      { factor: "Two frames, same spec", detail: "Computed by one Window operator." },
+      { factor: "Distinct counts in a window", detail: "Not supported natively: collect_set or a self-join." }
+    ],
+    atScale: [
+      { symptom: "Wrong 7-day numbers", cause: "Several rows per day, or missing days, with ROWS", fix: "Aggregate to one row per day; use RANGE on a day number." },
+      { symptom: "Rolling distinct users is slow", cause: "collect_set over long frames", fix: "Daily distinct sets + approx sketches, or a bounded self-join." },
+      { symptom: "Huge partitions", cause: "Years of data per key", fix: "Limit history to what the frame needs." }
+    ],
+    edgeCases: [
+      "RANGE needs exactly one numeric (or date) order key.",
+      "rangeBetween(-6, 0) is 7 days including today.",
+      "For a calendar average, divide by 7, not by the row count.",
+      "Time-based frames on timestamps: order by cast(ts as long) and use seconds."
+    ],
+    sayIt: "For trailing-N-day metrics I order by a day number and use rangeBetween, so missing days don't stretch the window. A rowsBetween frame counts rows, not days.",
+    followUps: [
+      { q: "Why not rowsBetween(-6, 0)?", a: "It takes the previous 6 rows whatever their dates, so a gap in the data makes it reach back further than 7 days." },
+      { q: "How do you compute a rolling distinct count?", a: "countDistinct isn't allowed over windows; use size(collect_set(...)) over the frame, or approx_count_distinct, or a day-grain self-join." }
+    ]
+  };
+
+  // =====================================================================
+  // FAMILY 5 — Time-Series & Behaviour
+  // =====================================================================
+
+T["21 · Gaps & Islands"] = {
+    number: "21", family: "Time-Series & Behaviour",
+    grain: "Inside a run of consecutive days, date minus row_number stays constant. That constant labels the streak, so a groupBy on it measures every streak at once.",
+    shuffles: 2, broadcasts: 0, verified: "Spark 4.0.1 · 2/2 checks pass",
+    keyApi: "row_number · date_sub · groupBy",
+    visualMechanics: "u1: date minus rn is 12-31 for Jan 1 to 3, then 01-01 for Jan 5 and 6. Two islands.",
+    visual: {
+      note: "logins: 11 rows → 4 streaks",
+      flow: [
+        { df: "grp (d - rn)", cols: ["user", "d", "grp"], rows: [
+          ["u1", "2024-01-01", "2023-12-31"], ["u1", "2024-01-02", "2023-12-31"],
+          ["u1", "2024-01-03", "2023-12-31"], ["u1", "2024-01-05", "2024-01-01"],
+          ["u1", "2024-01-06", "2024-01-01"], ["u2", "2024-01-01", "2023-12-31"]
+        ], hi: { 2: "accent" } },
+        { op: "groupBy\nuser, grp" },
+        { df: "streaks", cols: ["user", "grp", "start", "end", "len"], rows: [
+          ["u1", "2023-12-31", "2024-01-01", "2024-01-03", "3"],
+          ["u1", "2024-01-01", "2024-01-05", "2024-01-06", "2"],
+          ["u2", "2023-12-31", "2024-01-01", "2024-01-01", "1"],
+          ["u2", "2024-01-01", "2024-01-03", "2024-01-06", "4"]
+        ] }
+      ]
+    },
+    template:
+      'days = logins.select("user", "d").distinct()      # 1 row per day\n' +
+      '\n' +
+      'w = Window.partitionBy("user").orderBy("d")\n' +
+      'grp = days.withColumn("grp",\n' +
+      '            F.date_sub("d", F.row_number().over(w)))\n' +
+      '\n' +
+      'streaks = (grp.groupBy("user", "grp")\n' +
+      '              .agg(F.min("d").alias("start"),\n' +
+      '                   F.max("d").alias("end"),\n' +
+      '                   F.count("*").alias("len")))\n' +
+      '\n' +
+      'result = (streaks.groupBy("user")\n' +
+      '                 .agg(F.max("len").alias("longest")))\n' +
+      '\n' +
+      'three_plus = streaks.filter("len >= 3").select("user").distinct()',
+    dataTrace: [
+      { line: "—",   df: "logins",  step: "input",      rows: 11, note: "11 rows, 2 users, one dup day" },
+      { line: "L1",  df: "days",    step: "distinct",   rows: 10, note: "duplicate login on 01-02 removed" },
+      { line: "L4",  df: "grp",     step: "row_number", rows: 10, note: "date - rn = island key" },
+      { line: "L7",  df: "streaks", step: "groupBy",    rows: 4,  note: "one row per streak" },
+      { line: "L12", df: "result",  step: "max(len)",   rows: 2,  note: "longest streak per user" }
+    ],
+    returns: "2 rows · cols: user, longest",
+    whyOptimal: "One window plus two groupBys, with no self-join and no loop. It finds every streak of any length in a single pass, which an N-way lag comparison cannot do.",
+    likelyFollowup: { q: "Islands of a status, not dates (e.g. consecutive 'fail')?", a: "Use row_number over all rows minus row_number over (user, status). The difference is constant inside each run of the same status." },
+    triggerSignals: ["\"consecutive days\", \"streak\"", "\"at least N days in a row\"", "Runs of the same value"],
+    commonTraps: ["Forgetting distinct() on repeated dates splits a streak.", "Using rank instead of row_number gives the same wrong result: ties break the arithmetic."],
+    physicalPlan:
+      '*(4) HashAggregate(keys=[user], functions=[max(len)])\n' +
+      '+- *(4) HashAggregate(keys=[user], functions=[partial_max(len)])\n' +
+      '   +- *(4) HashAggregate(keys=[user, grp], functions=[count(1)])\n' +
+      '      +- *(4) HashAggregate(keys=[user, grp], functions=[partial_count(1)])\n' +
+      '         +- *(4) Project [user, date_sub(d, _we0) AS grp]\n' +
+      '            +- Window [row_number() windowspecdefinition(user, d, ...)]\n' +
+      '               +- *(3) Sort [user, d], false, 0\n' +
+      '                  +- Exchange hashpartitioning(user, 4)\n' +
+      '                     +- *(2) HashAggregate(keys=[user, d], functions=[])\n' +
+      '                        +- Exchange hashpartitioning(user, d, 4)\n' +
+      '                           +- *(1) HashAggregate(keys=[user, d], functions=[])\n' +
+      '                              +- *(1) Project [user, cast(d as date) AS d]\n' +
+      '                                 +- *(1) Scan ExistingRDD[user,d]',
+    planNotes: [
+      "distinct() is an aggregation with no functions: it removes duplicate days first.",
+      "The window numbers each user's days in order.",
+      "The island key is date minus row number, computed in the Project above the window.",
+      "No Exchange above the window: data is already partitioned by user, which satisfies grouping by (user, grp)."
+    ],
+    sql:
+      'WITH days AS (SELECT DISTINCT `user`, d FROM logins),\n' +
+      'grp AS (\n' +
+      '  SELECT `user`, d,\n' +
+      '         date_sub(d, ROW_NUMBER() OVER (PARTITION BY `user`\n' +
+      '                                        ORDER BY d)) AS grp\n' +
+      '  FROM days),\n' +
+      'streaks AS (\n' +
+      '  SELECT `user`, grp, COUNT(*) AS len\n' +
+      '  FROM grp GROUP BY `user`, grp)\n' +
+      'SELECT `user`, MAX(len) AS longest\n' +
+      'FROM streaks GROUP BY `user`',
+    costModel: [
+      { factor: "Islands", detail: "One window plus aggregations that reuse its partitioning." },
+      { factor: "Distinct days", detail: "One extra aggregation and shuffle to dedupe days." },
+      { factor: "Versus N lags", detail: "Finds streaks of any length in one pass." }
+    ],
+    atScale: [
+      { symptom: "Streaks split for no reason", cause: "Duplicate dates or timestamps instead of dates", fix: "Truncate to a date and distinct first." },
+      { symptom: "Time zone shifts streaks", cause: "Dates derived from timestamps in the wrong zone", fix: "Fix the session time zone before to_date." },
+      { symptom: "Very long histories per user", cause: "One huge window partition", fix: "Limit to the period of interest." }
+    ],
+    edgeCases: [
+      "rank instead of row_number breaks the arithmetic on ties.",
+      "Weekly streaks: use week numbers, not dates, with the same trick.",
+      "Islands of a status: row_number over all rows minus row_number over (entity, status)."
+    ],
+    sayIt: "date minus row_number is constant inside a streak, so one window plus a groupBy finds every streak of any length, with no self-join or loop.",
+    followUps: [
+      { q: "Why doesn't the groupBy after the window shuffle again?", a: "The window already hash-partitioned by user; grouping by (user, grp) only needs rows with equal (user, grp) together, which hash(user) already guarantees." },
+      { q: "How would you find streaks of at least 3?", a: "Filter len >= 3 on the island table, then select distinct users." }
+    ]
+  };
+
+T["22 · N Consecutive Increases"] = {
+    number: "22", family: "Time-Series & Behaviour",
+    grain: "To check that the last k values rose each time, compare k-1 lagged pairs in one row. Aggregate to the right grain first (orders, or months).",
+    shuffles: 1, broadcasts: 0, verified: "Spark 4.0.1 · 1/1 checks pass",
+    keyApi: "lag · Window · date_trunc",
+    visualMechanics: "c1 rises 100, 120, 150. c3 rises 15 to 40, but 20 to 15 broke the run.",
+    visual: {
+      note: "orders: 11 rows, 3 customers → 1 qualifies",
+      flow: [
+        { df: "orders", cols: ["customer_id", "order_date", "amount"], rows: [
+          ["c1", "2024-01-03", "100"], ["c1", "2024-01-10", "120"],
+          ["c1", "2024-01-22", "150"], ["c3", "2024-02-11", "15"],
+          ["c3", "2024-02-20", "40"], ["c2", "2024-01-08", "180"]
+        ] },
+        { op: "lag 1, lag 2\ncompare" },
+        { df: "flagged", cols: ["customer_id", "order_date", "amount", "rising3"], rows: [
+          ["c1", "2024-01-03", "100", "null"], ["c1", "2024-01-10", "120", "null"],
+          ["c1", "2024-01-22", "150", "true"], ["c3", "2024-02-11", "15", "false"],
+          ["c3", "2024-02-20", "40", "false"], ["c2", "2024-01-08", "180", "false"]
+        ], hi: { 3: "accent" }, drop: [3, 4, 5] },
+        { op: "filter\ndistinct" },
+        { df: "result", cols: ["customer_id"], rows: [["c1"]] }
+      ]
+    },
+    template:
+      'w = Window.partitionBy("customer_id").orderBy("order_date")\n' +
+      'a1 = F.lag("amount", 1).over(w)\n' +
+      'a2 = F.lag("amount", 2).over(w)\n' +
+      '\n' +
+      'flagged = orders.withColumn("rising3",\n' +
+      '    (F.col("amount") > a1) & (a1 > a2))\n' +
+      '\n' +
+      'result = (flagged.filter("rising3")\n' +
+      '                 .select("customer_id").distinct())\n' +
+      '\n' +
+      'monthly = (orders\n' +
+      '    .groupBy("customer_id",\n' +
+      '             F.date_trunc("month", "order_date").alias("m"))\n' +
+      '    .agg(F.sum("amount").alias("amt")))      # then same lag test',
+    dataTrace: [
+      { line: "—",   df: "orders",  step: "input",             rows: 11, note: "11 rows, 3 customers" },
+      { line: "L2",  df: "a1/a2",   step: "lag 1 and 2",       rows: 11, note: "two previous amounts per row" },
+      { line: "L5",  df: "flagged", step: "compare",           rows: 11, note: "x > x-1 > x-2" },
+      { line: "L8",  df: "result",  step: "filter + distinct", rows: 1,  note: "customers with a rising triple" },
+      { line: "L11", df: "monthly", step: "rollup",            rows: 5,  note: "for the month version" }
+    ],
+    returns: "1 row · cols: customer_id",
+    whyOptimal: "A single window sort gives O(1) lookbacks. For a long run (N = 10) switch to gaps and islands on an increase flag instead of N lags.",
+    likelyFollowup: { q: "\"Increased for N months\" with N as a parameter?", a: "Flag up = amount > lag(amount), then apply gaps and islands on runs of up = 1 and keep islands with len >= N-1." },
+    triggerSignals: ["\"increased for 3 consecutive\"", "\"N months in a row of growth\"", "Trend detection per entity"],
+    commonTraps: ["Comparing months with lag on raw orders compares orders, not months.", "A month with no orders breaks consecutiveness: check adjacency with months_between."],
+    physicalPlan:
+      '*(3) HashAggregate(keys=[customer_id], functions=[])\n' +
+      '+- *(3) HashAggregate(keys=[customer_id], functions=[])\n' +
+      '   +- *(3) Project [customer_id]\n' +
+      '      +- *(3) Filter ((((isnotnull(amount) AND isnotnull(_we0)) AND isnotnull(_we1)) AND (amount > _we0)) AND (_we0 > _we1))\n' +
+      '         +- Window [lag(amount, -1, null) ..., lag(amount, -2, null) windowspecdefinition(customer_id, order_date, ...)]\n' +
+      '            +- *(2) Sort [customer_id, order_date], false, 0\n' +
+      '               +- Exchange hashpartitioning(customer_id, 4)\n' +
+      '                  +- *(1) Project [customer_id, cast(order_date as date) AS order_date, amount]\n' +
+      '                     +- *(1) Scan ExistingRDD[customer_id,order_date,amount]',
+    planNotes: [
+      "One shuffle by customer...",
+      "...then both lags come from the same Window operator.",
+      "Catalyst adds isnotnull guards: rows without two predecessors drop out.",
+      "distinct() is an aggregate with no functions, and reuses the existing partitioning."
+    ],
+    sql:
+      'SELECT DISTINCT customer_id\n' +
+      'FROM (\n' +
+      '  SELECT customer_id, amount,\n' +
+      '         LAG(amount, 1) OVER w AS a1,\n' +
+      '         LAG(amount, 2) OVER w AS a2\n' +
+      '  FROM orders\n' +
+      '  WINDOW w AS (PARTITION BY customer_id ORDER BY order_date))\n' +
+      'WHERE amount > a1 AND a1 > a2',
+    costModel: [
+      { factor: "k lags", detail: "One window pass; cost independent of k for small k." },
+      { factor: "Monthly variant", detail: "An extra aggregation (and shuffle) to the month grain first." },
+      { factor: "Long runs", detail: "Gaps-and-islands on an 'up' flag scales to any N." }
+    ],
+    atScale: [
+      { symptom: "Month-level answer is wrong", cause: "Comparing orders instead of months", fix: "Roll up to (entity, month) first." },
+      { symptom: "Months with no orders slip through", cause: "Consecutive rows are not consecutive months", fix: "Check months_between(month, lag(month)) == 1." },
+      { symptom: "N is a parameter", cause: "Building N lags dynamically", fix: "Flag up = x > lag(x); islands of up; keep len >= N-1." }
+    ],
+    edgeCases: [
+      "Strict vs non-strict increase: > or >=.",
+      "A null in the middle breaks the chain: the comparison is null.",
+      "Ties in the order key make the sequence ambiguous."
+    ],
+    sayIt: "I compare the current value with lag 1 and lag 2 in one window. For a variable N I switch to gaps-and-islands on an 'increased' flag.",
+    followUps: [
+      { q: "Why are the first two rows never flagged?", a: "lag returns null there, and any comparison with null is null, which the filter treats as false." },
+      { q: "How do you require calendar-consecutive months?", a: "Add months_between(month, lag(month)) = 1 for each step." }
+    ]
+  };
+
+T["23 · Sessionization"] = {
+    number: "23", family: "Time-Series & Behaviour",
+    grain: "A new session starts when the gap since the previous event is over 30 minutes. A running sum of those start flags gives every event its session number.",
+    shuffles: 1, broadcasts: 0, verified: "Spark 4.0.1 · 1/1 checks pass",
+    keyApi: "lag · sum().over · session_window",
+    visualMechanics: "u1's 95-minute gap after 09:25 and 50-minute gap after 11:00 each start a new session. u2 never pauses for 30 minutes.",
+    visual: {
+      note: "events: 8 rows, 2 users → 4 sessions",
+      flow: [
+        { df: "flagged", cols: ["user", "ts", "new_sess"], rows: [
+          ["u1", "09:00", "1"], ["u1", "09:10", "0"], ["u1", "09:25", "0"],
+          ["u1", "11:00", "1"], ["u1", "11:50", "1"], ["u2", "08:15", "1"]
+        ], hi: { 2: "accent" } },
+        { op: "running sum\ngroupBy" },
+        { df: "result", cols: ["user", "sess_id", "events", "minutes", "bounce"], rows: [
+          ["u1", "1", "3", "25", "false"], ["u1", "2", "1", "0", "true"],
+          ["u1", "3", "1", "0", "true"], ["u2", "1", "3", "45", "false"]
+        ], warn: [1, 2] }
+      ]
+    },
+    template:
+      'w = Window.partitionBy("user").orderBy("ts")\n' +
+      'gap = F.col("ts").cast("long") - F.lag("ts").over(w).cast("long")\n' +
+      '\n' +
+      'flagged = events.withColumn("new_sess",\n' +
+      '    F.when(gap.isNull() | (gap > 30 * 60), 1).otherwise(0))\n' +
+      '\n' +
+      'sessions = flagged.withColumn("sess_id", F.sum("new_sess").over(\n' +
+      '    w.rowsBetween(Window.unboundedPreceding, 0)))\n' +
+      '\n' +
+      'result = (sessions.groupBy("user", "sess_id")\n' +
+      '    .agg(F.min("ts").alias("start"), F.max("ts").alias("end"),\n' +
+      '         F.count("*").alias("events"))\n' +
+      '    .withColumn("minutes", (F.col("end").cast("long")\n' +
+      '                - F.col("start").cast("long")) / 60)\n' +
+      '    .withColumn("bounce", F.col("events") == 1))',
+    dataTrace: [
+      { line: "—",   df: "events",   step: "input",       rows: 8, note: "8 rows, 2 users" },
+      { line: "L2",  df: "gap",      step: "lag",         rows: 8, note: "seconds since previous event" },
+      { line: "L4",  df: "flagged",  step: "flag",        rows: 8, note: "1 = session starts here" },
+      { line: "L7",  df: "sessions", step: "running sum", rows: 8, note: "flag sum = session number" },
+      { line: "L10", df: "result",   step: "groupBy",     rows: 4, note: "duration, size, bounce" }
+    ],
+    returns: "4 rows · cols: user, sess_id, start, end, events, minutes, bounce",
+    whyOptimal: "Two windows share one shuffle and sort. The groupBy reuses the same partitioning, because it groups by user plus a column, so no second exchange is needed. No self-join, no UDF.",
+    likelyFollowup: { q: "Bounce rate and first-touch page per session?", a: "bounce = avg(events == 1) over sessions. First touch = F.min_by(\"page\", \"ts\") within the session groupBy." },
+    triggerSignals: ["\"30 minutes of inactivity\"", "Visits, sessions, session length", "Bounce rate, events per session"],
+    commonTraps: ["A gap of exactly 30 minutes: use > or >= as the question defines.", "The default RANGE frame for the running sum is only safe if timestamps are unique per user."],
+    physicalPlan:
+      '*(4) Project [user, sess_id, start, end, events, ((cast(end as bigint) - cast(start as bigint)) / 60) AS minutes, (events = 1) AS bounce]\n' +
+      '+- *(4) HashAggregate(keys=[user, sess_id], functions=[min(ts), max(ts), count(1)])\n' +
+      '   +- *(4) HashAggregate(keys=[user, sess_id], functions=[partial_min(ts), partial_max(ts), partial_count(1)])\n' +
+      '      +- *(4) Project [user, ts, sess_id]\n' +
+      '         +- Window [sum(new_sess) windowspecdefinition(user, ts, rowsBetween(unbounded, current))]\n' +
+      '            +- *(3) Project [user, ts, CASE WHEN (isnull(cast(ts as bigint) - cast(_we0 as bigint)) OR ...) THEN 1 ELSE 0 END AS new_sess]\n' +
+      '               +- Window [lag(ts, -1, null) windowspecdefinition(user, ts, ...)]\n' +
+      '                  +- *(2) Sort [user, ts], false, 0\n' +
+      '                     +- Exchange hashpartitioning(user, 4)\n' +
+      '                        +- *(1) Project [user, ts]\n' +
+      '                           +- *(1) Scan ExistingRDD[user,ts,event]',
+    planNotes: [
+      "One shuffle by user for everything that follows.",
+      "Gap to the previous event (lag).",
+      "Running sum of the start flags = session number: a second Window, same partitioning, no new shuffle.",
+      "Per-session aggregation, again without a shuffle."
+    ],
+    sql:
+      'WITH f AS (\n' +
+      '  SELECT `user`, ts,\n' +
+      '         CASE WHEN LAG(ts) OVER w IS NULL\n' +
+      '                   OR unix_timestamp(ts) - unix_timestamp(LAG(ts) OVER w) > 1800\n' +
+      '              THEN 1 ELSE 0 END AS new_sess\n' +
+      '  FROM events WINDOW w AS (PARTITION BY `user` ORDER BY ts)),\n' +
+      's AS (\n' +
+      '  SELECT `user`, ts, SUM(new_sess) OVER (PARTITION BY `user` ORDER BY ts\n' +
+      '                       ROWS UNBOUNDED PRECEDING) AS sess_id\n' +
+      '  FROM f)\n' +
+      'SELECT `user`, sess_id, MIN(ts) AS start, MAX(ts) AS `end`,\n' +
+      '       COUNT(*) AS events,\n' +
+      '       (unix_timestamp(MAX(ts)) - unix_timestamp(MIN(ts))) / 60 AS minutes,\n' +
+      '       COUNT(*) = 1 AS bounce\n' +
+      'FROM s GROUP BY `user`, sess_id',
+    costModel: [
+      { factor: "Whole pipeline", detail: "One shuffle and one sort, then streaming passes." },
+      { factor: "Two windows", detail: "Must be separate steps: a window cannot nest inside another." },
+      { factor: "Streaming", detail: "session_window() keeps open sessions in state." }
+    ],
+    atScale: [
+      { symptom: "A bot user with millions of events", cause: "One giant window partition", fix: "Cap or filter bots; sessionize per (user, day)." },
+      { symptom: "Sessions split at midnight", cause: "Partitioning by day as well as user", fix: "Partition by user only, or stitch across days." },
+      { symptom: "Equal timestamps miscount", cause: "RANGE frame on the running sum", fix: "Use a ROWS frame, with a tie-breaker." }
+    ],
+    edgeCases: [
+      "Decide > or >= at exactly 30 minutes.",
+      "The first event of each user always starts a session.",
+      "Session duration of a single event is 0: it is a bounce.",
+      "Structured Streaming offers session_window(ts, '30 minutes')."
+    ],
+    sayIt: "I flag events whose gap from the previous one exceeds the timeout, then a running sum of flags gives the session id: one shuffle, no self-join, no UDF.",
+    followUps: [
+      { q: "How is it done in streaming?", a: "groupBy(session_window(ts, '30 minutes'), user) with a watermark; Spark merges windows as events arrive and emits sessions once closed." },
+      { q: "Why can't the SQL nest LAG inside SUM OVER?", a: "Window functions cannot be arguments of other window functions. Compute the flag in a subquery, then sum it." }
+    ]
+  };
+
+T["24 · Cohort Retention"] = {
+    number: "24", family: "Time-Series & Behaviour",
+    grain: "Find each user's first day (the cohort), measure every later activity as days since that day, and count distinct returners over the cohort size.",
+    shuffles: 5, broadcasts: 0, verified: "Spark 4.0.1 · 1/1 checks pass",
+    keyApi: "datediff · countDistinct · date_format",
+    visualMechanics: "January cohort: u1 is back on day 1, u3 on day 3, and u2's return on day 38 is outside 30 days.",
+    visual: {
+      note: "events: 11 rows, 5 users → 2 cohorts",
+      flow: [
+        { df: "act", cols: ["user", "d", "day_n", "cohort"], rows: [
+          ["u3", "2024-01-15", "0", "2024-01"], ["u3", "2024-01-18", "3", "2024-01"],
+          ["u1", "2024-01-01", "0", "2024-01"], ["u1", "2024-01-02", "1", "2024-01"],
+          ["u1", "2024-01-20", "19", "2024-01"], ["u4", "2024-02-01", "0", "2024-02"]
+        ], hi: { 2: "accent" } },
+        { op: "groupBy\ncohort" },
+        { df: "result", cols: ["cohort", "users", "d1", "d7", "d30"], rows: [
+          ["2024-01", "3", "0.33", "0.67", "0.67"],
+          ["2024-02", "2", "0.5", "0.5", "0.5"]
+        ] }
+      ]
+    },
+    template:
+      'first = events.groupBy("user").agg(F.min("d").alias("signup"))\n' +
+      '\n' +
+      'act = (events.join(first, "user")\n' +
+      '    .withColumn("day_n", F.datediff("d", "signup"))\n' +
+      '    .withColumn("cohort", F.date_format("signup", "yyyy-MM")))\n' +
+      '\n' +
+      'def ret(n):                           # returned within days 1..n\n' +
+      '    hit = F.when(F.col("day_n").between(1, n), F.col("user"))\n' +
+      '    return F.round(F.countDistinct(hit)\n' +
+      '                   / F.countDistinct("user"), 2).alias(f"d{n}")\n' +
+      '\n' +
+      'result = (act.groupBy("cohort")\n' +
+      '    .agg(F.countDistinct("user").alias("users"),\n' +
+      '         ret(1), ret(7), ret(30))\n' +
+      '    .orderBy("cohort"))',
+    dataTrace: [
+      { line: "—",   df: "events", step: "input",          rows: 11, note: "11 rows, 5 users" },
+      { line: "L1",  df: "first",  step: "min per user",   rows: 5,  note: "signup day = cohort anchor" },
+      { line: "L3",  df: "act",    step: "join + datediff", rows: 11, note: "day_n for every event" },
+      { line: "L12", df: "result", step: "groupBy cohort", rows: 2,  note: "distinct returners / cohort size" }
+    ],
+    returns: "2 rows · cols: cohort, users, d1, d7, d30",
+    whyOptimal: "The first-day table is one groupBy and is small (one row per user), so it can be broadcast. The final groupBy computes all horizons in a single pass using conditional distinct counts.",
+    likelyFollowup: { q: "\"Retained on day 7\" (exact) vs \"within 7 days\"?", a: "Exact: day_n == 7. Within: between(1, 7). Rolling (active on day 7 or later): day_n >= 7. Ask which one; they differ a lot." },
+    triggerSignals: ["\"D1 / D7 / D30 retention\"", "\"by signup month\"", "Repeat-purchase rate per cohort"],
+    commonTraps: ["The denominator is the cohort size, not the active users that day.", "Recent cohorts have not had 30 days yet: exclude or mark them as incomplete."],
+    physicalPlan:
+      '*(8) Sort [cohort], true, 0\n' +
+      '+- Exchange rangepartitioning(cohort, 4)\n' +
+      '   +- *(7) HashAggregate(keys=[cohort], functions=[count(user), count(CASE WHEN ((day_n >= 1) AND (day_n <= 30)) THEN user END), ...])\n' +
+      '      +- Exchange hashpartitioning(cohort, 4)\n' +
+      '         +- *(6) HashAggregate(keys=[cohort], functions=[partial_count(user) FILTER (WHERE (gid = 1)), ...])\n' +
+      '            +- *(6) HashAggregate(keys=[cohort, CASE WHEN ((day_n >= 1) AND (day_n <= 30)) THEN user END, gid])\n' +
+      '               +- Exchange hashpartitioning(cohort, CASE WHEN ..., gid, 4)\n' +
+      '                  +- *(5) HashAggregate(keys=[cohort, CASE WHEN ..., gid])\n' +
+      '                     +- *(5) Expand [[cohort, CASE WHEN ... THEN user END, 1], ...]\n' +
+      '                        +- *(5) Project [user, datediff(d, signup) AS day_n, date_format(signup, yyyy-MM) AS cohort]\n' +
+      '                           +- *(5) SortMergeJoin [user], [user], Inner\n' +
+      '                              :- *(2) Sort [user], false, 0\n' +
+      '                              :  +- Exchange hashpartitioning(user, 4)\n' +
+      '                              :     +- *(1) Project [user, cast(d as date) AS d]\n' +
+      '                              +- *(3) HashAggregate(keys=[user], functions=[partial_min(d)])',
+    planNotes: [
+      "First-seen date per user: the cohort anchor.",
+      "Joined back to every event to compute day_n.",
+      "Several countDistinct with different conditions: Spark Expands each row once per distinct aggregate...",
+      "...dedupes all of them in one shuffle, then aggregates per cohort and sorts: 5 exchanges in total."
+    ],
+    sql:
+      'WITH first AS (\n' +
+      '  SELECT `user`, MIN(d) AS signup FROM events GROUP BY `user`),\n' +
+      'act AS (\n' +
+      '  SELECT e.`user`, datediff(e.d, f.signup) AS day_n,\n' +
+      "         date_format(f.signup, 'yyyy-MM') AS cohort\n" +
+      '  FROM events e JOIN first f USING (`user`))\n' +
+      'SELECT cohort, COUNT(DISTINCT `user`) AS users,\n' +
+      '  ROUND(COUNT(DISTINCT CASE WHEN day_n BETWEEN 1 AND 1  THEN `user` END)\n' +
+      '        / COUNT(DISTINCT `user`), 2) AS d1,\n' +
+      '  ROUND(COUNT(DISTINCT CASE WHEN day_n BETWEEN 1 AND 7  THEN `user` END)\n' +
+      '        / COUNT(DISTINCT `user`), 2) AS d7,\n' +
+      '  ROUND(COUNT(DISTINCT CASE WHEN day_n BETWEEN 1 AND 30 THEN `user` END)\n' +
+      '        / COUNT(DISTINCT `user`), 2) AS d30\n' +
+      'FROM act GROUP BY cohort ORDER BY cohort',
+    costModel: [
+      { factor: "Distinct aggregates", detail: "Expand multiplies rows by (number of distinct aggregates + 1)." },
+      { factor: "Anchor join", detail: "Broadcast the per-user first-day table if it fits." },
+      { factor: "Horizons", detail: "Adding D60 adds another Expand branch." }
+    ],
+    atScale: [
+      { symptom: "Cohort query is the slowest job", cause: "Expand of many conditional distinct counts", fix: "Dedupe to one row per (user, day_n bucket) first, then count." },
+      { symptom: "Last month's D30 looks terrible", cause: "Cohort not yet 30 days old", fix: "Exclude or flag incomplete cohorts." },
+      { symptom: "Time zone cuts cohorts", cause: "Dates in different zones", fix: "Normalize to one zone before min()." }
+    ],
+    edgeCases: [
+      "Within N days (between(1, N)) differs from exactly day N.",
+      "Day 0 is the signup; exclude it from returns.",
+      "The denominator is the cohort size, not the active users.",
+      "Rolling retention: active on day N or later."
+    ],
+    sayIt: "I anchor each user to their first day, compute days since, and count distinct returners over the cohort size. I state whether D7 means 'within 7 days' or 'on day 7'.",
+    followUps: [
+      { q: "What is Expand in the plan?", a: "To compute several distinct aggregates in one pass, Spark duplicates each row once per aggregate with a group id, dedupes, then aggregates." },
+      { q: "How would you speed it up?", a: "Pre-aggregate to one row per (user, day_n), so the distinct counts work on far fewer rows." }
+    ]
+  };
+
+T["25 · Funnels & First / Nth Events"] = {
+    number: "25", family: "Time-Series & Behaviour",
+    grain: "Number each user's qualifying events, pivot the 1st and 2nd into columns with min(when(k = n)), then compute the gaps between steps.",
+    shuffles: 2, broadcasts: 0, verified: "Spark 4.0.1 · 1/1 checks pass",
+    keyApi: "row_number · min(when) · datediff",
+    visualMechanics: "u1 buys again 5 days after the first purchase. u2 waits 36 days. u3 never converts.",
+    visual: {
+      note: "events: 8 rows, 3 users → 3 result rows",
+      flow: [
+        { df: "purch", cols: ["user", "d", "k"], rows: [
+          ["u1", "2024-01-03", "1"], ["u1", "2024-01-08", "2"], ["u1", "2024-02-01", "3"],
+          ["u2", "2024-01-25", "1"], ["u2", "2024-03-01", "2"]
+        ], hi: { 2: "accent" } },
+        { op: "pivot k\nleft join first" },
+        { df: "result", cols: ["user", "first_seen", "p1", "p2", "days_to_p1", "repeat_7d"], rows: [
+          ["u3", "2024-01-04", "null", "null", "null", "null"],
+          ["u1", "2024-01-01", "2024-01-03", "2024-01-08", "2", "true"],
+          ["u2", "2024-01-02", "2024-01-25", "2024-03-01", "23", "false"]
+        ], warn: [0] }
+      ]
+    },
+    template:
+      'w = Window.partitionBy("user").orderBy("d")\n' +
+      '\n' +
+      'purch = (events.filter(F.col("event") == "purchase")\n' +
+      '               .withColumn("k", F.row_number().over(w)))\n' +
+      '\n' +
+      'steps = purch.filter("k <= 2").groupBy("user").agg(\n' +
+      '    F.min(F.when(F.col("k") == 1, F.col("d"))).alias("p1"),\n' +
+      '    F.min(F.when(F.col("k") == 2, F.col("d"))).alias("p2"))\n' +
+      '\n' +
+      'first = events.groupBy("user").agg(F.min("d").alias("first_seen"))\n' +
+      '\n' +
+      'result = (first.join(steps, "user", "left")\n' +
+      '    .withColumn("days_to_p1", F.datediff("p1", "first_seen"))\n' +
+      '    .withColumn("repeat_7d", F.datediff("p2", "p1") <= 7))',
+    dataTrace: [
+      { line: "—",   df: "events", step: "input",             rows: 8, note: "8 rows, 3 users" },
+      { line: "L3",  df: "purch",  step: "filter + row_number", rows: 5, note: "k = purchase number" },
+      { line: "L6",  df: "steps",  step: "conditional min",    rows: 2, note: "1st and 2nd purchase as columns" },
+      { line: "L10", df: "first",  step: "min",                rows: 3, note: "entry date per user" },
+      { line: "L12", df: "result", step: "left join",          rows: 3, note: "non-converters stay, with nulls" }
+    ],
+    returns: "3 rows · cols: user, first_seen, p1, p2, days_to_p1, repeat_7d",
+    whyOptimal: "One window plus one groupBy, with no self-join per step. Adding a funnel step is one more min(when(...)) column.",
+    likelyFollowup: { q: "Strict funnel: view, then cart, then buy, in order?", a: "Collect a timestamped event list per user, then check order with array functions. Or take min(ts) per step and require t_view < t_cart < t_buy." },
+    triggerSignals: ["\"first purchase\", \"second purchase\"", "\"time from signup to first X\"", "Conversion funnel per user"],
+    commonTraps: ["Filter to the qualifying event before row_number, or k counts every event.", "An inner join silently drops users who never converted."],
+    physicalPlan:
+      '*(6) Project [user, first_seen, p1, p2, datediff(p1, first_seen) AS days_to_p1, (datediff(p2, p1) <= 7) AS repeat_7d]\n' +
+      '+- *(6) SortMergeJoin [user], [user], LeftOuter\n' +
+      '   :- *(2) Sort [user], false, 0\n' +
+      '   :  +- *(2) HashAggregate(keys=[user], functions=[min(d)])\n' +
+      '   :     +- Exchange hashpartitioning(user, 4)\n' +
+      '   :        +- *(1) HashAggregate(keys=[user], functions=[partial_min(d)])\n' +
+      '   :           +- *(1) Project [user, cast(d as date) AS d]\n' +
+      '   :              +- *(1) Scan ExistingRDD[user,d,event]\n' +
+      '   +- *(5) Sort [user], false, 0\n' +
+      '      +- *(5) HashAggregate(keys=[user], functions=[min(CASE WHEN (k = 1) THEN d END), min(CASE WHEN (k = 2) THEN d END)])\n' +
+      '         +- *(5) HashAggregate(keys=[user], functions=[partial_min(CASE WHEN (k = 1) THEN d END), ...])\n' +
+      '            +- *(5) Filter (k <= 2)\n' +
+      '               +- Window [row_number() windowspecdefinition(user, d, ...)]\n' +
+      '                  +- WindowGroupLimit [user], [d], row_number(), 2, Final\n' +
+      '                     +- WindowGroupLimit [user], [d], row_number(), 2, Partial\n' +
+      '                        +- *(3) Filter ((isnotnull(event) AND (event = purchase)) AND isnotnull(d))\n' +
+      '                           +- *(3) Scan ExistingRDD[user,d,event]',
+    planNotes: [
+      "The event filter runs before numbering, so k counts purchases only.",
+      "Only k <= 2 is needed, so Spark keeps at most 2 rows per user before the shuffle (WindowGroupLimit).",
+      "The conditional-min pivot: one row per user, one column per milestone.",
+      "Left join from first_seen keeps users who never converted."
+    ],
+    sql:
+      'WITH purch AS (\n' +
+      '  SELECT `user`, d, ROW_NUMBER() OVER (PARTITION BY `user` ORDER BY d) AS k\n' +
+      "  FROM events WHERE event = 'purchase'),\n" +
+      'steps AS (\n' +
+      '  SELECT `user`, MIN(CASE WHEN k = 1 THEN d END) AS p1,\n' +
+      '                 MIN(CASE WHEN k = 2 THEN d END) AS p2\n' +
+      '  FROM purch WHERE k <= 2 GROUP BY `user`),\n' +
+      'first AS (SELECT `user`, MIN(d) AS first_seen FROM events GROUP BY `user`)\n' +
+      'SELECT f.`user`, f.first_seen, s.p1, s.p2,\n' +
+      '       datediff(s.p1, f.first_seen) AS days_to_p1,\n' +
+      '       datediff(s.p2, s.p1) <= 7    AS repeat_7d\n' +
+      'FROM first f LEFT JOIN steps s USING (`user`)',
+    costModel: [
+      { factor: "Numbering", detail: "One window, pruned by WindowGroupLimit." },
+      { factor: "Milestone pivot", detail: "One aggregation reusing the window's partitioning." },
+      { factor: "More steps", detail: "One more min(when(...)) each: no extra shuffle." }
+    ],
+    atScale: [
+      { symptom: "Users vanish from the funnel", cause: "Inner join to the milestone table", fix: "Left join from the user (or first-event) table." },
+      { symptom: "k counts the wrong events", cause: "Filtering after row_number", fix: "Filter the qualifying event first." },
+      { symptom: "Strict order needed", cause: "Milestones only compared by time", fix: "Require t_view < t_cart < t_buy explicitly." }
+    ],
+    edgeCases: [
+      "Ties at the same timestamp need a tie-breaker for 1st vs 2nd.",
+      "datediff is in days; use unix_timestamp differences for hours.",
+      "Conversion rate denominators come from the entry step, not from converters."
+    ],
+    sayIt: "I filter to the qualifying event, number them per user, pivot the first two with min(when(k = n)), and left-join from all users so non-converters stay in the denominator.",
+    followUps: [
+      { q: "Why is the left join important?", a: "Conversion rate = converters / entrants; an inner join drops non-converters and inflates it to 100%." },
+      { q: "How would you build a 5-step strict funnel?", a: "Take min(ts) per step per user; a user reaches step k only if every earlier step exists with a smaller timestamp." }
+    ]
+  };
+
+  // =====================================================================
+  // FAMILY 6 — Lakehouse, CDC & Streaming
+  // =====================================================================
+
+T["26 · MERGE Upsert & CDC Apply"] = {
+    number: "26", family: "Lakehouse, CDC & Streaming",
+    grain: "Reduce the change feed to one row per key (the latest), then one MERGE applies deletes, updates and inserts atomically. MERGE fails if two source rows hit one target row.",
+    shuffles: 1, broadcasts: 0, verified: "Spark 4.0.1 · 1/1 checks pass",
+    keyApi: "DeltaTable.merge · row_number · whenNotMatchedInsert",
+    visualMechanics: "5 change rows collapse to 4. MERGE deletes id 3, updates id 2 to the newest name, skips the stale change to id 1, and inserts id 4.",
+    visual: {
+      note: "target: 3 rows, changes: 5 rows",
+      flow: [
+        { df: "target v0", cols: ["id", "name", "ts"], rows: [
+          ["2", "Ben", "5"], ["3", "Cy", "5"], ["1", "Ana", "5"]
+        ] },
+        { df: "changes", cols: ["id", "name", "ts", "op"], rows: [
+          ["2", "Benny", "7", "U"], ["2", "Benji", "9", "U"], ["3", "null", "8", "D"],
+          ["4", "Dee", "6", "I"], ["1", "Old", "3", "U"]
+        ], warn: [0, 4] },
+        { op: "dedup\nMERGE" },
+        { df: "target v1", cols: ["id", "name", "ts"], rows: [
+          ["1", "Ana", "5"], ["2", "Benji", "9"], ["4", "Dee", "6"]
+        ], warn: [1, 2] }
+      ]
+    },
+    template:
+      'tgt = DeltaTable.forPath(spark, path)\n' +
+      '\n' +
+      'latest = (changes\n' +
+      '    .withColumn("rn", F.row_number().over(\n' +
+      '        Window.partitionBy("id").orderBy(F.desc("ts"))))\n' +
+      '    .filter("rn = 1").drop("rn"))              # 1 row per key\n' +
+      '\n' +
+      '(tgt.alias("t").merge(latest.alias("s"), "t.id = s.id")\n' +
+      '    .whenMatchedDelete(condition="s.op = \'D\'")\n' +
+      '    .whenMatchedUpdate(condition="s.ts > t.ts",\n' +
+      '                       set={"name": "s.name", "ts": "s.ts"})\n' +
+      '    .whenNotMatchedInsert(condition="s.op != \'D\'",\n' +
+      '         values={"id": "s.id", "name": "s.name", "ts": "s.ts"})\n' +
+      '    .execute())\n' +
+      '\n' +
+      'result = spark.read.format("delta").load(path).orderBy("id")',
+    dataTrace: [
+      { line: "L1",  df: "tgt",    step: "target",       rows: 3, note: "3 rows, version 0" },
+      { line: "L3",  df: "latest", step: "dedup",        rows: 4, note: "5 changes to 4 keys" },
+      { line: "L9",  df: "merge",  step: "delete",       rows: 1, note: "id 3 removed (op D)" },
+      { line: "L10", df: "merge",  step: "update if newer", rows: 1, note: "id 2 updated; id 1 stale, skipped" },
+      { line: "L12", df: "merge",  step: "insert",       rows: 1, note: "id 4 added" },
+      { line: "L16", df: "result", step: "read",         rows: 3, note: "version 1" }
+    ],
+    returns: "3 rows · cols: id, name, ts",
+    whyOptimal: "MERGE joins source and target once, then rewrites only the files that contain matched keys. That is one atomic commit instead of a separate delete, update and insert.",
+    likelyFollowup: { q: "A new column shows up in the source?", a: "Set spark.databricks.delta.schema.autoMerge.enabled=true (or MERGE WITH SCHEMA EVOLUTION), then use updateAll/insertAll. For appends, .option('mergeSchema', 'true')." },
+    triggerSignals: ['"upsert", "insert or update"', "CDC feed with I / U / D ops", '"apply changes incrementally"'],
+    commonTraps: ["Duplicate keys in the source raise DELTA_MULTIPLE_SOURCE_ROW_MATCHING_TARGET_ROW_IN_MERGE: dedupe to one row per key first.", "Without a partition or key predicate in the ON clause, MERGE scans the whole target."],
+    physicalPlan:
+      'Execute MergeIntoCommand (copy-on-write)\n' +
+      '+- *(5) Project [id, name, ts, ...]\n' +
+      '   +- *(5) SortMergeJoin [id], [id], RightOuter\n' +
+      '      :- *(2) Sort [id ASC], false, 0\n' +
+      '      :  +- Exchange hashpartitioning(id, 4)\n' +
+      '      :     +- *(1) Scan parquet delta.`tgt` [id,name,ts]\n' +
+      '      +- *(4) Sort [id ASC], false, 0\n' +
+      '         +- *(4) Filter (rn = 1)\n' +
+      '            +- Window [row_number() windowspecdefinition(id, ts DESC) AS rn]\n' +
+      '               +- *(3) Scan ExistingRDD[id,name,ts,op]',
+    planNotes: [
+      "Phase 1: a right-outer join of target and source locates the files that hold matching keys.",
+      "The source is deduplicated to one row per key first (row_number = 1), so no target row matches twice.",
+      "Phase 2 (not shown): the touched files are rewritten copy-on-write and swapped in one commit.",
+      "Readers keep the previous snapshot until the new log entry commits (snapshot isolation)."
+    ],
+    sql:
+      'MERGE INTO customers t\n' +
+      'USING (\n' +
+      '  SELECT * FROM (\n' +
+      '    SELECT *, ROW_NUMBER() OVER (PARTITION BY id ORDER BY ts DESC) AS rn\n' +
+      '    FROM changes) WHERE rn = 1) s\n' +
+      'ON t.id = s.id\n' +
+      'WHEN MATCHED AND s.op = \'D\'       THEN DELETE\n' +
+      'WHEN MATCHED AND s.ts > t.ts THEN UPDATE SET name = s.name, ts = s.ts\n' +
+      'WHEN NOT MATCHED AND s.op != \'D\'\n' +
+      '  THEN INSERT (id, name, ts) VALUES (s.id, s.name, s.ts);\n' +
+      'SELECT * FROM customers ORDER BY id',
+    costModel: [
+      { factor: "Phase 1", detail: "An inner join of source and target to find touched files." },
+      { factor: "Phase 2", detail: "Rewrite every touched file: copy unchanged rows plus apply changes." },
+      { factor: "Commit", detail: "One JSON entry in _delta_log: atomic for readers." }
+    ],
+    atScale: [
+      { symptom: "MERGE rewrites the whole table", cause: "No partition or key predicate in ON", fix: "Add a partition / date predicate to the ON clause; cluster by the key." },
+      { symptom: "Multiple source rows match one target row", cause: "Source not deduplicated", fix: "row_number per key first; MERGE raises otherwise." },
+      { symptom: "Concurrent writers fail", cause: "Optimistic concurrency conflict on the same files", fix: "Partition the work, or retry the commit." }
+    ],
+    edgeCases: [
+      "Clauses are evaluated in order; the first matching WHEN wins.",
+      "updateAll / insertAll require source columns to match the target (or schema auto-merge).",
+      "A delete for an unknown key must not be inserted: guard the NOT MATCHED clause.",
+      "Deletion vectors (Delta 3+) can mark rows deleted without rewriting whole files."
+    ],
+    sayIt: "MERGE is a join that rewrites only the files holding matched keys and commits them atomically. I dedupe the source to one row per key and add a partition predicate so it doesn't scan the whole table.",
+    followUps: [
+      { q: "What happens to readers during a MERGE?", a: "Nothing: they keep reading the previous snapshot until the new log entry is committed (snapshot isolation)." },
+      { q: "Copy-on-write vs deletion vectors?", a: "Copy-on-write rewrites each touched file in full; deletion vectors record deleted row positions and defer the rewrite, so small updates are much cheaper." }
+    ]
+  };
+
+  T["27 · SCD Type 2 History"] = {
+    number: "27", family: "Lakehouse, CDC & Streaming",
+    grain: "Never overwrite a changed attribute. Close the current row (end_date, is_current = false) and insert a new current row, in one MERGE using a staged union.",
+    shuffles: 1, broadcasts: 0, verified: "Spark 4.0.1 · 3/3 checks pass",
+    keyApi: "unionByName · merge · whenMatchedUpdate",
+    visualMechanics: "id 1 moves from Pune to Delhi: the Pune row is closed and a Delhi row opens. Goa is unchanged, so nothing is written for id 2.",
+    visual: {
+      note: "dim: 2 rows, src: 3 rows",
+      flow: [
+        { df: "dim (before)", cols: ["id", "city", "start_date", "end_date", "is_current"], rows: [
+          ["1", "Pune", "2024-01-01", "null", "true"],
+          ["2", "Goa", "2024-01-01", "null", "true"]
+        ] },
+        { op: "join + filter\nstage union" },
+        { df: "staged", cols: ["id", "city", "eff_date", "mkey"], rows: [
+          ["1", "Delhi", "2024-03-01", "1"],
+          ["2", "Goa", "2024-03-01", "2"],
+          ["3", "Agra", "2024-03-01", "3"],
+          ["1", "Delhi", "2024-03-01", "null"]
+        ], hi: { 3: "accent" } },
+        { op: "MERGE" },
+        { df: "dim after", cols: ["id", "city", "start_date", "end_date", "is_current"], rows: [
+          ["1", "Pune", "2024-01-01", "2024-03-01", "false"],
+          ["1", "Delhi", "2024-03-01", "null", "true"],
+          ["2", "Goa", "2024-01-01", "null", "true"],
+          ["3", "Agra", "2024-03-01", "null", "true"]
+        ], warn: [0, 1, 3] }
+      ]
+    },
+    template:
+      'dim = DeltaTable.forPath(spark, path)\n' +
+      'cur = dim.toDF().filter("is_current")\n' +
+      '\n' +
+      'changed = (src.alias("s").join(cur.alias("t"), "id")\n' +
+      '             .filter("s.city <> t.city").select("s.*"))\n' +
+      '\n' +
+      'staged = (src.withColumn("mkey", F.col("id"))            # update path\n' +
+      '    .unionByName(changed.withColumn("mkey",              # insert path\n' +
+      '                 F.lit(None).cast("int"))))\n' +
+      '\n' +
+      '(dim.alias("t").merge(staged.alias("s"),\n' +
+      '                      "t.id = s.mkey AND t.is_current")\n' +
+      '   .whenMatchedUpdate(condition="t.city <> s.city",\n' +
+      '       set={"is_current": "false", "end_date": "s.eff_date"})\n' +
+      '   .whenNotMatchedInsert(values={"id": "s.id", "city": "s.city",\n' +
+      '       "start_date": "s.eff_date", "end_date": "null",\n' +
+      '       "is_current": "true"})\n' +
+      '   .execute())\n' +
+      '\n' +
+      'result = (spark.read.format("delta").load(path)\n' +
+      '              .orderBy("id", "start_date"))',
+    dataTrace: [
+      { line: "L2",  df: "cur",     step: "current rows", rows: 2, note: "2 open versions" },
+      { line: "L4",  df: "changed", step: "join + filter", rows: 1, note: "id 1 moved city" },
+      { line: "L7",  df: "staged",  step: "union",        rows: 4, note: "id 1 twice: close + new" },
+      { line: "L13", df: "merge",   step: "close",        rows: 1, note: "old Pune row ends 03-01" },
+      { line: "L15", df: "merge",   step: "insert",       rows: 2, note: "new Delhi row, new id 3" },
+      { line: "L20", df: "result",  step: "read",         rows: 4, note: "4 rows, 3 current" }
+    ],
+    returns: "4 rows · cols: id, city, start_date, end_date, is_current",
+    whyOptimal: "A single MERGE is one atomic commit, so readers never see a closed row without its replacement. The staged union routes a changed key down both the update and the insert branch.",
+    likelyFollowup: { q: "Changes arrive late, out of order?", a: "Do not patch in place: union the history with the late rows for the affected keys, recompute end_date as lead(start_date) per key, and replaceWhere those keys." },
+    triggerSignals: ['"keep history", "as of any date"', "Slowly changing dimension", "valid_from / valid_to columns"],
+    commonTraps: ["Running the plain update before the insert in two separate writes leaves a gap if the job dies between them.", "Compare a hash of all tracked columns when there are many attributes."],
+    physicalPlan:
+      'Execute MergeIntoCommand (staged source, copy-on-write)\n' +
+      '+- *(4) Project [id, city, start_date, end_date, is_current, mkey]\n' +
+      '   +- *(4) SortMergeJoin [id], [mkey], RightOuter, (t.is_current)\n' +
+      '      :- *(1) Filter is_current\n' +
+      '      :  +- *(1) Scan parquet delta.`dim` [id,city,start_date,end_date,is_current]\n' +
+      '      +- *(3) Sort [mkey ASC NULLS LAST], false, 0\n' +
+      '         +- Exchange hashpartitioning(mkey, 4)\n' +
+      '            +- Union\n' +
+      '               :- *(2) Project [id, city, eff_date, id AS mkey]\n' +
+      '               +- *(3) Project [id, city, eff_date, null AS mkey]',
+    planNotes: [
+      "The staged source unions two copies of a changed key: one keyed by id (update path), one with a null mkey (insert path).",
+      "A null mkey never matches t.id, so that copy falls into WHEN NOT MATCHED and becomes the new current version.",
+      "WHEN MATCHED closes only the open version, because t.is_current is in the ON clause.",
+      "Phase 2 rewrites only the files holding the affected keys and commits once."
+    ],
+    sql:
+      'MERGE INTO dim t\n' +
+      'USING (\n' +
+      '  SELECT id AS mkey, * FROM src                   -- update path\n' +
+      '  UNION ALL\n' +
+      '  SELECT NULL AS mkey, s.* FROM src s             -- insert path\n' +
+      '  JOIN dim d ON s.id = d.id AND d.is_current\n' +
+      '  WHERE s.city <> d.city) s\n' +
+      'ON t.id = s.mkey AND t.is_current\n' +
+      'WHEN MATCHED AND t.city <> s.city\n' +
+      '  THEN UPDATE SET is_current = false, end_date = s.eff_date\n' +
+      'WHEN NOT MATCHED\n' +
+      '  THEN INSERT (id, city, start_date, end_date, is_current)\n' +
+      '       VALUES (s.id, s.city, s.eff_date, NULL, true);\n' +
+      'SELECT * FROM dim ORDER BY id, start_date',
+    costModel: [
+      { factor: "Change detection", detail: "A join of incoming rows to current rows." },
+      { factor: "Staged source", detail: "Changed keys appear twice (update + insert copy)." },
+      { factor: "MERGE", detail: "Rewrites only files holding the affected keys." }
+    ],
+    atScale: [
+      { symptom: "Many attributes to compare", cause: "Column-by-column inequality", fix: "Compare a hash of the tracked columns (xxhash64 / sha2)." },
+      { symptom: "Late or out-of-order changes", cause: "Closing only the current row", fix: "Rebuild the affected keys' timelines with lead(), then replaceWhere." },
+      { symptom: "Two current rows per key", cause: "Close and insert done in separate writes", fix: "One MERGE = one atomic commit." }
+    ],
+    edgeCases: [
+      "An unchanged incoming row must produce no write.",
+      "New keys have no current row: they go straight to insert.",
+      "Use a half-open interval [start, end) and an open end (null or 9999-12-31).",
+      "Point-in-time lookup: start <= t AND (end > t OR end IS NULL)."
+    ],
+    sayIt: "I stage the changed keys twice, once keyed to close the current row and once with a null key to force an insert, so one atomic MERGE writes the whole history change.",
+    followUps: [
+      { q: "Why a null merge key?", a: "A null key never matches, so that copy of the row falls into WHEN NOT MATCHED and becomes the new current version." },
+      { q: "SCD1 vs SCD2?", a: "SCD1 overwrites the attribute (no history); SCD2 adds a version row per change with validity dates." }
+    ]
+  };
+
+  T["28 · Snapshot Diff & Change Detection"] = {
+    number: "28", family: "Lakehouse, CDC & Streaming",
+    grain: "A full outer join of yesterday's and today's snapshots on the key classifies every row: only in new = insert, only in old = delete, both but different = update.",
+    shuffles: 2, broadcasts: 0, verified: "Spark 4.0.1 · 1/1 checks pass",
+    keyApi: "join(full_outer) · eqNullSafe · array_compact",
+    visualMechanics: "id 1 is identical and drops out. id 2 changed only its city, id 4 is new, id 3 is gone.",
+    visual: {
+      note: "old: 3 rows, new: 3 rows",
+      flow: [
+        { df: "old", cols: ["id", "name", "city"], rows: [
+          ["1", "Ana", "Pune"], ["2", "Ben", "Goa"], ["3", "Cy", "Agra"]
+        ], drop: [0] },
+        { df: "new", cols: ["id", "name", "city"], rows: [
+          ["1", "Ana", "Pune"], ["2", "Ben", "Delhi"], ["4", "Dee", "Agra"]
+        ], drop: [0] },
+        { op: "full outer\nclassify" },
+        { df: "result", cols: ["id", "op", "changed"], rows: [
+          ["2", "U", "[city]"], ["4", "I", "null"], ["3", "D", "null"]
+        ], hi: { 1: "accent" } }
+      ]
+    },
+    template:
+      'cols = ["name", "city"]\n' +
+      'o = old.withColumn("_o", F.lit(True)).alias("o")\n' +
+      'n = new.withColumn("_n", F.lit(True)).alias("n")\n' +
+      '\n' +
+      'j = o.join(n, "id", "full_outer")\n' +
+      '\n' +
+      'diff = F.array_compact(F.array(*[\n' +
+      '    F.when(~F.col(f"o.{c}").eqNullSafe(F.col(f"n.{c}")), F.lit(c))\n' +
+      '    for c in cols]))\n' +
+      '\n' +
+      'result = (j.withColumn("op",\n' +
+      '              F.when(F.col("_o").isNull(), "I")\n' +
+      '               .when(F.col("_n").isNull(), "D")\n' +
+      '               .when(F.size(diff) > 0, "U"))\n' +
+      '          .withColumn("changed", F.when(F.col("op") == "U", diff))\n' +
+      '          .filter("op IS NOT NULL")\n' +
+      '          .select("id", "op", "changed"))',
+    dataTrace: [
+      { line: "L2",  df: "o, n",    step: "markers",    rows: 3, note: "_o / _n flag presence" },
+      { line: "L5",  df: "j",       step: "full outer", rows: 4, note: "3 + 3 rows to 4 keys" },
+      { line: "L7",  df: "diff",    step: "per column", rows: 4, note: "names of changed columns" },
+      { line: "L11", df: "result",  step: "classify",   rows: 3, note: "1 insert, 1 update, 1 delete" }
+    ],
+    returns: "3 rows · cols: id, op, changed",
+    whyOptimal: "One shuffle join compares every column in a single pass. Comparing a hash of the columns (F.xxhash64(*cols)) first is cheaper for wide tables.",
+    likelyFollowup: { q: "Rebuild current state from an append-only change log?", a: "Per key and column, take the last non-null value: F.last(col, ignorenulls=True) over a window ordered by ts, then keep rn = 1. With Delta you can also diff two versions read via versionAsOf." },
+    triggerSignals: ['"compare two snapshots"', '"which columns changed"', "No CDC available, derive it"],
+    commonTraps: ["Using != on nullable columns: null != 'x' is null, so the change is missed. Use eqNullSafe.", "An inner join misses inserts and deletes."],
+    physicalPlan:
+      'Project [id, op, CASE WHEN (op = U) THEN filter(array(CASE WHEN NOT (name <=> name) ...\n' +
+      '+- Project [coalesce(id, id) AS id, name, city, CASE WHEN isnull(_o) THEN I WHEN isnull(_n) ...\n' +
+      '   +- Filter CASE WHEN isnull(_o) THEN true WHEN isnull(_n) THEN true WHEN (size(...) > 0) ...\n' +
+      '      +- *(5) SortMergeJoin [id], [id], FullOuter\n' +
+      '         :- *(2) Sort [id ASC], false, 0\n' +
+      '         :  +- Exchange hashpartitioning(id, 4)\n' +
+      '         :     +- *(1) Project [id, name, city, true AS _o]\n' +
+      '         :        +- *(1) Scan ExistingRDD[id,name,city]\n' +
+      '         +- *(4) Sort [id ASC], false, 0\n' +
+      '            +- Exchange hashpartitioning(id, 4)\n' +
+      '               +- *(3) Project [id, name, city, true AS _n]\n' +
+      '                  +- *(3) Scan ExistingRDD[id,name,city]',
+    planNotes: [
+      "A full outer join keeps keys that exist on only one side: inserts and deletes.",
+      "The presence marker survives the join: null means the key was absent on that side.",
+      "Unchanged keys are filtered out after classification.",
+      "Two exchanges: both snapshots are shuffled once by id."
+    ],
+    sql:
+      'SELECT COALESCE(o.id, n.id) AS id,\n' +
+      '       CASE WHEN o.id IS NULL THEN \'I\'\n' +
+      '            WHEN n.id IS NULL THEN \'D\' ELSE \'U\' END AS op,\n' +
+      '       CASE WHEN o.id IS NOT NULL AND n.id IS NOT NULL THEN\n' +
+      '         array_compact(array(\n' +
+      '           CASE WHEN NOT (o.name <=> n.name) THEN \'name\' END,\n' +
+      '           CASE WHEN NOT (o.city <=> n.city) THEN \'city\' END)) END AS changed\n' +
+      'FROM old o FULL OUTER JOIN new n ON o.id = n.id\n' +
+      'WHERE o.id IS NULL OR n.id IS NULL\n' +
+      '   OR NOT (o.name <=> n.name AND o.city <=> n.city)',
+    costModel: [
+      { factor: "Full outer join", detail: "Both snapshots shuffled once." },
+      { factor: "Column comparison", detail: "One expression per tracked column." },
+      { factor: "Wide tables", detail: "Compare a row hash first, columns only when it differs." }
+    ],
+    atScale: [
+      { symptom: "Diff of two huge snapshots daily", cause: "Comparing everything", fix: "Partition by date / key range; diff only changed partitions." },
+      { symptom: "Every row looks changed", cause: "Floating-point or whitespace noise", fix: "Normalize (round, trim) before comparing." },
+      { symptom: "Nulls hide changes", cause: "!= on nullable columns", fix: "eqNullSafe (<=>)." }
+    ],
+    edgeCases: [
+      "null != 'x' is null, so a plain inequality misses changes to or from null.",
+      "Delta time travel: read versionAsOf N and N+1 and diff them, or use Change Data Feed.",
+      "Reconstructing state from a change log: last non-null value per (key, column) by sequence.",
+      "An inner join silently drops inserts and deletes."
+    ],
+    sayIt: "I full-outer-join the two snapshots on the key with presence markers, classify insert, delete or update, and list changed columns with null-safe comparisons.",
+    followUps: [
+      { q: "What is Delta Change Data Feed?", a: "A table property that records row-level inserts, updates (pre and post images) and deletes per commit, readable with readChangeFeed." },
+      { q: "How do you scale the diff?", a: "Hash all non-key columns into one value per row; compare hashes and only inspect columns where the hash differs." }
+    ]
+  };
+
+  T["29 · Streaming: Watermarks"] = {
+    number: "29", family: "Lakehouse, CDC & Streaming",
+    grain: "The watermark is max event time seen minus the allowed delay. Append mode emits a window, and evicts its state, once a batch runs with the watermark past the window end. Events for an evicted window are dropped.",
+    shuffles: 1, broadcasts: 0, verified: "Spark 4.0.1 · 2/2 checks pass",
+    keyApi: "withWatermark · window · outputMode",
+    visualMechanics: "Measured per micro-batch: the 10:02 event arrives after its window was emitted, so Spark drops it (dropped = 1).",
+    visual: {
+      note: "5 input files, 1 late event",
+      flow: [
+        { df: "q.recentProgress", cols: ["batch", "rows", "event_min", "watermark", "dropped"], rows: [
+          ["0", "3", "10:01", "none", "0"],
+          ["1", "1", "10:21", "09:56", "0"],
+          ["2", "1", "10:33", "10:11", "0"],
+          ["3", "1", "10:02", "10:23", "1"],
+          ["4", "1", "10:50", "10:23", "0"],
+          ["5", "0", "-", "10:40", "0"]
+        ], warn: [3] },
+        { op: "window 5m\nwatermark 10m\nappend" },
+        { df: "win_counts", cols: ["win", "user", "count"], rows: [
+          ["10:00", "u1", "2"], ["10:05", "u2", "1"], ["10:20", "u1", "1"], ["10:30", "u2", "1"]
+        ] }
+      ]
+    },
+    template:
+      'stream = (spark.readStream\n' +
+      '    .schema("user STRING, ts TIMESTAMP")\n' +
+      '    .option("maxFilesPerTrigger", 1)              # 1 file = 1 batch\n' +
+      '    .json(src))\n' +
+      '\n' +
+      'counts = (stream\n' +
+      '    .withWatermark("ts", "10 minutes")\n' +
+      '    .groupBy(F.window("ts", "5 minutes"), "user")\n' +
+      '    .count())\n' +
+      '\n' +
+      'q = (counts.writeStream.outputMode("append")\n' +
+      '    .format("memory").queryName("win_counts")\n' +
+      '    .option("checkpointLocation", ckpt)\n' +
+      '    .trigger(availableNow=True)\n' +
+      '    .start())\n' +
+      'q.awaitTermination()\n' +
+      '\n' +
+      'result = spark.table("win_counts").select(\n' +
+      '    F.date_format("window.start", "HH:mm").alias("win"),\n' +
+      '    "user", "count").orderBy("win")',
+    dataTrace: [
+      { line: "L3",  df: "batch 0", step: "10:01 .. 10:06", rows: 3, note: "sets watermark to 09:56" },
+      { line: "L3",  df: "batch 1", step: "10:21",          rows: 1, note: "watermark now 10:11" },
+      { line: "L3",  df: "batch 2", step: "10:33",          rows: 1, note: "runs at 10:11: emits 10:00, 10:05" },
+      { line: "L3",  df: "batch 3", step: "10:02 (late)",   rows: 1, note: "window already emitted: dropped" },
+      { line: "L3",  df: "batch 4", step: "10:50",          rows: 1, note: "no-data batch emits 10:20, 10:30" },
+      { line: "L18", df: "result",  step: "append output",  rows: 4, note: "the late event never counts" }
+    ],
+    returns: "4 rows · cols: win, user, count",
+    whyOptimal: "Without a watermark, every window's state stays forever and memory grows without bound. The watermark gives Spark a safe point to finalize and evict state, which is what makes append mode possible.",
+    likelyFollowup: { q: "Deduplicate a stream by event_id?", a: "withWatermark('ts', '1 hour').dropDuplicatesWithinWatermark(['event_id']). State is kept only for the watermark span." },
+    triggerSignals: ['"late-arriving events"', "Event-time windows in a stream", "Unbounded state, memory growth"],
+    commonTraps: ["Late data is only guaranteed to be kept within the delay; data later than that is not guaranteed to be dropped: it still counts if its window is open in that batch.", "The watermark column must be the one you window on.", "Changing the query (grouping keys, stateful operators) and restarting on the same checkpoint is not supported."],
+    physicalPlan:
+      'WriteToDataSourceV2 (MemorySink)\n' +
+      '+- *(4) HashAggregate(keys=[window, user], functions=[count(1)])\n' +
+      '   +- StateStoreSave [window, user], Append, watermark=ts - 10 minutes\n' +
+      '      +- *(3) HashAggregate(keys=[window, user], functions=[merge_count(1)])\n' +
+      '         +- StateStoreRestore [window, user]\n' +
+      '            +- Exchange hashpartitioning(window, user, 200)\n' +
+      '               +- *(2) HashAggregate(keys=[window, user], functions=[partial_count(1)])\n' +
+      '                  +- *(1) Expand [window(ts, 5 minutes)]\n' +
+      '                     +- EventTimeWatermark ts, interval 10 minutes\n' +
+      '                        +- StreamingRelation FileSource[src] json',
+    planNotes: [
+      "EventTimeWatermark tracks max(ts) - 10 minutes; it decides when a window is final.",
+      "StateStoreSave in Append mode emits a window and evicts its state once the watermark passes the window end.",
+      "One Exchange: the aggregation shuffles by (window, user).",
+      "A no-data batch still advances the watermark and can emit the last windows."
+    ],
+    sql:
+      '-- No SQL form for a watermark; this is the BATCH equivalent.\n' +
+      '-- It counts the late 10:02 event (3), which the stream dropped (2).\n' +
+      'SELECT date_format(window.start, \'HH:mm\') AS win, `user`, COUNT(*) AS n\n' +
+      'FROM events\n' +
+      'GROUP BY window(ts, \'5 minutes\'), `user`\n' +
+      'ORDER BY win',
+    costModel: [
+      { factor: "State", detail: "One entry per open window and key, kept in the state store." },
+      { factor: "Lateness", detail: "A longer delay means more state and later output." },
+      { factor: "Checkpoint", detail: "Offsets, commits and state snapshots written every batch." }
+    ],
+    atScale: [
+      { symptom: "State grows without bound", cause: "Aggregation with no watermark", fix: "withWatermark on the event-time column in the grouping." },
+      { symptom: "Output delayed by minutes", cause: "Append mode waits for the watermark", fix: "Shorter delay, or update mode if the sink allows." },
+      { symptom: "State store too large for memory", cause: "Many keys x long windows", fix: "RocksDB state store provider (spark.sql.streaming.stateStore.providerClass)." }
+    ],
+    edgeCases: [
+      "The watermark used by batch N is computed at the end of batch N-1.",
+      "Data later than the watermark is not guaranteed to be dropped: it counts if its window is open in that batch.",
+      "Append emits each window once, when final; update emits changes every batch; complete re-emits all.",
+      "The watermark column must be part of the windowed grouping."
+    ],
+    sayIt: "The watermark bounds how late data may be. Once it passes a window's end, Spark emits the window in append mode and evicts its state, and that's what keeps memory flat in a long-running stream.",
+    followUps: [
+      { q: "Why was a late event counted in one test but dropped in another?", a: "Eviction happens in the batch that runs with the watermark past the window end. A late event in that same batch is aggregated before eviction; one arriving a batch later finds the state gone." },
+      { q: "What makes streaming exactly-once?", a: "Replayable sources (offsets in the checkpoint), deterministic processing, and idempotent sinks (Delta commits keyed by batch id)." }
+    ]
+  };
+
+  T["30 · Idempotent Writes & Recovery"] = {
+    number: "30", family: "Lakehouse, CDC & Streaming",
+    grain: "A re-run of the same batch must change nothing. Tag each write with a (txnAppId, txnVersion) pair or overwrite exactly the slice it owns, so a retry after a crash is safe.",
+    shuffles: 1, broadcasts: 0, verified: "Spark 4.0.1 · 2/2 checks pass",
+    keyApi: "txnAppId · txnVersion · replaceWhere",
+    visualMechanics: "A blind retry would make 5 rows. The txn tag keeps it at 3, and replaceWhere fixes 01-07 without touching 01-08.",
+    visual: {
+      note: "batch_7: 2 rows, batch_8: 1 row",
+      flow: [
+        { df: "writes", cols: ["call", "txnVersion", "rows"], rows: [
+          ["batch_7", "7", "2"],
+          ["batch_7 retry", "7", "0"],
+          ["batch_8", "8", "1"]
+        ], drop: [1] },
+        { op: "txn tag → skip\nreplaceWhere" },
+        { df: "Delta history", cols: ["version", "operation", "mode", "rows"], rows: [
+          ["0", "WRITE", "Append", "2"],
+          ["1", "WRITE", "Append", "1"],
+          ["2", "WRITE", "Overwrite", "2"]
+        ] },
+        { op: "read" },
+        { df: "orders (final)", cols: ["id", "d", "amt"], rows: [
+          ["1", "2024-01-07", "11"],
+          ["2", "2024-01-07", "20"],
+          ["3", "2024-01-08", "30"]
+        ] }
+      ]
+    },
+    template:
+      'def load(df, batch_id):\n' +
+      '    (df.write.format("delta").mode("append")\n' +
+      '         .option("txnAppId", "orders_loader")           # who\n' +
+      '         .option("txnVersion", batch_id)                # which batch\n' +
+      '         .save(path))\n' +
+      '\n' +
+      'load(batch_7, 7)\n' +
+      'load(batch_7, 7)               # retry after a crash: skipped\n' +
+      'load(batch_8, 8)\n' +
+      'after_retry = spark.read.format("delta").load(path)\n' +
+      '\n' +
+      '(fix_7.write.format("delta").mode("overwrite")          # re-run one day\n' +
+      '        .option("replaceWhere", "d = \'2024-01-07\'")\n' +
+      '        .save(path))\n' +
+      '\n' +
+      'result = spark.read.format("delta").load(path).orderBy("id")',
+    dataTrace: [
+      { line: "L7",  df: "load",        step: "append",        rows: 2, note: "v0: 2 rows" },
+      { line: "L8",  df: "retry",       step: "append again",  rows: 0, note: "same (app, version): no-op" },
+      { line: "L9",  df: "load",        step: "append",        rows: 3, note: "v1: 3 rows total" },
+      { line: "L13", df: "replaceWhere", step: "overwrite slice", rows: 2, note: "only 01-07 rows replaced" },
+      { line: "L16", df: "result",      step: "read",          rows: 3, note: "3 rows, no duplicates" }
+    ],
+    returns: "3 rows · cols: id, d, amt",
+    whyOptimal: "Delta commits are atomic, so a crash leaves either the whole batch or none of it. The txn id turns at-least-once retries into exactly-once results, without reading the table to check.",
+    likelyFollowup: { q: "A Structured Streaming batch failed mid-write?", a: "Restart from the same checkpoint: Spark replays the uncommitted batch with the same batchId. In foreachBatch, pass batchId as txnVersion so the replay is a no-op." },
+    triggerSignals: ['"safe to re-run", "exactly once"', "Backfill or fix one day", "Recover after a failed job"],
+    commonTraps: ["mode('overwrite') without replaceWhere (or dynamic partition overwrite) wipes the whole table.", "VACUUM with a short retention breaks time travel and the readers of old versions."],
+    physicalPlan:
+      'Execute WriteIntoDeltaCommand (txnAppId=orders_loader, txnVersion=7)\n' +
+      '+- Exchange rebalancepartitions\n' +
+      '   +- *(1) Project [id, d, amt]\n' +
+      '      +- *(1) Scan ExistingRDD[id,d,amt]\n' +
+      '\n' +
+      '# retry: txnVersion 7 <= last committed for orders_loader -> SetTransaction skips the write\n' +
+      '\n' +
+      'Execute WriteIntoDeltaCommand (mode=Overwrite, replaceWhere: d = 2024-01-07)\n' +
+      '+- *(1) Project [id, d, amt]\n' +
+      '   +- *(1) Scan ExistingRDD[id,d,amt]',
+    planNotes: [
+      "The write carries a SetTransaction(appId, version) action in the commit.",
+      "On retry Delta reads the latest committed txnVersion for this appId; version <= it is skipped before any data is written.",
+      "replaceWhere deletes and rewrites only the matching slice in one atomic overwrite commit.",
+      "A rebalance exchange sizes the output files before the write."
+    ],
+    sql:
+      'SET spark.databricks.delta.write.txnAppId = orders_loader;\n' +
+      'SET spark.databricks.delta.write.txnVersion = 7;\n' +
+      'INSERT INTO orders_sql SELECT * FROM batch_7;\n' +
+      'SET spark.databricks.delta.write.txnVersion = 7;\n' +
+      'INSERT INTO orders_sql SELECT * FROM batch_7;               -- retry: skipped\n' +
+      'SET spark.databricks.delta.write.txnVersion = 8;\n' +
+      'INSERT INTO orders_sql SELECT * FROM batch_8;\n' +
+      'RESET spark.databricks.delta.write.txnAppId;\n' +
+      'RESET spark.databricks.delta.write.txnVersion;\n' +
+      'INSERT INTO orders_sql REPLACE WHERE d = \'2024-01-07\'\n' +
+      'SELECT * FROM fix_7;\n' +
+      'SELECT * FROM orders_sql ORDER BY id',
+    costModel: [
+      { factor: "txnAppId / txnVersion", detail: "A log lookup: no extra data scan." },
+      { factor: "replaceWhere", detail: "Deletes and rewrites one slice in one commit." },
+      { factor: "Blind append + dedupe", detail: "A full scan to clean up afterwards." }
+    ],
+    atScale: [
+      { symptom: "Duplicate rows after a retry", cause: "Plain append in a retried task", fix: "txnAppId + monotonically increasing txnVersion (e.g. batch date)." },
+      { symptom: "Whole table wiped", cause: "mode('overwrite') without a predicate", fix: "replaceWhere or dynamic partition overwrite." },
+      { symptom: "Time travel stops working", cause: "VACUUM with a short retention", fix: "Keep the default 7 days, longer than the longest reader." }
+    ],
+    edgeCases: [
+      "Delta stores the latest txnVersion per txnAppId; a version <= it is skipped.",
+      "replaceWhere fails if written rows fall outside the predicate (data safety check).",
+      "In foreachBatch, use batchId as txnVersion.",
+      "VACUUM removes files no longer referenced and older than the retention period."
+    ],
+    sayIt: "Every write in my pipelines is idempotent: a txnAppId and txnVersion for appends, replaceWhere for reprocessing a slice, so a retry after a crash changes nothing.",
+    followUps: [
+      { q: "What does a commit in _delta_log contain?", a: "JSON actions: add and remove file entries, metadata and protocol changes, and txn (app id, version). Every 10 commits a Parquet checkpoint summarizes the state." },
+      { q: "How do you recover a failed incremental batch?", a: "Keep a ledger of processed batch ids; on restart, left_anti incoming batches against successful ones and reprocess each with replaceWhere." }
+    ]
+  };
+
+  // =====================================================================
+  // FAMILY 7 — Performance & Internals
+  // =====================================================================
+
+T["31 · Broadcast Joins"] = {
+    number: "31", family: "Performance & Internals",
+    grain: "When one side is small, ship a full copy to every executor and join locally. The large side never shuffles, so the join's two exchanges disappear.",
+    shuffles: 1, broadcasts: 1, verified: "Spark 4.0.1 · 3/3 checks pass",
+    keyApi: "broadcast · join · explain",
+    visualMechanics: "Measured from the physical plans: the sort-merge join needs 2 shuffles, the broadcast join needs 0.",
+    visual: {
+      note: "orders: 200,000 rows · products: 50 rows copied to every executor",
+      flow: [
+        { df: "orders · 200k", cols: ["product_id", "amount"], rows: [
+          ["7", "42"], ["23", "18"], ["7", "31"], ["41", "55"], ["23", "12"]
+        ] },
+        { df: "products · 50", cols: ["product_id", "category"], rows: [
+          ["7", "Books"], ["23", "Toys"], ["41", "Home"]
+        ], hi: { 1: "accent" } },
+        { op: "broadcast(products)\ncopy to every executor" },
+        { df: "joined · 200k", cols: ["product_id", "amount", "category"], rows: [
+          ["7", "42", "Books"], ["23", "18", "Toys"], ["7", "31", "Books"], ["41", "55", "Home"], ["23", "12", "Toys"]
+        ], hi: { 2: "accent" } },
+        { op: "groupBy\nsum" },
+        { df: "result", cols: ["category", "revenue"], rows: [["Books", "73"], ["Toys", "30"], ["Home", "55"]] }
+      ]
+    },
+    template:
+      'shuffled = orders.join(products, "product_id")\n' +
+      '\n' +
+      'bcast = orders.join(F.broadcast(products), "product_id")\n' +
+      '\n' +
+      'result = (bcast.groupBy("category")\n' +
+      '               .agg(F.round(F.sum("amount")).alias("revenue")))\n' +
+      '\n' +
+      'bcast.explain()           # look for BroadcastHashJoin',
+    dataTrace: [
+      { line: "L1", df: "shuffled", step: "sort-merge join", rows: 200000, note: "both sides hash-shuffled, then sorted" },
+      { line: "L3", df: "bcast",    step: "broadcast join",  rows: 200000, note: "50-row table copied to each executor" },
+      { line: "L5", df: "result",   step: "groupBy",         rows: 4,      note: "the only shuffle left" }
+    ],
+    returns: "4 rows · cols: category, revenue",
+    whyOptimal: "A shuffle writes, sends and reads the whole big table. Broadcasting sends the small table once per executor, which is far cheaper when it fits in memory (up to hundreds of MB).",
+    likelyFollowup: { q: "Why not broadcast a 2 GB table?", a: "The driver collects it and every executor holds a full copy in memory: driver OOM, executor OOM, or a broadcast timeout. Fix skew or bucket instead." },
+    triggerSignals: ["Fact table joined to a small dimension", "\"avoid the shuffle\"", "Star schema lookups"],
+    commonTraps: ["Broadcasting the large side, or a table that only looks small because its filter has not run yet.", "The left side of a left join cannot be broadcast: Spark broadcasts the right."],
+    physicalPlan:
+      '*(3) HashAggregate(keys=[category], functions=[sum(amount)])\n' +
+      '+- Exchange hashpartitioning(category, 4)\n' +
+      '   +- *(2) HashAggregate(keys=[category], functions=[partial_sum(amount)])\n' +
+      '      +- *(2) Project [amount, category]\n' +
+      '         +- *(2) BroadcastHashJoin [product_id], [product_id], Inner, BuildRight, false\n' +
+      '            :- *(2) Filter isnotnull(product_id)\n' +
+      '            :  +- *(2) Project [(id % 50) AS product_id, (rand(1) * 100.0) AS amount]\n' +
+      '            :     +- *(2) Range (0, 200000, step=1, splits=2)\n' +
+      '            +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, bigint, false]),false)\n' +
+      '               +- *(1) Filter isnotnull(product_id)\n' +
+      '                  +- *(1) Scan ExistingRDD[product_id,category]',
+    planNotes: [
+      "The small side is collected to the driver, turned into a hash relation and shipped to every executor.",
+      "BuildRight: the right (small) side becomes the hash table; the big left side streams through it.",
+      "The big side is read in place: no Exchange beneath it.",
+      "The only shuffle left is the aggregation's."
+    ],
+    sql:
+      'SELECT /*+ BROADCAST(products) */\n' +
+      '       category, ROUND(SUM(amount)) AS revenue\n' +
+      'FROM orders JOIN products USING (product_id)\n' +
+      'GROUP BY category',
+    costModel: [
+      { factor: "Broadcast", detail: "Small table x executors in network and in each executor's memory." },
+      { factor: "Big side", detail: "Zero shuffle: it is read and probed in place." },
+      { factor: "Driver", detail: "Holds the collected small table while building the broadcast." }
+    ],
+    atScale: [
+      { symptom: "Driver OOM", cause: "Broadcasting something that isn't small", fix: "Broadcast only tables of tens to hundreds of MB; prune columns first." },
+      { symptom: "Broadcast timeout", cause: "Slow small-side computation", fix: "Materialize/cache it first, or raise spark.sql.broadcastTimeout (300 s default)." },
+      { symptom: "Hint ignored", cause: "Unsupported join type on that side, e.g. full outer", fix: "Check explain(); restructure the join." }
+    ],
+    edgeCases: [
+      "autoBroadcastJoinThreshold is 10 MB by default; -1 disables auto broadcast.",
+      "Left outer joins can broadcast only the right side.",
+      "AQE can switch a sort-merge join to broadcast at runtime when a side turns out small.",
+      "Dynamic partition pruning uses the broadcast small side to skip fact partitions."
+    ],
+    sayIt: "When one side is small I broadcast it: the big table is joined in place with no shuffle. I confirm BroadcastHashJoin in explain(), and I never broadcast something that's only small after a filter that hasn't run yet.",
+    followUps: [
+      { q: "What is BuildRight vs BuildLeft?", a: "Which side becomes the in-memory hash table. Spark builds on the smaller (or hinted) side that the join type allows." },
+      { q: "What is dynamic partition pruning?", a: "When a partitioned fact table joins a filtered dimension, Spark reuses the dimension's keys at runtime to skip fact partitions that cannot match." }
+    ]
+  };
+
+T["32 · Skew, Salting & AQE"] = {
+    number: "32", family: "Performance & Internals",
+    grain: "Hash partitioning sends every row of a key to one task, so one hot key means one straggler. Add a random salt to split it, and replicate the other side once per salt value.",
+    shuffles: 2, broadcasts: 0, verified: "Spark 4.0.1 · 3/3 checks pass",
+    keyApi: "salt · two-stage agg · AQE",
+    visualMechanics: "One hot key is one task of about 3,200 rows. Salted into 8 sub-keys it splits into 8 groups of about 400, so 8 tasks share the work.",
+    visual: {
+      note: "orders: 4,000 rows, 80% one key · biggest task 3185 rows → 425 rows",
+      flow: [
+        { df: "orders · 4000", cols: ["customer_id", "amount"], rows: [
+          ["c1", "5"], ["c1", "8"], ["c1", "3"], ["c1", "6"], ["c2", "7"], ["c3", "4"]
+        ], warn: [0, 1, 2, 3] },
+        { op: "withColumn\nsalt = rand(7)*8" },
+        { df: "salted", cols: ["customer_id", "salt", "amount"], rows: [
+          ["c1", "0", "5"], ["c1", "3", "8"], ["c1", "6", "3"], ["c1", "1", "6"], ["c2", "4", "7"], ["c3", "2", "4"]
+        ], hi: { 1: "accent" } },
+        { op: "groupBy(id,salt)\nthen groupBy(id)" },
+        { df: "result · 41", cols: ["customer_id", "rev"], rows: [["c1", "3185"], ["c2", "24"], ["c3", "19"]] }
+      ]
+    },
+    template:
+      'N = 8                                              # salt buckets\n' +
+      '\n' +
+      'salted = orders.withColumn("salt", (F.rand(7) * N).cast("int"))\n' +
+      'dim = customers.crossJoin(\n' +
+      '     spark.range(N).select(F.col("id").cast("int").alias("salt")))\n' +
+      '\n' +
+      'joined = salted.join(dim, ["customer_id", "salt"]).drop("salt")\n' +
+      '\n' +
+      '# skewed groupBy: aggregate twice\n' +
+      'partial = (salted.groupBy("customer_id", "salt")\n' +
+      '                 .agg(F.sum("amount").alias("s")))\n' +
+      'result = partial.groupBy("customer_id").agg(F.sum("s").alias("rev"))\n' +
+      '\n' +
+      'spark.conf.set("spark.sql.adaptive.enabled", "true")            # AQE\n' +
+      'spark.conf.set("spark.sql.adaptive.skewJoin.enabled", "true")',
+    dataTrace: [
+      { line: "L3",  df: "salted",  step: "add salt",             rows: 4000, note: "0..7 at random per row" },
+      { line: "L4",  df: "dim",     step: "replicate",            rows: 328,  note: "41 x 8 = 328 rows" },
+      { line: "L7",  df: "joined",  step: "join on key + salt",   rows: 4000, note: "hot key spread over 8 tasks" },
+      { line: "L10", df: "partial", step: "stage 1",              rows: 304,  note: "sum per (key, salt)" },
+      { line: "L12", df: "result",  step: "stage 2",              rows: 41,   note: "sum the 8 partials per key" }
+    ],
+    returns: "41 rows · cols: customer_id, rev",
+    whyOptimal: "The job is as slow as its biggest task. Salting turns one task of size H into N tasks of size H/N, at the cost of replicating the small side N times and a second, tiny aggregation.",
+    likelyFollowup: { q: "Can AQE fix this alone?", a: "Often, for joins: skewJoin splits partitions larger than 5x the median and over 256 MB. It does not fix skewed groupBy or window partitions, so salt those." },
+    triggerSignals: ["One task runs far longer than the rest", "\"null or default key dominates\"", "Spill and OOM on a single executor"],
+    commonTraps: ["Salting with rand() unseeded can give different results when a stage retries.", "If the hot key is null, filter it out and handle it separately: it never matches in a join anyway."],
+    physicalPlan:
+      'AdaptiveSparkPlan isFinalPlan=false\n' +
+      '+- HashAggregate(keys=[customer_id], functions=[sum(s)])\n' +
+      '   +- Exchange hashpartitioning(customer_id, 4)\n' +
+      '      +- HashAggregate(keys=[customer_id], functions=[partial_sum(s)])\n' +
+      '         +- HashAggregate(keys=[customer_id, salt], functions=[sum(amount)])\n' +
+      '            +- Exchange hashpartitioning(customer_id, salt, 4)\n' +
+      '               +- HashAggregate(keys=[customer_id, salt], functions=[partial_sum(amount)])\n' +
+      '                  +- Project [customer_id, amount, cast((rand(7) * 8.0) as int) AS salt]\n' +
+      '                     +- Scan ExistingRDD[customer_id,amount]',
+    planNotes: [
+      "AQE is on: this is the initial plan, re-optimized at runtime using real shuffle statistics.",
+      "Stage 1 aggregates by (key, salt): the hot key is spread over 8 groups.",
+      "Shuffled on the salted key: balanced tasks.",
+      "Stage 2 merges at most 8 partials per key: tiny."
+    ],
+    sql:
+      'SELECT customer_id, SUM(s) AS rev\n' +
+      'FROM (\n' +
+      '  SELECT customer_id, salt, SUM(amount) AS s           -- stage 1\n' +
+      '  FROM (SELECT *, CAST(rand(7) * 8 AS INT) AS salt FROM orders)\n' +
+      '  GROUP BY customer_id, salt)\n' +
+      'GROUP BY customer_id                                   -- stage 2',
+    costModel: [
+      { factor: "Salted join", detail: "Small side replicated N times." },
+      { factor: "Salted aggregation", detail: "A second, small aggregation to merge the partials." },
+      { factor: "AQE skew join", detail: "Automatic split of partitions above 5x median and 256 MB." }
+    ],
+    atScale: [
+      { symptom: "One task 100x slower than the median", cause: "Hot key (often null or 'unknown')", fix: "Filter null keys out; salt, or let AQE split the join." },
+      { symptom: "Executor OOM with huge spill in one task", cause: "Skewed aggregation or window", fix: "Two-stage salted aggregation; AQE does not fix aggregations." },
+      { symptom: "Different results on retry", cause: "Unseeded rand() for the salt", fix: "Seed it, or derive the salt from a hash of another column." }
+    ],
+    edgeCases: [
+      "Salting only works for algebraic aggregates (sum, count, max), not exact distinct counts.",
+      "Too many salts waste replication of the small side.",
+      "In the Spark UI, compare max vs median task duration and shuffle read.",
+      "AQE skew handling covers sort-merge joins, not windows or aggregations."
+    ],
+    sayIt: "I find skew by comparing max and median task metrics in the Spark UI. For joins I let AQE split skewed partitions; for aggregations I salt into a two-stage aggregate, seeded so retries are deterministic.",
+    followUps: [
+      { q: "What does AQE do at runtime?", a: "Re-plans after each shuffle with real sizes: coalesces small partitions, splits skewed join partitions, and can switch a sort-merge join to a broadcast join." },
+      { q: "How do you salt a join?", a: "Add salt 0..N-1 at random to the big side, replicate the small side once per salt, and join on (key, salt)." }
+    ]
+  };
+
+T["33 · Partitioning & File Layout"] = {
+    number: "33", family: "Performance & Internals",
+    grain: "partitionBy on write creates one folder per value, so a filter on that column reads only matching folders. Repartition first so each folder gets a few large files, not hundreds of tiny ones.",
+    shuffles: 0, broadcasts: 0, verified: "Spark 4.0.1 · 2/2 checks pass",
+    keyApi: "partitionBy · coalesce · repartition",
+    visualMechanics: "24 folders written, 1 folder read: the filter on year and month never opens the other 23.",
+    visual: {
+      note: "sales: 1,200 rows, 2 years x 12 months → 24 folders, 1 read",
+      flow: [
+        { df: "sales · 1200", cols: ["customer_id", "amount", "year", "month"], rows: [
+          ["c1", "42", "2024", "3"], ["c2", "18", "2024", "3"], ["c3", "55", "2023", "7"], ["c4", "12", "2024", "1"]
+        ] },
+        { op: "repartition\n.write.partitionBy(year,month)" },
+        { df: "on disk · 24 folders", cols: ["folder", "files"], rows: [
+          ["year=2023/month=7", "1"], ["year=2024/month=1", "1"], ["year=2024/month=3", "1"], ["…21 more", "…"]
+        ], hi: { 0: "accent" } },
+        { op: "filter year=2024\n& month=3 · prune" },
+        { df: "q · 50", cols: ["customer_id", "amount", "year", "month"], rows: [
+          ["c1", "42", "2024", "3"], ["c2", "18", "2024", "3"]
+        ] }
+      ]
+    },
+    template:
+      '(sales.repartition("year", "month")                   # 1 task per folder\n' +
+      '      .write.partitionBy("year", "month")\n' +
+      '      .mode("overwrite").parquet(path))\n' +
+      '\n' +
+      'q = (spark.read.parquet(path)\n' +
+      '          .filter((F.col("year") == 2024) & (F.col("month") == 3)))\n' +
+      '\n' +
+      'fewer = sales.coalesce(2)                 # narrow: merges, no shuffle\n' +
+      'even = sales.repartition(8, "customer_id") # wide: full shuffle\n' +
+      '\n' +
+      'result = q',
+    dataTrace: [
+      { line: "L1", df: "repartition", step: "shuffle by keys",   rows: 1200, note: "a folder's rows meet in one task" },
+      { line: "L2", df: "partitionBy", step: "write",             rows: 1200, note: "year=/month= folders, 24 of them" },
+      { line: "L5", df: "q",           step: "partition filter",  rows: 50,   note: "prune to one folder" },
+      { line: "L8", df: "fewer",       step: "coalesce(2)",       rows: 1200, note: "2 partitions, no shuffle" },
+      { line: "L9", df: "even",        step: "repartition(8)",    rows: 1200, note: "8 partitions, shuffled" }
+    ],
+    returns: "50 rows · cols: customer_id, amount, year, month",
+    whyOptimal: "Pruning skips I/O: unlisted folders are never opened. Fewer, larger files (128 MB to 1 GB) cut listing and task overhead. Partition only on low-cardinality columns that queries filter on.",
+    likelyFollowup: { q: "Too many small files already in a Delta table?", a: "Run OPTIMIZE (bin-packing compaction), and ZORDER BY or liquid clustering on frequent filter columns for data skipping inside files." },
+    triggerSignals: ["\"read only March 2024\"", "Thousands of small output files", "Slow writes, slow listing"],
+    commonTraps: ["Partitioning by a high-cardinality column (user_id, timestamp) creates millions of folders.", "coalesce(1) on a big DataFrame funnels the whole upstream stage into one task: use repartition(1) if needed."],
+    physicalPlan:
+      '*(1) ColumnarToRow\n' +
+      '+- FileScan parquet [customer_id,amount,year,month] Batched: true, DataFilters: [],\n' +
+      '     PartitionFilters: [isnotnull(year), isnotnull(month), (year = 2024), (month = 3)],\n' +
+      '     PushedFilters: [], Format: Parquet, ReadSchema: struct<customer_id:string,amount:double>',
+    planNotes: [
+      "The scan lists only matching year=/month= folders (PartitionFilters), and reads only the selected columns.",
+      "PartitionFilters: isnotnull(year), isnotnull(month), year = 2024, month = 3.",
+      "Skipped folders cost nothing: they are never listed or opened.",
+      "Partition columns live in the folder names, not inside the files."
+    ],
+    sql:
+      '-- write: CREATE TABLE sales_p USING parquet\n' +
+      '--        PARTITIONED BY (year, month) AS SELECT * FROM sales\n' +
+      'SELECT *\n' +
+      'FROM parquet.`/data/sales`\n' +
+      'WHERE year = 2024 AND month = 3             -- prunes to one folder',
+    costModel: [
+      { factor: "Partition pruning", detail: "Skipped folders cost nothing: never listed or opened." },
+      { factor: "Small files", detail: "Each file adds open and scheduling overhead (4 MB openCostInBytes)." },
+      { factor: "Read split size", detail: "spark.sql.files.maxPartitionBytes (128 MB) sets input task size." }
+    ],
+    atScale: [
+      { symptom: "Millions of tiny files", cause: "Partitioning by a high-cardinality column", fix: "Partition by low-cardinality filters (date); cluster within files instead." },
+      { symptom: "Every task writes to every folder", cause: "partitionBy without repartition", fix: "repartition(partition cols) before the write." },
+      { symptom: "Single slow write task", cause: "coalesce(1) on a big DataFrame", fix: "repartition(n), then compact with OPTIMIZE." }
+    ],
+    edgeCases: [
+      "coalesce(n) merges partitions without a shuffle; repartition(n) shuffles evenly.",
+      "Partition columns live in folder names, not inside the files.",
+      "Delta adds data skipping from per-file statistics, Z-ordering and liquid clustering.",
+      "Dynamic partition overwrite replaces only partitions present in the write."
+    ],
+    sayIt: "I partition on low-cardinality columns that queries filter on, repartition by them before writing so each folder gets a few large files, and confirm PartitionFilters in the plan.",
+    followUps: [
+      { q: "Partition pruning vs predicate pushdown?", a: "Pruning skips whole directories using partition values; pushdown sends filters into the Parquet reader, which skips row groups by min/max statistics." },
+      { q: "Z-order vs partitioning?", a: "Partitioning splits data into folders by exact value; Z-order co-locates related values inside files so data skipping works on several high-cardinality columns." }
+    ]
+  };
+
+T["34 · Read the Plan & Cache"] = {
+    number: "34", family: "Performance & Internals",
+    grain: "Every action re-runs the whole lineage. Read explain() bottom-up and count Exchange nodes (shuffles). Cache a DataFrame only if two or more actions reuse it.",
+    shuffles: 3, broadcasts: 0, verified: "Spark 4.0.1 · 1/1 checks pass",
+    keyApi: "explain · cache · unpersist",
+    visualMechanics: "The executed plan, read bottom-up: three exchanges, and the filter already sits below the join.",
+    visual: {
+      note: "orders: 20,000 · customers: 500 · 3 exchanges, filter pushed below the join",
+      flow: [
+        { df: "orders · 20k", cols: ["customer_id", "amount"], rows: [
+          ["12", "250"], ["12", "40"], ["7", "310"], ["3", "80"], ["7", "150"]
+        ], drop: [1, 3] },
+        { df: "customers · 500", cols: ["customer_id", "region"], rows: [
+          ["12", "West"], ["7", "East"], ["3", "West"]
+        ] },
+        { op: "join + filter\n>100 (pushed below)" },
+        { df: "joined", cols: ["customer_id", "amount", "region"], rows: [
+          ["12", "250", "West"], ["7", "310", "East"], ["7", "150", "East"]
+        ], hi: { 2: "accent" } },
+        { op: "groupBy region\nsum" },
+        { df: "result", cols: ["region", "rev"], rows: [["East", "460"], ["West", "250"]] }
+      ]
+    },
+    template:
+      'q = (orders.join(customers, "customer_id")\n' +
+      '            .filter(F.col("amount") > 100)\n' +
+      '            .groupBy("region")\n' +
+      '            .agg(F.sum("amount").alias("rev")))\n' +
+      '\n' +
+      'q.explain("formatted")                 # read bottom-up\n' +
+      '\n' +
+      'summary = q.cache()                    # lazy: marks only\n' +
+      'summary.count()                        # action 1: computes + fills cache\n' +
+      'summary.show()                         # action 2: reads InMemoryRelation\n' +
+      'summary.unpersist()\n' +
+      '\n' +
+      'result = q',
+    dataTrace: [
+      { line: "L1", df: "q",       step: "join",    rows: 20000, note: "orders joins customers on customer_id" },
+      { line: "L2", df: "q",       step: "filter",  rows: 13267, note: "amount > 100, Catalyst pushes it below the join" },
+      { line: "L3", df: "q",       step: "groupBy", rows: 4,     note: "sum(amount) per region, the final shuffle" },
+      { line: "L8", df: "summary", step: "cache",   rows: 4,     note: "lazy: marks only, nothing computed yet" },
+      { line: "L9", df: "summary", step: "count",   rows: 4,     note: "action 1 computes and fills the cache" }
+    ],
+    returns: "4 rows · cols: region, rev",
+    whyOptimal: "Counting exchanges tells you the real cost before running anything. Caching is a trade: memory, plus a materialization job, in exchange for skipping recomputation. It only pays off when a DataFrame is reused.",
+    likelyFollowup: { q: "A filter after a UDF or after an aggregation?", a: "Catalyst cannot push it through a Python UDF or below an aggregate on a non-grouping column. Move those filters earlier by hand, before the join." },
+    triggerSignals: ["\"why is this slow?\"", "Same DataFrame used by count, show and write", "Predict the partition count / output"],
+    commonTraps: ["df.cache() followed by a single action wastes memory, and a cache on a DataFrame later changed by withColumn is not reused by the new plan.", "After a groupBy the partition count is spark.sql.shuffle.partitions (default 200) unless AQE coalesces it."],
+    physicalPlan:
+      '*(6) HashAggregate(keys=[region], functions=[sum(amount)])\n' +
+      '+- Exchange hashpartitioning(region, 4)\n' +
+      '   +- *(5) HashAggregate(keys=[region], functions=[partial_sum(amount)])\n' +
+      '      +- *(5) Project [amount, region]\n' +
+      '         +- *(5) SortMergeJoin [customer_id], [customer_id], Inner\n' +
+      '            :- *(2) Sort [customer_id], false, 0\n' +
+      '            :  +- Exchange hashpartitioning(customer_id, 4)\n' +
+      '            :     +- *(1) Project [(id % 500) AS customer_id, cast((id % 300) as double) AS amount]\n' +
+      '            :        +- *(1) Filter ((cast((id % 300) as double) > 100.0) AND isnotnull((id % 500)))\n' +
+      '            :           +- *(1) Range (0, 20000, step=1, splits=2)\n' +
+      '            +- *(4) Sort [customer_id], false, 0\n' +
+      '               +- Exchange hashpartitioning(customer_id, 4)\n' +
+      '                  +- *(3) Project [id AS customer_id, concat(r, cast((id % 4) as string)) AS region]\n' +
+      '                     +- *(3) Range (0, 500, step=1, splits=2)',
+    planNotes: [
+      "The filter written after the join was pushed below it, onto the scan side.",
+      "Shuffle 1: the left side of the sort-merge join.",
+      "Shuffle 2 (the right side) feeds the merge.",
+      "Shuffle 3: the aggregation, after partial_sum."
+    ],
+    sql:
+      'EXPLAIN FORMATTED\n' +
+      'SELECT region, SUM(amount) AS rev\n' +
+      'FROM orders JOIN customers USING (customer_id)\n' +
+      'WHERE amount > 100 GROUP BY region;\n' +
+      'CACHE TABLE summary AS                       -- eager, unlike df.cache()\n' +
+      'SELECT region, SUM(amount) AS rev\n' +
+      'FROM orders JOIN customers USING (customer_id)\n' +
+      'WHERE amount > 100 GROUP BY region;\n' +
+      'SELECT * FROM summary;\n' +
+      'UNCACHE TABLE summary',
+    costModel: [
+      { factor: "Each Exchange", detail: "A stage boundary: write, transfer and read every crossing row." },
+      { factor: "cache()", detail: "Memory (spilling to disk) + one materialization job." },
+      { factor: "Recomputation", detail: "Every action re-runs the lineage unless cached." }
+    ],
+    atScale: [
+      { symptom: "Same expensive DataFrame computed 3 times", cause: "Three actions, no persist()", fix: "persist() before the first action, unpersist() after the last." },
+      { symptom: "Cached data evicted", cause: "Storage memory full", fix: "Cache less, or use MEMORY_AND_DISK / DISK_ONLY." },
+      { symptom: "Can't tell where time goes", cause: "Reading code instead of plans", fix: "Read explain('formatted') and the SQL tab of the Spark UI." }
+    ],
+    edgeCases: [
+      "cache() is lazy; CACHE TABLE in SQL is eager.",
+      "A new transformation on a cached DataFrame creates a plan that can still read the cache, but only for the cached part.",
+      "*(n) marks whole-stage codegen; operators without it (e.g. Python UDFs) break the fused stage.",
+      "AdaptiveSparkPlan isFinalPlan=false means AQE may still change the plan."
+    ],
+    sayIt: "I read explain() bottom-up and count Exchange nodes to estimate cost before running. I cache only what two or more actions reuse, and release it after.",
+    followUps: [
+      { q: "What are the stages of Catalyst?", a: "Parse, analyze (resolve names and types), optimize (rule-based rewrites like pushdown and pruning), then physical planning with strategy selection, and finally code generation." },
+      { q: "Job, stage, task?", a: "An action triggers a job; the job splits into stages at shuffle boundaries; each stage runs one task per partition." }
+    ]
+  };
+
+T["35 · UDFs, pandas UDFs & RDDs"] = {
+    number: "35", family: "Performance & Internals",
+    grain: "A Python UDF is a black box: every row crosses to a Python worker and Catalyst cannot optimize through it. Prefer native functions, then pandas_udf (Arrow batches), then a row UDF.",
+    shuffles: 0, broadcasts: 0, verified: "Spark 4.0.1 · 4/4 checks pass",
+    keyApi: "when · pandas_udf · reduceByKey",
+    visualMechanics: "Same logic, same answer on 3,000,000 rows: the row-at-a-time Python UDF is about 16x slower than the native when().",
+    visual: {
+      note: "3,000,000 rows, local[2]: row UDF ~1.14 s vs native ~0.07 s",
+      flow: [
+        { df: "employees · 3M", cols: ["name", "salary"], rows: [
+          ["Asha", "165000"], ["Ravi", "128000"], ["Mei", "null"]
+        ] },
+        { op: "band_udf(salary)\nrow-by-row → Python" },
+        { df: "via_udf · ~1.14 s", cols: ["name", "via_udf"], rows: [
+          ["Asha", "High"], ["Ravi", "Low"], ["Mei", "null"]
+        ], warn: [2] },
+        { op: "F.when(...)\nnative, in JVM" },
+        { df: "via_native · ~0.07 s", cols: ["name", "via_native", "log10"], rows: [
+          ["Asha", "High", "5.22"], ["Ravi", "Low", "5.11"], ["Mei", "null", "null"]
+        ], hi: { 1: "accent" } }
+      ]
+    },
+    template:
+      '@F.udf("string")\n' +
+      'def band_udf(s):                       # UDFs get raw None\n' +
+      '    if s is None:\n' +
+      '        return None\n' +
+      '    return "High" if s >= 150000 else "Low"\n' +
+      '\n' +
+      '@F.pandas_udf("double")\n' +
+      'def log_pay(s: pd.Series) -> pd.Series:  # one Arrow batch at a time\n' +
+      '    return np.log10(s)\n' +
+      '\n' +
+      'native = F.when(F.col("salary") >= 150000, "High").otherwise("Low")\n' +
+      '\n' +
+      'result = employees.select("name",\n' +
+      '    band_udf("salary").alias("via_udf"),\n' +
+      '    F.when(F.col("salary").isNotNull(), native).alias("via_native"),\n' +
+      '    F.round(log_pay("salary"), 2).alias("log10"))\n' +
+      '\n' +
+      'words = (sc.parallelize(lines).flatMap(str.split)\n' +
+      '           .map(lambda w: (w, 1)).reduceByKey(lambda a, b: a + b))',
+    dataTrace: [
+      { line: "L2",  df: "via_udf",    step: "row UDF",     rows: 3, note: "BatchEvalPython: rows pickled to Python, ~1.14 s on 3M" },
+      { line: "L8",  df: "log10",      step: "pandas UDF",  rows: 3, note: "ArrowEvalPython: Arrow batches, vectorized" },
+      { line: "L11", df: "via_native", step: "native expr", rows: 3, note: "stays in JVM codegen, ~0.07 s on 3M" },
+      { line: "L18", df: "words",      step: "reduceByKey", rows: 3, note: "RDD: combines per partition before the shuffle" }
+    ],
+    returns: "3 rows · cols: name, via_udf, via_native, log10",
+    whyOptimal: "Native expressions run in compiled JVM code with no serialization. A row UDF pickles every row to Python and back; a pandas UDF amortizes that over Arrow batches. Native code can also be pushed down and reordered by Catalyst.",
+    likelyFollowup: { q: "A dictionary lookup inside a UDF?", a: "Broadcast the dict once with sc.broadcast(d) and read bc.value in the UDF, or better: turn it into a DataFrame and broadcast-join it." },
+    triggerSignals: ["\"write a UDF\" (then offer the native one)", "Custom logic, external Python library", "RDD word count, mapPartitions setup"],
+    commonTraps: ["collect() to loop over rows in the driver pulls all the data to one machine, and groupByKey ships every value across the network.", "A UDF in a filter blocks predicate pushdown into Parquet."],
+    physicalPlan:
+      '*(2) Project [name, pythonUDF0 AS via_udf, CASE WHEN isnotnull(salary) THEN CASE WHEN (salary >= 150000) THEN High ELSE Low END END AS via_native, round(pythonUDF1, 2) AS log10]\n' +
+      '+- ArrowEvalPython [log_pay(salary)], [pythonUDF1], 200\n' +
+      '   +- BatchEvalPython [band_udf(salary)], [pythonUDF0]\n' +
+      '      +- *(1) Scan ExistingRDD[name,salary]',
+    planNotes: [
+      "Row UDF: rows are pickled in batches to a Python worker, evaluated one call per row (BatchEvalPython).",
+      "pandas UDF: column batches move via Arrow and run vectorized in pandas (ArrowEvalPython).",
+      "The native version is a plain expression inside the generated code.",
+      "Each Python eval node breaks whole-stage codegen; the native branch stays fused."
+    ],
+    sql:
+      '-- Python UDFs must be registered first:\n' +
+      "-- spark.udf.register('band_udf', band_udf)\n" +
+      'SELECT name, salary,\n' +
+      '       band_udf(salary) AS via_udf,                      -- Python\n' +
+      "       CASE WHEN salary >= 150000 THEN 'High'\n" +
+      "            WHEN salary IS NOT NULL THEN 'Low' END AS via_native\n" +
+      'FROM employees',
+    costModel: [
+      { factor: "Row UDF", detail: "Serialization both ways per row + Python call overhead." },
+      { factor: "pandas UDF", detail: "Per-batch transfer (10,000 rows per Arrow batch by default)." },
+      { factor: "Native", detail: "Compiled JVM code; can be pushed down and reordered." }
+    ],
+    atScale: [
+      { symptom: "UDF stage 10-20x slower", cause: "Row-at-a-time Python", fix: "Rewrite with when / built-ins, or a pandas_udf." },
+      { symptom: "Predicate not pushed to Parquet", cause: "Filter on a UDF result", fix: "Express the predicate natively." },
+      { symptom: "Driver OOM", cause: "collect() to loop in Python", fix: "Column expressions, foreachBatch, or write then read." }
+    ],
+    edgeCases: [
+      "UDFs receive None for null; guard it.",
+      "Declare the return type exactly: a mismatch returns null silently.",
+      "A pandas_udf sees one batch, not the whole column: no global statistics.",
+      "RDD reduceByKey combines per partition; groupByKey ships every value."
+    ],
+    sayIt: "Native expressions first, pandas_udf when I truly need Python, row UDFs last. I can see the cost in the plan as BatchEvalPython or ArrowEvalPython nodes.",
+    followUps: [
+      { q: "Why is a UDF an optimization barrier?", a: "Catalyst can't see inside it, so it cannot push filters through it, prune columns it uses, or constant-fold it." },
+      { q: "When would you still use RDDs?", a: "For low-level control (mapPartitions with expensive per-partition setup, custom partitioners), or legacy code. DataFrames are faster for anything relational." }
+    ]
+  };
+
   window.PYSPARK.PATTERN35_THEORY = T;
 })();
