@@ -75,6 +75,7 @@ const PRACTICE = [
   { id:'mock-interview', label:'Mock Interview',  icon:'🎤' },
   { id:'decisions',      label:'Decision Drills', icon:'🧭' },
   { id:'rca-clinic',     label:'RCA Clinic',      icon:'🚑' },
+  { id:'explain-plan',   label:'Explain This Plan', icon:'🔎' },
   { id:'interview',      label:'Interview Q&A',   icon:'🎯' },
 ];
 const REVIEW = [
