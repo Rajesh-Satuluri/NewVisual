@@ -19,6 +19,17 @@ export const heartbeatsLesson = {
     { text: 'Indirect probes kill false positives from lost packets', step: 4 },
   ],
 
+  check: {
+    q: `In a SWIM-style cluster, node A’s direct ping to node C times out once. What does A do before declaring C failed?`,
+    answer: 2,
+    options: [
+      { text: `Nothing: it marks C dead at once and gossips the news`, why: `One missed beat is weak evidence: packets drop and GC pauses happen. Declaring death on it alone causes needless evictions.` },
+      { text: `It asks every node in the cluster to ping C, to be certain`, why: `Asking everyone brings back O(N²) traffic, and even that would not be certain. SWIM asks only a few peers.` },
+      { text: `It asks a few random peers to ping C on its behalf`, why: `Right. That is the indirect probe (ping-req): if any peer reaches C, C is alive and A just lost a packet, so no eviction happens.` },
+      { text: `It re-pings C itself several times, since only its own view counts`, why: `Retrying over the same path cannot tell a bad A–C link from a dead C. The point of SWIM is a second opinion from other peers.` },
+    ],
+  },
+
   steps: [
     { // 0 — SOLUTION
       chapter: 'solution', short: 'I’m alive',

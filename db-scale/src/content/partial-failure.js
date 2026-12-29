@@ -20,6 +20,17 @@ export const partialFailureLesson = {
     { text: 'Contain it: timeouts, retries, bulkheads, redundancy', step: 4 },
   ],
 
+  check: {
+    q: `A web tier calls a profile service that turns very slow but stays up. The web tier sets no timeouts and has a 100-connection pool. Soon, requests that never touch the profile service fail too. Why?`,
+    answer: 3,
+    options: [
+      { text: `The profile service crashed and took the shared database with it`, why: `The service is slow, not down. Nothing crashed; the damage spread through callers that kept waiting.` },
+      { text: `A network partition has cut the web tier off from all of its clients`, why: `The web tier is reachable and responding. The problem is resources it is holding, not links it has lost.` },
+      { text: `The profile service started returning wrong data to every caller`, why: `Wrong answers are a Byzantine fault. Here the answers are just late, and the cost is the waiting itself.` },
+      { text: `Every pooled connection is stuck waiting on it, so other work starves`, why: `Right. With no timeouts the slow calls hold every connection, so unrelated requests cannot get one: a cascading failure.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'All or nothing',

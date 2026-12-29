@@ -19,6 +19,17 @@ export const indexScanLesson = {
     { text: 'How the optimizer picks between them by cost', step: 4 },
   ],
 
+  check: {
+    q: `<code>orders</code> has an index on <code>status</code>, and <code>WHERE status = 'paid'</code> matches about 90% of rows. The optimizer picks a Seq Scan. Why?`,
+    answer: 3,
+    options: [
+      { text: `The index must be corrupt or missing statistics`, why: `Nothing is broken. With fresh statistics the optimizer would make exactly this choice for a filter this unselective.` },
+      { text: `The optimizer always prefers a Seq Scan for text columns`, why: `Column type is not the deciding factor. The same column would get an Index Scan for a value that matched a handful of rows.` },
+      { text: `The index stores only keys, so it cannot return whole rows`, why: `An index scan follows each entry to its heap page to fetch the rest of the row. That is possible here, just slower.` },
+      { text: `The index would touch nearly every page, in random order`, why: `Right. With low selectivity the index’s random fetches touch almost the whole table, and one sequential sweep is cheaper.` },
+    ],
+  },
+
   steps: [
     { // 0 — two ways in
       chapter: 'technique', short: 'Two ways in',

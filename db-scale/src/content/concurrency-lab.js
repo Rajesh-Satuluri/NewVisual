@@ -24,6 +24,17 @@ export const concurrencyLabLesson = {
     { text: 'Break the cycle by aborting a victim, then retry', step: 4 },
   ],
 
+  check: {
+    q: `Under two-phase locking, T1 holds row A and waits for B, while T2 holds row B and waits for A. What does the database do?`,
+    answer: 2,
+    options: [
+      { text: `Nothing special: 2PL guarantees that one of them finishes soon`, why: `2PL guarantees correctness, not progress: each holds its lock until commit, so left alone both wait forever.` },
+      { text: `Lets the second writer read a snapshot of the row and carry on`, why: `MVCC snapshots spare readers from locks, but here both transactions want to write, and writers still block writers.` },
+      { text: `Detects the cycle, aborts one as the victim, and lets it retry`, why: `Right. The detector finds the wait-for cycle, rolls one transaction back to free its lock, and the victim retries from the start.` },
+      { text: `Briefly releases T1's lock on A so T2 can finish, then returns it`, why: `Releasing a lock before commit breaks two-phase locking and reopens the door to anomalies such as lost updates.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM / setup
       chapter: 'problem', short: 'Setup',

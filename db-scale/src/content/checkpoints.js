@@ -19,6 +19,17 @@ export const checkpointsLesson = {
     { text: 'Tuning checkpoint frequency against I/O cost', step: 4 },
   ],
 
+  check: {
+    q: `Server A has been up for three weeks and server B for three hours. Both checkpoint every 5 minutes under a similar write load, and both crash. How do their recovery times compare?`,
+    answer: 3,
+    options: [
+      { text: `A takes far longer, since it must replay three weeks of log`, why: `That is life without checkpoints. Replay starts at the last checkpoint, so uptime no longer sets recovery time.` },
+      { text: `A is faster, since more of its pages are already safely on disk`, why: `After a checkpoint both servers have everything before the mark on disk. Total uptime gives A no head start.` },
+      { text: `Neither replays any log, as checkpoints keep everything on disk`, why: `Changes made after the last checkpoint exist only in the log, so the tail still has to be replayed.` },
+      { text: `About the same: each replays only the log since its last checkpoint`, why: `Right. Recovery covers the window since the last checkpoint, bounded by the checkpoint interval rather than by how long the server ran.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Endless replay',

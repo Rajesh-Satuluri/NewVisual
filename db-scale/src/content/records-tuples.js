@@ -20,6 +20,17 @@ export const recordsTuplesLesson = {
     { text: 'A row id = (page, slot) addresses any record on disk', step: 4 },
   ],
 
+  check: {
+    q: `In the record format this lesson describes, a row of <code>users(id INT, bio VARCHAR, age INT)</code> is written to disk. Where does <code>age</code> go?`,
+    answer: 3,
+    options: [
+      { text: `Right after bio’s text, in the order the columns were declared`, why: `Then age’s offset would change with every bio’s length, so reading it would mean walking past bio first.` },
+      { text: `In the null bitmap, which stores small integers next to their bits`, why: `The bitmap holds one bit per column to mark NULLs. It never holds column values.` },
+      { text: `In the variable tail, since the row contains a VARCHAR`, why: `Only variable-length values go in the tail. A fixed 4-byte INT keeps its place in the fixed area whatever else the row holds.` },
+      { text: `In the fixed area beside id, with bio’s text moved to the tail`, why: `Right. Fixed fields are packed at known offsets; bio gets an (offset, length) pointer there and its text trails behind.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'An idea',

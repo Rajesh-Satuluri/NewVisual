@@ -22,6 +22,17 @@ export const followTheWriteLesson = {
     { text: 'Dirty pages flush to the data files in the background', step: 4 },
   ],
 
+  check: {
+    q: `<code>UPDATE accounts SET balance = 940 WHERE id = 42</code> has committed. Page 7 is still dirty in the buffer pool when the power fails. What happens to row 42 on restart?`,
+    answer: 3,
+    options: [
+      { text: `The update is lost, because the data file never received it`, why: `The data file is not where durability lives: the change and its commit record were already forced to the WAL.` },
+      { text: `Nothing needs doing, because commit flushes the dirty page to the data file`, why: `Commit forces only the log; the dirty page is flushed later in the background, so the data file still holds 900.` },
+      { text: `The row comes back half-written and must be repaired by hand`, why: `A committed change is all in the log; recovery rebuilds the row from it, with no partial state left to repair.` },
+      { text: `The data file still says 900, and recovery replays the WAL to restore 940`, why: `Right. The write-ahead rule put the change and commit record on disk first, so recovery redoes the committed write from the log.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM / INTRO
       chapter: 'problem', short: 'The ask',

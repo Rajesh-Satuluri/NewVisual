@@ -20,6 +20,17 @@ export const bplusTreeLabLesson = {
     { text: 'When the root fills, the tree grows a new level', step: 4 },
   ],
 
+  check: {
+    q: `You insert keys 1, 2, 3 … in ascending order into a B+ tree. A colleague expects the tree to become a long, lopsided chain on the right. Why does that never happen?`,
+    answer: 2,
+    options: [
+      { text: `A background job periodically rotates nodes to rebalance the tree`, why: `There is no separate rebalancer: a B+ tree stays balanced as a by-product of how each insert splits nodes.` },
+      { text: `It does become lopsided, which is why sequential keys are avoided`, why: `The lab inserted keys in order and every leaf still sat at the same depth; ordered inserts do not unbalance it.` },
+      { text: `Splits push keys upward, so the tree only grows at the root`, why: `Right. Splits propagate upward, never down, so the tree grows only at the top and every leaf stays at the same depth.` },
+      { text: `Inserts are spread round-robin across leaves to keep them even`, why: `Keys must go to the one leaf their sorted position dictates; spreading them would break the order lookups rely on.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM / setup
       chapter: 'problem', short: 'Empty tree',

@@ -20,6 +20,17 @@ export const modernDataSystemsLesson = {
     { text: 'The complexity cost of composing systems', step: 4 },
   ],
 
+  check: {
+    q: `Postgres is the source of truth, Debezium streams its changes into Kafka, and both Elasticsearch and Redis consume them. The search consumer falls 20 minutes behind. What happens?`,
+    answer: 3,
+    options: [
+      { text: `Checkout writes to Postgres slow down until search catches up`, why: `The log decouples producers from consumers: the source commits at its own pace whatever a downstream store is doing.` },
+      { text: `Kafka drops the events search has not read yet, so the index must be rebuilt`, why: `The log is durable and replayable: unread events wait in it, and nothing is dropped because one consumer is slow.` },
+      { text: `Redis also falls 20 minutes behind, since all consumers share one position in the log`, why: `Each consumer reads at its own offset, so the cache keeps up even while the search indexer lags.` },
+      { text: `Search shows results up to 20 minutes stale, then catches up from its offset`, why: `Right. Derived stores are eventually consistent with the source: a lagging consumer serves stale data silently and catches up from where it left off.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'No silver bullet',

@@ -24,6 +24,17 @@ export const consistencyLesson = {
     { text: 'The spectrum: freshness traded for latency & availability', step: 4 },
   ],
 
+  check: {
+    q: `Users complain that after editing their bio and refreshing, the old bio sometimes reappears. Other people seeing the new bio a second late is fine. What is the weakest guarantee that fixes the complaint?`,
+    answer: 0,
+    options: [
+      { text: `Read-your-writes, a session guarantee`, why: `Right. The bug is a user not seeing their own update. A session guarantee fixes exactly that without coordinating every read, and the lesson’s rule is to pick the weakest model that is correct.` },
+      { text: `Linearizability for every profile read`, why: `It would fix it, but it is far stronger than needed: every read pays a coordination round-trip for a freshness no other user asked for.` },
+      { text: `Plain eventual consistency with more replicas`, why: `More replicas do not close the lag window, and eventual consistency makes no read-your-writes promise at all.` },
+      { text: `Serializable isolation for the profile update`, why: `Serializability is about transactions appearing to run one at a time; it is independent of whether a replica read sees the latest write.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'The promise',

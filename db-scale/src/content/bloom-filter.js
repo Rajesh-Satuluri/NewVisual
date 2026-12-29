@@ -20,6 +20,17 @@ export const bloomFilterLesson = {
     { text: 'False positives, and the memory ↔ accuracy trade', step: 4 },
   ],
 
+  check: {
+    q: `A lookup for key <code>k</code> could be in any of 8 SSTables. Six filters find a 0 among k’s bits; two find all of k’s bits set. In fact k is in none of the files. What happens?`,
+    answer: 3,
+    options: [
+      { text: `All 8 files are read, because a filter only ever gives hints`, why: `A single 0 bit is proof of absence, so those six files are skipped with certainty. Only “maybe” is a hint.` },
+      { text: `It returns “not found” without reading any file`, why: `All-1s means “maybe present”, and the filter cannot upgrade that to an answer. The two files must be read to be sure.` },
+      { text: `It returns a wrong value from one of the two “maybe” files`, why: `A false positive only costs a wasted read: the file is checked, the key is not there, and no wrong value comes back.` },
+      { text: `Six files are skipped; the other two are read and k is not found`, why: `Right. Those two were false positives: bits set by other keys. They cost two wasted reads but never a wrong answer.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Probe them all',

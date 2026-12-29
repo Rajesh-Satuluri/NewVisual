@@ -20,6 +20,17 @@ export const aggregationLesson = {
     { text: 'Partial aggregation — the key to parallel GROUP BY', step: 4 },
   ],
 
+  check: {
+    q: `A parallel <code>AVG(total)</code> splits the rows across four workers. What should each worker send to the final step so the answer stays exact?`,
+    answer: 0,
+    options: [
+      { text: `Its sum and its row count, so the final step can divide once`, why: `Right. AVG splits by carrying (sum, count): the final step adds the sums, adds the counts and divides at the end.` },
+      { text: `Its own average, so the final step averages the four averages`, why: `An average of averages is wrong whenever the slices hold different numbers of rows. The counts are needed to weight them.` },
+      { text: `All of its raw rows, since an average cannot be split`, why: `That would be exact, but it throws away the parallelism. AVG can be split, as long as the partial state is right.` },
+      { text: `Nothing: AVG cannot run in parallel, like COUNT(DISTINCT)`, why: `COUNT(DISTINCT) breaks because it needs every value in one place. AVG has a simple partial state and parallelizes fine.` },
+    ],
+  },
+
   steps: [
     { // 0
       chapter: 'technique', short: 'Collapse',

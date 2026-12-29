@@ -24,6 +24,17 @@ export const endToEndDbSimulatorLesson = {
     { text: 'The committed log ships to replicas, then the client replies', step: 5 },
   ],
 
+  check: {
+    q: `An UPDATE commits and the client gets its reply. Seconds later the leader loses power: the page is still dirty in RAM, and async replication had not shipped the log yet. When the leader restarts on its own disk, is the change there?`,
+    answer: 0,
+    options: [
+      { text: `Yes: recovery replays the commit fsynced to the WAL`, why: `Right. Durability rides on the log, not the page: once the commit record is on stable storage, the change survives a crash.` },
+      { text: `No: the dirty page was never flushed to the data file`, why: `The page is flushed lazily on purpose; commit forced the WAL, which recovery uses to redo the change.` },
+      { text: `No: async replication had not shipped it, so it is lost`, why: `Replication protects against losing the machine; on this node's own disk the fsynced log still holds the commit.` },
+      { text: `Yes, but only because recovery copies it back from a replica`, why: `The replica never received it; the change comes back from the leader's own WAL, not from another node.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP / submit
       chapter: 'setup', short: 'Submit',

@@ -20,6 +20,17 @@ export const sstableLesson = {
     { text: 'Many SSTables → read amplification', step: 4 },
   ],
 
+  check: {
+    q: `An SSTable holds 512 data blocks of 4 KB, and its sparse index is in memory. A point lookup asks for key <code>m</code>. How many data blocks does it read from this file?`,
+    answer: 0,
+    options: [
+      { text: `One: the sparse index points at the only block whose range covers m`, why: `Right. Binary-search the in-memory sparse index to the block whose range covers m, then do one targeted block read.` },
+      { text: `About nine, binary-searching the data blocks on disk one by one`, why: `The binary search happens on the in-memory sparse index, so no data block is read until the right one is known.` },
+      { text: `Up to all 512, because keys are stored in the order they arrived`, why: `An SSTable is written sorted by key, which is what lets the sparse index map a key to a single block.` },
+      { text: `None, because the sparse index stores every key with its value`, why: `Sparse means one entry per block (first key and offset), with no values. A dense per-key index would be far too big for RAM.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Flushed dump',

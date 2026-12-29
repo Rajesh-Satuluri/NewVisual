@@ -20,6 +20,17 @@ export const dataModelsLesson = {
     { text: 'Choose a model by your access pattern, not by fashion', step: 5 },
   ],
 
+  check: {
+    q: `Each order is stored as a document that embeds the product’s name. The product “Mug” is renamed. What does the rename cost in this design?`,
+    answer: 0,
+    options: [
+      { text: `Rewriting the name in every order document that embeds it`, why: `Right. Embedding duplicates the name, so a change must be made in thousands of places: the update anomaly that comes with documents.` },
+      { text: `One update, because the database links the copies together`, why: `The database sees each document as one self-contained tree. It has no idea the copies are related, so it cannot update them together.` },
+      { text: `One update to a products table, picked up through a join`, why: `That is the relational design, where the name is stored once and joined at read time. This design embedded it instead.` },
+      { text: `Nothing, because a key-value lookup always returns the latest name`, why: `Key-value stores never look inside the value, and this is a document design anyway: the old name stays in every copy.` },
+    ],
+  },
+
   steps: [
     { // 0 — WHAT IS IT
       chapter: 'technique', short: 'What is it',

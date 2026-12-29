@@ -20,6 +20,17 @@ export const queryStatisticsLesson = {
     { text: 'How ANALYZE rebuilds the numbers', step: 4 },
   ],
 
+  check: {
+    q: `Since the last ANALYZE, a marketing push has tripled the number of large orders. How will the optimizer estimate <code>total &gt; 100</code>?`,
+    answer: 1,
+    options: [
+      { text: `Correctly, because it counts the matching rows while planning`, why: `The optimizer never reads the data to plan; that would cost as much as running the query. It reads the stored statistics.` },
+      { text: `Too low, because the histogram still shows last month’s data`, why: `Right. Statistics are a snapshot: the stored histogram puts few rows above 100, so the estimate is far below reality.` },
+      { text: `Too high, because stale statistics always overestimate`, why: `Stale statistics are wrong in whichever direction the data moved. Here large orders grew, so the old picture under-counts.` },
+      { text: `Correctly, because each query triggers a fresh sample first`, why: `ANALYZE runs on demand or in the background after enough changes, not before every query, so the plan uses the old numbers.` },
+    ],
+  },
+
   steps: [
     { // 0
       chapter: 'technique', short: 'What it knows',

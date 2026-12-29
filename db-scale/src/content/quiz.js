@@ -26,6 +26,17 @@ export const quizLesson = {
     { text: 'Compute the majority a Raft cluster needs', step: 5 },
   ],
 
+  check: {
+    q: `In a 5-node Raft cluster a write commits after 3 acks. A client then reads from one of the 2 followers that had not acked yet. What might it see?`,
+    answer: 2,
+    options: [
+      { text: `The new value: once committed, a write is on every node`, why: `Commit needs a majority, not every node; the other followers catch up later, so they can briefly lag.` },
+      { text: `An error: followers must refuse reads until all 5 have acked`, why: `Nothing waits for all 5; requiring every node would make one slow follower block the whole cluster.` },
+      { text: `Possibly the old value, because commit needs only 3 of 5`, why: `Right. Raft commits on a majority, so a follower outside it may still lag, and reading it can return stale data.` },
+      { text: `A newer, uncommitted value the follower received early`, why: `A follower can lag the leader but never lead it: it serves only entries it has applied, never ones still pending.` },
+    ],
+  },
+
   steps: [
     { // 0 — Q1 storage / LSM write path
       chapter: 'problem', short: 'Q1',

@@ -20,6 +20,17 @@ export const cdcLesson = {
     { text: 'The cost: pipeline lag, and why consumers must be idempotent', step: 4 },
   ],
 
+  check: {
+    q: `A team keeps a search index in sync by polling <code>updated_at</code> every minute. They switch to CDC on the database’s WAL. Which problem does that fix?`,
+    answer: 2,
+    options: [
+      { text: `The index no longer lags behind the database at all`, why: `CDC is still asynchronous: changes are captured and applied after commit, so the index remains eventually consistent.` },
+      { text: `Consumers no longer need to handle duplicate events`, why: `Connectors are at-least-once and can re-emit events after a restart, so consumers still have to apply changes idempotently.` },
+      { text: `Deleted rows now reach the index instead of lingering there`, why: `Right. A deleted row has no <code>updated_at</code> to poll, but the delete is in the WAL, so CDC captures it like any other change.` },
+      { text: `Events now carry the business intent, such as “withdrew 20”`, why: `CDC captures row changes (100 → 80), not intent. For business events you emit them explicitly, for example with an outbox.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Dual writes',

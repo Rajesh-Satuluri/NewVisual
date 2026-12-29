@@ -20,6 +20,17 @@ export const streamProcessingLesson = {
     { text: 'Event time vs processing time — and watermarks', step: 4 },
   ],
 
+  check: {
+    q: `A job counts clicks per 5-minute tumbling window by event time. A phone that was offline uploads a click an hour late, long after the watermark passed its window. What happens to that click by default?`,
+    answer: 3,
+    options: [
+      { text: `It is counted in the window that is open when it arrives`, why: `That would be processing-time windowing. By event time the click belongs to the window when it happened, an hour ago.` },
+      { text: `The job holds every window open until all devices report`, why: `It cannot know when “all” have reported. The watermark is the bet that closes windows so results ever appear.` },
+      { text: `Exactly-once checkpoints ensure it lands in its true window`, why: `Checkpoints make crash recovery avoid double-counting; they do nothing for an event that arrives after its window closed.` },
+      { text: `Its window is closed, so it is dropped unless lateness is allowed`, why: `Right. Once the watermark passes, the window is done; the event is dropped or needs allowed lateness to re-emit a corrected result.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Always late',

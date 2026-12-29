@@ -20,6 +20,17 @@ export const queryExecutionLesson = {
     { text: 'Why modern engines execute in vectorized batches', step: 4 },
   ],
 
+  check: {
+    q: `<code>SELECT * FROM orders ORDER BY total LIMIT 10</code>, with no index on <code>total</code>, is still slow on a huge table. Why does the LIMIT not help?`,
+    answer: 1,
+    options: [
+      { text: `LIMIT is applied by the client after every row has been sent`, why: `LIMIT is an operator in the plan: it stops pulling after ten rows. Normally that makes queries return early.` },
+      { text: `The sort must read every row before it can emit one`, why: `Right. A sort cannot know the ten smallest totals until it has seen them all, so the early exit is lost below it.` },
+      { text: `Vectorized execution pulls whole batches, so LIMIT overshoots`, why: `Batching might fetch a few extra rows, not the whole table. The real cost is the sort’s need to see all input.` },
+      { text: `The executor pushes every row up the tree before the root asks`, why: `Execution is pull-based: nothing moves until a parent asks. The sort, not the executor, is what forces a full read.` },
+    ],
+  },
+
   steps: [
     { // 0 — OVERVIEW
       chapter: 'technique', short: 'The executor',

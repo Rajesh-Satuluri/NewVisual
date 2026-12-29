@@ -20,6 +20,17 @@ export const materializedViewsLesson = {
     { text: 'The trade: storage + write-time work buys fast reads', step: 4 },
   ],
 
+  check: {
+    q: `A Postgres materialized view behind the finance dashboard is rebuilt by a nightly <code>REFRESH</code> job. Last night the job failed silently. What do this morning's dashboard readers get?`,
+    answer: 2,
+    options: [
+      { text: `An error, because the view knows its last refresh failed`, why: `Nothing on the read side checks refresh health: the view just serves whatever rows it stored last, with no error.` },
+      { text: `Fresh numbers, because Postgres applies each order to the view as it happens`, why: `That is incremental maintenance, which Postgres materialized views do not do: they change only on REFRESH.` },
+      { text: `Yesterday's numbers, served normally and with no warning`, why: `Right. The view is a stored snapshot that is only as correct as its last refresh, so a skipped refresh silently serves stale data.` },
+      { text: `Fresh numbers, because a stale view falls back to querying the base tables`, why: `A materialized view never re-reads the base tables on a read: that is exactly the work it exists to avoid.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Slow dashboard',

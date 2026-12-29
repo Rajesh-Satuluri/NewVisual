@@ -20,6 +20,17 @@ export const consensusLesson = {
     { text: 'Majority-only progress costs latency but survives splits', step: 4 },
   ],
 
+  check: {
+    q: `A 5-node Raft cluster loses 3 nodes to crashes. The remaining 2 are healthy and can talk to each other. What happens to new writes?`,
+    answer: 0,
+    options: [
+      { text: `They stop: quorum is 3 of the 5 configured nodes`, why: `Right. A majority is counted over the configured members, not the live ones. Two healthy nodes cannot form a quorum, so the cluster correctly makes no progress.` },
+      { text: `They continue: 2 of the 2 live nodes is a majority`, why: `If quorum were counted over live nodes, both halves of a partition could each believe they had a majority and decide different values.` },
+      { text: `They continue and are reconciled once the others return`, why: `Accept-and-reconcile is an AP design. Consensus never risks two decisions: it would rather pause than diverge.` },
+      { text: `They resume once a randomized election timeout picks a leader`, why: `Randomized timeouts help elections finish, but a leader still needs majority votes. Timeouts buy liveness, never a way around the quorum rule.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'One value',

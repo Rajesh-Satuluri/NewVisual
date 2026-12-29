@@ -20,6 +20,17 @@ export const asynchronousReplicationLesson = {
     { text: 'The latency-vs-durability bargain, and when to take it', step: 4 },
   ],
 
+  check: {
+    q: `An async leader confirms order #812 to the client, then crashes 50 ms later, before streaming it out. A follower is promoted. What happens to order #812?`,
+    answer: 2,
+    options: [
+      { text: `It is safe: the client was told “OK”, so the write is durable`, why: `This is the trap the lesson names: acknowledged ≠ safe. The OK only meant the leader had it, and the leader is the node that died.` },
+      { text: `The old leader merges it back in cleanly when it rejoins`, why: `Its un-shipped tail now conflicts with the new leader’s history; tools like pg_rewind exist to discard that tail, not merge it.` },
+      { text: `It is lost: the promoted follower never received it`, why: `Right. Async acks before shipping, so a write inside the replication-lag window dies with the leader. That window is the non-zero RPO.` },
+      { text: `The client gets an error back, so it knows to retry`, why: `The client already received “OK” before the crash. Nothing reaches back to un-tell it, which is exactly why the loss is silent.` },
+    ],
+  },
+
   steps: [
     { // 0 — HOW IT WORKS
       chapter: 'technique', short: 'Ack first',

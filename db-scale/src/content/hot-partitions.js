@@ -20,6 +20,17 @@ export const hotPartitionsLesson = {
     { text: 'Splitting a key costs read fan-out and complexity', step: 4 },
   ],
 
+  check: {
+    q: `During a flash sale one product is viewed 50,000 times a second, while its stock is updated only a few times a minute. Its partition is pinned. What is the best first fix?`,
+    answer: 1,
+    options: [
+      { text: `Salt the product key into 10 sub-keys across partitions`, why: `Salting is for write-hot keys. Here it would turn every one of the 50,000 reads into a 10-way scatter-gather.` },
+      { text: `Cache the product in front of the store and add read replicas`, why: `Right. The hotspot is read-heavy, so a cache absorbs most reads and the partition only sees misses and the rare writes: salt writes, cache reads.` },
+      { text: `Add more nodes so the data is spread more thinly`, why: `One key still maps to exactly one partition, however many nodes there are. Storage balance does not spread one key’s requests.` },
+      { text: `Switch to a different hash function, or add vnodes`, why: `Both still send the key deterministically to a single owner. The lesson says the fix must live above the partitioner.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Hotspot',

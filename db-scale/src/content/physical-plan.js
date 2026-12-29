@@ -20,6 +20,17 @@ export const physicalPlanLesson = {
     { text: 'Every operator is annotated with an estimated cost', step: 4 },
   ],
 
+  check: {
+    q: `<code>SELECT * FROM orders LIMIT 10</code> runs as a Seq Scan over a 50-million-row table, yet it returns almost instantly. Why?`,
+    answer: 3,
+    options: [
+      { text: `The planner quietly swapped the Seq Scan for an Index Scan`, why: `The plan says Seq Scan, and with no WHERE clause there is nothing for an index to narrow down. The speed comes from somewhere else.` },
+      { text: `The whole table happened to be cached in the buffer pool`, why: `Even from RAM, reading 50 million rows takes real time. The point is that most of them are never read at all.` },
+      { text: `The scan reads every row, but LIMIT returns only ten of them`, why: `If the scan read everything first, it would not be instant. Rows are pulled on demand, so the rest are never fetched.` },
+      { text: `The root stops pulling after ten rows, so the scan stops`, why: `Right. In the pull-based iterator model, rows are produced only on demand. Once LIMIT has ten, nothing pulls the scan again.` },
+    ],
+  },
+
   steps: [
     { // 0
       chapter: 'technique', short: 'Logical → physical',

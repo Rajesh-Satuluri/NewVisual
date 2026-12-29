@@ -22,6 +22,17 @@ export const conceptMapLesson = {
     { text: 'Distribution and consensus layer over a single node', step: 5 },
   ],
 
+  check: {
+    q: `A paper proposes a new way to lay rows out on pages. Reading the concept map, which areas could this change affect?`,
+    answer: 1,
+    options: [
+      { text: `Only the storage engine, since each area is a self-contained topic`, why: `The map is a dependency graph: layers above storage are built on it, so a change at the bottom can ripple up.` },
+      { text: `Storage and the layers built on it, e.g. which plan the optimizer picks`, why: `Right. Query processing prices plans from page and index statistics, so change the storage layout and the best plan changes too.` },
+      { text: `Foundations: SQL must change so queries can use the new layout`, why: `Declarative SQL is the contract that hides storage choices; the layer below can change without the language noticing.` },
+      { text: `Only the distributed areas, since replication copies pages between nodes`, why: `Replication ships the WAL, not pages, and the change would first affect storage and the query layer above it.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP / overview
       chapter: 'setup', short: 'The map',

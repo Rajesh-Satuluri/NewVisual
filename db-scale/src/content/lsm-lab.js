@@ -22,6 +22,17 @@ export const lsmLabLesson = {
     { text: 'How compaction trades write-amp for read- and space-amp', step: 4 },
   ],
 
+  check: {
+    q: `An LSM store has a MemTable and 10 SSTables. A read asks for a key that exists nowhere. What work does it typically do?`,
+    answer: 3,
+    options: [
+      { text: `It reads all 10 SSTables from disk, since any one could hold the key`, why: `That ignores the bloom filters: each SSTable's in-memory filter rules most files out without a disk read.` },
+      { text: `It checks only the newest SSTable, which holds every live key`, why: `Each SSTable holds only what was flushed into it; an older key can live in an older file, so newest-only would miss it.` },
+      { text: `It answers from the MemTable, which indexes every key on disk`, why: `The MemTable holds only recent writes not yet flushed; it knows nothing about what is in the SSTables.` },
+      { text: `MemTable, then the bloom filters; usually no SSTable is read`, why: `Right. Filters say “definitely not here” for most files; only a rare false positive costs one wasted lookup.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM / SETUP
       chapter: 'problem', short: 'Fast writes',

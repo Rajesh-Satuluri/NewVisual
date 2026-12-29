@@ -20,6 +20,17 @@ export const strongConsistencyLesson = {
     { text: 'The CAP price: latency, and CP under a partition', step: 4 },
   ],
 
+  check: {
+    q: `A 5-replica linearizable store splits 3–2, and the current leader ends up on the 2-node side. A client on that side sends a write. What happens?`,
+    answer: 1,
+    options: [
+      { text: `It is accepted and reconciled with the other side on heal`, why: `Accept-now, reconcile-later is the eventual (AP) approach. A linearizable store cannot let two sides diverge.` },
+      { text: `It is refused or stalls: a majority of 3 cannot be reached`, why: `Right. A write commits only once a majority acknowledges it. The 2-node side cannot form one, so it must refuse rather than risk a second timeline: the CP corner.` },
+      { text: `It succeeds, because the leader is on that side`, why: `Being leader is not enough: the leader still needs a majority to commit, and a deposed leader that does not know it yet is exactly what lease checks guard against.` },
+      { text: `Both sides accept writes; the newest timestamp wins later`, why: `That is last-write-wins under eventual consistency. Linearizability forbids any moment where two readers see two different “latest” values.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Disagreement',

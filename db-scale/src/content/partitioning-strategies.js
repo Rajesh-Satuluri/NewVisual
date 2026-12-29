@@ -20,6 +20,17 @@ export const partitioningStrategiesLesson = {
     { text: 'Routing: how a request finds its partition', step: 4 },
   ],
 
+  check: {
+    q: `A catalogue is hash-partitioned by <code>product_id</code> across 20 nodes. Its main query is “all products of brand X”: read constantly, written rarely. Which secondary index fits best?`,
+    answer: 3,
+    options: [
+      { text: `A local index on each partition, so writes stay cheap`, why: `Cheap writes are not the need here. Every brand query would scatter to all 20 partitions, with latency set by the slowest one.` },
+      { text: `Re-partition the table by <code>product_id</code> range instead`, why: `Changing how the primary key is split does nothing for a query on brand, which still is not the partition key.` },
+      { text: `A global index on brand, which is always instantly up to date`, why: `Global index entries live on remote partitions and are usually updated asynchronously, so they lag behind recent writes.` },
+      { text: `A global index on brand, accepting async index updates`, why: `Right. Partitioning the index by brand means each query hits one index partition. Writes fan out remotely and lag a little, which is fine when writes are rare.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Too big',

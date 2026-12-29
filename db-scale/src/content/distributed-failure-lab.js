@@ -24,6 +24,17 @@ export const distributedFailureLabLesson = {
     { text: 'Make the CAP choice: CP or AP during a partition', step: 5 },
   ],
 
+  check: {
+    q: `A leader node's heartbeats time out because it was only slow. The cluster fences it and another node takes over. The slow node then recovers and tries to act as leader. What happens?`,
+    answer: 2,
+    options: [
+      { text: `Both now act as leaders, and the data diverges into split-brain`, why: `Fencing is exactly what prevents this: the old node has already been stripped of its role before it comes back.` },
+      { text: `Its writes are accepted and merged with the new leader's later`, why: `Accepting and reconciling later is an AP design choice; fencing instead makes sure a suspected node can no longer act at all.` },
+      { text: `It has already lost its role, so it cannot cause a conflict`, why: `Right. Failure detection is a guess, and fencing makes the guess safe: even if the node was merely slow, its lease or ownership is gone.` },
+      { text: `The cluster sees its mistake and hands the leader role back`, why: `The cluster does not undo a takeover because the node reappears; the fenced node rejoins in a lesser role instead.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: 'Setup',

@@ -20,6 +20,17 @@ export const derivedDataLesson = {
     { text: 'The freshness cost you accept in return', step: 4 },
   ],
 
+  check: {
+    q: `Orders flow from Postgres through an ordered log into Elasticsearch. You need a new search-index schema. What is the safe way to change it?`,
+    answer: 1,
+    options: [
+      { text: `Have the app write to the old and new indexes until done`, why: `That reintroduces dual writes: a crash between the two writes leaves the indexes silently disagreeing.` },
+      { text: `Build the new index beside the old by replaying the log`, why: `Right. A derived view is a function of the log, so replaying from offset 0 rebuilds it; switch readers once it has caught up.` },
+      { text: `Patch the live index documents in place with an admin script`, why: `Writing to a derived store by hand makes it unreproducible: it quietly becomes a second source of truth.` },
+      { text: `Export the old index and transform it, as search’s source of truth`, why: `The index is derived, not a source of truth. Copying it carries over any drift, when the log can rebuild it exactly.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Many shapes',

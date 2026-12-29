@@ -3,12 +3,26 @@
    callout, changes?, metrics, scene }. `scene` is a view-snapshot consumed by
    db/database-files-scene.js. Rendered through the shared course shell. */
 
+import { fmt } from '../db/learn-cards.js';
+
+/* typical per-device figures (order of magnitude, single request at a time):
+   a random page read pays positioning latency; a sequential run pays it once
+   and then streams at the device's bandwidth. */
+const DEV = {
+  hdd:  { name: 'HDD 7,200 rpm', randMs: 10,   seqMBs: 160 },
+  sata: { name: 'SATA SSD',      randMs: 0.1,  seqMBs: 520 },
+  nvme: { name: 'NVMe SSD',      randMs: 0.08, seqMBs: 3000 },
+};
+const PAGE_KB = 8;
+const seqMs = (d, pages) => d.randMs + pages * (PAGE_KB / 1024) / d.seqMBs * 1000;
+const randMs = (d, pages) => pages * (d.randMs + (PAGE_KB / 1024) / d.seqMBs * 1000);
+
 export const databaseFilesLesson = {
   id: 'database-files',
   title: 'Database Files',
   group: 'Storage Engine',
   summary: 'Where a table actually lives: how a DBMS lays rows out on disk as files, pages and records — the unit of allocation, the unit of I/O, and the unit of data.',
-  minutes: 8,
+  minutes: 11,
   level: 'beginner',
   metrics: ['tables', 'pages', 'rows', 'throughput'],
   legend: ['read', 'write'],
@@ -19,6 +33,17 @@ export const databaseFilesLesson = {
     { text: 'Segments & extents — grouping related pages', step: 3 },
     { text: 'Files grow by extents, not row-by-row', step: 4 },
   ],
+
+  check: {
+    q: `A report scans 10,000 pages of a table stored on a spinning disk. Which layout finishes fastest?`,
+    answer: 1,
+    options: [
+      { text: 'Pages scattered wherever there was free space', why: 'Each scattered page costs its own seek, about 10 ms on a disk: 10,000 pages is around 100 seconds.' },
+      { text: 'Pages allocated in a few large contiguous extents', why: 'Right. The disk positions once per extent and then streams: the same 10,000 pages take well under a second.' },
+      { text: 'It makes no difference: only the number of pages matters', why: 'The page count sets how much data moves, but the layout decides how many positioning delays you pay, and that dominates on a disk.' },
+      { text: 'Read the table one row at a time to save memory', why: 'Disks never move single rows: every read moves at least a whole page, so row-at-a-time only adds requests.' },
+    ],
+  },
 
   steps: [
     { // 0 — PROBLEM
@@ -160,7 +185,80 @@ export const databaseFilesLesson = {
       ],
       scene: { view: 'growth', note: 'The file grows by appending contiguous extents at the end.' },
     },
-    { // 5 — RECAP
+    { // 5 — IN NUMBERS
+      chapter: 'numbers', short: 'In numbers',
+      title: 'What contiguity is worth',
+      body: [
+        `Every random page read pays a positioning cost before a single byte moves: on a spinning disk the head must seek and wait for the sector to come round (around <b>10&nbsp;ms</b>); on an SSD the controller still has to look the page up (around <b>0.1&nbsp;ms</b>).`,
+        `A contiguous extent pays that cost <em>once</em>, then streams pages at the device's full bandwidth. Drag the sliders: the more pages a query touches, the bigger the gap between a scattered layout and an extent-based one.`,
+      ],
+      callout: { kind: 'insight', text: 'Sequential I/O turns N positioning delays into one. That is the whole economic case for extents, and later for LSM-trees and append-only logs.' },
+      calc: {
+        title: 'Reading N pages: scattered vs. one contiguous run',
+        intro: `Figures are typical single-request latencies for an <b>8&nbsp;KB</b> page; real devices vary, but the ratios hold.`,
+        inputs: [
+          { id: 'pages', label: 'Pages the query reads', min: 1, max: 100000, value: 1000, log: true, step: 1 },
+          { id: 'dev', label: 'Device', value: 'hdd', options: [
+            { label: 'HDD', value: 'hdd' }, { label: 'SATA SSD', value: 'sata' }, { label: 'NVMe SSD', value: 'nvme' } ] },
+        ],
+        outputs: [
+          { label: 'Scattered pages', value: v => randMs(DEV[v.dev], v.pages), fmt: fmt.time, tone: () => 'bad', hint: 'one positioning delay per page' },
+          { label: 'Contiguous extents', value: v => seqMs(DEV[v.dev], v.pages), fmt: fmt.time, tone: () => 'good', hint: 'one delay, then streaming' },
+          { label: 'Speed-up', value: v => randMs(DEV[v.dev], v.pages) / seqMs(DEV[v.dev], v.pages), fmt: n => `${fmt.dec(n, n < 10 ? 1 : 0)}×` },
+          { label: 'Data read', value: v => v.pages * PAGE_KB * 1024, fmt: fmt.bytes },
+        ],
+        bars: {
+          title: 'Time to read the pages on each device',
+          log: true, fmt: fmt.time,
+          items: v => [
+            { label: 'HDD · scattered', value: randMs(DEV.hdd, v.pages), tone: 'bad' },
+            { label: 'HDD · contiguous', value: seqMs(DEV.hdd, v.pages), tone: 'good' },
+            { label: 'SATA SSD · scattered', value: randMs(DEV.sata, v.pages), tone: 'warn' },
+            { label: 'SATA SSD · contiguous', value: seqMs(DEV.sata, v.pages), tone: 'good' },
+            { label: 'NVMe · scattered', value: randMs(DEV.nvme, v.pages), tone: 'warn' },
+            { label: 'NVMe · contiguous', value: seqMs(DEV.nvme, v.pages), tone: 'good' },
+          ],
+        },
+        note: v => {
+          const d = DEV[v.dev], r = randMs(d, v.pages), q = seqMs(d, v.pages);
+          return `On the <b>${d.name}</b>, ${fmt.int(v.pages)} scattered pages take <b>${fmt.time(r)}</b>; laid out in extents they take <b>${fmt.time(q)}</b>, about <b>${fmt.dec(r / q, r / q < 10 ? 1 : 0)}×</b> faster.`;
+        },
+      },
+      beats: [
+        { say: 'A scattered layout: every page lives somewhere different, so every read starts with a seek.', show: ['#d0', '#d3', '#d5', '#d7'], para: 0,
+          fx: [{ pulse: ['#d0', '#d3', '#d5', '#d7'], tone: 'bad' }, { tag: ['#d5', '~10 ms each on HDD'], tone: 'bad' }] },
+        { say: 'An extent pays the positioning cost once, then streams page after page at full bandwidth.', show: ['#d0', '#d1', '#d2', '#d3', '#d4', '#d5', '#d6', '#d7', 'one sequential sweep'], para: 1,
+          fx: [{ sweep: ['#d0', '#d1', '#d2', '#d3', '#d4', '#d5', '#d6', '#d7'], each: 140 }] },
+        { say: 'Try the sliders below: on a hard disk the gap reaches hundreds of times; even on SSDs it stays large.', show: ['one sequential sweep'], para: 1 },
+      ],
+      metrics: { tables: 3, pages: 72, rows: 2160, throughput: 180 },
+      scene: { view: 'segments', note: 'Scattered reads pay a seek per page; an extent pays it once.' },
+    },
+    { // 6 — MISCONCEPTION
+      chapter: 'myth', short: 'Misconception',
+      title: '“SSDs made layout irrelevant”',
+      myth: {
+        wrong: 'On an SSD there is no seek, so it no longer matters where a table’s pages sit.',
+        right: 'Random reads got about 100× cheaper, but sequential reads still win by a wide margin, so storage engines still allocate in extents and write in long runs.',
+        why: 'Each request still carries fixed overhead (lookup in the drive’s mapping table, a round trip through the I/O stack). Big contiguous reads amortise it; the OS and the drive can also read ahead when they see a sequential pattern.',
+      },
+      body: [
+        `It is tempting to think flash erased the whole problem. It did shrink it: a random 8&nbsp;KB read fell from about 10&nbsp;ms on a disk to about 0.1&nbsp;ms on an SSD.`,
+        `But one request at a time, an SSD still streams a contiguous range several times faster than it serves the same pages scattered. That is why engines built for flash (RocksDB, InnoDB on NVMe) still group pages and write sequentially.`,
+      ],
+      callout: { kind: 'warn', text: 'Faster random I/O moved the line, it did not remove it. Contiguous allocation still buys throughput on every kind of storage.' },
+      beats: [
+        { say: 'The myth: on flash, scattered pages cost the same as contiguous ones.', show: ['#d0', '#d3', '#d5', '#d7'], para: 0,
+          fx: [{ cross: 'one sequential sweep' }] },
+        { say: 'In reality each read is still a separate request with its own overhead…', show: ['#d0', '#d3', '#d5', '#d7'], para: 1,
+          fx: [{ pulse: ['#d0', '#d3', '#d5', '#d7'], tone: 'warn' }] },
+        { say: '…while a contiguous run is one request the drive can stream and read ahead.', show: ['#d0', '#d1', '#d2', '#d3', '#d4', '#d5', '#d6', '#d7', 'one sequential sweep'], para: 1,
+          fx: [{ sweep: ['#d0', '#d1', '#d2', '#d3', '#d4', '#d5', '#d6', '#d7'], each: 120 }, { tag: ['#d6', 'still several × faster'], tone: 'good' }] },
+      ],
+      metrics: { tables: 3, pages: 72, rows: 2160, throughput: 180 },
+      scene: { view: 'segments', note: 'Even on flash, a contiguous run beats scattered pages.' },
+    },
+    { // 7 — RECAP
       chapter: 'recap', short: 'Recap',
       title: 'Bytes, all the way down',
       body: [

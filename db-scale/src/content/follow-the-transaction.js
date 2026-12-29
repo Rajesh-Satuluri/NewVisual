@@ -22,6 +22,17 @@ export const followTheTransactionLesson = {
     { text: 'COMMIT writes to the WAL and flips everything visible at once', step: 4 },
   ],
 
+  check: {
+    q: `Txn 42 has run <code>UPDATE A −=100</code> but not yet the update to B. A concurrent reader, whose snapshot began before txn 42, sums A + B now. What total does it see?`,
+    answer: 0,
+    options: [
+      { text: `$800, from A = 500 and B = 300 in its snapshot`, why: `Right. The new A = 400 version is uncommitted and newer than the reader's snapshot, so it is invisible: the reader sees a coherent $800.` },
+      { text: `$700, from the new A = 400 and the old B = 300`, why: `That would be a dirty read of an uncommitted version, which snapshot isolation never shows.` },
+      { text: `Nothing yet: it waits on txn 42's row lock, then sees $800`, why: `Under MVCC, row locks make writers block writers but not readers, who just follow the old committed version.` },
+      { text: `$800 only under Serializable; the default level shows $700`, why: `Even the common default, snapshot isolation, gives each reader a committed-only view, so no level here returns $700.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'The transfer',

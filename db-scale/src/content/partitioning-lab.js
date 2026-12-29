@@ -24,6 +24,17 @@ export const partitioningLabLesson = {
     { text: 'Confine churn with consistent hashing + virtual nodes', step: 4 },
   ],
 
+  check: {
+    q: `A cluster shards keys with <code>hash(key) % 3</code>. You add a fourth node. Roughly what fraction of keys moves, and what would it be with a consistent-hash ring?`,
+    answer: 0,
+    options: [
+      { text: `About 3/4 with modulo, but only about 1/4 with the ring`, why: `Right. Changing the modulus remaps almost every key, while on a ring the new node only takes over its own arc, about 1/N of the keys.` },
+      { text: `About 1/4 either way: the new node takes its fair share in both`, why: `With modulo the owner of nearly every key changes when N changes, not only the share the new node takes.` },
+      { text: `About 3/4 either way: any hashing scheme must rehash everything`, why: `Consistent hashing exists precisely to avoid this: only the arc next to the new node changes owner.` },
+      { text: `None with modulo, since old keys keep their owners and new keys use node 4`, why: `Lookups recompute <code>hash(key) % 4</code>, so existing keys must move to where clients will now look for them.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP / the bottleneck
       chapter: 'setup', short: 'One node',

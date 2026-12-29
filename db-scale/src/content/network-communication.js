@@ -19,6 +19,17 @@ export const networkCommunicationLesson = {
     { text: 'Why retries demand idempotency', step: 4 },
   ],
 
+  check: {
+    q: `A client asks a payment service to charge a card $20. After 2 seconds there is still no reply, and the client’s timeout fires. What should the client do?`,
+    answer: 1,
+    options: [
+      { text: `Assume the charge failed and send the same request again`, why: `The first request may have succeeded with only the reply lost. A blind retry can charge the card twice.` },
+      { text: `Retry with the same idempotency key, so the server charges once`, why: `Right. A timeout means “maybe”. With an idempotency key the server spots the duplicate and returns the stored result instead of charging again.` },
+      { text: `Assume the charge succeeded, since TCP guarantees delivery`, why: `TCP cannot mask a connection that dies mid-request, and silence cannot show whether the request, the reply or the server failed.` },
+      { text: `Wait with no timeout until the reply arrives, to know for sure`, why: `The reply may never come. Waiting forever is not an option, and waiting longer still never tells you what happened.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM (baseline)
       chapter: 'problem', short: 'Shared memory',

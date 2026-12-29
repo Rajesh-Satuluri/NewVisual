@@ -20,6 +20,17 @@ export const partitioningLesson = {
     { text: 'Range vs hash — the partitioning trade-off', step: 4 },
   ],
 
+  check: {
+    q: `An orders table is hash-partitioned on <code>order_id</code> across 8 nodes. A report asks for every order placed in March, filtering on <code>created_at</code>. How is it served?`,
+    answer: 1,
+    options: [
+      { text: `The router sends it straight to the one node that owns March`, why: `No node owns March: rows are placed by a hash of order_id, so March orders are spread across every partition.` },
+      { text: `It fans out to all 8 nodes, since it gives no partition key to route on`, why: `Right. The one-owner routing only works when the request carries the partition key; without it the query becomes a scatter-gather.` },
+      { text: `Only the nodes whose hash range includes March dates are asked`, why: `The hash ranges are over order_id, not dates. Hashing also destroys order, so no subset of nodes holds a date range.` },
+      { text: `It fails, as a partitioned table can only be read by its partition key`, why: `Queries on other columns still work. They just cost more because every partition must be scanned.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Too big',

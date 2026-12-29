@@ -20,6 +20,17 @@ export const dataIntegrationLesson = {
     { text: 'The cost: asynchronous, eventually-consistent consumers', step: 4 },
   ],
 
+  check: {
+    q: `A search-index consumer writes an event to Elasticsearch, then crashes before committing its offset. On restart it resumes from the last committed offset. What must be true so nothing goes wrong?`,
+    answer: 3,
+    options: [
+      { text: `Nothing: Kafka’s exactly-once also covers the Elasticsearch write`, why: `Kafka’s exactly-once holds within Kafka. Once you write to an outside store it reverts to at-least-once.` },
+      { text: `The consumer must reset to offset 0 after every crash`, why: `Resuming from the last committed offset is enough; a full replay is for rebuilding a store, not for a routine restart.` },
+      { text: `The cache and warehouse must pause until search catches up`, why: `Consumers move at their own pace; one consumer’s crash has no effect on the others’ cursors.` },
+      { text: `Its writes must be idempotent, since it will see that event again`, why: `Right. The event is redelivered after restart, so the write must be an upsert by key or deduped by event id, or it double-applies.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'N² tangle',

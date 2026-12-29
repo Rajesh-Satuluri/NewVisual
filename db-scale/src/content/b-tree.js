@@ -20,6 +20,17 @@ export const bTreeLesson = {
     { text: 'Always balanced, always sorted — point lookups and ranges', step: 4 },
   ],
 
+  check: {
+    q: `A table grows from 10 million to 100 million rows. Its B-Tree index has a fan-out of about 256. Roughly what happens to the cost of a point lookup?`,
+    answer: 0,
+    options: [
+      { text: `It grows by at most one level, so at most one more page read`, why: `Right. Height grows like log base 256 of the row count, so 10× the rows adds at most one level: the lookup stays a handful of page reads.` },
+      { text: `It costs about 10× as many page reads, one per extra slice of rows`, why: `That is linear thinking. Each level multiplies coverage by the fan-out, so cost tracks tree height, not row count.` },
+      { text: `It needs about three more page reads, since log₂(10) ≈ 3.3`, why: `That is the binary-tree arithmetic. With hundreds of children per node, the base of the logarithm is the fan-out, not 2.` },
+      { text: `The tree must be rebuilt with a wider fan-out before lookups stay fast`, why: `Fan-out is set by page and key size, not by row count, and the tree rebalances itself through splits as it grows.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Too tall',

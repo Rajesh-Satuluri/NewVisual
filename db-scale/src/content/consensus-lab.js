@@ -23,6 +23,17 @@ export const consensusLabLesson = {
     { text: 'Resolve a split vote with a timeout and a new term', step: 4 },
   ],
 
+  check: {
+    q: `A 5-node Raft cluster has lost two followers and is still committing. Then a third follower crashes, leaving the leader and one follower. What happens to new writes?`,
+    answer: 1,
+    options: [
+      { text: `They keep committing, since the leader only needs acks from live nodes`, why: `A majority is counted against the whole cluster of 5, not the nodes still alive: it is always 3.` },
+      { text: `They stop committing until a node returns, since 2 of 5 is no majority`, why: `Right. Raft tolerates a minority of failures: 5 nodes survive 2 down, but with 3 down no entry can reach 3 acks.` },
+      { text: `They commit as tentative entries, confirmed once the nodes return`, why: `Raft has no tentative commits: an entry is committed once a majority has persisted it, and not before.` },
+      { text: `The two survivors elect a new leader and carry on with a majority of 2`, why: `Electing a leader also needs 3 votes out of 5, so two nodes can neither win an election nor commit.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: 'Setup',

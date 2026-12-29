@@ -20,6 +20,17 @@ export const capTheoremLesson = {
     { text: 'Picking CP or AP per workload', step: 4 },
   ],
 
+  check: {
+    q: `A 5-node CP store (using Raft) is split 3 / 2 by a partition. A client connected to a node on the 2-node side tries to write <code>x = 5</code>. What happens?`,
+    answer: 2,
+    options: [
+      { text: `It is accepted, and merged with the other side when the partition heals`, why: `Accepting writes on both sides and reconciling later is the AP stance. A CP store will not let the two sides diverge.` },
+      { text: `It is accepted, because the client can still reach a working node`, why: `Reaching a node is not enough in a CP store: a write must be confirmed by a majority, and 2 of 5 is not one.` },
+      { text: `It is rejected with an error, while the 3-node side keeps serving`, why: `Right. Only the majority side can confirm writes. The minority turns clients away: availability is given up for them, not for everyone.` },
+      { text: `The whole cluster stops taking writes until the partition heals`, why: `That only happens when no side holds a majority. Here the 3-node side still has one and keeps serving.` },
+    ],
+  },
+
   steps: [
     { // 0 — the three properties
       chapter: 'technique', short: 'C · A · P',

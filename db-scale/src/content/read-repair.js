@@ -20,6 +20,17 @@ export const readRepairLesson = {
     { text: 'Read repair pairs with anti-entropy for full coverage', step: 4 },
   ],
 
+  check: {
+    q: `One of three replicas missed a write to a key six months ago. Nobody has read that key since, and the cluster relies only on read repair. What state is that replica in now?`,
+    answer: 2,
+    options: [
+      { text: `Healed long ago: read repair re-checks every key periodically`, why: `Read repair is not periodic; it is triggered by reads. The periodic, whole-dataset sweep is anti-entropy, a separate mechanism.` },
+      { text: `Healed when reads of neighbouring keys compared that replica`, why: `A read compares only the copies of the key being read. Traffic on other keys never touches this one.` },
+      { text: `Still stale: no read has ever compared its copy of that key`, why: `Right. Read repair only heals keys that are read. A cold key can stay stale indefinitely, which is why anti-entropy has to cover the long tail.` },
+      { text: `Never stale: the original write would have repaired it`, why: `Writes are acknowledged without reaching every replica under eventual consistency; a missed update is exactly how a copy falls behind.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Drift',

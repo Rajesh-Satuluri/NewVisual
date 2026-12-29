@@ -20,6 +20,17 @@ export const whyDatabasesLesson = {
     { text: 'Integrity: constraints keep every row valid', step: 4 },
   ],
 
+  check: {
+    q: `Two clerks both run <code>UPDATE accounts SET balance = balance + 10 WHERE id = 1</code> at the same moment on a balance of 100. What does the database end up storing?`,
+    answer: 3,
+    options: [
+      { text: `110, because both updates read 100 and the last save wins`, why: `That is the spreadsheet’s lost update. A database serialises the conflicting changes so neither one is silently discarded.` },
+      { text: `110, because the database rejects the second update as a conflict`, why: `Nothing is rejected here: the second update is made to wait, not thrown away, and then it applies normally.` },
+      { text: `A half-applied value until both transactions have committed`, why: `Readers never see a half-finished update. Each one sees a consistent snapshot while the writers work.` },
+      { text: `120: the second waits for the first, then applies on top`, why: `Right. The two updates serialise on a row lock: the second blocks until the first commits, then adds its 10 to 110.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Shared sheet',

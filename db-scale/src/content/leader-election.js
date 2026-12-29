@@ -20,6 +20,17 @@ export const leaderElectionLesson = {
     { text: 'Re-election with a higher term when a leader dies', step: 4 },
   ],
 
+  check: {
+    q: `A 4-node Raft cluster is split 2–2 by a network partition. Which side can elect a leader and keep accepting writes?`,
+    answer: 1,
+    options: [
+      { text: `Both sides, each with its own leader until the partition heals`, why: `That is split-brain, the outcome majority voting exists to prevent: neither side can gather 3 votes.` },
+      { text: `Neither side: 2 of 4 is not a majority, so the cluster stalls`, why: `Right. A leader needs more than half the nodes, here 3. With a 2–2 split no side has that, which is why even-sized clusters are avoided.` },
+      { text: `The side holding the old leader, since it was already elected`, why: `Being elected earlier does not help: without a majority the old leader cannot get its writes confirmed.` },
+      { text: `The side with the higher-numbered nodes, as a tie-break`, why: `Raft has no tie-break by node number. Only a majority of votes can make a leader, and neither side has one.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Why one',

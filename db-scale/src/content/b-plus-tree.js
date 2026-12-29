@@ -20,6 +20,17 @@ export const bPlusTreeLesson = {
     { text: 'One descent, then a sequential walk — fast ranges', step: 4 },
   ],
 
+  check: {
+    q: `A query runs <code>WHERE age BETWEEN 18 AND 44</code> on a B+ Tree index. Once the first matching key is found, how does the engine reach the rest?`,
+    answer: 3,
+    options: [
+      { text: `It returns to the root and descends again for each next key`, why: `Re-descending per key is the zig-zag a plain B-Tree suffers. The B+ Tree’s linked leaves exist precisely to avoid it.` },
+      { text: `It reads the internal nodes, which hold the values for keys in that range`, why: `In a B+ Tree internal nodes are pure routers: they hold separator keys and child pointers, never values.` },
+      { text: `It scans every leaf from the leftmost one, keeping ages in range`, why: `That ignores the descent. The tree jumps straight to the first matching leaf, so leaves before 18 are never read.` },
+      { text: `It follows each leaf’s sibling pointer until a key passes 44`, why: `Right. One descent finds the first leaf; after that the range is a sequential walk along the linked leaf chain, with no trips back up the tree.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Scattered values',

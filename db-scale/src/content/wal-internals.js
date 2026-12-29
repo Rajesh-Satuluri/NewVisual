@@ -24,6 +24,17 @@ export const walInternalsLesson = {
     { text: 'Segment files, archiving and recycling', step: 4 },
   ],
 
+  check: {
+    q: `During recovery, a WAL record with LSN 5000 changes page 7. The header of page 7 on disk shows a pageLSN of 5200. What does recovery do with this record?`,
+    answer: 2,
+    options: [
+      { text: `Redoes it, as every record in the replay window is reapplied`, why: `Replay is decided page by page. A record whose change is already on the page must not be applied again.` },
+      { text: `Treats page 7 as corrupt, since its LSN is ahead of the record`, why: `A higher pageLSN is normal: it just means a later record (5200) was also applied and written to disk.` },
+      { text: `Skips it, because page 7 already includes this change`, why: `Right. pageLSN 5200 ≥ record LSN 5000, so the change was already durable on that page. Redo happens only when the record’s LSN is greater.` },
+      { text: `Undoes it, since a higher pageLSN marks an uncommitted change`, why: `The pageLSN says how far the page has caught up with the log. It says nothing about whether a transaction committed.` },
+    ],
+  },
+
   steps: [
     { // 0 — TECHNIQUE: record anatomy
       chapter: 'technique', short: 'Record',

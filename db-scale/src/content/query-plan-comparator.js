@@ -18,6 +18,17 @@ export const queryPlanComparatorLesson = {
     { text: 'Why the optimizer kept the plan it did', step: 4 },
   ],
 
+  check: {
+    q: `For the same query, the Hash-Join plan costs about 1,200 and the Nested-Loop plan about 9,000. You add <code>LIMIT 10</code>. Why might the Nested-Loop plan now win?`,
+    answer: 2,
+    options: [
+      { text: `LIMIT changes the result, so the two plans are no longer equivalent`, why: `Both plans still return the same rows; LIMIT just takes ten of them. The comparison is still purely about cost.` },
+      { text: `LIMIT cuts orders down to ten rows before the join runs`, why: `The limit sits at the root and stops pulling after ten output rows. It does not trim a base table first.` },
+      { text: `The Hash Join must build its whole hash table before its first row`, why: `Right. Hash Join has a high startup cost, while a Nested Loop returns its first matches without building anything first.` },
+      { text: `LIMIT refreshes the statistics, which fixes the Nested-Loop estimate`, why: `Adding LIMIT does not touch statistics. Only ANALYZE refreshes them.` },
+    ],
+  },
+
   steps: [
     { // 0
       chapter: 'technique', short: 'Two plans',

@@ -20,6 +20,17 @@ export const pagesLesson = {
     { text: 'Choosing a page size, and the page as an address', step: 4 },
   ],
 
+  check: {
+    q: `A query needs one 4-byte integer from a row stored on page 5 of an 8&nbsp;KB-page file. What does the engine read from disk?`,
+    answer: 0,
+    options: [
+      { text: `The whole 8&nbsp;KB page starting at offset 5 × 8&nbsp;KB`, why: `Right. The page is the unit of I/O: the engine finds it with one multiply and reads all of it, even for four bytes.` },
+      { text: `Just the 4 bytes, using the field’s exact byte offset`, why: `Disks and the OS hand out fixed-size blocks, not bytes. There is no way to fetch fewer bytes than one block.` },
+      { text: `Just that one row, since rows are read individually`, why: `Rows are packed inside pages, and the page is what moves between disk and RAM, never part of one.` },
+      { text: `Pages 0 to 5, scanning until it reaches the right one`, why: `Fixed size means page N always begins at N × page_size, so the engine jumps straight to it without scanning.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'One byte, one trip',

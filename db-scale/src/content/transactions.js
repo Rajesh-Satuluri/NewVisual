@@ -20,6 +20,17 @@ export const transactionsLesson = {
     { text: 'ROLLBACK undoes the whole unit — and what it costs', step: 4 },
   ],
 
+  check: {
+    q: `A transfer runs <code>BEGIN</code>, debits A, credits B, and the server loses power before the client sends <code>COMMIT</code>. After the restart, what do the balances show?`,
+    answer: 0,
+    options: [
+      { text: `Both as they were before BEGIN`, why: `Right. Nothing was committed, so the whole unit is discarded: atomicity means both writes take effect or neither does.` },
+      { text: `A debited, but B not credited`, why: `That half-state is exactly what a transaction prevents. The debit was tentative until COMMIT, so it is thrown away too.` },
+      { text: `Both changes, since both statements finished`, why: `Finishing a statement is not committing it. Until the commit record is durable, the work can still disappear.` },
+      { text: `It depends on whether autocommit was on`, why: `Autocommit only splits statements that are not inside an explicit transaction. BEGIN opened one unit for both writes.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Partial',

@@ -19,6 +19,17 @@ export const costBasedOptimizationLesson = {
     { text: 'Picking the cheapest — and why stale stats hurt', step: 4 },
   ],
 
+  check: {
+    q: `Yesterday a table grew from 1,000 rows to a million in a bulk load, and auto-analyze has not run yet. A query on it suddenly picks a slow plan. What should you try first?`,
+    answer: 2,
+    options: [
+      { text: `Rewrite the query so the optimizer has fewer plans to consider`, why: `The query was fine before the load. The rules still produce correct plans; the problem is the numbers used to pick between them.` },
+      { text: `Add an index on every column the query filters on`, why: `An index adds an option, but the optimizer would still cost it against a 1,000-row picture of the table and may choose badly.` },
+      { text: `Run ANALYZE, so the statistics describe the new table`, why: `Right. The optimizer costs plans from statistics, which still describe 1,000 rows. Fresh stats fix the estimates the argmin relies on.` },
+      { text: `Lower random_page_cost so index scans look cheaper`, why: `That is a global knob for storage speed. It does not fix row estimates that are off by a factor of a thousand.` },
+    ],
+  },
+
   steps: [
     { // 0 — WHY
       chapter: 'technique', short: 'Why cost',

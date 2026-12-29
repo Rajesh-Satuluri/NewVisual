@@ -19,6 +19,17 @@ export const failureModesLesson = {
     { text: 'Byzantine: a node that lies, and why it costs so much', step: 4 },
   ],
 
+  check: {
+    q: `One replica’s disk is failing: it still answers heartbeats, but each request takes seconds. Why is this worse for the cluster than if the replica had crashed outright?`,
+    answer: 2,
+    options: [
+      { text: `A slow disk returns wrong data, so the replica now lies to clients`, why: `Slow is not wrong. Returning false data is a Byzantine failure, which is a different problem.` },
+      { text: `Tolerating it needs 3f+1 replicas instead of 2f+1 for a crash`, why: `3f+1 is the cost of tolerating Byzantine (lying) nodes. A slow but honest node does not need that.` },
+      { text: `It passes health checks, so it stays in rotation and slows everyone`, why: `Right. A crashed node misses heartbeats and is removed; a gray-failing one looks alive, stays in rotation and hurts everyone routed to it.` },
+      { text: `It counts as a partition, so the cluster may elect two leaders`, why: `The replica is still reachable, just slow. A partition is a healthy node the others cannot reach.` },
+    ],
+  },
+
   steps: [
     { // 0 — the unit
       chapter: 'solution', short: 'A node',

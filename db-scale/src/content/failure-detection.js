@@ -20,6 +20,17 @@ export const failureDetectionLesson = {
     { text: 'The completeness-vs-accuracy trade you can never escape', step: 4 },
   ],
 
+  check: {
+    q: `During traffic spikes a cluster keeps evicting nodes that answer again moments later. Healthy replies take up to 200 ms under load, and the detector’s timeout is 100 ms. What should change?`,
+    answer: 0,
+    options: [
+      { text: `Raise the timeout, accepting slower detection of real crashes`, why: `Right. A timeout below the real p99 round-trip accuses live nodes. A longer one (or a higher φ threshold) cuts false positives, paid for in slower reaction to real failures.` },
+      { text: `Lower the timeout further, so that real failovers happen sooner`, why: `These nodes are not dead. A shorter timeout accuses even more slow-but-healthy nodes and makes the flapping worse.` },
+      { text: `Nothing: the detector is accurate, it is just catching real deaths`, why: `Nodes that answer again moments later were alive. Accusing them is exactly the accuracy failure the lesson describes.` },
+      { text: `Rely on TCP keepalive, which knows for certain whether a peer is up`, why: `Nothing knows for certain on an asynchronous network, and Linux’s default keepalive waits 2 hours before it even probes.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: "Can't be sure",

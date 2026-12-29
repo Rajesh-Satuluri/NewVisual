@@ -25,6 +25,17 @@ export const raftConceptsLesson = {
     { text: 'Strong leadership trades throughput for clarity', step: 4 },
   ],
 
+  check: {
+    q: `Leader L of term 4 is cut off with a minority; the majority elects a new leader in term 5. When the partition heals, L sends an AppendEntries stamped term 4 to a follower. What happens?`,
+    answer: 1,
+    options: [
+      { text: `The follower accepts it, since L became leader first`, why: `Seniority means nothing in Raft. A term-4 message is stale once the follower has seen term 5.` },
+      { text: `It is rejected; L sees the higher term and steps down`, why: `Right. Every message carries its sender’s term and a higher term always wins, so L learns it is stale and drops back to follower.` },
+      { text: `The two leaders merge their logs by entry timestamp`, why: `Raft never merges logs. The current leader’s log is authoritative, and conflicting uncommitted entries are overwritten.` },
+      { text: `A fresh election in term 6 decides between the two leaders`, why: `No election is needed: at most one leader exists per term, and the term-5 leader already outranks the term-4 one.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Hard to reason',

@@ -20,6 +20,17 @@ export const storageHierarchyLesson = {
     { text: 'The buffer pool: caching hot pages in RAM', step: 4 },
   ],
 
+  check: {
+    q: `To go faster, an engine acknowledges each commit as soon as the change is in its buffer pool, and writes nothing to disk yet. The power fails. What happens to those commits?`,
+    answer: 2,
+    options: [
+      { text: `They survive, because the buffer pool holds pages until they are flushed`, why: `The buffer pool is RAM, and RAM is volatile: a power cut wipes it, along with every change that lived only there.` },
+      { text: `They survive, because the engine replays them from the old pages on disk`, why: `The pages on disk predate the change, and without a log there is no record of it left to replay.` },
+      { text: `They can vanish, because they only ever existed in volatile RAM`, why: `Right. Durability needs the change on disk before it is acknowledged. That is the job of the write-ahead log.` },
+      { text: `The whole database is lost, because the crash corrupts the disk`, why: `Disk is the durable tier: what was already on it survives. Only the changes that lived only in RAM are at risk.` },
+    ],
+  },
+
   steps: [
     { // 0 — THE PYRAMID
       chapter: 'technique', short: 'The pyramid',

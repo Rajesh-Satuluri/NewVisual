@@ -20,6 +20,17 @@ export const transactionsAtScaleLesson = {
     { text: 'Why spanning partitions multiplies the cost', step: 4 },
   ],
 
+  check: {
+    q: `Two doctors are on call. Each runs a transaction under snapshot isolation: “if at least one other doctor is on call, set me off call”. Both run at the same moment. What is the result?`,
+    answer: 2,
+    options: [
+      { text: `The second transaction waits for the first, then sees it`, why: `Under MVCC snapshot isolation readers and writers do not block each other; each transaction reads its own frozen snapshot.` },
+      { text: `The database detects the clash and aborts one of them`, why: `Each transaction updates a different row, so nothing collides. Snapshot isolation only catches conflicts on the same row.` },
+      { text: `Both commit, and nobody is left on call`, why: `Right. Each saw “one other is on duty” in its snapshot and changed a different row. That is write skew, which only serializable isolation prevents.` },
+      { text: `The second sees the first’s change, since it committed first`, why: `A snapshot is fixed when the transaction begins; writes committed after that instant are invisible to it.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Anomalies',

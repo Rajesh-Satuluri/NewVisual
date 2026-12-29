@@ -20,6 +20,17 @@ export const multiLeaderReplicationLesson = {
     { text: 'The trade: write locality & availability vs conflict handling', step: 4 },
   ],
 
+  check: {
+    q: `A ticketing app runs a leader in the US and one in the EU, with async replication and last-write-wins. Two fans, one per region, buy the same last seat at the same moment. What happens?`,
+    answer: 3,
+    options: [
+      { text: `The second buyer gets an error, as the leaders check each other first`, why: `Replication between leaders is asynchronous, so each leader commits locally without asking the other.` },
+      { text: `Both purchases are rejected, as the conflict is detected at write time`, why: `Neither leader knows about the other’s write yet. The conflict only shows up later, when the changes replicate.` },
+      { text: `The buyer with the earlier wall-clock time is reliably kept`, why: `Clocks on different leaders drift, so the “earlier” timestamp may belong to the later write. Timestamps are not a safe tie-break.` },
+      { text: `Both are told they succeeded; later LWW silently drops one of them`, why: `Right. Both leaders accept, and convergence keeps one buyer. An invariant like “this seat sold once” needs a single owner or consensus.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'One leader',

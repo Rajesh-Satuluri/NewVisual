@@ -20,6 +20,17 @@ export const distributedRecoveryLesson = {
     { text: 'Catch-up costs bandwidth and recovery time', step: 4 },
   ],
 
+  check: {
+    q: `A follower returns with its log ending at #104. The leader is at #131 and has already compacted entries #105–#131 into a snapshot. How does the follower rejoin?`,
+    answer: 1,
+    options: [
+      { text: `The leader streams #105–#131 from its log as usual`, why: `Those entries have been compacted away, so there is nothing left to ship. Log shipping only works while the gap is still in the log.` },
+      { text: `It installs the leader’s snapshot, tails the log, then serves`, why: `Right. When the gap is too old to replay, the leader sends a full snapshot; the node installs it, tails the log, and only serves once it reaches the committed tip.` },
+      { text: `It serves reads from #104 while catching up in the background`, why: `A catching-up node is quarantined: no reads and no votes until it matches the committed prefix, or it serves stale data.` },
+      { text: `It offers its own entries so the leader can rebuild the range`, why: `Truth flows from the leader’s committed log, never the other way. A returning node’s uncommitted tail is discarded, not adopted.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Stale return',

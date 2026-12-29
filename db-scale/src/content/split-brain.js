@@ -20,6 +20,17 @@ export const splitBrainLesson = {
     { text: 'The availability price of one guaranteed brain', step: 4 },
   ],
 
+  check: {
+    q: `Old leader (epoch 7) wakes from a 10-second GC pause, unaware that a new leader (epoch 8) has already written to the shared storage. It sends a write. What stops corruption?`,
+    answer: 3,
+    options: [
+      { text: `Quorum: the old leader cannot win votes from a majority`, why: `Quorum stops a second leader from being elected, but this node is not campaigning; it is simply writing as if it still leads.` },
+      { text: `A longer election timeout that would have avoided failover`, why: `It only trades split-brain risk for slower failover when a leader really dies; the lesson says you cannot tune your way out.` },
+      { text: `Storage keeps whichever write has the newest wall-clock time`, why: `The stale write was sent just now, so it would carry a newer timestamp and win. Wall-clock ordering lets the old leader clobber data.` },
+      { text: `Storage has seen epoch 8, so it rejects the epoch-7 write`, why: `Right. That is fencing: the resource remembers the highest token and refuses anything lower, even though the old leader never noticed it lost.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Two leaders',

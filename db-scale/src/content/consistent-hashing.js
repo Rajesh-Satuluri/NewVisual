@@ -19,6 +19,17 @@ export const consistentHashingLesson = {
     { text: 'Virtual nodes to smooth out an uneven ring', step: 4 },
   ],
 
+  check: {
+    q: `A cache cluster grows from 4 to 5 nodes. Roughly what share of keys changes owner with <code>hash(key) % N</code>, and what share on a consistent-hashing ring?`,
+    answer: 3,
+    options: [
+      { text: `About 20% with modulo, and about 80% on the ring`, why: `That is reversed. Modulo remaps almost every key when N changes; the ring moves only the arc the new node takes over.` },
+      { text: `About 80% either way, since any membership change reshuffles keys`, why: `The ring’s rule (next node clockwise) never mentions N, so a join disturbs one arc rather than the whole keyspace.` },
+      { text: `About 80% with modulo, and none on the ring until new keys arrive`, why: `The new node does take over existing keys: the ones in the arc between it and its clockwise predecessor.` },
+      { text: `About 80% with modulo, and about 20% on the ring`, why: `Right. Modulo keeps only keys where hash % 4 equals hash % 5 (about 1/5); the ring moves roughly 1/N of the keys, from one node.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'hash % N',

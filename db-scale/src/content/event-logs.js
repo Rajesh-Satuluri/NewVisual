@@ -19,6 +19,17 @@ export const eventLogsLesson = {
     { text: 'The log as source of truth — state is derived', step: 4 },
   ],
 
+  check: {
+    q: `The billing consumer group is at offset 9,000 on an orders log. A new analytics consumer group starts reading from offset 0. What happens to billing?`,
+    answer: 0,
+    options: [
+      { text: `Nothing: each group tracks its own offset in the log`, why: `Right. Reading does not consume, so groups are independent: analytics replays history while billing carries on from 9,000.` },
+      { text: `Billing is rewound and re-receives events from offset 0`, why: `Offsets are per consumer group. A new group starting at 0 does not move anyone else’s position.` },
+      { text: `Analytics can only see events after 9,000; the rest are gone`, why: `That is queue thinking. A log keeps events for its retention period, so earlier offsets are still there to replay.` },
+      { text: `The two groups split the partitions between them`, why: `Partitions are divided among members of one group. Different groups each receive the full stream.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Queue',

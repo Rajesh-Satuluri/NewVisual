@@ -20,6 +20,17 @@ export const pageCacheLesson = {
     { text: 'Rely on the OS vs. manage it yourself', step: 4 },
   ],
 
+  check: {
+    q: `The DBMS evicts a page from its buffer pool, then needs it again a moment later. Its read() returns in microseconds and the disk is never touched. Why?`,
+    answer: 1,
+    options: [
+      { text: `The buffer pool never really discards a page it has evicted`, why: `Eviction does remove the page from the pool: that is why the DBMS had to call read() at all.` },
+      { text: `The OS page cache still held a copy in otherwise idle RAM`, why: `Right. The kernel keeps recently read file pages, so a buffer-pool miss can become an OS-cache hit served from RAM.` },
+      { text: `The files are opened with O_DIRECT, which makes reads faster`, why: `O_DIRECT does the opposite here: it bypasses the OS cache, so this re-read would have gone to the device.` },
+      { text: `The disk keeps its own copy, which it can return without I/O`, why: `The question says the device was never touched. The copy came from RAM managed by the kernel, above the disk.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'The stack',

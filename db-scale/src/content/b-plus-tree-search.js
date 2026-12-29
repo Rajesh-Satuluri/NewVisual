@@ -20,6 +20,17 @@ export const bPlusTreeSearchLesson = {
     { text: 'A range scan descends once, then walks the leaf chain', step: 4 },
   ],
 
+  check: {
+    q: `The root of a B+ tree has separator keys 30 and 60, splitting the keys into three ranges. A query looks for <code>id = 60</code>. What does the root do?`,
+    answer: 1,
+    options: [
+      { text: `Follows the middle child, which covers 30 to 60`, why: `The middle range is [30, 60): it starts at 30 but stops just before 60, so 60 belongs to the next range.` },
+      { text: `Follows the right child, which covers 60 and above`, why: `Right. Each separator starts a range, so 60 falls in [60, …). The root routes to that child, and the search ends in a leaf.` },
+      { text: `Returns the row, because the key 60 is stored in the root`, why: `Internal nodes store keys only, no rows. A separator is a signpost; the row is always reached in a leaf.` },
+      { text: `Searches all three children, because 60 sits on a boundary`, why: `One comparison picks exactly one child: the boundary rule (key ≥ separator goes right) removes any ambiguity.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'The target',

@@ -21,6 +21,17 @@ export const crashRecoveryLabLesson = {
     { text: 'Undo rolls back losers with crash-safe CLRs', step: 4 },
   ],
 
+  check: {
+    q: `Analysis has marked T2 a loser, yet the redo pass still replays T2's logged changes onto the pages. Why?`,
+    answer: 1,
+    options: [
+      { text: `Redo cannot tell winners from losers, so it has no choice`, why: `Analysis already built the transaction table of winners and losers; replaying losers is a choice, not ignorance.` },
+      { text: `Redo restores the exact pre-crash state; undo then reverses T2`, why: `Right. ARIES first restores the pages exactly as they were at the crash, then the undo pass rolls back losers, logging a CLR for each reversal.` },
+      { text: `T2 may still commit once the system is back up`, why: `A loser was open at the crash and never commits afterwards; its work is always rolled back by undo.` },
+      { text: `It doesn't: redo replays only the winners' changes and skips the losers`, why: `The lab's redo pass replays every change after the checkpoint, losers included; skipping them is not how ARIES works.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM / setup + the crash
       chapter: 'problem', short: 'Pull the plug',

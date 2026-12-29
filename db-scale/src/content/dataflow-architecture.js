@@ -20,6 +20,17 @@ export const dataflowArchitectureLesson = {
     { text: 'The cost of going asynchronous', step: 4 },
   ],
 
+  check: {
+    q: `A bug in the search-indexing operator has written wrong documents into the search index for weeks. In a dataflow architecture, what is the clean way to fix the index?`,
+    answer: 0,
+    options: [
+      { text: `Replay the log through the fixed operator into a new index, then cut over`, why: `Right. The log is the source of truth, so a view is disposable: rebuild it by replaying history, provided the topic still retains that history.` },
+      { text: `Run a one-off script that writes the corrected documents straight into the index`, why: `Writing to a derived view from outside the log is a back-channel dual write: the index and the log can now disagree again.` },
+      { text: `Ask every producer service to re-send all its past events`, why: `Producers never need to repeat themselves: the durable log already holds that history for any consumer to re-read.` },
+      { text: `Restart the existing operator so it reprocesses everything it has seen`, why: `A restarted consumer resumes from its committed offset; it does not re-read old events, and the old index still holds bad data.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Shared DB',

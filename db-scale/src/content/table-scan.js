@@ -20,6 +20,17 @@ export const tableScanLesson = {
     { text: 'When a full scan is disastrously wasteful', step: 4 },
   ],
 
+  check: {
+    q: `<code>SELECT * FROM orders WHERE id = 42</code> runs as a Seq Scan over a 10-million-row table with no index on id. How much of the table does it read?`,
+    answer: 1,
+    options: [
+      { text: `Only the page holding id 42, since the filter says where to look`, why: `A scan has no way to know where id 42 lives. Only an index maps a key to its page.` },
+      { text: `Every page: each row is read before the filter checks it`, why: `Right. A scan reads first and filters second, so the work is proportional to the table’s size, not to the one row returned.` },
+      { text: `Pages until it finds id 42, then it stops early`, why: `Nothing tells the scan that only one row can match, so it keeps going to the last page.` },
+      { text: `Only the rows near 42, because the table is kept sorted by id`, why: `A heap table has no order the scan can rely on. Jumping to a key range is what an index is for.` },
+    ],
+  },
+
   steps: [
     { // 0 — read everything
       chapter: 'technique', short: 'Read everything',

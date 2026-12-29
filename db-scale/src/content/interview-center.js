@@ -24,6 +24,17 @@ export const interviewCenterLesson = {
     { text: 'Frame any answer: restate → trade-offs → pick → justify', step: 5 },
   ],
 
+  check: {
+    q: `The interviewer says: “This query is slow. What do you check?” What is the strongest first move?`,
+    answer: 0,
+    options: [
+      { text: `Run EXPLAIN: check the access path, join order and row estimates`, why: `Right. EXPLAIN shows the chosen plan; a seq scan where an index belongs or a bad row estimate is the usual culprit.` },
+      { text: `Add an index on every column the query mentions`, why: `Indexes tax every write and take space; you index the columns that filter or sort hot queries, after seeing the plan.` },
+      { text: `Lower the isolation level so the query takes fewer locks and waits less`, why: `That trades away correctness without knowing the cause; slowness usually comes from the plan, which you have not looked at.` },
+      { text: `Shard the table so each node scans less data`, why: `Partitioning is a heavy fix for a size problem; a bad plan stays bad on every shard, so diagnose it first.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP / the map
       chapter: 'setup', short: 'The map',

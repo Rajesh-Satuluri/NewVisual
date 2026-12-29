@@ -20,6 +20,17 @@ export const threePhaseCommitLesson = {
     { text: 'Why 3PC still fails under a network partition', step: 4 },
   ],
 
+  check: {
+    q: `Under 3PC, the coordinator dies just as a network split occurs. Participants on side X had received pre-commit; those on side Y had not. Each side runs recovery alone. What is the outcome?`,
+    answer: 3,
+    options: [
+      { text: `Both sides commit: after pre-commit, commit is the only outcome`, why: `Side Y never saw pre-commit and cannot reach anyone who did, so from its view no one could have committed.` },
+      { text: `Both sides block, holding locks, until the coordinator returns`, why: `Blocking is 2PC’s failure. 3PC uses timeouts and survivor recovery precisely so participants do not wait for the coordinator.` },
+      { text: `Both sides abort, since the coordinator is no longer there`, why: `Side X saw pre-commit, so its recovery correctly concludes the decision was commit and finishes it.` },
+      { text: `X commits while Y times out and aborts: the halves disagree`, why: `Right. 3PC assumes crashes, not partitions. Each side infers a different outcome, which is why partition-safe commit needs majority-based consensus.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Blocked',

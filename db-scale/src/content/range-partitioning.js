@@ -20,6 +20,17 @@ export const rangePartitioningLesson = {
     { text: 'When ranges win, and how to split a hot one', step: 4 },
   ],
 
+  check: {
+    q: `An events table is range-partitioned on <code>created_at</code>, and one partition is pinned at 100% under a steady write stream. The team turns on automatic splitting of large ranges. Does that cure the hotspot?`,
+    answer: 0,
+    options: [
+      { text: `No: all new timestamps still fall into whichever range is newest`, why: `Right. Splitting the newest range just creates a new newest range that takes every write again. The cure is a key with real spread, such as a salted or hashed prefix.` },
+      { text: `Yes: splitting the hot range in two halves the write load on it`, why: `Splitting halves a range’s data, not its traffic. With a monotonic key every new write lands in the upper half.` },
+      { text: `Yes, once the balancer moves one half to a different node`, why: `Moving the older half relocates data no one is writing to. The half receiving “now” is still the only one taking writes.` },
+      { text: `No: range partitions are fixed and cannot be split after creation`, why: `Range boundaries are just data, so they can be split and merged. The problem is the key, not the mechanism.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Scattered scan',

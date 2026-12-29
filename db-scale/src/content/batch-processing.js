@@ -20,6 +20,17 @@ export const batchProcessingLesson = {
     { text: 'High throughput, but results are minutes-to-hours old', step: 4 },
   ],
 
+  check: {
+    q: `Halfway through a nightly MapReduce job, the node running one reduce task dies. What happens next?`,
+    answer: 0,
+    options: [
+      { text: `That task re-runs on another node and produces the same output`, why: `Right. The input is immutable and the task deterministic, so a retry yields identical output, and the dead attempt’s partial output was never committed.` },
+      { text: `The whole job restarts, since any partial output may be corrupt`, why: `Only the failed task needs to re-run. Output is committed atomically per task, so partial results are never read as final.` },
+      { text: `Its partial writes to the input dataset must be rolled back first`, why: `Batch jobs never mutate their input; they write a new output dataset. There is nothing in the input to unwind.` },
+      { text: `The job finishes without that task’s keys; tomorrow’s run fills them`, why: `The scheduler does not skip failed work. Re-running is cheap and safe, so it simply runs the task again now.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'problem', short: 'Mountain of data',
