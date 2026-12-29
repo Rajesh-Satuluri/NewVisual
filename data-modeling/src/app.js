@@ -609,6 +609,8 @@ function renderTopbar() {
       h('span', { text: t }),
     ]))),
     h('div.topbar__right', [
+      h('a.chip-btn.navlink', { href: '../', title: 'Back to all labs (home)', 'aria-label': 'Home — back to all labs' }, [h('span.chip-btn__ic', { html: icon('home') }), h('span.navlink__t', 'Home')]),
+      h('a.chip-btn.navlink', { href: 'data-modeling.zip', download: 'data-modeling.zip', rel: 'nofollow', title: 'Download this tool as a .zip backup (works offline)', 'aria-label': 'Backup — download this tool as a .zip' }, [h('span.chip-btn__ic', { html: icon('download') }), h('span.navlink__t', 'Backup')]),
       h('div.search', [
         h('span.search__ic', { html: icon('search') }),
         h('span.search__ph', 'Search concepts…'),

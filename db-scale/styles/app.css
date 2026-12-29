@@ -624,3 +624,14 @@ svg .rail { fill: none; stroke: none; }
 
 /* a cube label hung beneath its cube sits on the scene, not on a pastel face */
 .scene .iso-label.iso-cap-below { fill: var(--ink); } .scene .iso-cap-below .iso-sub { fill: var(--ink-2); }
+
+/* Home + Backup links in the top bar (same pair as the other NewVisual tools) */
+a.chip-btn.navlink { color: var(--ink); text-decoration: none; font: inherit; font-size: 13px; }
+a.chip-btn.navlink:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 1180px) { .navlink__t { display: none; } a.chip-btn.navlink { padding: 7px; } }
+/* Keep the top bar inside the screen: shrink the placeholder controls first
+   (language, search, tab labels) so Home / Backup / theme stay reachable. */
+@media (max-width: 1380px) { .chip-btn--lang { display: none; } }
+@media (max-width: 1320px) { .search__ph, .search__kbd { display: none; } .search { min-width: 0; padding-left: 9px; padding-right: 9px; } }
+@media (max-width: 1024px) { .tab span:not(.tab__ic) { display: none; } .topbar { gap: 12px; } }
+@media (max-width: 640px) { .tabs, .search { display: none; } }
