@@ -9,6 +9,7 @@ import { createQuiz, initQuiz } from './components/quiz.js';
 import { createSelfExplain, initSelfExplain } from './components/self-explain.js';
 import { QUIZ_BANK } from './data/quiz-bank.js';
 import { SELF_EXPLAIN } from './data/self-explain.js';
+import { LIVE_RUNS } from './data/live-runs.js';
 import { record } from './data/progress-store.js';
 import { initCloudSync } from './components/cloudsync.js';
 import { initCloudSyncUI } from './components/cloudsync-ui.js';
@@ -183,6 +184,16 @@ function enhanceModule(id) {
     const holder = document.createElement('div');
     holder.innerHTML = createQuiz(id, QUIZ_BANK[id]);
     if (holder.firstElementChild) { page.appendChild(holder.firstElementChild); initQuiz(page); }
+  }
+  // "See it in the engine": a compact replay of a real solve, loaded lazily so
+  // the engine is only fetched on pages that use it.
+  if (page && LIVE_RUNS[id]) {
+    import('./components/live-run.js').then(({ mountLiveRun }) => {
+      if (currentId !== id || !page.isConnected) return;
+      const stop = mountLiveRun(page, LIVE_RUNS[id]);
+      const prev = cleanupFn;
+      cleanupFn = () => { if (prev) prev(); stop(); };
+    }).catch(() => {});
   }
   renderPager(id);
 }
