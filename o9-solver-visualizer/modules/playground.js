@@ -2,7 +2,7 @@
 //
 // An interactive one-demand planning sandbox. Every number shown is produced by
 // the REAL, unit-tested engine helpers in sim/scs-engine.js — never invented and
-// never from the stubbed ScsSolver.solve(). Change an input and watch the three
+// not from the full ScsSolver.solve() pipeline. Change an input and watch the three
 // core decisions recompute live: net requirement → lot rounding → start day.
 import { netRequirement, roundToLot, offsetByLeadTime, sortDemands } from '../sim/scs-engine.js';
 

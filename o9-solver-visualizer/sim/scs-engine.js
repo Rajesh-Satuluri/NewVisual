@@ -11,10 +11,10 @@
 // This is a teaching SIMULATION of the model, not o9's actual solver binary.
 // See sim/PRESERVATION.md for the real-vs-simulated honesty ledger.
 //
-// STATUS: SCAFFOLD. The pure helpers below are implemented and unit-tested.
-// The ScsSolver.solve() pipeline is a documented STUB — it returns a valid,
-// empty-but-well-shaped Plan so consumers and tests can bind to the contract.
-// Full pipeline implementation is Iteration 1 (see REVAMP-BLUEPRINT.md §3/§9).
+// STATUS: IMPLEMENTED. The pure helpers and the ScsSolver.solve() pipeline are
+// both real and unit-tested against hand-worked plans (sim/scs-engine.test.mjs).
+// Every decision is also written to plan.trace, a step-by-step event log that
+// the Solver Replay and the visual modules play back.
 // ─────────────────────────────────────────────────────────────────────────────
 
 // ── Deterministic PRNG (mulberry32) ─────────────────────────────────────────
@@ -91,20 +91,49 @@ export function offsetByLeadTime(dueDay, calendar = [], leadTime = 0) {
   return target < 0 ? calendar[0] : calendar[target];
 }
 
-// ── The solver (SCAFFOLD — pipeline is a documented stub) ────────────────────
+// ── The solver pipeline ──────────────────────────────────────────────────────
+//
+// Network contract (see sim/networks.js):
+//   calendar  : ascending working-day numbers
+//   nodes     : materials { id, label, boh, receipts:[{day,qty}], ss, ssPriority }
+//   lanes     : sources that create a material —
+//               { id, type:'make'|'move'|'buy', output, inputs:[{item,qtyPer}],
+//                 leadTime, resource, capPer, yield, lot:{min,mult,max},
+//                 split (0..1), priority }
+//               (move = one input, the upstream material; buy = no inputs,
+//                an unconstrained external supplier)
+//   resources : { id, label, capacity: number | { [day]: number } }
+//   demands   : { id, item, qty, dueDay, priority, fairShare, key }
+//   config    : { bal, bll, ssInterleave }
+//               bal = Build-Ahead Limit (working days), bll = Build-Late Limit
+//
+// Teaching simplifications (also listed in sim/PRESERVATION.md): capacity is
+// consumed in the activity's start bucket; one supplier lane is unconstrained;
+// ORL relaxation is fixed to the default order (Band, Lot, ActivityMarker, Late),
+// so lateness is the first soft constraint given up and lot sizes are kept.
 
-// The canonical empty Plan shape. Every output grain mirrors the real
-// CATMPN Out_Fact_* schemas (see REVAMP-BLUEPRINT.md §2/§3).
+export const PROBLEM = {
+  MATERIAL: 'MaterialShort',
+  CAPACITY: 'CapacityShort',
+  LEADTIME: 'LeadTimePlanBeforeCurrent',
+};
+
+// The canonical empty Plan shape.
 export function emptyPlan() {
   return {
-    flow: [],        // Out_Fact_DistProd/DistCons Quantity_Solver
-    inventory: [],   // Out_Fact_LCItemInventoryBuckets (10 buckets, BOH→EOH)
-    delivery: [],    // met-on-time / short / late / weighted-late
-    pegging: [],     // from{BODLane,TransMode,LC,Day,GLBItem,LOTID} → to{Order,CustomerType,Customer,LC,Day,GLBItem} + Pegged Qty
-    rca: [],         // Out_Fact_SolverRCAReport: RootCause.[Problem Type] + Suggested Available Date
-    meta: { solved: false, phases: ["JIT", "BUILD_AHEAD", "BUILD_LATE"] }
+    flow: [],        // planned orders: make / move / buy, with start and end day
+    inventory: [],   // projected on-hand per material per day (BOH → EOH)
+    delivery: [],    // per demand: on-time / late / short, weighted lateness
+    pegging: [],     // supply → demand links, multi-level (depth 0 = the demand itself)
+    rca: [],         // short / late demands: Problem Type + Suggested Available Date
+    capacity: [],    // per resource per day: capacity vs used
+    excess: [],      // supply left over at horizon end above safety stock
+    trace: [],       // ordered decision log, for step-through replay
+    meta: { solved: false, phases: ['JIT', 'BUILD_AHEAD', 'BUILD_LATE'], demandOrder: [], kpi: null },
   };
 }
+
+const clone = (o) => (typeof structuredClone === 'function' ? structuredClone(o) : JSON.parse(JSON.stringify(o)));
 
 export class ScsSolver {
   constructor({ network = null, config = {}, seed = 1 } = {}) {
@@ -114,32 +143,278 @@ export class ScsSolver {
     this.reset();
   }
 
-  // Rebuild RNG + planning buckets so replays are byte-identical.
+  // Rebuild RNG + plan so replays are byte-identical.
   reset() {
     this.rng = mulberry32(this.seed);
     this.plan = emptyPlan();
     return this;
   }
 
-  // The documented pipeline (REVAMP-BLUEPRINT.md §3):
-  //   1 demand sort → 2 backward traversal (BOH+ER, WIP-sweep, fresh prod)
-  //   → 3 three-phase timing (JIT/BAL/BLL) → 4 alternates/sourcing split
-  //   → 5 constraints (lead-time, lot, yield, capacity, storage, no-carry)
-  //   → 6 safety-stock pass → 7 excess cleanup → 8 FIFO pegging → 9 outputs.
-  //
-  // STUB: returns a valid empty Plan. Implemented in Iteration 1.
+  // The pipeline:
+  //   1 demand sort (customer demands, then safety stock unless interleaved)
+  //   2 per demand, order-by-order: JIT → Build-Ahead → Build-Late
+  //   3 at each node: consume existing supply FIFO, then source the net requirement
+  //   4 sourcing split across alternates, falling back by priority
+  //   5 constraints: lead-time offset, lot size, yield, capacity, BOM components
+  //   6 FIFO pegging at every level, RCA for anything late or short
+  //   7 outputs: inventory projection, capacity load, excess, KPIs
   solve() {
     this.reset();
-    // TODO(iter-1): implement the OBO heuristic pipeline over this.network.
-    this.plan.meta.solved = false;
-    return this.plan;
+    const net = this.network || {};
+    const cfg = { bal: 0, bll: 0, ssInterleave: false, ...(net.config || {}), ...(this.config || {}) };
+    const cal = [...(net.calendar || [])].sort((a, b) => a - b);
+    const plan = this.plan;
+    if (!cal.length || !(net.demands || []).length) { plan.meta.solved = true; plan.meta.kpi = kpis([]); return plan; }
+
+    const items = Object.fromEntries((net.nodes || []).map((n) => [n.id, n]));
+    const sourcesFor = {};
+    for (const l of net.lanes || []) (sourcesFor[l.output] ||= []).push(l);
+    for (const k in sourcesFor) sourcesFor[k].sort((a, b) => (a.priority ?? 99) - (b.priority ?? 99) || String(a.id).localeCompare(String(b.id)));
+    const resources = Object.fromEntries((net.resources || []).map((r) => [r.id, r]));
+
+    // Mutable planning state. Everything inside `st` is rolled back when a
+    // tentative attempt has to be retried with a smaller quantity.
+    let st = { supplies: {}, capUsed: {}, flows: [], pegs: [], trace: [], seq: 0 };
+    const idxOf = (day) => { let r = -1; for (let i = 0; i < cal.length; i++) if (cal[i] <= day) r = i; else break; return r; };
+    const ev = (type, data) => st.trace.push({ step: st.trace.length, type, ...data });
+    const addSupply = (item, day, qty, type, ref, extra = {}) => {
+      const s = { id: `S${++st.seq}`, item, day, qty, left: qty, type, ref, ...extra };
+      (st.supplies[item] ||= []).push(s);
+      return s;
+    };
+    for (const n of net.nodes || []) {
+      if (n.boh > 0) addSupply(n.id, cal[0], n.boh, 'onhand', 'BOH');
+      for (const r of n.receipts || []) addSupply(n.id, r.day, r.qty, 'receipt', r.id || 'ER');
+    }
+    const capOf = (rid, day) => {
+      const c = resources[rid]?.capacity;
+      return typeof c === 'number' ? c : (c && c[day]) ?? Infinity;
+    };
+    const capLeft = (rid, day) => capOf(rid, day) - ((st.capUsed[rid] || {})[day] || 0);
+
+    // FIFO consume of existing supply available on or before `day`.
+    const consume = (item, qty, day, ctx) => {
+      if (qty <= 0) return 0;
+      const pool = (st.supplies[item] || []).filter((s) => s.left > 0 && s.day <= day)
+        .sort((a, b) => a.day - b.day || Number(a.id.slice(1)) - Number(b.id.slice(1)));
+      let got = 0;
+      for (const s of pool) {
+        if (got >= qty) break;
+        const take = Math.min(s.left, qty - got);
+        s.left -= take; got += take;
+        const needDay = ctx.depth === 0 && ctx.pegDay != null ? ctx.pegDay : day;
+        st.pegs.push({ demand: ctx.demand.id, depth: ctx.depth, item, supplyId: s.id, supplyType: s.type, supplyRef: s.ref, supplyDay: s.day, needDay, qty: take });
+        ev('consume', { demand: ctx.demand.id, depth: ctx.depth, item, day, qty: take, supplyId: s.id, supplyType: s.type, supplyDay: s.day });
+      }
+      return got;
+    };
+
+    const lotFloor = (q, lot = {}) => {
+      const mult = lot.mult > 1 ? lot.mult : 1;
+      let r = Math.floor(q / mult) * mult;
+      if (lot.max > 0) r = Math.min(r, lot.max);
+      return r < (lot.min || 0) ? 0 : r;
+    };
+
+    // Plan one source to deliver up to `qty` of its output, completing on `endDay`.
+    // Returns the usable output created (may exceed qty because of lot rounding;
+    // the extra stays as supply for later demands).
+    const planSource = (src, qty, endDay, ctx) => {
+      const endIdx = idxOf(endDay);
+      const lt = src.leadTime || 0;
+      const startIdx = endIdx - lt;
+      if (endIdx < 0 || startIdx < 0) {
+        ctx.reasons.push({ type: PROBLEM.LEADTIME, at: src.id, item: src.output, day: endDay, phase: ctx.phase });
+        ev('leadtime-fail', { demand: ctx.demand.id, depth: ctx.depth, source: src.id, item: src.output, endDay, leadTime: lt });
+        return 0;
+      }
+      const startDay = cal[startIdx];
+      const yld = src.yield > 0 ? src.yield : 1;
+      const needIn = Math.ceil(qty / yld - 1e-9);
+      let order = roundToLot(needIn, src.lot || {});
+      ev('size', { demand: ctx.demand.id, depth: ctx.depth, source: src.id, item: src.output, need: qty, yield: yld, input: needIn, order, lot: src.lot || null, startDay, endDay });
+      if (src.resource) {
+        const per = src.capPer || 1;
+        const maxByCap = Math.floor(capLeft(src.resource, startDay) / per + 1e-9);
+        if (maxByCap < order) {
+          ctx.reasons.push({ type: PROBLEM.CAPACITY, at: src.resource, item: src.output, day: startDay, phase: ctx.phase });
+          const capped = lotFloor(maxByCap, src.lot || {});
+          ev('capacity-limit', { demand: ctx.demand.id, depth: ctx.depth, source: src.id, resource: src.resource, day: startDay, wanted: order, available: maxByCap, order: capped });
+          order = capped;
+        }
+      }
+      if (order <= 0) return 0;
+
+      // Explode components; if any comes back short, roll back and retry smaller.
+      const inputs = src.inputs || [];
+      for (let guard = 0; guard < 25 && inputs.length; guard++) {
+        const snap = clone(st);
+        let feasible = order;
+        for (const inp of inputs) {
+          const need = Math.ceil(order * (inp.qtyPer || 1) - 1e-9);
+          const got = request(inp.item, need, startDay, { ...ctx, depth: ctx.depth + 1 });
+          feasible = Math.min(feasible, Math.floor(got / (inp.qtyPer || 1) + 1e-9));
+        }
+        if (feasible >= order) break;
+        st = snap;
+        const smaller = lotFloor(feasible, src.lot || {});
+        ev('component-short', { demand: ctx.demand.id, depth: ctx.depth, source: src.id, wanted: order, feasible, retry: smaller });
+        if (smaller <= 0) return 0;
+        order = smaller;
+      }
+
+      if (src.resource) {
+        const per = src.capPer || 1;
+        const u = (st.capUsed[src.resource] ||= {});
+        u[startDay] = (u[startDay] || 0) + order * per;
+      }
+      const out = Math.floor(order * yld + 1e-9);
+      const s = addSupply(src.output, endDay, out, src.type, src.id, { demand: ctx.demand.id });
+      st.flows.push({ id: s.id, source: src.id, type: src.type, item: src.output, qty: order, out, startDay, endDay, resource: src.resource || null, demand: ctx.demand.id, phase: ctx.phase });
+      ev('plan', { demand: ctx.demand.id, depth: ctx.depth, source: src.id, type: src.type, item: src.output, qty: order, out, startDay, endDay, excess: Math.max(0, out - qty) });
+      return out;
+    };
+
+    // Satisfy `qty` of `item` by `day`: existing supply first, then sources.
+    const request = (item, qty, day, ctx) => {
+      if (qty <= 0) return 0;
+      ev('request', { demand: ctx.demand.id, depth: ctx.depth, item, qty, day, phase: ctx.phase });
+      let got = consume(item, qty, day, ctx);
+      let rem = qty - got;
+      if (rem <= 0) return got;
+      ev('net', { demand: ctx.demand.id, depth: ctx.depth, item, day, gross: qty, fromStock: got, net: rem });
+      const srcs = sourcesFor[item] || [];
+      if (!srcs.length) {
+        ctx.reasons.push({ type: PROBLEM.MATERIAL, at: item, item, day, phase: ctx.phase });
+        ev('no-source', { demand: ctx.demand.id, depth: ctx.depth, item, day, short: rem });
+        return got;
+      }
+      // Split by percentage (largest remainder), or all to the top-priority source.
+      const splitSum = srcs.reduce((a, s) => a + (s.split || 0), 0);
+      let alloc;
+      if (splitSum > 0) {
+        const raw = srcs.map((s) => (rem * (s.split || 0)) / splitSum);
+        alloc = raw.map(Math.floor);
+        let left = rem - alloc.reduce((a, b) => a + b, 0);
+        raw.map((r, i) => [r - Math.floor(r), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).forEach(([, i]) => { if (left > 0) { alloc[i]++; left--; } });
+      } else {
+        alloc = srcs.map((_, i) => (i === 0 ? rem : 0));
+      }
+      ev('split', { demand: ctx.demand.id, depth: ctx.depth, item, day, net: rem, alloc: srcs.map((s, i) => ({ source: s.id, qty: alloc[i], split: s.split || 0 })) });
+      srcs.forEach((s, i) => { if (alloc[i] > 0) planSource(s, alloc[i], day, ctx); });
+      const got2 = consume(item, rem, day, ctx);
+      rem -= got2; got += got2;
+      // Fallback: give any shortfall to alternates in priority order.
+      for (const s of srcs) {
+        if (rem <= 0) break;
+        ev('fallback', { demand: ctx.demand.id, depth: ctx.depth, item, day, source: s.id, qty: rem });
+        planSource(s, rem, day, ctx);
+        const g = consume(item, rem, day, ctx);
+        rem -= g; got += g;
+      }
+      return got;
+    };
+
+    // 1 · Demand sort. Safety stock becomes a demand at the end of the horizon,
+    // planned after customer demand unless SS interleaves by priority.
+    const cust = (net.demands || []).map((d) => ({ ...d, kind: 'customer' }));
+    const ss = (net.nodes || []).filter((n) => n.ss > 0).map((n) => ({
+      id: `SS:${n.id}`, key: `SS:${n.id}`, item: n.id, qty: n.ss, dueDay: cal[cal.length - 1],
+      priority: cfg.ssInterleave ? (n.ssPriority ?? 99) : undefined, kind: 'safety-stock',
+    }));
+    const keyed = (arr) => arr.map((d) => ({ ...d, key: d.key ?? d.id, dueDate: String(d.dueDay).padStart(6, '0') }));
+    const order = cfg.ssInterleave ? sortDemands(keyed([...cust, ...ss])) : [...sortDemands(keyed(cust)), ...sortDemands(keyed(ss))];
+    plan.meta.demandOrder = order.map((d) => d.id);
+    ev('sort', { order: order.map((d) => ({ id: d.id, item: d.item, qty: d.qty, dueDay: d.dueDay, priority: d.priority ?? null, kind: d.kind })) });
+
+    // 2 · Order-by-order.
+    for (const d of order) {
+      const reasons = [];
+      const ctx = { demand: d, depth: 0, reasons, phase: 'JIT', pegDay: null };
+      ev('demand-start', { demand: d.id, item: d.item, qty: d.qty, dueDay: d.dueDay, kind: d.kind });
+      const dueIdx = Math.max(0, idxOf(d.dueDay));
+      const due = cal[dueIdx];
+      let onTime = 0, late = 0, lateWeighted = 0, lastLateDay = null;
+      ctx.pegDay = due;
+      ev('phase', { demand: d.id, phase: 'JIT', day: due });
+      onTime += request(d.item, d.qty, due, ctx);
+      for (let k = 1; k <= cfg.bal && onTime < d.qty && dueIdx - k >= 0; k++) {
+        ctx.phase = 'BUILD_AHEAD';
+        ev('phase', { demand: d.id, phase: 'BUILD_AHEAD', day: cal[dueIdx - k], offset: -k });
+        // Supply built ahead is completed earlier and carried; it still pegs at the due day.
+        onTime += request(d.item, d.qty - onTime, cal[dueIdx - k], ctx);
+      }
+      for (let k = 1; k <= cfg.bll && onTime + late < d.qty && dueIdx + k < cal.length; k++) {
+        ctx.phase = 'BUILD_LATE';
+        ctx.pegDay = cal[dueIdx + k];
+        ev('phase', { demand: d.id, phase: 'BUILD_LATE', day: cal[dueIdx + k], offset: k });
+        const g = request(d.item, d.qty - onTime - late, cal[dueIdx + k], ctx);
+        if (g > 0) { late += g; lateWeighted += g * k; lastLateDay = cal[dueIdx + k]; }
+      }
+      const short = d.qty - onTime - late;
+      plan.delivery.push({ demand: d.id, item: d.item, kind: d.kind, qty: d.qty, dueDay: d.dueDay, onTime, late, short, lateDays: late ? +(lateWeighted / late).toFixed(2) : 0 });
+      if (late > 0 || short > 0) {
+        const cause = reasons.find((r) => r.phase === 'JIT') || reasons[0] || { type: PROBLEM.MATERIAL, at: d.item, day: due };
+        const row = { demand: d.id, item: d.item, qtyLate: late, qtyShort: short, problemType: cause.type, at: cause.at, day: cause.day, suggestedDate: lastLateDay, causes: dedupe(reasons) };
+        plan.rca.push(row);
+        ev('rca', { demand: d.id, ...row });
+      }
+      ev('demand-end', { demand: d.id, onTime, late, short });
+    }
+
+    // 7 · Outputs.
+    plan.flow = st.flows;
+    plan.pegging = st.pegs;
+    plan.trace = st.trace;
+    for (const n of net.nodes || []) {
+      const arrivals = {}, used = {};
+      for (const s of st.supplies[n.id] || []) arrivals[s.day] = (arrivals[s.day] || 0) + s.qty;
+      for (const p of st.pegs) if (p.item === n.id) used[p.needDay] = (used[p.needDay] || 0) + p.qty;
+      let eoh = 0;
+      for (const day of cal) {
+        const boh = eoh;
+        eoh = boh + (arrivals[day] || 0) - (used[day] || 0);
+        plan.inventory.push({ item: n.id, day, boh, receipts: arrivals[day] || 0, consumed: used[day] || 0, eoh, ss: n.ss || 0 });
+      }
+      // Supply that arrives after the horizon's last day (shouldn't happen) is ignored.
+      const left = (st.supplies[n.id] || []).reduce((a, s) => a + s.left, 0);
+      if (left > 0) plan.excess.push({ item: n.id, qty: left });
+    }
+    for (const rid of Object.keys(resources)) {
+      for (const day of cal) {
+        const cap = capOf(rid, day);
+        plan.capacity.push({ resource: rid, day, capacity: Number.isFinite(cap) ? cap : null, used: (st.capUsed[rid] || {})[day] || 0 });
+      }
+    }
+    plan.meta.kpi = kpis(plan.delivery.filter((x) => x.kind === 'customer'));
+    plan.meta.solved = true;
+    return plan;
   }
 
-  // Stable, serialisable snapshot for determinism tests
-  // (assert.deepEqual(build(), build())).
+  // Stable, serialisable snapshot for determinism tests.
   snapshot() {
     return JSON.parse(JSON.stringify(this.plan));
   }
+}
+
+function dedupe(reasons) {
+  const seen = new Set();
+  return reasons.filter((r) => { const k = `${r.type}|${r.at}`; if (seen.has(k)) return false; seen.add(k); return true; })
+    .map(({ type, at, day, phase }) => ({ type, at, day, phase }));
+}
+
+function kpis(rows) {
+  const total = rows.reduce((a, r) => a + r.qty, 0);
+  const onTime = rows.reduce((a, r) => a + r.onTime, 0);
+  const late = rows.reduce((a, r) => a + r.late, 0);
+  const short = rows.reduce((a, r) => a + r.short, 0);
+  const pct = (x) => (total ? +((100 * x) / total).toFixed(1) : 100);
+  return { demandQty: total, onTime, late, short, onTimePct: pct(onTime), fillPct: pct(onTime + late) };
+}
+
+// Convenience: solve a network in one call.
+export function solveNetwork(network, config = {}) {
+  return new ScsSolver({ network, config }).solve();
 }
 
 export default ScsSolver;
