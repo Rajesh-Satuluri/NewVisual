@@ -164,7 +164,7 @@ export function renderBufferPoolLabScene(snap, opts = {}) {
   disk();
   badges.push(region(285, 184, 520, 150, 'warm pool · disk touched only on miss or flush', { r: 24 }));
   const tags = ['hit rate = size × policy × locality', 'dirty evictions cost a flush', 'size the pool to the working set'];
-  tags.forEach((t, i) => badges.push(pill(VW / 2, 408 + i * 44, t, { icon: 'check', w: 340 })));
+  tags.forEach((t, i) => badges.push(pill(VW / 2 + 300, 392 + i * 44, t, { icon: 'check', w: 340 })));
   cap(VW / 2, 560, 'a warm buffer pool keeps the slow disk out of the hot path');
   return assemble({ grid, halos, shadows, solids, overlays, badges, guides, railIn, railOut, flows, note: snap.note });
 }

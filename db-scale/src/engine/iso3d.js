@@ -129,11 +129,45 @@ export function isoCube(cx, cy, rx, bodyH, matName, opts = {}) {
   // corners (cy+bodyH); below that it tapers to a point. Centre the label block
   // inside that band so text never crosses the tapering edges.
   const bandMid = cy + (ry + bodyH) / 2;
-  const lblY = opts.sub ? bandMid - 3 : bandMid + 5;
+  // Fit the label block inside the cube's real silhouette (a hexagon whose
+  // lower edges slope inward) and below the top-face icon: try full size,
+  // then shrink in 5% steps, sliding the block up/down the free band. If it
+  // would have to shrink past legibility, hang it as a caption under the cube.
   let label = '';
   if (opts.label) {
-    label = `<text class="iso-label" x="${A(cx)}" y="${A(lblY)}" text-anchor="middle">${esc(opts.label)}</text>`;
-    if (opts.sub) label += `<text class="iso-sub" x="${A(cx)}" y="${A(lblY + 16)}" text-anchor="middle">${esc(opts.sub)}</text>`;
+    const L = String(opts.label), S = opts.sub ? String(opts.sub) : '';
+    const icon = opts.icon ? (opts.iconSize || Math.min(30, rx * 0.44)) : 0;
+    const inside = (x, y) => {                 // point inside silhouette, 3px margin
+      const dx = Math.abs(x - cx); if (dx > rx - 3) return false;
+      const k = ry * (1 - dx / rx);
+      return y >= cy - k + 3 && y <= cy + bodyH + k - 3;
+    };
+    const lineOk = (hw, top, bot) => inside(cx - hw, top) && inside(cx + hw, top) && inside(cx - hw, bot) && inside(cx + hw, bot);
+    const yMin = icon ? cy + icon / 2 + 1 : cy - ry * 0.2;   // keep clear of the icon
+    let fit = null;
+    for (let sc = 1; sc >= 0.70 && !fit; sc -= 0.05) {
+      const lfs = 15 * sc, sfs = 11.5 * sc, gap = 16 * sc;
+      const hwL = L.length * 0.6 * lfs / 2, hwS = S.length * 0.6 * sfs / 2;
+      // candidate label baselines, preferred (the old band-centred spot) first
+      const pref = S ? bandMid - 3 : bandMid + 5;
+      const cands = [pref];
+      for (let d = 2; d <= 40; d += 2) cands.push(pref - d, pref + d);
+      for (const ly of cands) {
+        const lTop = ly - lfs * 0.74;
+        if (lTop < yMin) continue;
+        if (!lineOk(hwL, lTop, ly + lfs * 0.22)) continue;
+        if (S && !lineOk(hwS, ly + gap - sfs * 0.74, ly + gap + sfs * 0.22)) continue;
+        fit = { sc, ly, lfs, sfs, gap }; break;
+      }
+    }
+    if (fit) {
+      const sz = v => (fit.sc < 0.999 ? ` style="font-size:${A(v)}px"` : '');
+      label = `<text class="iso-label" x="${A(cx)}" y="${A(fit.ly)}" text-anchor="middle"${sz(fit.lfs)}>${esc(L)}</text>`;
+      if (S) label += `<text class="iso-sub" x="${A(cx)}" y="${A(fit.ly + fit.gap)}" text-anchor="middle"${sz(fit.sfs)}>${esc(S)}</text>`;
+    } else {
+      const by = cy + ry + bodyH + 18;
+      label = `<text class="iso-label iso-cap-below" x="${A(cx)}" y="${A(by)}" text-anchor="middle" style="font-size:13px">${esc(L)}${S ? ` <tspan class="iso-sub" style="font-size:11px">· ${esc(S)}</tspan>` : ''}</text>`;
+    }
   }
   const bodyMid = bandMid;
 

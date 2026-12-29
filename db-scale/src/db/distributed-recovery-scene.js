@@ -105,7 +105,6 @@ export function renderDistributedRecoveryScene(snap, opts = {}) {
     minX.forEach((x, i) => node(x, ROWY, 'N' + (i + 4), 'rose', { sub: 'minority', ghost: true }));
     // the divergent tail on the minority, struck out
     logTile(800, ROWY + 118, 'divergent', 'rose', { ghost: true, rx: 44 });
-    badges.push(pill(800, ROWY + 118, '', { cls: 'pill--sst' }));
     badges.push(region(118, 232, 450, 150, '', { r: 22 }));
     badges.push(pill(330, 214, 'MAJORITY · keeps its log', { icon: 'check', cls: 'pill--sst' }));
     badges.push(region(636, 232, 320, 150, '', { r: 22 }));

@@ -316,7 +316,19 @@ svg .rail { fill: none; stroke: none; }
 .rail__inner { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 /* the footer grows to fit its content (buttons + the full "You will learn"
    list, never scrolled); the narrative content takes whatever height is left */
-.rail__scroll { flex: 1 1 auto; min-height: 120px; overflow-y: auto; padding: 24px 22px 14px; }
+.rail__scroll { flex: 1 1 auto; min-height: 120px; overflow-y: auto; padding: 24px 22px 14px; position: relative; }
+/* overflow cue: a fade over the last lines + a "More below" chip */
+.rail__more { position: sticky; bottom: -14px; display: none; justify-content: center; align-items: flex-end;
+  margin: -46px -22px -14px; padding: 34px 0 12px; width: calc(100% + 44px); border: 0; cursor: pointer; z-index: 2;
+  background: linear-gradient(to bottom, transparent, var(--rail-bg, var(--surface)) 62%); }
+.rail__more > span:first-child { font: 600 11px var(--sans, system-ui); color: var(--accent); background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); border-radius: 999px; padding: 4px 11px; box-shadow: var(--shadow); }
+.rail__more-ar { margin-left: 6px; color: var(--accent); font: 700 12px var(--sans, system-ui); animation: more-bob 1.4s ease-in-out infinite;
+  background: var(--surface); border-radius: 50%; }
+.rail__scroll.has-more .rail__more { display: flex; }
+.rail__more-ar { animation: more-bob 1.4s ease-in-out infinite; }
+@keyframes more-bob { 0%,100% { transform: none; } 50% { transform: translateY(2px); } }
+@media (prefers-reduced-motion: reduce) { .rail__more-ar { animation: none; } }
 .rail__foot { flex: 0 0 auto; display: flex; flex-direction: column;
   padding: 12px 22px 16px; border-top: 1px solid var(--line); background: var(--surface); }
 .rail__foot .nav, .rail__foot .nav-hint, .rail__foot .youll { flex: none; }

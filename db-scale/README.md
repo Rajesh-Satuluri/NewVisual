@@ -28,6 +28,21 @@ src/kernels/            lsm.mjs + kernel-contract.mjs (copied verbatim from db-l
 src/app.js              boot, panels, step nav, live-lab host
 ```
 
+## Scene quality gate
+Every scene goes through two layout passes once mounted (`src/engine/layout.js`):
+`declutter` nudges labels apart and off cube bodies (and widens pills to fit their
+text), and each lesson is framed with one viewBox computed from all of its steps, so
+diagrams fill their box without changing scale between steps. Cube labels are
+fitted inside the cube's hexagon silhouette in `iso3d.js`.
+
+`tools/check-scenes.cjs` renders every step headlessly and fails on overlapping or
+clipped labels, pills covering cubes, cube labels spilling out of their cube,
+colliding cubes, legend entries for particles that are not moving, and console
+errors:
+```bash
+NODE_PATH=$(npm root -g) node db-scale/tools/check-scenes.cjs db-scale --viewport 1440x900
+```
+
 ## Adding a lesson
 A lesson is pure data: `{ id, title, group, summary, metrics, legend, goals, steps[] }`.
 Each step is `{ chapter, short, title, body[], callout, changes[], metrics, scene }`,
