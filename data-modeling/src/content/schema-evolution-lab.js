@@ -56,7 +56,7 @@ export const schemaEvolutionLesson = {
       title: 'Expand/contract: one rename, five phases',
       body: [
         `The fix is to never let the add and the drop ship together. <span class="term">Expand/contract</span> turns the rename into a sequence of independent, reversible deploys: <b>Expand</b> adds the new columns, <b>Backfill</b> copies existing rows, <b>Dual-write</b> keeps old and new in sync, <b>Migrate reads</b> cuts the app over, and <b>Contract</b> finally drops <code>name</code>.`,
-        `The design trick is that the additive phase and the destructive phase are pushed to <b>opposite ends</b> of the track. Between them the table carries <em>both</em> shapes at once, so at no single step does live code face a column it cannot handle. More deploys, but every one of them is backward-compatible on its own.`,
+        `The design trick is that the additive phase and the destructive phase are pushed to <b>opposite ends</b> of the track. Between them the table carries <em>both</em> shapes at once, so at no single step does live code face a column it cannot handle. More deploys, but every one of them is safe for all the code still running when it ships.`,
       ],
       callout: { kind: 'tip', text: 'Expand before you contract. Additive changes ship first and alone; the destructive drop ships last and alone; everything compatible happens in between.' },
       changes: ['+ Expand — add first_name / last_name', '~ Backfill — copy name into the split columns', '~ Dual-write — keep all three in sync', '~ Migrate reads — switch to the new columns', '− Contract — drop name last'],
@@ -67,8 +67,8 @@ export const schemaEvolutionLesson = {
       chapter: 'technique', short: 'Dual-write',
       title: 'The dual-write window',
       body: [
-        `In the middle of the rollout the table is at <b>v1+</b>: <code>name</code> is <em>kept</em>, and <code>first_name</code> / <code>last_name</code> are added as nullable columns, backfilled from the existing <code>name</code>. The old app keeps reading and writing <code>name</code>; the new app reads the split columns and <b>dual-writes</b> — it writes <code>name</code> <em>and</em> the split columns on every change.`,
-        `Because all three columns are live and kept in sync, both generations of code are correct <b>at the same time</b>. The window stays open as long as it needs to: deploy the new app gradually, let the backfill finish, and only move on once every reader has shifted to the split columns. Nothing is coordinated to a single instant, so nothing goes down.`,
+        `In the middle of the rollout the table is at <b>v1+</b>: <code>name</code> is <em>kept</em>, and <code>first_name</code> / <code>last_name</code> are added as nullable columns, backfilled from the existing <code>name</code>. The old app keeps reading and writing <code>name</code>; the new app <b>dual-writes</b> — it writes <code>name</code> <em>and</em> the split columns on every change — but keeps <em>reading</em> <code>name</code> for now, because rows last touched by an old instance still have stale split columns.`,
+        `Because every instance still reads <code>name</code>, both generations of code are correct <b>at the same time</b>. The window stays open as long as it needs to: deploy the new app gradually until no old instance writes <code>name</code> alone, let the backfill finish, and only then shift reads to the split columns. Nothing is coordinated to a single instant, so nothing goes down.`,
       ],
       callout: { kind: 'insight', text: 'Dual-write is what makes the transition safe: with old and new columns both maintained, the old app and the new app can run side by side for as long as the rollout takes.' },
       changes: ['~ name kept · read & written by app v1', '+ first_name / last_name backfilled from name', '+ app v2 dual-writes all three columns', '? window open until every reader moves on'],

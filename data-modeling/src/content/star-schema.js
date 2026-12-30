@@ -31,12 +31,12 @@ export const starSchemaLesson = {
       chapter: 'setup', short: 'The fact table',
       title: 'The fact table at the center',
       body: [
-        `At the heart of every star is one <span class="term">fact table</span>. It records the events a business measures — here, individual sales. Each row is one sale at a declared <span class="term">grain</span> (one line item), and holds only two kinds of column: numeric <b>measures</b> (<code>quantity</code>, <code>revenue</code>) and a <b>foreign key</b> to each dimension (<code>date_key</code>, <code>customer_key</code>, <code>product_key</code>).`,
+        `At the heart of every star is one <span class="term">fact table</span>. It records the events a business measures — here, individual sales. Each row is one sale at a declared <span class="term">grain</span> (one line item), and holds essentially two kinds of column: numeric <b>measures</b> (<code>quantity</code>, <code>revenue</code>) and a <b>foreign key</b> to each dimension (<code>date_key</code>, <code>customer_key</code>, <code>product_key</code>) — plus, at most, a degenerate key like <code>order_number</code> and audit columns.`,
         `Notice what is <em>not</em> here: no customer name, no product description, no city. The fact table is deliberately narrow and tall — billions of rows, a dozen columns — because every descriptive attribute has been pushed out to a dimension. The fact is the measurable truth; the dimensions are the context.`,
       ],
       callout: { kind: 'insight', text: 'A fact row is measures + foreign keys at one grain, and nothing descriptive. Keep it narrow: it is the table that grows to billions of rows.' },
       aside: [
-        { kind: 'practice', text: `Grain is Kimball's first design rule — "declare the grain before anything else." A line-item fact can roll <em>up</em> to order, day or region, but never drill <em>below</em> the grain you chose. Picking it too coarse is the one star-schema mistake you can't fix without a full reload.` },
+        { kind: 'practice', text: `Declaring the grain is step two of Kimball's four-step method — right after choosing the business process, and before any dimension or measure. A line-item fact can roll <em>up</em> to order, day or region, but never drill <em>below</em> the grain you chose. Picking it too coarse is the one star-schema mistake you can't fix without a full reload.` },
         { kind: 'gotcha', text: `Fact tables come in three flavors — <em>transaction</em> (one row per event), <em>periodic snapshot</em> (one row per entity per period, e.g. daily balance), and <em>accumulating snapshot</em> (one row per process, updated as it moves through stages). The wrong type models the business wrong.` },
       ],
       metrics: { facts: 1, dimensions: 0, joins: 0, grain: 'line item' },
@@ -117,7 +117,7 @@ export const starSchemaLesson = {
       ],
       callout: { kind: 'insight', text: 'Star-schema joins are flat: fact-to-dimension, one hop, every time. The query writer never navigates a chain of tables.' },
       aside: [
-        { kind: 'practice', text: `Engines optimize this shape directly — the <em>star join</em> is a named optimization in Oracle, SQL Server and Redshift that filters dimensions first, then probes the fact once with a bitmap. The uniform one-hop shape is what lets the optimizer do that; a snowflake's extra hops can defeat it.` },
+        { kind: 'practice', text: `Engines optimize this shape directly — Oracle's <em>star transformation</em> and SQL Server's star-join bitmap filters both filter the dimensions first, then probe the fact once with the resulting bitmap. The uniform one-hop shape is what lets the optimizer do that; a snowflake's extra hops can defeat it.` },
         { kind: 'gotcha', text: `One hop is the ideal, but a careless star breaks it — a "dimension" that's really fact-like (millions of rows, changing fast) turns the spoke into an expensive join. A huge, volatile dimension may belong as a second fact or a bridge table, not a point of the star.` },
       ],
       changes: ['+ join fact → dim_product, fact → dim_date', '~ SUM(revenue) GROUP BY category, month'],

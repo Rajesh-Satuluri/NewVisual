@@ -48,9 +48,9 @@ export function renderReferentialIntegrityScene(snap, opts = {}) {
   if (view === 'actions') {
     const rows = [
       { y: 120, t: 'ON DELETE CASCADE', icon: 'merge', w: 240, d: 'delete the children along with the parent' },
-      { y: 240, t: 'ON DELETE RESTRICT', icon: 'alert', w: 240, d: 'refuse the delete while any child still references it' },
+      { y: 240, t: 'ON DELETE RESTRICT', icon: 'alert', w: 240, d: 'refuse the delete — checked immediately' },
       { y: 360, t: 'ON DELETE SET NULL', icon: 'flush', w: 250, d: 'keep the children but detach — set the FK to null' },
-      { y: 480, t: 'ON DELETE NO ACTION', icon: 'clock', w: 250, d: 'defer the check to the end of the statement' },
+      { y: 480, t: 'ON DELETE NO ACTION', icon: 'clock', w: 250, d: 'refuse too — but checked at end of statement' },
     ];
     rows.forEach((r, i) => {
       body += chip(VW / 2, r.y, r.t, { icon: r.icon, w: r.w, delay: 0.3 + i * 0.15 });

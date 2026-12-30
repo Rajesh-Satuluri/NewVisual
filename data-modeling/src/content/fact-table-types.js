@@ -67,7 +67,7 @@ export const factTableTypesLesson = {
       callout: { kind: 'tip', text: 'An accumulating snapshot is a mutable row that follows one process to completion. Multiple date FKs plus lag columns turn a pipeline into a single, measurable line.' },
       aside: [
         { kind: 'practice', text: `The accumulating snapshot is the only grain that <code>UPDATE</code>s rows in place: one row per order, with <code>order_date_key</code>, <code>ship_date_key</code>, <code>deliver_date_key</code> starting at an "unknown/future" member and filled in as each milestone completes, refreshing <code>ship_to_deliver_days</code> as it goes.` },
-        { kind: 'gotcha', text: `In-place updates fight columnar warehouses: Redshift and BigQuery are built for append, so a high-churn accumulating snapshot of millions of open processes can be costly to <code>UPDATE</code> repeatedly. It's the right grain for pipeline lag, but size it to the open-process count, not total history.` },
+        { kind: 'gotcha', text: `In-place updates fight columnar warehouses: Redshift and BigQuery are built for append, so a high-churn accumulating snapshot of millions of open processes can be costly to <code>UPDATE</code> repeatedly. It's the right grain for pipeline lag; the update churn scales with the number of <em>open</em> processes, while completed rows sit untouched.` },
       ],
       changes: ['+ order_date / ship_date / deliver_date FKs', '! row UPDATED in place as milestones complete'],
       metrics: { facts: 2, grain: 'process', rows: '40M', fks: 3 },
@@ -93,11 +93,11 @@ export const factTableTypesLesson = {
       title: 'The grain decides what you may add up',
       body: [
         `Each grain carries an <span class="term">additivity</span> contract. A transaction measure like <code>net_amount</code> is <b>fully additive</b> — sum it across any and every dimension and the total is meaningful. A periodic snapshot’s <code>balance</code> is <b>semi-additive</b>: you may add balances across accounts, but <em>never</em> across time, because summing Monday’s and Tuesday’s balance is nonsense — you want the latest, or an average.`,
-        `Lags and ratios in the accumulating snapshot are often <b>non-additive</b>: you cannot sum “days to ship”, you average it. Getting this wrong produces reports that are confidently, invisibly false. The grain is therefore not a storage detail — it tells every downstream query which aggregations are legal.`,
+        `The accumulating snapshot’s lag measures, like “days to ship”, are actually <b>additive</b>: <code>SUM(days_to_ship)</code> is meaningful, and an average is that sum divided by a count of orders. What is <b>non-additive</b> is a ratio or percentage — an on-time rate, a margin percent — which you must re-derive from its additive parts rather than add up. Getting this wrong produces reports that are confidently, invisibly false. The grain is therefore not a storage detail — it tells every downstream query which aggregations are legal.`,
       ],
       callout: { kind: 'warn', text: 'Summing a semi-additive balance across time is the classic silent error. The grain, not the column type, tells you which SUM is a lie.' },
       aside: [
-        { kind: 'practice', text: `Additivity follows from grain. Transaction <code>net_amount</code>: fully additive, sum across any dimension including time. Periodic <code>balance</code>: semi-additive — <code>SUM</code> across accounts, but across time use <code>AVG</code> or the latest. Accumulating lags like <code>days_to_ship</code>: non-additive — average, never sum.` },
+        { kind: 'practice', text: `Additivity follows from grain. Transaction <code>net_amount</code>: fully additive, sum across any dimension including time. Periodic <code>balance</code>: semi-additive — <code>SUM</code> across accounts, but across time use <code>AVG</code> or the latest. Accumulating lags like <code>days_to_ship</code>: additive — sum them, then divide by <code>COUNT(*)</code> for the average. Ratios like an on-time rate: non-additive — re-derive, never sum.` },
         { kind: 'gotcha', text: `Summing a semi-additive balance across time is the classic silent error: <code>SUM(balance)</code> over a month in Tableau or Power BI returns a huge, meaningless number with no error. BI tools default to <code>SUM</code>, so you must set balance's time aggregation to average or last-value yourself.` },
       ],
       metrics: { facts: 2, grain: 'additivity', rows: '890M', fks: 3 },

@@ -53,13 +53,13 @@ export function renderDataVaultScene(snap, opts = {}) {
   /* ── link: two hubs joined by a link node ──────────────────────────────────── */
   if (view === 'link') {
     const h1 = box(80, 230, { title: 'Hub_Customer', sub: 'business key', icon: 'target', tone: 'accent', w: 230, delay: 0.4, badge: 'HUB', badgeTone: 'accent', rows: [{ k: 'cust_hk', v: 'key' }] });
-    const h2 = box(730, 230, { title: 'Hub_Product', sub: 'business key', icon: 'target', tone: 'accent', w: 230, delay: 0.6, badge: 'HUB', badgeTone: 'accent', rows: [{ k: 'prod_hk', v: 'key' }] });
-    const lk = box(400, 240, { title: 'Link_Order', sub: 'relationship', icon: 'merge', tone: 'violet', w: 240, delay: 1.0, badge: 'LINK', badgeTone: 'violet', rows: [{ k: 'cust_hk', v: 'fk' }, { k: 'prod_hk', v: 'fk' }] });
+    const h2 = box(730, 230, { title: 'Hub_Order', sub: 'business key', icon: 'target', tone: 'accent', w: 230, delay: 0.6, badge: 'HUB', badgeTone: 'accent', rows: [{ k: 'ord_hk', v: 'key' }] });
+    const lk = box(400, 240, { title: 'Link_Cust_Order', sub: 'relationship', icon: 'merge', tone: 'violet', w: 240, delay: 1.0, badge: 'LINK', badgeTone: 'violet', rows: [{ k: 'cust_hk', v: 'fk' }, { k: 'ord_hk', v: 'fk' }] });
     body += h1.svg + h2.svg + lk.svg;
     body += connector({ x: 310, y: 280 }, { x: 400, y: 285 }, { tone: 'violet', delay: 1.4 }).svg;
     body += connector({ x: 640, y: 285 }, { x: 730, y: 280 }, { tone: 'violet', delay: 1.5 }).svg;
     body += chip(VW / 2, 120, 'a relationship is its own insert-only node', { icon: 'merge', iconVar: '--violet', w: 380, delay: 0.3 });
-    body += caption(VW / 2, 540, 'Link_Order joins Hub_Customer and Hub_Product, holding only their hash keys plus load metadata. New or changing associations are new link rows, not altered tables.', { delay: 1.8 });
+    body += caption(VW / 2, 540, 'Link_Cust_Order joins Hub_Customer and Hub_Order, holding only their hash keys plus load metadata. New associations are new link rows; an ended one is closed in an effectivity satellite.', { delay: 1.8 });
     return assemble({ slug: 'data-vault', aria: 'A link node joining two hubs', body, note: snap.note });
   }
 
@@ -80,10 +80,10 @@ export function renderDataVaultScene(snap, opts = {}) {
   /* ── model: the assembled mini-vault network ───────────────────────────────── */
   if (view === 'model') {
     const h1 = box(360, 150, { title: 'Hub_Customer', sub: 'key', icon: 'target', tone: 'accent', w: 200, delay: 0.4, badge: 'HUB', badgeTone: 'accent', rows: [{ k: 'cust_hk', v: 'key' }] });
-    const h2 = box(360, 340, { title: 'Hub_Product', sub: 'key', icon: 'target', tone: 'accent', w: 200, delay: 0.6, badge: 'HUB', badgeTone: 'accent', rows: [{ k: 'prod_hk', v: 'key' }] });
-    const lk = box(630, 250, { title: 'Link_Order', sub: 'relationship', icon: 'merge', tone: 'violet', w: 200, delay: 1.0, badge: 'LINK', badgeTone: 'violet', rows: [{ k: 'cust_hk', v: 'fk' }, { k: 'prod_hk', v: 'fk' }] });
+    const h2 = box(360, 340, { title: 'Hub_Order', sub: 'key', icon: 'target', tone: 'accent', w: 200, delay: 0.6, badge: 'HUB', badgeTone: 'accent', rows: [{ k: 'ord_hk', v: 'key' }] });
+    const lk = box(630, 250, { title: 'Link_Cust_Order', sub: 'relationship', icon: 'merge', tone: 'violet', w: 240, delay: 1.0, badge: 'LINK', badgeTone: 'violet', rows: [{ k: 'cust_hk', v: 'fk' }, { k: 'ord_hk', v: 'fk' }] });
     const s1 = box(70, 150, { title: 'Sat_Cust', sub: 'context', icon: 'layers', tone: 'green', w: 190, delay: 1.3, badge: 'SAT', badgeTone: 'green', rows: [{ k: 'tier', v: 'text' }, { k: 'load_date', v: 'ts' }] });
-    const s2 = box(70, 340, { title: 'Sat_Prod', sub: 'context', icon: 'layers', tone: 'green', w: 190, delay: 1.5, badge: 'SAT', badgeTone: 'green', rows: [{ k: 'name', v: 'text' }, { k: 'load_date', v: 'ts' }] });
+    const s2 = box(70, 340, { title: 'Sat_Order', sub: 'context', icon: 'layers', tone: 'green', w: 190, delay: 1.5, badge: 'SAT', badgeTone: 'green', rows: [{ k: 'status', v: 'text' }, { k: 'load_date', v: 'ts' }] });
     body += h1.svg + h2.svg + lk.svg + s1.svg + s2.svg;
     body += connector({ x: 260, y: 200 }, { x: 360, y: 200 }, { tone: 'green', delay: 1.8 }).svg;
     body += connector({ x: 260, y: 390 }, { x: 360, y: 390 }, { tone: 'green', delay: 1.9 }).svg;
@@ -96,8 +96,8 @@ export function renderDataVaultScene(snap, opts = {}) {
 
   /* ── recap ─────────────────────────────────────────────────────────────────── */
   const h1 = box(400, 150, { title: 'Hub_Customer', sub: 'key', icon: 'target', tone: 'accent', w: 200, delay: 0.5, badge: 'HUB', badgeTone: 'accent', rows: [{ k: 'cust_hk', v: 'key' }] });
-  const h2 = box(400, 340, { title: 'Hub_Product', sub: 'key', icon: 'target', tone: 'accent', w: 200, delay: 0.7, badge: 'HUB', badgeTone: 'accent', rows: [{ k: 'prod_hk', v: 'key' }] });
-  const lk = box(670, 250, { title: 'Link_Order', sub: 'relationship', icon: 'merge', tone: 'violet', w: 200, delay: 1.0, badge: 'LINK', badgeTone: 'violet', rows: [{ k: 'keys', v: 'fk×2' }] });
+  const h2 = box(400, 340, { title: 'Hub_Order', sub: 'key', icon: 'target', tone: 'accent', w: 200, delay: 0.7, badge: 'HUB', badgeTone: 'accent', rows: [{ k: 'ord_hk', v: 'key' }] });
+  const lk = box(670, 250, { title: 'Link_Cust_Order', sub: 'relationship', icon: 'merge', tone: 'violet', w: 240, delay: 1.0, badge: 'LINK', badgeTone: 'violet', rows: [{ k: 'keys', v: 'fk×2' }] });
   const s1 = box(110, 240, { title: 'Sat (context)', sub: 'load-stamped', icon: 'layers', tone: 'green', w: 200, delay: 1.3, badge: 'SAT', badgeTone: 'green', rows: [{ k: 'load_date', v: 'ts' }] });
   body += h1.svg + h2.svg + lk.svg + s1.svg;
   body += connector({ x: 310, y: 290 }, { x: 400, y: 200 }, { tone: 'green', delay: 1.6 }).svg;

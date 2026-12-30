@@ -56,7 +56,7 @@ export const normalFormsReferenceLesson = {
         `<span class="term">Second normal form</span> targets composite keys. With a key like <code>(order_id, product_id)</code>, a <b>partial dependency</b> is any non-key column that depends on only <em>part</em> of it — <code>product_name</code> and <code>price</code> depend on <code>product_id</code> alone.`,
         `2NF removes partial dependencies: lift those columns into the table of the thing they actually describe. <code>products(product_id, name, price)</code> splits out, and the order line keeps just a <b>foreign key</b>. A product now exists on its own, and its price is stored once.`,
       ],
-      callout: { kind: 'insight', text: '2NF: no non-key column may depend on only part of a composite key. If the key is a single column, a 1NF table is already in 2NF.' },
+      callout: { kind: 'insight', text: '2NF: no non-key column may depend on only part of a composite key. If every candidate key is a single column, a 1NF table is already in 2NF.' },
       metrics: { normalForm: '2NF', redundancy: 45, anomalies: 2, duplication: 6 },
       scene: { view: '2nf', note: '2NF: product facts that depended on part of the key split into their own table, joined by a foreign key.' },
     },

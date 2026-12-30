@@ -43,7 +43,7 @@ export const modelingQuizLesson = {
       title: 'Q2 — Why pick a surrogate key?',
       body: [
         `<b>Question.</b> A customer dimension could be keyed by the business <code>email</code> (natural) or by a warehouse-minted <code>customer_sk</code> (surrogate). Why does a warehouse usually choose the surrogate? <b>A)</b> It is shorter to type. <b>B)</b> It is stable and lets one business key have many dated versions. <b>C)</b> It enforces uniqueness the natural key cannot.`,
-        `A <span class="term">surrogate key</span> is owned by the warehouse, so it never changes when the business value does — and because it is per <em>row</em>, one <code>customer_id</code> can own several dated versions (the whole basis of a Type 2 SCD). A natural key would collapse those versions into one.`,
+        `A <span class="term">surrogate key</span> is owned by the warehouse, so it never changes when the business value does — and because it is per <em>row</em>, one business key can own several dated versions (the whole basis of a Type 2 SCD). A natural key would collapse those versions into one.`,
       ],
       callout: { kind: 'insight', text: 'Answer B. Surrogates are chosen for stability and versioning, not brevity. A unique natural key is already unique — the surrogate buys independence from business change.' },
       metrics: {},
@@ -54,7 +54,7 @@ export const modelingQuizLesson = {
       title: 'Q3 — What is the grain here?',
       body: [
         `<b>Question.</b> A <code>fact_sales</code> row holds <code>order_id</code>, <code>product_id</code>, <code>qty</code>, and <code>line_amount</code>. What is the <span class="term">grain</span> of this fact table? <b>A)</b> One row per order. <b>B)</b> One row per product. <b>C)</b> One row per order line (order × product).`,
-        `The grain is the single most important decision in a star schema: it is <em>what one row means</em>. Because each row carries both <code>order_id</code> and <code>product_id</code> plus a per-line <code>qty</code>, one row is one <b>order line</b> — an order of three products makes three rows, and every measure must be additive at that level.`,
+        `The grain is the single most important decision in a star schema: it is <em>what one row means</em>. Because each row carries both <code>order_id</code> and <code>product_id</code> plus a per-line <code>qty</code>, one row is one <b>order line</b> — an order of three products makes three rows, and every measure must be true at that level.`,
       ],
       callout: { kind: 'insight', text: 'Answer C. Grain = what one row represents. Both order_id and product_id present with a line quantity means the grain is one order line, finer than one row per order.' },
       metrics: {},
@@ -86,12 +86,12 @@ export const modelingQuizLesson = {
       chapter: 'recap', short: 'Q6 · evolve',
       title: 'Q6 — How do you add a NOT NULL column safely?',
       body: [
-        `<b>Question.</b> A live service needs a new <code>status</code> column that must end up <code>NOT NULL</code>. Readers and writers are deployed continuously. What is the safe sequence? <b>A)</b> Add the column <code>NOT NULL</code> in one migration. <b>B)</b> Expand: add it nullable with a default, backfill, deploy code, then contract to <code>NOT NULL</code>. <b>C)</b> Drop and recreate the table.`,
-        `The <span class="term">expand/contract</span> pattern keeps old and new code compatible at every moment: <b>expand</b> adds the column in a way both versions tolerate, you backfill and ship the writing code, then <b>contract</b> tightens the constraint once nothing writes a null. A single <code>NOT NULL</code> migration breaks every writer that has not yet deployed.`,
+        `<b>Question.</b> A live service needs a new <code>status</code> column that must end up <code>NOT NULL</code>, and each existing row's value must be derived from other data — no constant default is correct. Readers and writers are deployed continuously. What is the safe sequence? <b>A)</b> Add the column <code>NOT NULL</code> in one migration. <b>B)</b> Expand: add it nullable, deploy code that writes it, backfill existing rows, then contract to <code>NOT NULL</code>. <b>C)</b> Drop and recreate the table.`,
+        `The <span class="term">expand/contract</span> pattern keeps old and new code compatible at every moment: <b>expand</b> adds a nullable column old code simply ignores, you ship the code that writes it, backfill the existing rows, then <b>contract</b> adds the constraint once no nulls remain. Option A can't work here: on a populated table <code>ADD COLUMN … NOT NULL</code> with no default fails outright, and a placeholder default silently stores wrong values. (Where a constant default <em>is</em> correct, Postgres 11+ makes <code>ADD COLUMN … NOT NULL DEFAULT 'x'</code> a fast metadata-only change. Tightening an existing column with <code>SET NOT NULL</code> instead scans the whole table to validate — on big tables, add and <code>VALIDATE</code> a <code>CHECK (status IS NOT NULL) NOT VALID</code> first.)`,
       ],
-      callout: { kind: 'insight', text: 'Answer B. Expand then contract: every intermediate state is readable and writable by both old and new code. Backward compatibility is the whole game in online evolution.' },
+      callout: { kind: 'insight', text: 'Answer B. Expand then contract: every intermediate state is readable and writable by both old and new code. A one-step NOT NULL fails on populated rows without a default, and a constant default is wrong when values must be backfilled.' },
       metrics: {},
-      scene: { view: 'q6', note: 'Q6 — expand/contract: add nullable, backfill, deploy, then tighten to NOT NULL.' },
+      scene: { view: 'q6', note: 'Q6 — expand/contract: add nullable, deploy writers, backfill, then tighten to NOT NULL.' },
     },
   ],
 };

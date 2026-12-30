@@ -110,7 +110,7 @@ export const documentModelingLesson = {
       ],
       callout: { kind: 'insight', text: 'An owned one-to-many becomes a nested array. No join table, no foreign key — the children live inside the parent.' },
       aside: [
-        { kind: 'practice', text: `Arrays are indexable in place: <code>db.orders.createIndex({ "items.sku": 1 })</code> builds a <span class="term">multikey index</span> that queries nested elements directly — no child table, no foreign key.` },
+        { kind: 'practice', text: `Arrays are indexable in place: <code>db.users.createIndex({ "orders.sku": 1 })</code> builds a <span class="term">multikey index</span> that queries nested elements directly — no child table, no foreign key.` },
         { kind: 'gotcha', text: `Updating one element of a large array is awkward and costly — you reach for the positional <code>$</code> operator or <code>arrayFilters</code>, and a big array means the whole document is rewritten on each change.` },
       ],
       metrics: { collections: 1, requests: 1, nesting: 3, joins: 0 },
@@ -136,7 +136,7 @@ export const documentModelingLesson = {
       callout: { kind: 'warn', text: 'Unbounded arrays and shared, duplicated sub-documents are the two ways embedding goes wrong. Bounded + owned + read-together is the safe zone.' },
       aside: [
         { kind: 'practice', text: `MongoDB's hard ceiling is <b>16&nbsp;MB</b> per BSON document. An unbounded array — every event, every comment on a viral post — marches toward it; the escape is the <span class="term">bucket</span> pattern, capping each document and spilling into new ones.` },
-        { kind: 'gotcha', text: `You hit trouble long before 16&nbsp;MB: loading a 2&nbsp;MB document just to read the <code>name</code> wastes IO and RAM, and a growing document can force the engine to relocate it on disk. Size the array to the read, not to the limit.` },
+        { kind: 'gotcha', text: `You hit trouble long before 16&nbsp;MB: loading a 2&nbsp;MB document just to read the <code>name</code> wastes IO and RAM, and every small update to a big document rewrites (and replicates) far more bytes than changed. Size the array to the read, not to the limit.` },
       ],
       changes: ['! orders array grows unbounded → 16 MB ceiling', '! embedded product duplicated across documents'],
       metrics: { collections: 1, requests: 1, nesting: 4, joins: 0 },

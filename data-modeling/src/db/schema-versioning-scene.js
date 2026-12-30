@@ -95,7 +95,7 @@ export function renderSchemaVersioningScene(snap, opts = {}) {
     body += submit.svg + reg.svg;
     body += connector({ x: submit.right, y: submit.cy }, { x: reg.left, y: reg.cy }, { label: 'check', tone: 'rose', delay: 1.3 }).svg;
     body += chip(790, 360, 'drops required field → fail', { icon: 'alert', iconVar: '--red', w: 280, delay: 1.7 });
-    body += caption(VW / 2, 540, 'A breaking v4 is checked against the previous version under the policy and rejected at registration — the deploy fails early, before one bad message is ever written.', { delay: 2.0 });
+    body += caption(VW / 2, 540, 'Under FULL, a v4 that drops a field old readers need is checked against the latest version and rejected at registration — the deploy fails early, before one bad message is ever written.', { delay: 2.0 });
     return assemble({ slug: 'schema-versioning', aria: 'The registry rejecting a breaking version against its policy', body, note: snap.note });
   }
 
@@ -114,7 +114,7 @@ export function renderSchemaVersioningScene(snap, opts = {}) {
     body += chip(t.stepCx(0), 360, 'checked ✓', { icon: 'check', iconVar: '--green', w: 150, delay: 1.3 });
     body += chip(t.stepCx(1), 360, 'checked ✓', { icon: 'check', iconVar: '--green', w: 150, delay: 1.5 });
     body += chip(t.stepCx(2), 360, 'checked ✓', { icon: 'check', iconVar: '--green', w: 150, delay: 1.7 });
-    body += caption(VW / 2, 500, 'Every accepted version passed the policy against its predecessor, so the history is a chain of compatible steps. Any record from any version stays readable — "careful" becomes "provably compatible."', { delay: 2.0 });
+    body += caption(VW / 2, 500, 'Every accepted version passed the policy against its predecessor, so the history is a chain of compatible steps. With a _TRANSITIVE mode, records from any version stay readable by the newest — "careful" becomes "provably compatible."', { delay: 2.0 });
     return assemble({ slug: 'schema-versioning', aria: 'The compatible evolution chain v1 to v2 to v3', body, note: snap.note });
   }
 

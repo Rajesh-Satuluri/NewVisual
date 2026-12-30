@@ -14,7 +14,7 @@ export const rdfTriplesLesson = {
   legend: [],
   goals: [
     { text: 'Every fact is a triple: subject – predicate – object', step: 0 },
-    { text: 'Subjects and predicates are IRIs; objects are IRIs or literals', step: 1 },
+    { text: 'Subjects are IRIs or blank nodes, predicates are IRIs; objects can also be literals', step: 1 },
     { text: 'A triple store is a set of triples that links into a graph', step: 2 },
     { text: 'Literal objects end a path; resource objects continue it', step: 3 },
     { text: 'No edge properties — reify a statement into more triples', step: 4 },
@@ -41,10 +41,10 @@ export const rdfTriplesLesson = {
       chapter: 'technique', short: 'Resources & literals',
       title: 'Resources are IRIs; objects can be literals',
       body: [
-        `Subjects and predicates are always <span class="term">IRIs</span> — globally unique resource identifiers (think <code>http://ex.org/Ada</code>, abbreviated <code>:Ada</code>). An IRI names a <b>resource</b>: a thing anyone, anywhere, can make further statements about. Predicates are IRIs too, so the vocabulary itself is just more resources.`,
-        `The object is the one position that can be either kind. It may be <b>another resource</b> — <code>:Ada :knows :Lin</code> points at a node — or a <span class="term">literal</span> value: <code>:Ada :age 35</code>, <code>:Ada :name "Ada"</code>. Literals are plain typed data (a number, a string, a date) and sit at the edge of the graph, naming nothing further.`,
+        `Predicates are always <span class="term">IRIs</span> — globally unique resource identifiers (think <code>http://ex.org/Ada</code>, abbreviated <code>:Ada</code>) — and subjects are IRIs too, or a <b>blank node</b> (an anonymous resource, <code>_:b0</code>). An IRI names a <b>resource</b>: a thing anyone, anywhere, can make further statements about. Because predicates are IRIs, the vocabulary itself is just more resources.`,
+        `The object is the one position that can be either kind. It may be <b>another resource</b> (an IRI or blank node) — <code>:Ada :knows :Lin</code> points at a node — or a <span class="term">literal</span> value: <code>:Ada :age 35</code>, <code>:Ada :name "Ada"</code>. Literals are plain typed data (a number, a string, a date) and sit at the edge of the graph, naming nothing further.`,
       ],
-      callout: { kind: 'tip', text: 'Subjects and predicates are always IRIs (resources). Objects are IRIs too — or literals: typed values that terminate a path.' },
+      callout: { kind: 'tip', text: 'Predicates are always IRIs; subjects are IRIs or blank nodes. Objects can be any resource — or a literal: a typed value that terminates a path.' },
       aside: [
         { kind: 'practice', text: `Literals carry a datatype or language tag in Turtle: <code>:Ada :age "35"^^xsd:integer</code>, <code>:Ada :name "Ada"@en</code>. The <code>xsd:</code> types (string, integer, date, boolean…) come straight from XML Schema, so "35" is a number, not text.` },
         { kind: 'gotcha', text: `IRIs are globally unique but <b>opaque</b> — two IRIs for the same real thing (<code>:Ada</code> here, <code>dbr:Ada_Lovelace</code> elsewhere) stay separate until you assert <code>owl:sameAs</code>. Global identifiers don't auto-deduplicate; merging vocabularies is real work.` },
@@ -57,7 +57,7 @@ export const rdfTriplesLesson = {
       title: 'A triple store is a set of triples',
       body: [
         `A <span class="term">triple store</span> is nothing more than a <b>set of triples</b> — an unordered bag of statements. There is no schema to satisfy and no join to declare: you add facts one triple at a time, from any source, and the store simply holds them all together.`,
-        `The graph is <b>emergent</b>, not designed. Because one triple’s <em>object</em> can be another triple’s <em>subject</em> — <code>:Ada :knows :Lin</code>, then <code>:Lin :enrolledIn :G101</code> — the statements chain head to tail into a connected web. Merge two independent triple sets that share any resource and their graphs fuse automatically.`,
+        `The graph is <b>emergent</b>, not designed. Because one triple’s <em>object</em> can be another triple’s <em>subject</em> — <code>:Ada :knows :Lin</code>, then <code>:Lin :enrolledIn :G101</code> — the statements chain head to tail into a connected web. Merge two independent triple sets that share any resource IRI and their graphs fuse automatically.`,
       ],
       callout: { kind: 'insight', text: 'A triple store is just a set of statements. A graph emerges for free because one triple’s object is the next triple’s subject.' },
       aside: [

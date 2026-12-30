@@ -94,7 +94,7 @@ export const queryFirstDesignLesson = {
       ],
       callout: { kind: 'warn', text: 'You trade query flexibility for latency. An unplanned access pattern needs a new index, a new copy, or a migration — know your patterns before you build.' },
       aside: [
-        { kind: 'practice', text: `The escape hatch has a real cost profile: add a <b>GSI</b> for the new pattern (another full copy, write fan-out, eventual consistency) or run a backfill migration rewriting every item's keys. <span class="term">DynamoDB</span> limits how many GSIs a table can carry, so you can't just index your way out of a bad up-front model forever.` },
+        { kind: 'practice', text: `The escape hatch has a real cost profile: add a <b>GSI</b> for the new pattern (another copy of the projected data, write fan-out, eventual consistency) or run a backfill migration rewriting every item's keys. <span class="term">DynamoDB</span> limits how many GSIs a table can carry, so you can't just index your way out of a bad up-front model forever.` },
         { kind: 'gotcha', text: `Query-first is the <em>wrong</em> default when access patterns genuinely churn — early-stage products, exploratory analytics, internal tools. If you can't yet name your queries, a normalized relational schema that answers anything with a join is the better tool; don't adopt NoSQL rigidity before you've earned the scale that needs it.` },
       ],
       changes: ['! unplanned query has no single-read home', '! new pattern → index, duplicate, or key migration'],

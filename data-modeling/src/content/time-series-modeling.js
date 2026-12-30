@@ -7,7 +7,7 @@ export const timeSeriesModelingLesson = {
   id: 'time-series-modeling',
   title: 'Time-Series Modeling',
   group: 'NoSQL & Access-Pattern Modeling',
-  summary: 'Time-series data is written constantly and read as recent ranges by entity and time, so it is modeled by partitioning on (entity + time bucket) with a timestamp-descending clustering key. Buckets bound partition size and spread load across time, while TTL expiry and rollups keep the dataset and its cost under control.',
+  summary: 'Time-series data is written constantly and read as recent ranges by entity and time, so it is modeled by partitioning on (entity + time bucket) with a timestamp-descending clustering key. Buckets bound partition size (a shard suffix spreads the write load on the current bucket), while TTL expiry and rollups keep the dataset and its cost under control.',
   minutes: 8,
   level: 'intermediate',
   metrics: ['partitions', 'items', 'scanRows', 'freshness'],
@@ -15,7 +15,7 @@ export const timeSeriesModelingLesson = {
   goals: [
     { text: 'The workload is append-heavy writes and recent-range reads per entity', step: 0 },
     { text: 'A partition-per-sensor key grows without bound and never ages out', step: 1 },
-    { text: 'Partition by entity + a time bucket to bound each partition and spread load', step: 2 },
+    { text: 'Partition by entity + a time bucket to bound each partition', step: 2 },
     { text: 'Cluster by timestamp DESC so recent reads and range scans are cheap', step: 3 },
     { text: 'TTL expires old raw points; rollups downsample into coarser tiers', step: 4 },
     { text: 'Bucket + sort + expire + roll up — the whole time-series recipe', step: 5 },
@@ -58,16 +58,16 @@ export const timeSeriesModelingLesson = {
       title: 'Partition by entity + a time bucket',
       body: [
         `The fix is <span class="term">time bucketing</span>: fold a coarse time window into the partition key. Instead of <code>PK = sensor_42</code>, use <code>PK = sensor_42#2024-01</code> — the entity plus the month (or day, or hour, sized to the write rate). Each partition now holds a <b>bounded window</b> of readings and then closes; a new bucket opens for the next window.`,
-        `This solves two problems at once. The partition is <b>bounded</b> — a month of points, not all of history — so it never exceeds limits. And because each window gets a new key, writes <b>spread across time buckets</b> instead of hammering one key forever, taming the write hot spot. The window size is the dial: pick it so one bucket holds a comfortable number of points for your write rate.`,
+        `The partition is now <b>bounded</b> — a month of points, not all of history — so it never exceeds limits, and a whole old bucket can age out at once. What bucketing does <em>not</em> do is spread the write load: at any moment every new point for <code>sensor_42</code> still lands in the <b>current</b> bucket, so a very hot entity still hammers one partition. Spreading that needs a small <b>shard suffix</b> on the bucket (see the recap). The window size is the dial: pick it so one bucket holds a comfortable number of points for your write rate.`,
       ],
-      callout: { kind: 'tip', text: 'PK = entity#time-window bounds every partition and moves the write target to a new bucket each window — bounded size AND spread load in one key.' },
+      callout: { kind: 'tip', text: 'PK = entity#time-window bounds every partition and moves the write target to a new bucket each window. It bounds size; it does not spread writes — the current bucket still takes them all.' },
       aside: [
         { kind: 'practice', text: `In <span class="term">Cassandra</span> CQL this is a <b>compound partition key</b>: <code>PRIMARY KEY ((sensor_id, month), ts)</code> — the double parentheses make <code>(sensor_id, month)</code> the partition and <code>ts</code> the clustering column. <span class="term">TimescaleDB</span> does the equivalent automatically, splitting a hypertable into time <em>chunks</em> behind one logical table.` },
         { kind: 'gotcha', text: `Bucket size is a real trade: too-coarse (a year) and partitions grow unbounded again; too-fine (a minute) and a recent-range read must fan across <em>many</em> partitions, plus you store a key per bucket. Size the window so one bucket holds a comfortable number of points for the write rate — not so small that reads scatter.` },
       ],
-      changes: ['+ PK=sensor_42#2024-01 (entity + month)', '~ bounded window per partition', '+ writes spread across buckets'],
+      changes: ['+ PK=sensor_42#2024-01 (entity + month)', '~ bounded window per partition', '! current bucket still takes every write'],
       metrics: { partitions: 3, items: 9, scanRows: 3, freshness: 2 },
-      scene: { view: 'bucket', note: 'The sensor split into monthly buckets — each partition bounded, with writes moving to a fresh bucket each window.' },
+      scene: { view: 'bucket', note: 'The sensor split into monthly buckets — each partition bounded, with the write target moving to a fresh bucket each window.' },
     },
     { // 3 TECHNIQUE (clustering DESC + range read)
       chapter: 'technique', short: 'Sort newest-first',
@@ -105,7 +105,7 @@ export const timeSeriesModelingLesson = {
       chapter: 'recap', short: 'The recipe',
       title: 'The time-series modeling recipe',
       body: [
-        `Time-series modeling is the access pattern made physical. Partition by <b>entity + time bucket</b> so every partition is bounded and writes spread across buckets instead of piling onto one hot key. Cluster by <b>timestamp DESC</b> so the newest rows come first and recent-range reads are one contiguous scan.`,
+        `Time-series modeling is the access pattern made physical. Partition by <b>entity + time bucket</b> so every partition is bounded and old windows age out whole. Cluster by <b>timestamp DESC</b> so the newest rows come first and recent-range reads are one contiguous scan.`,
         `Then manage the lifecycle: <b>TTL</b> expires raw points automatically, and <b>rollups</b> downsample raw → hourly → daily so long-range queries read coarse tiers cheaply. To avoid the hot "current time" partition, combine the bucket with a small <b>shard</b> suffix on very high write rates. Every choice traces back to the same workload — append constantly, read recent ranges — and that is what makes the model fast and bounded at any scale.`,
       ],
       callout: { kind: 'insight', text: 'Bucket by entity+time, sort by time DESC, expire with TTL, downsample with rollups: a bounded, append-fast, recent-range-cheap model.' },

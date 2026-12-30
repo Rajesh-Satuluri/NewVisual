@@ -52,12 +52,12 @@ export const singleTableDesignLesson = {
       chapter: 'problem', short: 'There is no join',
       title: 'NoSQL has no join to lean on',
       body: [
-        `The relational design is three tables and a query that joins them: <code>users ⋈ orders ⋈ order_items</code>. A document or wide-column store offers <b>no join operator at all</b> — and at scale that is deliberate, because a distributed join means fanning a query across many partitions and nodes, the exact pattern that does not scale.`,
+        `The relational design is three tables and a query that joins them: <code>users ⋈ orders ⋈ order_items</code>. <span class="term">DynamoDB</span>, like Cassandra, offers <b>no join operator at all</b> (document stores that have one, such as MongoDB's <code>$lookup</code>, discourage it across shards) — and at scale that is deliberate, because a distributed join means fanning a query across many partitions and nodes, the exact pattern that does not scale.`,
         `So the join cannot happen at read time. If the application needs a user <em>with</em> their orders in one fast request, those items must already be <b>sitting next to each other on disk</b> before the request arrives. You pre-compute the join by where you <em>place</em> the data.`,
       ],
       callout: { kind: 'warn', text: 'A distributed join scatters a query across partitions — the one thing a scalable store refuses to do. Placement replaces the join.' },
       aside: [
-        { kind: 'practice', text: `<span class="term">DynamoDB</span> has no join operator at all — not a slow one, <em>none</em>. The alternatives it does offer make the point: <code>BatchGetItem</code> fetches up to a fixed batch of items by key, and <code>TransactGetItem</code> reads a small fixed set atomically. Neither relates rows; both just fetch keys you already computed. Relating data is your job, done by placement.` },
+        { kind: 'practice', text: `<span class="term">DynamoDB</span> has no join operator at all — not a slow one, <em>none</em>. The alternatives it does offer make the point: <code>BatchGetItem</code> fetches up to a fixed batch of items by key, and <code>TransactGetItems</code> reads a small fixed set atomically. Neither relates rows; both just fetch keys you already computed. Relating data is your job, done by placement.` },
         { kind: 'gotcha', text: `The relational instinct — store a <code>user_id</code> on the order and "join later" — is the trap: later there is no cheap join, so you'd issue one query per order to fetch its user. Single-table design co-locates them <b>at write time</b> under a shared <code>PK</code> precisely so that N+1 read pattern never exists.` },
       ],
       changes: ['~ no join operator', '! related items must be co-located at write time'],
@@ -84,7 +84,7 @@ export const singleTableDesignLesson = {
       callout: { kind: 'tip', text: 'Same partition key = same partition = physically together. The sort key orders the collection and powers range reads.' },
       aside: [
         { kind: 'practice', text: `The read is one <code>Query</code>: <code>PK = "USER#42" AND begins_with(SK, "ORDER#")</code> returns just the orders, while <code>PK = "USER#42"</code> alone sweeps the profile and every order in sort-key order. The <code>SK</code> prefix is what lets one partition hold many item types yet still be sliced by type.` },
-        { kind: 'gotcha', text: `Co-location has a ceiling: all items under one <code>PK</code> form an <b>item collection</b>, and in <span class="term">DynamoDB</span> a partition can't grow without bound. A key like <code>PK = "TENANT#acme"</code> for a giant customer makes one unbounded, hot collection — model so each partition stays bounded (shard the key, or bucket by time) rather than letting one grow forever.` },
+        { kind: 'gotcha', text: `Co-location has a ceiling: all items under one <code>PK</code> form an <b>item collection</b>, which <span class="term">DynamoDB</span> caps at 10&nbsp;GB when the table has an LSI — and even without one, every request for that key shares one key's throughput. A key like <code>PK = "TENANT#acme"</code> for a giant customer makes one huge, hot collection — model so each partition stays bounded (shard the key, or bucket by time) rather than letting one grow forever.` },
       ],
       changes: ['+ PK=USER#42 shared by profile + orders', '~ sorted by SK into one contiguous run'],
       metrics: { collections: 1, requests: 1, itemsRead: 3, joins: 0 },

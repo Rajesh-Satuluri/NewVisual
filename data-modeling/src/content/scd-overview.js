@@ -47,7 +47,7 @@ export const scdOverviewLesson = {
       chapter: 'problem', short: 'Facts point back',
       title: 'Facts were recorded against the old value',
       body: [
-        `A dimension never stands alone. The whole point of <code>dim_customer</code> is that <span class="term">facts</span> point at it — every order, every shipment, every payment carries <code>customer_id = 42</code> so it can be sliced by region. Those facts were recorded <em>months ago</em>, when customer 42 genuinely lived in the <b>East</b>.`,
+        `A dimension never stands alone. The whole point of <code>dim_customer</code> is that <span class="term">facts</span> point at it — every order, every shipment, every payment carries a key to customer 42's row so it can be sliced by region. Those facts were recorded <em>months ago</em>, when customer 42 genuinely lived in the <b>East</b>.`,
         `So the dimension row and the facts disagree about time. The fact says "this $900 of revenue happened"; the dimension, if we change it, now says "customer 42 is West." Join them and the past revenue silently reattributes itself to a region it never came from. The <b>fact's truth is historical</b>; the question is whether the dimension still remembers the history the fact depends on.`,
       ],
       callout: { kind: 'warn', text: 'Facts are timestamped; a naive dimension is not. When the two disagree about what was true "then", your history is only as honest as your dimension.' },
@@ -55,7 +55,7 @@ export const scdOverviewLesson = {
         { kind: 'practice', text: `This is why facts join to a <em>surrogate</em> key, not the natural <code>customer_id</code>. A surrogate can pin a fact to the exact version of the row that was true when it was booked — the natural key can only ever point at "whatever customer 42 looks like now".` },
         { kind: 'gotcha', text: `The disagreement is invisible until someone slices by the drifted attribute. <code>SELECT SUM(revenue) ... GROUP BY region</code> runs clean and returns a number — just the <em>wrong</em> number, because the join silently pulled the current region onto historical facts.` },
       ],
-      changes: ['~ fact_sales rows still carry customer_id = 42', '! those facts were booked while region = East'],
+      changes: ['~ fact_sales rows still point at customer 42\'s row', '! those facts were booked while region = East'],
       metrics: { scdVersions: 1, dimensions: 1, redundancy: 0 },
       scene: { view: 'history', note: 'fact_sales → dim_customer: old orders were booked when customer 42 was East, and still point at that row.' },
     },

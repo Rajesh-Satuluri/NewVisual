@@ -46,7 +46,7 @@ export function renderWideColumnModelingScene(snap, opts = {}) {
     });
     body += p.svg;
     body += chip(p.right + 150, p.slotCy(1), 'write → column appears', { icon: 'wal', iconVar: '--accent', w: 220, delay: 1.0 });
-    body += chip(p.right + 150, p.slotCy(2), 'no ALTER TABLE', { icon: 'bolt', iconVar: '--green', w: 176, delay: 1.2 });
+    body += chip(p.right + 150, p.slotCy(2), 'no DDL per new cell', { icon: 'bolt', iconVar: '--green', w: 196, delay: 1.2 });
     body += caption(VW / 2, p.bottom + 36, 'Each write names its own column key — the column springs into existence for this row only.', { delay: 1.5 });
     return assemble({ slug: 'wide-column-modeling', aria: 'Dynamic columns created per write', body, note: snap.note });
   }

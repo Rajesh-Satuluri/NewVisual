@@ -77,7 +77,7 @@ export const expandContractLesson = {
       ],
       callout: { kind: 'warn', text: 'Never contract in the deploy that starts using the new shape. Drop the old column only in a later release, after reads and writes have fully moved off it.' },
       aside: [
-        { kind: 'tryit', text: `The contract deploy is tiny — <code>ALTER TABLE customers DROP COLUMN name;</code> — but ship it only after a release where logs confirm <b>zero</b> reads or writes hit <code>name</code>. Gate the drop on that evidence, not on a guess.` },
+        { kind: 'tryit', text: `The contract deploy is tiny — <code>ALTER TABLE users DROP COLUMN name;</code> — but ship it only after a release where logs confirm <b>zero</b> reads or writes hit <code>name</code>. Gate the drop on that evidence, not on a guess.` },
         { kind: 'gotcha', text: `Dropping a column is fast, but dropping one still referenced by a <em>view</em>, a trigger, or a cached query plan errors or breaks silently. Grep the whole codebase and the database catalog before the contract deploy.` },
       ],
       metrics: { schemaVer: 'v2', phases: 3, breaking: 0, downtime: '0 s' },

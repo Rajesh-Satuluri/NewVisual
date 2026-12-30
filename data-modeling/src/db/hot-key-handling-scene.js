@@ -71,10 +71,10 @@ export function renderHotKeyHandlingScene(snap, opts = {}) {
     });
     const mono = kvStore(690, 170, {
       title: 'monotonic key', icon: 'clock', tone: 'violet', w: 280, delay: 0.7,
-      rows: [{ k: 'id', v: '1001 → 1002 → 1003' }, { k: 'ts', v: '12:00 → 12:01 …' }, { k: '→', v: 'always newest partition' }],
+      rows: [{ k: 'id', v: '1001 → 1002 → 1003' }, { k: 'ts', v: '12:00 → 12:01 …' }, { k: '→', v: 'newest range partition' }],
     });
     body += celeb.svg + lowcard.svg + mono.svg;
-    body += caption(VW / 2, 440, 'Popularity skew, a low-cardinality flag, and a monotonic key all funnel traffic onto a single partition.', { delay: 1.4 });
+    body += caption(VW / 2, 440, 'Popularity skew, a low-cardinality flag, and a monotonic key in a range store each funnel traffic onto one partition.', { delay: 1.4 });
     return assemble({ slug: 'hot-key-handling', aria: 'The three classic causes of a hot key', body, note: snap.note });
   }
 

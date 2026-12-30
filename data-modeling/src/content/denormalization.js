@@ -73,7 +73,7 @@ export const denormalizationLesson = {
       title: 'Summary tables, derived columns, materialized views',
       body: [
         `Denormalization has a handful of named shapes. A <span class="term">summary table</span> stores pre-aggregated counts and totals, refreshed on a schedule, so a dashboard reads one small row instead of scanning millions. A <span class="term">derived column</span> stores a computed value — <code>order_total</code> saved once rather than re-summed from the lines on every read.`,
-        `A <span class="term">materialized view</span> persists the result of a join or aggregation on disk and refreshes it incrementally — a cache the database manages for you. The broadest pattern is simply a precomputed <b>wide table</b> that folds related rows into one. Each pattern trades a different amount of staleness and storage for a different amount of read speed.`,
+        `A <span class="term">materialized view</span> persists the result of a join or aggregation on disk and refreshes it when told to — on demand or on a schedule, and incrementally only on engines that support it — a cache the database stores for you. The broadest pattern is simply a precomputed <b>wide table</b> that folds related rows into one. Each pattern trades a different amount of staleness and storage for a different amount of read speed.`,
       ],
       callout: { kind: 'insight', text: 'Summary table, derived column, materialized view, wide table — four ways to answer a read without doing the work at read time.' },
       aside: [
@@ -85,7 +85,7 @@ export const denormalizationLesson = {
       beats: [
         { say: 'Summary tables store pre-aggregated totals, so a dashboard reads one small row instead of scanning millions.', show: ['Summary / rollup tables', 'pre-aggregated'], para: 0, fx: [{ pulse: 'Summary / rollup tables' }, { tag: ['Summary / rollup tables', 'one small row'], tone: 'good' }] },
         { say: 'Derived columns store a computed value such as order_total once, instead of re-summing on every read.', show: ['Derived columns', 'store order_total'], para: 0, fx: [{ pulse: 'Derived columns' }, { tag: ['Derived columns', 'computed once'], tone: 'good' }] },
-        { say: 'Materialized views persist a join result on disk; the database refreshes it incrementally.', show: ['Materialized views', 'a join result'], para: 1, fx: [{ pulse: 'Materialized views' }, { tag: ['Materialized views', 'DB-managed cache'], tone: 'good' }] },
+        { say: 'Materialized views persist a join result on disk; you refresh it on demand or on a schedule.', show: ['Materialized views', 'a join result'], para: 1, fx: [{ pulse: 'Materialized views' }, { tag: ['Materialized views', 'DB-managed cache'], tone: 'good' }] },
         { say: 'Precomputed wide tables fold related rows into one, so the read skips every join.', show: ['Precomputed wide tables', 'fold related rows'], para: 1, fx: [{ pulse: 'Precomputed wide tables' }, { tag: ['Precomputed wide tables', 'zero joins'], tone: 'good' }] },
         { say: 'Each pattern trades a different amount of staleness and storage for read speed.', show: [], para: 1, fx: [{ sweep: ['Summary / rollup tables', 'Derived columns', 'Materialized views', 'Precomputed wide tables'] }] },
       ],

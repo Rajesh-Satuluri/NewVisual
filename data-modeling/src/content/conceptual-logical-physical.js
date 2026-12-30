@@ -96,7 +96,7 @@ export const conceptualLogicalPhysicalLesson = {
       callout: { kind: 'warn', text: 'Each level down adds commitment. A conceptual change is cheap; a physical change is a migration. Decide top-down so the costly choices rest on settled cheap ones.' },
       aside: [
         { kind: 'practice', text: `The asymmetry is real cost: renaming an entity conceptually is a text edit, while a physical <code>ALTER TABLE … ALTER COLUMN … TYPE</code> on a large table can rewrite every row and hold a lock. Postgres skips the rewrite for some type changes but not all.` },
-        { kind: 'gotcha', text: `Adding an index on a big table locks it by default — Postgres offers <code>CREATE INDEX CONCURRENTLY</code> to avoid that, but it is slower and cannot run inside a transaction block. Unwinding a physical choice is rarely free.` },
+        { kind: 'gotcha', text: `Adding an index on a big table blocks writes to it for the whole build by default — Postgres offers <code>CREATE INDEX CONCURRENTLY</code> to avoid that, but it is slower and cannot run inside a transaction block. Unwinding a physical choice is rarely free.` },
       ],
       changes: ['~ conceptual → logical → physical', '~ detail increases, cost to change increases'],
       metrics: { entities: 2, attributes: 8, relations: 1, fks: 1 },

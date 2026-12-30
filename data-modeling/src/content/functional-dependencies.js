@@ -77,7 +77,7 @@ export const functionalDependenciesLesson = {
         `Two shapes of FD cause all the trouble, and both appear the moment a table has more structure than a single-column key. A <span class="term">partial dependency</span> is when a non-key attribute depends on only <em>part</em> of a composite key: in <code>enrollments(student_id, course_id)</code>, <code>course_title</code> depends on <code>course_id</code> alone, not on the pair.`,
         `A <span class="term">transitive dependency</span> is when a non-key attribute depends on the key only <em>through another non-key attribute</em>: the key gives you <code>instructor</code>, and <code>instructor</code> gives you <code>instructor_email</code>, so <code>key → instructor → instructor_email</code>. Each shape means a fact is stored against the wrong thing, which is why the same fact ends up copied across many rows. These two villains are precisely what <b>2NF</b> and <b>3NF</b> exist to kill.`,
       ],
-      callout: { kind: 'warn', text: 'Partial: depends on part of a composite key. Transitive: depends via a non-key attribute. Every redundancy you will ever remove is one of these two.' },
+      callout: { kind: 'warn', text: 'Partial: depends on part of a composite key. Transitive: depends via a non-key attribute. Almost every redundancy you remove on the way to 3NF is one of these two; BCNF, 4NF and 5NF handle the rarer rest.' },
       aside: [
         { kind: 'practice', text: `These two shapes produce the three <em>anomalies</em> normalization is named for: a transitive <code>instructor → email</code> means you can't add an instructor with no course (insert), updating their email touches every course row (update), and deleting the last course loses the email entirely (delete).` },
         { kind: 'gotcha', text: `Not every repeated value is a dependency to remove — a <code>country</code> column repeating "USA" across rows is fine if country depends on the key. Redundancy only signals a problem when it comes from a partial or transitive FD, not from a legitimately common value.` },
@@ -121,7 +121,7 @@ export const functionalDependenciesLesson = {
       title: 'Every normal form is an FD rule',
       body: [
         `Here is the payoff that makes the next lessons easy. Each normal form in the ladder is a single, crisp statement about functional dependencies — nothing more. <b>2NF</b>: no non-key attribute depends on part of a key (no partial dependencies). <b>3NF</b>: no non-key attribute depends on the key through another non-key attribute (no transitive dependencies).`,
-        `<b>BCNF</b> is the clean limit: for <em>every</em> functional dependency <code>X → Y</code> that holds, <code>X</code> must be a superkey — every determinant is a key. Read that way, normalizing a table is just chasing down FDs whose left side is not a key and splitting them out until only key-determined FDs remain. The forms are not a ritual; they are four tightenings of one rule.`,
+        `<b>BCNF</b> is the clean limit: for <em>every</em> functional dependency <code>X → Y</code> that holds, <code>X</code> must be a superkey — every determinant is a key. Read that way, normalizing a table is just chasing down FDs whose left side is not a key and splitting them out until only key-determined FDs remain. The forms are not a ritual; they are successive tightenings of one rule.`,
       ],
       callout: { kind: 'insight', text: 'BCNF in one line: the left side of every FD must be a key. 2NF and 3NF are weaker, more forgiving versions of that same demand.' },
       aside: [

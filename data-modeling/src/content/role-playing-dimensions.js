@@ -77,7 +77,7 @@ export const rolePlayingDimensionsLesson = {
       chapter: 'technique', short: 'Alias views',
       title: 'Surface each role as its own view',
       body: [
-        `One physical table is efficient, but a report that says “<code>date_month</code>” for both order and ship dates is ambiguous, and BI tools dislike joining the same table to itself three times. The idiom is to expose <span class="term">aliased views</span>: <code>dim_order_date</code>, <code>dim_ship_date</code> and <code>dim_due_date</code> are each a thin <code>SELECT * FROM dim_date</code>, renamed.`,
+        `One physical table is efficient, but a report that says “<code>date_month</code>” for both order and ship dates is ambiguous, and BI tools dislike three separate relationships from one fact to the same table. The idiom is to expose <span class="term">aliased views</span>: <code>dim_order_date</code>, <code>dim_ship_date</code> and <code>dim_due_date</code> are each a thin <code>SELECT * FROM dim_date</code>, renamed.`,
         `These views are <b>zero-copy</b> — no data is duplicated, they are just labels over the one table. Now each role shows up in the semantic layer with its own name and its own columns (<code>order_month</code>, <code>ship_month</code>), so a user dragging “Ship Month” onto a chart gets exactly what they expect, while storage still holds a single calendar.`,
       ],
       callout: { kind: 'insight', text: 'Views give each role a distinct name without a distinct table — the labels are many, the physical calendar is one.' },
@@ -96,10 +96,10 @@ export const rolePlayingDimensionsLesson = {
         `The cost shows up in the query: to label all three dates, the fact joins <code>dim_date</code> <em>three separate times</em>, each under a different alias. “Orders placed in Q1 but due in Q2” is a perfectly natural question, and it needs two independent joins to the same calendar — one aliased <code>o</code>, one aliased <code>d</code>.`,
         `That is the right trade. The joins are on an indexed surrogate key and the dimension is tiny (a few thousand rows), so each is cheap. In exchange you keep one source of calendar truth, a fraction of the storage, and the guarantee that every role grades a date against the <em>same</em> definition of month, quarter and holiday.`,
       ],
-      callout: { kind: 'tip', text: 'Self-joining one small, indexed dimension a few times is far cheaper than keeping three full calendars honest.' },
+      callout: { kind: 'tip', text: 'Joining one small, indexed dimension a few times under different aliases — not a self-join, just three aliased joins — is far cheaper than keeping three full calendars honest.' },
       aside: [
         { kind: 'tryit', text: `"Placed in Q1 but due in Q2" is two aliased joins to one table: <code>SELECT ... FROM fct_orders f JOIN dim_date o ON f.order_date_key=o.date_key JOIN dim_date d ON f.due_date_key=d.date_key WHERE o.quarter='Q1' AND d.quarter='Q2'</code>.` },
-        { kind: 'gotcha', text: `The three joins are cheap only because <code>dim_date</code> is tiny and keyed on an indexed surrogate — a few thousand rows the planner keeps in memory. The trap is NULL role keys (an unshipped order); route those to the sentinel row so the self-join stays an inner join and the row survives.` },
+        { kind: 'gotcha', text: `The three joins are cheap only because <code>dim_date</code> is tiny and keyed on an indexed surrogate — a few thousand rows the planner keeps in memory. The trap is NULL role keys (an unshipped order); route those to the sentinel row so each aliased join stays an inner join and the row survives.` },
       ],
       metrics: { dimensions: 1, facts: 1, fks: 3, joins: 3 },
       scene: { view: 'recap-join', note: 'One SELECT joins dim_date three times — aliased order / ship / due — against a single calendar.' },
@@ -114,7 +114,7 @@ export const rolePlayingDimensionsLesson = {
       callout: { kind: 'insight', text: 'Store the dimension once, reference it many times, alias each role in a view. One calendar, three honest labels.' },
       aside: [
         { kind: 'practice', text: `The pattern generalizes past dates by the same mechanism: one <code>dim_airport</code> reached as both origin and destination of a flight fact, one <code>dim_employee</code> reached as both worker and manager. Same table, two FKs, two aliased views — origin vs destination, employee vs manager.` },
-        { kind: 'tryit', text: `Audit an existing star for the anti-pattern: list dimension tables and look for near-duplicates — <code>dim_order_date</code> and <code>dim_ship_date</code> holding identical rows. Each such pair is three calendars that should collapse to one <code>dim_date</code> plus views.` },
+        { kind: 'tryit', text: `Audit an existing star for the anti-pattern: list dimension tables and look for near-duplicates — <code>dim_order_date</code> and <code>dim_ship_date</code> holding identical rows. Each such set of copies should collapse to one <code>dim_date</code> plus views.` },
       ],
       metrics: { dimensions: 1, facts: 1, fks: 3, joins: 3 },
       scene: { view: 'recap', note: 'fct_orders → one dim_date in three roles — built once, aliased per role, joined per query.' },

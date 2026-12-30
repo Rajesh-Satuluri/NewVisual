@@ -16,7 +16,7 @@ export const schemaCompatibilityLesson = {
     { text: 'A producer writes data and a consumer reads it, each at its own version', step: 0 },
     { text: 'Backward-compatible: a new reader can still read data written at the old version', step: 1 },
     { text: 'Forward-compatible: an old reader can read new data by ignoring unknown fields', step: 2 },
-    { text: 'Some changes are safe (add optional, add default); others break required fields', step: 3 },
+    { text: 'Some changes are safe both ways (add optional, add default); others break one or both directions', step: 3 },
     { text: 'A compatibility matrix shows which writer/reader version pairs can coexist', step: 4 },
     { text: 'Full compatibility — both directions — lets producer and consumer evolve freely', step: 5 },
   ],
@@ -57,7 +57,7 @@ export const schemaCompatibilityLesson = {
       title: 'Forward-compatible: old reader, new data',
       body: [
         `<span class="term">Forward compatibility</span> is the mirror image: an <b>old reader can read new data</b> — a <code>v1</code> consumer correctly parses a record a <code>v2</code> producer wrote. You need this direction when the writer upgrades first, which is common: producers often ship ahead of the fleet of consumers reading from them.`,
-        `The key move is that the old reader must <b>ignore fields it does not recognize</b>. When <code>v2</code> adds a <code>full_name</code> field, a well-built <code>v1</code> reader skips it and keeps working on the fields it knows. Formats like Protobuf and Avro preserve unknown fields on purpose. What breaks forward compatibility is removing or renaming a field the old reader still expects.`,
+        `The key move is that the old reader must <b>ignore fields it does not recognize</b>. When <code>v2</code> adds a <code>full_name</code> field, a well-built <code>v1</code> reader skips it and keeps working on the fields it knows. Protobuf goes further and <em>retains</em> unknown fields (proto3 since 3.5), so they survive a re-serialize; Avro instead resolves the writer's schema against the reader's and drops the fields the reader doesn't know. What breaks forward compatibility is removing a field the old reader still requires (with no default to fall back on), or renaming it in a format that matches fields by name.`,
       ],
       callout: { kind: 'insight', text: 'Forward compatibility rests on readers ignoring unknown fields. The old consumer skips what v2 added and still reads everything it needs.' },
       aside: [
@@ -71,16 +71,16 @@ export const schemaCompatibilityLesson = {
       chapter: 'tradeoff', short: 'Safe vs breaking',
       title: 'Which changes are safe, which break',
       body: [
-        `The two directions reduce to a short rulebook. <b>Safe</b> changes keep both sides working: add an <em>optional</em> field, add a field with a <em>default</em>, add an enum value carefully, widen a type that still fits. <b>Breaking</b> changes do not: <em>drop</em> a required field, <em>rename</em> a field, <em>change its type</em>, or make a field newly required.`,
-        `The pattern underneath is simple — breaking changes are the ones that leave one side expecting a shape the other will not provide. A rename is just a drop plus an add, so it breaks both directions at once. This is why the safe migration from the previous lessons is strictly additive: additive changes are the ones that stay compatible.`,
+        `The two directions reduce to a short rulebook. <b>Safe both ways</b>: add an <em>optional</em> field, add a field with a <em>default</em>, add an enum value carefully, widen a type that still fits. <b>Breaking in at least one direction</b>: <em>drop</em> a field old readers still require (breaks forward — <code>BACKWARD</code> alone allows deletes, since new readers simply stop asking for it), add a field with <em>no default</em> or make one newly required (breaks backward), or <em>change its type</em>.`,
+        `The pattern underneath is simple — breaking changes are the ones that leave one side expecting a shape the other will not provide. A <em>rename</em> depends on the format: in schemaless JSON it is a drop plus an add and breaks both directions; Protobuf identifies fields by tag number, so a rename is wire-safe (only its JSON encoding notices); Avro matches by name, so a rename is safe only with an <code>aliases</code> entry on the reader schema. This is why the safe migration from the previous lessons is strictly additive: additive changes are the ones that stay compatible.`,
       ],
-      callout: { kind: 'warn', text: 'Dropping a required field, renaming, or retyping breaks compatibility. If a change removes or reshapes something one side still expects, it is breaking.' },
+      callout: { kind: 'warn', text: 'Dropping a field old readers need breaks forward; adding one with no default breaks backward; retyping usually breaks both; a rename breaks unless the format matches by number (Protobuf) or you add an alias (Avro). If one side still expects a shape the other no longer provides, it is breaking.' },
       aside: [
         { kind: 'practice', text: `The directions are mirror rules: <code>BACKWARD</code> (new reader, old data) lets you <em>delete fields</em> and <em>add optional ones</em>; <code>FORWARD</code> (old reader, new data) lets you <em>add fields</em> and <em>delete optional ones</em>; <code>FULL</code> is the intersection — effectively only add-or-remove <em>optional</em> fields with defaults. Pick the mode from who upgrades first, not by habit.` },
         { kind: 'gotcha', text: `A <b>type change</b> that looks widening can still break a format. Avro's <em>type promotion</em> allows <code>int → long → float → double</code> in one direction only, so a reader schema can promote but a producer narrowing <code>long → int</code> is incompatible. And an Avro <em>rename</em> is safe <em>only</em> if you add an <code>"aliases"</code> entry pointing at the old name — otherwise it's a drop-plus-add that breaks both directions.` },
       ],
       metrics: { compat: 'mixed', breaking: 3, versions: 2 },
-      scene: { view: 'rules', note: 'Two columns: SAFE changes (add optional, add default) versus BREAKING changes (drop required, rename, retype).' },
+      scene: { view: 'rules', note: 'Two columns: changes SAFE both ways (add optional, add default) versus changes that BREAK a direction (drop a needed field, rename by name, retype, newly required).' },
     },
     { // 4 TECHNIQUE — the matrix
       chapter: 'technique', short: 'The matrix',

@@ -80,11 +80,11 @@ export const erBuilderLesson = {
       chapter: 'technique', short: 'Resolve',
       title: 'Resolve into an associative entity',
       body: [
-        `The fix is the third noun we spotted at the start: <code>Loan</code>. We promote the relationship to an <span class="term">associative entity</span> — a box that sits between Member and Book and <em>is</em> the pairing. It carries two <b>foreign keys</b>, <code>member_id</code> and <code>book_id</code>, and finally has a home for the facts the loan owns: <code>checkout_date</code> and <code>due_date</code>.`,
+        `The fix is the third noun we spotted at the start: <code>Loan</code>. We promote the relationship to an <span class="term">associative entity</span> — a box that sits between Member and Book and <em>is</em> the pairing. It carries two <b>foreign keys</b>, <code>member_id</code> and <code>book_id</code>, plus its own key <code>loan_id</code> — the same member can borrow the same book twice, so the pair alone is not unique — and finally has a home for the facts the loan owns: <code>checkout_date</code> and <code>due_date</code>.`,
         `The single M:N connector splits into <b>two 1:N relationships</b>: one Member has many Loans, one Book has many Loans. Each crow's-foot now lands on <code>Loan</code>, the many side, exactly where a foreign key can live. One row of <code>Loan</code> is one checkout event — member 7 borrowed book 12 on the 3rd, due the 17th — and the same book can be loaned again next month as a brand-new row.`,
       ],
       callout: { kind: 'insight', text: 'Every M:N resolves into two 1:N links through a junction entity. The junction is also where attributes OF the relationship — dates, quantities, grades — finally have somewhere to live.' },
-      changes: ['+ entity Loan (associative)', '+ FK member_id → Member', '+ FK book_id → Book', '~ M:N becomes two 1:N links'],
+      changes: ['+ entity Loan (associative, PK loan_id)', '+ FK member_id → Member', '+ FK book_id → Book', '~ M:N becomes two 1:N links'],
       metrics: { entities: 3, attributes: 12, relations: 2, cardinality: 2 },
       scene: { view: 'resolve', note: 'Loan resolves the M:N: FK member_id and book_id, plus the loan dates, with two 1:N links.' },
     },

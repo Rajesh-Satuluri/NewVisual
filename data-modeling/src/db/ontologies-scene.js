@@ -1,6 +1,6 @@
 /* ontologies-scene.js — "Ontologies & Taxonomies" on the graph canvas
    (engine/graph2d.js). A class hierarchy (Vehicle → Car → Sports Car) linked by
-   :is_a edges, instances hanging off, typed relationships across (:has_part,
+   :is_a edges, instances hanging off via :type, typed relationships across (:has_part,
    :drives), and an inference traversal that derives a dashed is-a edge.
 
    Views: 'taxonomy', 'classes-instances', 'inherit', 'relationships',
@@ -45,14 +45,14 @@ export function renderOntologiesScene(snap, opts = {}) {
 
   const showInstances = view !== 'taxonomy';
   if (showInstances) {
-    body += edge({ ...MYCAR, r: 32 }, { ...CAR, r: 40 }, { label: ':is_a', tone: 'green', delay: 0.7, hot: infer }).svg;
-    body += edge({ ...BOLT, r: 32 }, { ...SPORT, r: 36 }, { label: ':is_a', tone: 'green', delay: 0.8 }).svg;
+    body += edge({ ...MYCAR, r: 32 }, { ...CAR, r: 40 }, { label: ':type', tone: 'green', delay: 0.7, hot: infer }).svg;
+    body += edge({ ...BOLT, r: 32 }, { ...SPORT, r: 36 }, { label: ':type', tone: 'green', delay: 0.8 }).svg;
   }
 
-  // inferred (derived) dashed edge: myCar is-a Vehicle
+  // inferred (derived) dashed edge: myCar :type Vehicle
   if (infer) {
-    body += edge({ ...MYCAR, r: 32 }, { ...VEH, r: 40 }, { label: ':is_a (inferred)', tone: 'accent', delay: 1.4, curve: 90, dashed: true, hot: true }).svg;
-    body += traversal([{ cx: MYCAR.x, cy: MYCAR.y }, { cx: CAR.x, cy: CAR.y }, { cx: VEH.x, cy: VEH.y }], { delay: 1.0, label: 'is-a is transitive' }).svg;
+    body += edge({ ...MYCAR, r: 32 }, { ...VEH, r: 40 }, { label: ':type (inferred)', tone: 'accent', delay: 1.4, curve: 90, dashed: true, hot: true }).svg;
+    body += traversal([{ cx: MYCAR.x, cy: MYCAR.y }, { cx: CAR.x, cy: CAR.y }, { cx: VEH.x, cy: VEH.y }], { delay: 1.0, label: 'membership climbs is-a' }).svg;
   }
 
   // CLASS nodes on top
@@ -72,12 +72,12 @@ export function renderOntologiesScene(snap, opts = {}) {
     body += propBox(760, 300, { title: 'myCar (inherited)', tone: 'green', w: 210, delay: 1.25, rows: [{ k: 'wheels', v: '4' }, { k: 'maxSpeed', v: '210' }] }).svg;
     body += caption(VW / 2, 555, 'wheels and maxSpeed, declared on Vehicle, are inherited by Car, Sports Car and the instance myCar — stated once.', { delay: 1.5 });
   } else if (view === 'inference') {
-    body += caption(VW / 2, 555, 'myCar is-a Car and Car is-a Vehicle, so the reasoner derives the dashed edge myCar is-a Vehicle — computed, not stored.', { delay: 1.7 });
+    body += caption(VW / 2, 555, 'myCar :type Car and Car :is_a Vehicle, so the reasoner derives the dashed edge myCar :type Vehicle — computed, not stored.', { delay: 1.7 });
   } else if (view === 'recap') {
     body += chip(VW / 2, 90, 'classes + properties + relationships + rules → inference', { icon: 'target', iconVar: '--accent', w: 430, delay: 1.1 });
     body += caption(VW / 2, 555, 'A taxonomy is the is-a spine; an ontology adds properties, typed relationships and rules — and a reasoner fills in the rest.', { delay: 1.3 });
   } else {
-    body += caption(VW / 2, 555, 'Classes form the hierarchy; instances (myCar, bolt) belong to a class via the same is-a edge.', { delay: 1.2 });
+    body += caption(VW / 2, 555, 'Classes form the is-a hierarchy; instances (myCar, bolt) belong to a class via a separate instance-of edge, :type.', { delay: 1.2 });
   }
   return assemble({ slug: 'ontologies', aria: 'A class hierarchy with instances and inferred edges', body, note: snap.note });
 }

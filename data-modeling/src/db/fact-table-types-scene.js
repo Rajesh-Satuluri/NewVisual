@@ -117,9 +117,9 @@ export function renderFactTableTypesScene(snap, opts = {}) {
 
   /* ── additivity: full-width stack of three bands ─────────────────────────── */
   const RULES = [
-    { y: 70, label: 'Additive — sum across anything', sub: 'net_amount, quantity (transaction) — every SUM is meaningful', tone: 'accent', tag: 'SUM ✓' },
+    { y: 70, label: 'Additive — sum across anything', sub: 'net_amount, quantity, lags like days_to_ship — every SUM is meaningful', tone: 'accent', tag: 'SUM ✓' },
     { y: 236, label: 'Semi-additive — not across time', sub: 'balance, inventory_on_hand (periodic) — add across accounts, never across days', tone: 'amber', tag: 'avg over time' },
-    { y: 402, label: 'Non-additive — never summed', sub: 'ratios & lags like days_to_ship (accumulating) — average or count, do not add', tone: 'rose', tag: 'no SUM' },
+    { y: 402, label: 'Non-additive — never summed', sub: 'ratios & percentages like on_time_pct — re-derive from additive parts', tone: 'rose', tag: 'no SUM' },
   ];
   RULES.forEach((r, k) => {
     const d = k * 0.22;

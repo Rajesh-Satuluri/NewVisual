@@ -59,7 +59,7 @@ export const knowledgeGraphsLesson = {
       title: 'An ontology gives it types and rules',
       body: [
         `What keeps an accreting graph coherent is an <span class="term">ontology</span> (its schema): a vocabulary of <b>classes</b> (<code>:Person</code>, <code>:Place</code>, <code>:Org</code>, <code>:Work</code>) and the <b>properties</b> that may connect them (<code>:BORN_IN</code> goes Person → Place, <code>:AUTHORED</code> goes Person → Work). Every node is an instance of a class; every edge is an instance of a typed relationship.`,
-        `Types unlock <b>inference</b>: if <code>:BORN_IN</code> has range <code>:Place</code> and <code>:Place</code> is-a <code>:Location</code>, the graph can answer "which people were born in a European location" without that fact being stated directly. The ontology is what makes a knowledge graph <em>knowledge</em>, not just a pile of edges.`,
+        `Types unlock <b>inference</b>: if <code>:BORN_IN</code> has range <code>:Place</code> and <code>:Place</code> is-a <code>:Location</code>, the graph can answer "which people were born in a <code>:Location</code>" without that fact being stated directly. The ontology is what makes a knowledge graph <em>knowledge</em>, not just a pile of edges.`,
       ],
       callout: { kind: 'insight', text: 'The ontology is the graph\'s schema: classes and typed relationships. It lets the graph infer facts nobody wrote down.' },
       aside: [

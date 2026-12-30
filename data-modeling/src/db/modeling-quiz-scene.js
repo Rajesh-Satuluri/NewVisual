@@ -55,10 +55,10 @@ const QUESTIONS = {
   },
   q6: {
     label: 'Q6 · Evolution',
-    sub: 'Add a NOT NULL column to a live service deployed continuously. Safe sequence?',
+    sub: 'Add a NOT NULL column whose values must be backfilled, on a live service. Safe sequence?',
     options: ['NOT NULL in one step', 'Expand · backfill · contract', 'Drop & recreate'],
     correct: 1,
-    why: 'Expand then contract: add nullable, backfill, deploy, then tighten — every state readable by old and new code.',
+    why: 'Expand then contract: add nullable, ship writers, backfill, then tighten — every state works for old and new code.',
   },
 };
 

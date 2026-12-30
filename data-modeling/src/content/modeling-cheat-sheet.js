@@ -67,7 +67,7 @@ export const modelingCheatSheetLesson = {
       chapter: 'technique', short: 'Dimensional',
       title: 'Facts, dimensions, grain, SCD',
       body: [
-        `A <span class="term">fact</span> table records measurements of a business process — one row per event, holding numeric <b>measures</b> and foreign keys out to dimensions. A <span class="term">dimension</span> holds the descriptive context you slice by (customer, date, product). The <span class="term">grain</span> is the single most important choice: exactly what one fact row means.`,
+        `A <span class="term">fact</span> table records measurements of a business process — typically one row per event, holding numeric <b>measures</b> and foreign keys out to dimensions. A <span class="term">dimension</span> holds the descriptive context you slice by (customer, date, product). The <span class="term">grain</span> is the single most important choice: exactly what one fact row means.`,
         `When a dimension attribute changes, the <span class="term">SCD</span> type decides what happens to history. <b>Type 1</b> overwrites in place (history lost). <b>Type 2</b> adds a new dated version with a surrogate key (full history). <b>Type 3</b> keeps one prior value in a column (a single lookback).`,
       ],
       callout: { kind: 'insight', text: 'Declare the grain first — "one row per order line" — before any measure or dimension. Everything downstream depends on getting that one sentence right.' },
@@ -79,8 +79,8 @@ export const modelingCheatSheetLesson = {
       chapter: 'technique', short: 'NoSQL',
       title: 'Access-pattern-first design',
       body: [
-        `NoSQL inverts the relational order. Instead of modelling entities and joining later, you list the <span class="term">access patterns</span> first — the exact queries the app will run — and design the data so each one is a single, cheap lookup. There are no joins at scale, so the shape of the data <em>is</em> the shape of the queries.`,
-        `In a document store you <b>embed</b> what you read together and <b>reference</b> what you read apart. In a wide-column store like DynamoDB, <span class="term">single-table design</span> packs several entity types into one table, chosen by a <b>partition key</b> and sorted by a <b>sort key</b>, so related items form one contiguous <em>item collection</em> fetched in a single query.`,
+        `NoSQL inverts the relational order. Instead of modelling entities and joining later, you list the <span class="term">access patterns</span> first — the exact queries the app will run — and design the data so each one is a single, cheap lookup. There are no server-side joins to lean on at scale, so the shape of the data <em>is</em> the shape of the queries.`,
+        `In a document store you <b>embed</b> what you read together and <b>reference</b> what you read apart. In a key-value / document store like DynamoDB, <span class="term">single-table design</span> packs several entity types into one table, chosen by a <b>partition key</b> and sorted by a <b>sort key</b>, so related items form one contiguous <em>item collection</em> fetched in a single query.`,
       ],
       callout: { kind: 'warn', text: 'If you cannot list your access patterns, you cannot model for NoSQL. The queries come first; the schema is their shadow, not the other way round.' },
       changes: ['access patterns first — model the queries, not the entities', 'embed what you read together; reference what you read apart', 'single-table — partition key + sort key = one item collection'],

@@ -88,7 +88,7 @@ export const interviewCenterLesson = {
       title: 'Evolution & scale',
       body: [
         `The senior-leaning close is change under load. Expect: <b>how do you add a NOT NULL column with zero downtime?</b>; <b>rename a column safely?</b>; <b>what is expand/contract?</b>; <b>how do you shard — and what breaks?</b> They are testing whether you can change a schema that is <em>already serving traffic</em>.`,
-        `The signal is <span class="term">backward compatibility</span>: every intermediate state must be readable and writable by both old and new code. A strong answer walks the <span class="term">expand/contract</span> sequence, mentions backfills and dual-writes, and names the scaling trade-off — a shard key that spreads load but forbids cross-shard joins.`,
+        `The signal is <span class="term">backward compatibility</span>: every intermediate state must be readable and writable by both old and new code. A strong answer walks the <span class="term">expand/contract</span> sequence, mentions backfills and dual-writes, and names the scaling trade-off — a shard key that spreads load but makes cross-shard joins and transactions expensive.`,
       ],
       callout: { kind: 'insight', text: 'What they’re really checking: can you evolve a live schema in backward-compatible steps — expand, backfill, contract — and reason about the limits of scale?' },
       metrics: {},

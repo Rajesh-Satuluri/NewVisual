@@ -42,7 +42,7 @@ export const scdLabLesson = {
       chapter: 'problem', short: 'The change',
       title: 'An attribute changes',
       body: [
-        `In July 2024 the source system tells us customer 42 has <b>moved to the West region</b>. Same <code>customer_id</code> — it is the same person — but one attribute, <code>region</code>, now has a new value. The natural key did not change; a descriptive column did. This is the defining shape of a slowly-changing dimension.`,
+        `On 1 July 2024 the source system tells us customer 42 has <b>moved to the West region</b>. Same <code>customer_id</code> — it is the same person — but one attribute, <code>region</code>, now has a new value. The natural key did not change; a descriptive column did. This is the defining shape of a slowly-changing dimension.`,
         `Now the fork: what do we do to <code>dim_customer</code>? We can <b>overwrite</b> the region in place so the table always shows the current truth, or we can <b>keep the old value too</b> so that 2023 sale can still see the East it was booked under. The rest of this lab applies the three classic answers to this one change.`,
       ],
       callout: { kind: 'warn', text: 'The question is never "is the new value right?" — it is "does anything still need the old value?" A fact booked under the old value is exactly that something.' },
@@ -66,8 +66,8 @@ export const scdLabLesson = {
       chapter: 'technique', short: 'Type 2',
       title: 'Type 2: a new dated version',
       body: [
-        `<span class="term">Type 2</span> keeps the past. Instead of overwriting, we <b>close</b> the old row — set its <code>effective_to</code> to the change date and <code>is_current</code> to false — and <b>insert a new row</b> with a fresh surrogate key, the new region, an open <code>effective_to</code>, and <code>is_current = true</code>. One natural key, two rows, each with its own validity window.`,
-        `Now the linkage does the work. The 2023 sale still points at surrogate key <b>1</b> — the <em>East</em> version — so it keeps reporting as East forever. Sales from August 2024 on are booked against surrogate key <b>2</b>, the West version. Each fact permanently remembers the customer <em>as they were when it happened</em>, and an as-of query can always reconstruct the truth of any date.`,
+        `<span class="term">Type 2</span> keeps the past. Instead of overwriting, we <b>close</b> the old row — set its <code>effective_to</code> to the day <em>before</em> the change (<code>2024-06-30</code>) and <code>is_current</code> to false — and <b>insert a new row</b> with a fresh surrogate key, the new region, <code>effective_from = 2024-07-01</code>, an open <code>effective_to</code> (<code>9999-12-31</code>), and <code>is_current = true</code>. One natural key, two rows, each with its own inclusive validity window — no day falls in both.`,
+        `Now the linkage does the work. The 2023 sale still points at surrogate key <b>1</b> — the <em>East</em> version — so it keeps reporting as East forever. Sales from 1 July 2024 on are booked against surrogate key <b>2</b>, the West version. Each fact permanently remembers the customer <em>as they were when it happened</em>, and an as-of query can always reconstruct the truth of any date.`,
       ],
       callout: { kind: 'insight', text: 'Type 2 is the warehouse default for history. A change is an INSERT, never an UPDATE of the fact-bearing value — so no past fact ever moves.' },
       changes: ['~ v1 closed: effective_to = 2024-06-30, is_current = false', '+ v2 inserted: new surrogate key, region West, is_current = true', '~ 2023 sale → v1 (East) · new sales → v2 (West)'],

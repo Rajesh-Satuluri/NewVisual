@@ -64,7 +64,7 @@ export const modelingNotationsLesson = {
       callout: { kind: 'insight', text: 'Crow’s-foot reads at the line ends: bar = one, foot = many. The whole relationship’s cardinality is right there where the line meets each table.' },
       aside: [
         { kind: 'practice', text: `Crow's-foot (Information Engineering) is the default in database tools — erwin, dbdiagram.io, Mermaid's ER diagrams — precisely because an entity box lists its columns and keys, mapping almost directly to <code>CREATE TABLE</code>.` },
-        { kind: 'gotcha', text: `The marks carry two facts at once — a bar plus a foot means "one-to-many, mandatory on the one side", while a circle means "optional / zero". Reading only the foot and ignoring the inner bar or circle loses the minimum cardinality.` },
+        { kind: 'gotcha', text: `Each line end carries two facts at once: the outer mark is the maximum, the inner mark the minimum. A bar plus a foot means "one or many" (at least one — mandatory), while a circle plus a foot means "zero or many" (optional). Reading only the foot and ignoring the inner bar or circle loses the minimum cardinality.` },
       ],
       changes: ['Customer |— tables with columns —< Order', 'bar = one · crow’s foot = many'],
       metrics: { entities: 2, relations: 1, attributes: 6, fks: 1 },

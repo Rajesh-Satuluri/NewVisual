@@ -40,7 +40,7 @@ export const inmonVsKimballLesson = {
       chapter: 'technique', short: 'Inmon — top-down',
       title: 'A central normalized warehouse as the source of truth',
       body: [
-        `Inmon's <b>top-down</b> approach builds a <span class="term">Corporate Information Factory</span>: a single, subject-oriented, <b>normalized (3NF)</b> enterprise data warehouse that integrates every source into one non-redundant model. Nothing is duplicated; every fact has exactly one authoritative home.`,
+        `Inmon's <b>top-down</b> approach centres his <span class="term">Corporate Information Factory</span> on a single, subject-oriented, <b>normalized (3NF)</b> enterprise data warehouse that integrates every source into one non-redundant model. Nothing is duplicated; every fact has exactly one authoritative home.`,
         `Departmental <b>data marts</b> — dimensional star schemas for finance, marketing, ops — are then <em>derived downstream</em> from that core. Because they all descend from the same integrated warehouse, they are consistent by construction. The cost is up front: you must model the whole enterprise before the first dashboard ships.`,
       ],
       callout: { kind: 'tip', text: 'Inmon: integrate first in a normalized 3NF warehouse, then spin dimensional marts off it. One source of truth, consistency by construction.' },

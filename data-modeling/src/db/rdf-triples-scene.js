@@ -37,7 +37,7 @@ export function renderRdfTriplesScene(snap, opts = {}) {
     body += termBox(L.cx, L.cy, '35', { tone: 'amber', literal: true, delay: 0.5 }).svg;
     body += chip(760, 150, 'resource object (IRI)', { icon: 'globe', iconVar: '--accent', w: 230, delay: 1.1 });
     body += chip(740, 480, 'literal object (value)', { icon: 'file', iconVar: '--amber', w: 230, delay: 1.2 });
-    body += caption(VW / 2, 555, 'Subjects and predicates are always IRIs; an object is either another resource or a literal — a typed value that ends the path.', { delay: 1.4 });
+    body += caption(VW / 2, 555, 'Predicates are IRIs, subjects IRIs or blank nodes; an object is another resource or a literal — a typed value that ends the path.', { delay: 1.4 });
     return assemble({ slug: 'rdf-triples', aria: 'Resource object versus literal object', body, note: snap.note });
   }
 

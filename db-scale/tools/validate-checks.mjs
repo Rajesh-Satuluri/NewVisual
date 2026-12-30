@@ -2,7 +2,9 @@
 /* validate-checks.mjs — structural check of every lesson's end-of-lesson
    question (`check`), plus the Phase-3 step types (`calc`, `myth`).
 
-     node db-scale/tools/validate-checks.mjs [--only slug,slug] [--require]
+     node db-scale/tools/validate-checks.mjs [appDir] [--only slug,slug] [--require]
+
+   appDir defaults to db-scale/ (pass data-modeling to check that course).
 
    --require  fail when a lesson has no `check` at all.
    Prints the distribution of correct-answer positions so answers don't all
@@ -12,8 +14,9 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const dir = path.join(here, '..', 'src', 'content');
 const args = process.argv.slice(2);
+const appArg = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--only');
+const dir = path.join(appArg ? path.resolve(appArg) : path.join(here, '..'), 'src', 'content');
 const oi = args.indexOf('--only');
 const only = oi >= 0 ? new Set(args[oi + 1].split(',')) : null;
 const require = args.includes('--require');

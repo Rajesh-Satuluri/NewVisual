@@ -65,7 +65,7 @@ export const constraintsTriggersLesson = {
       ],
       callout: { kind: 'insight', text: 'PRIMARY KEY = UNIQUE + NOT NULL on identity; FOREIGN KEY is the built-in cross-table guard with referential actions. Keys are enforcement, not annotation.' },
       aside: [
-        { kind: 'practice', text: `In Postgres a <code>FOREIGN KEY</code> indexes only the <em>referenced</em> side (the parent's PK), not the child column — you usually add <code>CREATE INDEX ON orders(customer_id)</code> yourself, or an <code>ON DELETE CASCADE</code> and every join re-scan the whole child table.` },
+        { kind: 'practice', text: `In Postgres a <code>FOREIGN KEY</code> requires an index only on the <em>referenced</em> side (the parent's PK) and creates none on the child column — you usually add <code>CREATE INDEX ON orders(customer_id)</code> yourself, or every parent delete (cascade or check) and every join scans the whole child table.` },
         { kind: 'gotcha', text: `<code>ON DELETE CASCADE</code> is convenient and dangerous: deleting one customer can silently erase every order, line and payment beneath them in a single statement. Many teams default to <code>ON DELETE RESTRICT</code> so the delete fails loudly instead of quietly wiping rows.` },
       ],
       changes: ['+ PRIMARY KEY (order_id) — unique + not null', '+ FOREIGN KEY (customer_id) → customer(id)', '~ ON DELETE RESTRICT'],

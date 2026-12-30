@@ -59,7 +59,7 @@ export const conformedDimensionsLesson = {
       title: 'Conform: one dimension, everywhere',
       body: [
         `The fix is to <b>conform</b> the dimension: build <code>dim_date</code> <em>once</em>, with one set of surrogate keys and one set of attribute definitions, and have <b>both</b> fact tables reference it. A <span class="term">conformed dimension</span> means the same keys, the same columns, and the same meaning in every mart that uses it.`,
-        `Conforming does not require two dimensions to be identical in every column — the strict form is that one is a <b>subset</b> of the other and they <b>agree on every shared key and attribute</b>. A monthly-grain mart may use a conformed <code>dim_month</code> that rolls up the daily <code>dim_date</code>; as long as the overlapping values match exactly, they conform.`,
+        `Conforming does not require two dimensions to be identical in every column — they also conform when one is a <b>shrunken subset</b> of the other and they <b>agree on every shared attribute's name, definition and values</b>. A monthly-grain mart may use a conformed <code>dim_month</code> that rolls up the daily <code>dim_date</code>; as long as the overlapping values match exactly, they conform.`,
       ],
       callout: { kind: 'tip', text: 'Conforming is a contract: one authoritative dimension, defined once, that every fact table agrees to speak. Build it before the marts, not after.' },
       aside: [
@@ -105,12 +105,12 @@ export const conformedDimensionsLesson = {
       chapter: 'recap', short: 'Summary',
       title: 'Conformed dimensions are the bus',
       body: [
-        `A conformed dimension is <b>one</b> dimension — identical keys, attributes and meaning — <b>shared across fact tables and marts</b>. It is what makes a warehouse integrated rather than a drawer of incompatible marts, and it is the precondition for <b>drill-across</b>: comparing any process to any other through the keys they hold in common.`,
+        `A conformed dimension is <b>one</b> dimension — identical keys, attributes and meaning, or a shrunken rollup that matches them — <b>shared across fact tables and marts</b>. It is what makes a warehouse integrated rather than a drawer of incompatible marts, and it is the precondition for <b>drill-across</b>: comparing any process to any other through the keys they hold in common.`,
         `Kimball calls the catalog of these shared dimensions the <span class="term">bus matrix</span> — the enterprise’s agreed, reusable dimensions laid against its business processes. Conform the dimensions first and every new fact table plugs straight into the bus; skip it, and you are left with silos that can never be compared.`,
       ],
       callout: { kind: 'insight', text: 'Build the dimensions once, share them everywhere. Conformed dimensions are the common spine that lets separate marts answer one question together.' },
       aside: [
-        { kind: 'practice', text: `The <span class="term">bus matrix</span> is a literal grid — business processes down the rows (Sales, Inventory, Returns), conformed dimensions across the columns (Date, Product, Store), an X where a process uses a dimension. It doubles as the build backlog: each row is one fact table to deliver.` },
+        { kind: 'practice', text: `The <span class="term">bus matrix</span> is a literal grid — business processes down the rows (Sales, Inventory, Returns), conformed dimensions across the columns (Date, Product, Store), an X where a process uses a dimension. It doubles as the build backlog: each row is a process — one or more fact tables — to deliver.` },
         { kind: 'gotcha', text: `Conformed dimensions are what separate a true Kimball warehouse from a pile of <em>independent data marts</em> — the architecture Inmon criticized. Without the shared bus each mart answers its own questions but none can be compared, and the integration can't be bolted on afterward.` },
       ],
       metrics: { dimensions: 2, facts: 2, tables: 4, integrity: 'high' },

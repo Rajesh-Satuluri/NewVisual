@@ -92,7 +92,7 @@ export const bridgeTablesLesson = {
       chapter: 'technique', short: 'Weight it',
       title: 'A weighting factor splits the measure',
       body: [
-        `The bridge solves the structure but not yet the arithmetic — two bridge rows still fan $1,000 into $2,000 if you sum blindly. So the bridge carries an extra column: a <span class="term">weighting factor</span> (allocation factor) that says what fraction of the measure belongs to each member. Two equal owners each get <code>0.5</code>; the weights on any pairing sum to <b>1.0</b>.`,
+        `The bridge solves the structure but not yet the arithmetic — two bridge rows still fan $1,000 into $2,000 if you sum blindly. So the bridge carries an extra column: a <span class="term">weighting factor</span> (allocation factor) that says what fraction of the measure belongs to each member. Two equal owners each get <code>0.5</code>; the weights for any one account sum to <b>1.0</b>.`,
         `Now you multiply: <code>SUM(balance × weight)</code> attributes $500 to each owner and totals back to exactly $1,000. The double-count is gone, and you can still report per-customer balances that add up to the truth. Where no allocation makes sense (you genuinely want the full $1,000 against every owner for an "impact" report), you simply omit the weight — the choice is explicit, not accidental.`,
       ],
       callout: { kind: 'tip', text: 'Weights on a bridge sum to 1.0 per group. SUM(measure × weight) allocates cleanly; leave the weight out only when you deliberately want the un-split total.' },
@@ -113,7 +113,7 @@ export const bridgeTablesLesson = {
       ],
       callout: { kind: 'insight', text: 'Bridge = M:N resolved into two 1:N joins, with an optional weight to split the measure. Structure first, then the arithmetic that stops double-counting.' },
       aside: [
-        { kind: 'practice', text: `Kimball distinguishes two uses of the same table: a bridge between a fact and a dimension (joint account owners), and a <span class="term">multi-valued dimension</span> bridge inside one dimension (a patient's set of diagnoses). Both are one-row-per-pairing with FKs to each side — and both take an allocation weight when a measure must stay additive.` },
+        { kind: 'practice', text: `Kimball uses the same table shape in two places: a <span class="term">multivalued-dimension</span> bridge — a fact row with several diagnoses, or an account with several owners — and a hierarchy bridge for ragged, variable-depth trees such as an org chart. Both are one-row-per-pairing with FKs to each side; the multivalued kind takes an allocation weight when a measure must stay additive.` },
         { kind: 'tryit', text: `Watch the fix land: run <code>SELECT SUM(balance) FROM fact_balance f JOIN bridge_account_owner b USING (account_key)</code> and see the inflated total, then rerun it as <code>SUM(balance * b.weight)</code> and watch it collapse back to the true figure. The two numbers are the whole lesson.` },
       ],
       metrics: { cardinality: 'M:N', dimensions: 2, facts: 1, fks: 2 },
