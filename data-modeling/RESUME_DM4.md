@@ -52,3 +52,5 @@ from the section 07/08 lessons themselves. Renumber goals; add a check.
 2. Run the TODO gates listed above; re-check concept-map/roadmap case links against the built cases.
 3. Commit, worktree snapshot, full validation (beats both viewports on changed slugs, full-course check-scenes, contrast,
    validate-checks), delete this file, deploy via PR, then step 5 (interactive labs + SQL practice).
+
+Briefs and the screenshot script are copied into data-modeling/_resume/ (delete that folder before deploying). Brief paths that point to the scratchpad: use the _resume copies instead.
