@@ -114,6 +114,14 @@ import { renderPolymorphicEavJsonScene } from './db/polymorphic-eav-json-scene.j
 import { renderPermissionsRbacScene } from './db/permissions-rbac-scene.js';
 import { renderBookingInventoryScene } from './db/booking-inventory-scene.js';
 import { renderTimezonesTimestampsScene } from './db/timezones-timestamps-scene.js';
+import { renderCaseSocialFeedScene } from './db/case-social-feed-scene.js';
+import { renderCaseRideSharingScene } from './db/case-ride-sharing-scene.js';
+import { renderCaseHomeRentalsScene } from './db/case-home-rentals-scene.js';
+import { renderCaseMusicStreamingScene } from './db/case-music-streaming-scene.js';
+import { renderCaseEcommerceOrdersScene } from './db/case-ecommerce-orders-scene.js';
+import { renderCaseChatMessagingScene } from './db/case-chat-messaging-scene.js';
+import { renderCasePaymentsScene } from './db/case-payments-scene.js';
+import { renderCaseAdAttributionScene } from './db/case-ad-attribution-scene.js';
 import { renderKimballInmonVaultScene } from './db/kimball-inmon-vault-scene.js';
 import { renderModelingCheatSheetScene } from './db/modeling-cheat-sheet-scene.js';
 import { renderModelingGlossaryScene } from './db/modeling-glossary-scene.js';
@@ -227,6 +235,14 @@ import { polymorphicEavJsonLesson } from './content/polymorphic-eav-json.js';
 import { permissionsRbacLesson } from './content/permissions-rbac.js';
 import { bookingInventoryLesson } from './content/booking-inventory.js';
 import { timezonesTimestampsLesson } from './content/timezones-timestamps.js';
+import { caseSocialFeedLesson } from './content/case-social-feed.js';
+import { caseRideSharingLesson } from './content/case-ride-sharing.js';
+import { caseHomeRentalsLesson } from './content/case-home-rentals.js';
+import { caseMusicStreamingLesson } from './content/case-music-streaming.js';
+import { caseEcommerceOrdersLesson } from './content/case-ecommerce-orders.js';
+import { caseChatMessagingLesson } from './content/case-chat-messaging.js';
+import { casePaymentsLesson } from './content/case-payments.js';
+import { caseAdAttributionLesson } from './content/case-ad-attribution.js';
 import { kimballInmonVaultLesson } from './content/kimball-inmon-vault.js';
 import { modelingCheatSheetLesson } from './content/modeling-cheat-sheet.js';
 import { modelingGlossaryLesson } from './content/modeling-glossary.js';
@@ -341,6 +357,14 @@ const LESSONS = {
   'permissions-rbac': permissionsRbacLesson,
   'booking-inventory': bookingInventoryLesson,
   'timezones-timestamps': timezonesTimestampsLesson,
+  'case-social-feed': caseSocialFeedLesson,
+  'case-ride-sharing': caseRideSharingLesson,
+  'case-home-rentals': caseHomeRentalsLesson,
+  'case-music-streaming': caseMusicStreamingLesson,
+  'case-ecommerce-orders': caseEcommerceOrdersLesson,
+  'case-chat-messaging': caseChatMessagingLesson,
+  'case-payments': casePaymentsLesson,
+  'case-ad-attribution': caseAdAttributionLesson,
   'kimball-inmon-vault': kimballInmonVaultLesson,
   'modeling-cheat-sheet': modelingCheatSheetLesson,
   'modeling-glossary': modelingGlossaryLesson,
@@ -455,6 +479,14 @@ const SCENES = {
   'permissions-rbac': renderPermissionsRbacScene,
   'booking-inventory': renderBookingInventoryScene,
   'timezones-timestamps': renderTimezonesTimestampsScene,
+  'case-social-feed': renderCaseSocialFeedScene,
+  'case-ride-sharing': renderCaseRideSharingScene,
+  'case-home-rentals': renderCaseHomeRentalsScene,
+  'case-music-streaming': renderCaseMusicStreamingScene,
+  'case-ecommerce-orders': renderCaseEcommerceOrdersScene,
+  'case-chat-messaging': renderCaseChatMessagingScene,
+  'case-payments': renderCasePaymentsScene,
+  'case-ad-attribution': renderCaseAdAttributionScene,
   'kimball-inmon-vault': renderKimballInmonVaultScene,
   'modeling-cheat-sheet': renderModelingCheatSheetScene,
   'modeling-glossary': renderModelingGlossaryScene,

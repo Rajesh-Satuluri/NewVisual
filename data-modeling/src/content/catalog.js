@@ -1,4 +1,4 @@
-/* catalog.js — Data Modeling curriculum (111 concepts, 10 sections).
+/* catalog.js — Data Modeling curriculum (119 concepts, 11 sections).
    Sibling course to db-scale; shares the Designed-to-Scale engine. 'built' marks
    lessons with a full implementation; the rest are navigable placeholders. */
 export const CATALOG = [
@@ -622,6 +622,60 @@ export const CATALOG = [
   },
   {
     "n": "09",
+    "name": "Interview Case Studies",
+    "items": [
+      {
+        "slug": "case-social-feed",
+        "title": "Case: Social Feed & Likes",
+        "icon": "📸",
+        "built": true
+      },
+      {
+        "slug": "case-ride-sharing",
+        "title": "Case: Ride-Sharing Trips",
+        "icon": "🚕",
+        "built": true
+      },
+      {
+        "slug": "case-home-rentals",
+        "title": "Case: Home-Rental Marketplace",
+        "icon": "🏠",
+        "built": true
+      },
+      {
+        "slug": "case-music-streaming",
+        "title": "Case: Music Streaming Plays",
+        "icon": "🎧",
+        "built": true
+      },
+      {
+        "slug": "case-ecommerce-orders",
+        "title": "Case: E-commerce Orders",
+        "icon": "🛒",
+        "built": true
+      },
+      {
+        "slug": "case-chat-messaging",
+        "title": "Case: Chat & Messaging",
+        "icon": "💬",
+        "built": true
+      },
+      {
+        "slug": "case-payments",
+        "title": "Case: Payments Platform",
+        "icon": "💳",
+        "built": true
+      },
+      {
+        "slug": "case-ad-attribution",
+        "title": "Case: Ad Clicks & Attribution",
+        "icon": "📣",
+        "built": true
+      }
+    ]
+  },
+  {
+    "n": "10",
     "name": "Interactive Labs",
     "items": [
       {
@@ -669,7 +723,7 @@ export const CATALOG = [
     ]
   },
   {
-    "n": "10",
+    "n": "11",
     "name": "Mastery & Review",
     "items": [
       {
@@ -730,5 +784,5 @@ export const CATALOG = [
   }
 ];
 
-export const TOTAL = 111;
-export const BUILT_COUNT = 111;
+export const TOTAL = 119;
+export const BUILT_COUNT = 119;
