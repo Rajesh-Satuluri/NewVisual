@@ -22,6 +22,17 @@ export const conceptualLogicalPhysicalLesson = {
     { text: 'Settle the concepts before the storage — move down in order', step: 5 },
   ],
 
+  check: {
+    q: `In a review of the “logical model” you find <code>customer_id INT AUTO_INCREMENT</code> and <code>email VARCHAR(160)</code>. What is the problem?`,
+    answer: 2,
+    options: [
+      { text: `None: the logical model is where columns are typed, so engine types belong there as well.`, why: `The logical model does have typed columns, but abstract ones (integer, text). AUTO_INCREMENT and a sized varchar are product-specific choices.` },
+      { text: `Keys belong only in the physical model, so customer_id should not appear here at all.`, why: `Keys are fixed at the logical level: the primary key customer_id and foreign keys like order.customer_id are exactly what the logical model adds.` },
+      { text: `AUTO_INCREMENT and a sized varchar tie it to one engine; keep the types abstract until later.`, why: `Right. A MySQL AUTO_INCREMENT has already bound the design to a product. The logical model keeps integer, text and decimal until the physical step picks concrete types.` },
+      { text: `These belong in the conceptual model, which stakeholders sign off column by column.`, why: `The conceptual model has no columns at all, only entities and relationships. Writing a type or key means you have already left it.` },
+    ],
+  },
+
   steps: [
     { // 0 — THREE LEVELS
       chapter: 'setup', short: 'Three levels',

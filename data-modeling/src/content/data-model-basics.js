@@ -22,6 +22,17 @@ export const dataModelBasicsLesson = {
     { text: 'Entities · attributes · keys · relationships are the course’s vocabulary', step: 5 },
   ],
 
+  check: {
+    q: `A team’s first migration created <code>orders</code> partitioned by <code>customer_id</code>, before anyone agreed what an Order is. Six months later, analysts need it partitioned by date. Why is this the expensive kind of change?`,
+    answer: 1,
+    options: [
+      { text: `Because the conceptual model was wrong, and conceptual changes are the costliest of all.`, why: `It is the other way round: a conceptual change is a cheap edit to a diagram. The cost here comes from a decision made at the physical level.` },
+      { text: `Partitioning is a physical choice; changing it means a data migration, not a quick ALTER.`, why: `Right. Physical choices like partitioning or a document shape are the ones that lock you in, which is why the lesson settles conceptual and logical structure before binding to an engine.` },
+      { text: `Because partitioning belongs to the logical model, so the logical model has to be redrawn.`, why: `The logical model is engine-independent tables, columns and keys. Partitioning is a storage decision for one engine, so it sits at the physical level.` },
+      { text: `It is not expensive: any physical setting can be changed later with one quick ALTER.`, why: `The lesson warns the opposite: once you have partitioned by customer_id, changing it means moving the data, not issuing a single ALTER.` },
+    ],
+  },
+
   steps: [
     { // 0 — WHAT A DATA MODEL IS
       chapter: 'setup', short: 'A data model',

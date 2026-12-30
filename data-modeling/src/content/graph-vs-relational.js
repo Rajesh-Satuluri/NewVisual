@@ -20,6 +20,17 @@ export const graphVsRelationalLesson = {
     { text: 'Match the model to the query depth, not just the data', step: 5 },
   ],
 
+  check: {
+    q: `Almost every query in your app is one hop: “list this user’s followers” or “join orders to their customer”. A teammate proposes moving to a graph database because the data is “highly relational”. What does the lesson suggest?`,
+    answer: 2,
+    options: [
+      { text: `Move: a graph hop costs O(1), so the graph is always faster than a join.`, why: `At one or two hops a well-indexed relational store often matches or beats a graph. The cheaper hop only adds up to a large margin at depth.` },
+      { text: `Move: a graph avoids the fan-out that makes multi-hop joins explode in size.`, why: `Both models fan out across the same growing frontier. The graph pays less per step, but it touches the same neighbourhood.` },
+      { text: `Stay relational: one-hop queries gain little; the graph’s advantage grows with depth.`, why: `Right. All data has relationships. A graph earns its place when queries walk them to variable or deep depth, not when they make a single join.` },
+      { text: `Move: with index-free adjacency, even finding the starting user needs no index lookup.`, why: `Finding the starting node still uses a label and property index. Index-free adjacency speeds the hops after that, not the first lookup.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP
       chapter: 'setup', short: 'A deep question',

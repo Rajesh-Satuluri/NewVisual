@@ -21,6 +21,17 @@ export const dataVaultLesson = {
     { text: 'Insert-only and load-stamped; evolve by adding nodes, never altering them', step: 5 },
   ],
 
+  check: {
+    q: `A new loyalty system starts sending tier and points for customers who already exist in your Data Vault. How should the vault take in this source?`,
+    answer: 3,
+    options: [
+      { text: `Add <code>tier</code> and <code>points</code> columns to the existing customer satellite.`, why: `That alters an existing structure. Satellites are split by source and by rate of change, so a new source gets its own.` },
+      { text: `Create a <code>Hub_LoyaltyCustomer</code> keyed on the loyalty system’s own IDs.`, why: `A hub holds a stable, cross-system business key. Keying one on a system-specific ID splits one customer across hubs, and the mistake spreads to everything attached.` },
+      { text: `Update the existing <code>Hub_Customer</code> rows to carry the new tier value.`, why: `A hub holds only the business key and load metadata. Descriptive attributes belong in satellites, and nothing in the vault is updated in place.` },
+      { text: `Add a new satellite on <code>Hub_Customer</code> for the loyalty source.`, why: `Right. The vault evolves by adding hubs, links and satellites, never by altering them. The new satellite is insert-only and load-date-stamped like the rest.` },
+    ],
+  },
+
   steps: [
     { // 0 PROBLEM — monolith
       chapter: 'problem', short: 'The monolith resists change',

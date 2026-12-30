@@ -22,6 +22,17 @@ export const dataTypesDomainsLesson = {
     { text: 'Type early, type narrow, and enforce it', step: 5 },
   ],
 
+  check: {
+    q: `Order status is a closed list, but operations adds a new fulfillment state every month or two. Which way of closing the domain fits best?`,
+    answer: 0,
+    options: [
+      { text: `A small reference table with a foreign key, so a new status is a plain INSERT.`, why: `Right. All three closed-set options reject a typo like “Shippd”, but a reference table changes with an INSERT instead of altering a type.` },
+      { text: `A native enum type, since it is the strictest way to rule out typos like “Shippd”.`, why: `An enum is no stricter than a CHECK or a lookup table. It is the most rigid: adding values means ALTER TYPE, and removing or reordering means rebuilding it.` },
+      { text: `A free-text varchar with a length limit, so new states never need a schema change.`, why: `That reopens the domain: “Shippd”, “SHIPPED” and “done” all get stored as distinct statuses, and typos become silent corruption.` },
+      { text: `A separate boolean column per status, so each new state is just one more column.`, why: `Each new state would be a schema change, and nothing stops two flags being true at once. The domain is not a closed vocabulary any more.` },
+    ],
+  },
+
   steps: [
     { // 0 — DOMAINS
       chapter: 'setup', short: 'Domains',

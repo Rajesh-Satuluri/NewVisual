@@ -29,6 +29,17 @@ export const endToEndModelLesson = {
     { text: 'Read back the finished physical model, faithful to the idea', step: 5 },
   ],
 
+  check: {
+    q: `At the logical level a teammate wants to store “Post tagged-with Tag” by adding a <code>tag_id</code> foreign key to <code>Post</code>. What is wrong with that?`,
+    answer: 2,
+    options: [
+      { text: `Nothing: a relationship becomes a foreign key on the many side, and Post is the many side.`, why: `That rule is for 1:N links like Author writes Post. Tagging is M:N, so neither table is simply the many side.` },
+      { text: `The foreign key should go the other way, as <code>post_id</code> on <code>Tag</code>.`, why: `Then each tag could mark only one post. Either direction holds a single value per row, and an M:N link needs many on both sides.` },
+      { text: `A post has several tags, so one column can’t hold them; it needs a <code>post_tags</code> junction.`, why: `Right. An M:N has no single side for a foreign key. The junction, with <code>(post_id, tag_id)</code> as its key, splits it into two 1:N links.` },
+      { text: `It is fine logically, but needs an index on <code>post.tag_id</code> at the physical level.`, why: `An index cannot fix the model’s shape. One <code>tag_id</code> per post still allows only one tag, whatever the physical tuning.` },
+    ],
+  },
+
   steps: [
     { // 0 — CONCEPTUAL
       chapter: 'setup', short: 'Conceptual',

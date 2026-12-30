@@ -25,6 +25,17 @@ export const rolePlayingDimensionsLesson = {
     { text: 'One physical dimension, many roles — no duplicated calendars', step: 5 },
   ],
 
+  check: {
+    q: `<code>fct_orders</code> has <code>order_date_key</code> and <code>due_date_key</code>, both pointing at a single <code>dim_date</code>. How do you find orders placed in Q1 but due in Q2?`,
+    answer: 2,
+    options: [
+      { text: `Join <code>dim_date</code> once, on <code>order_date_key = date_key AND due_date_key = date_key</code>.`, why: `One join matches one calendar row per order, so this returns only orders placed and due on the same day.` },
+      { text: `First build a physical <code>dim_due_date</code> copy, since one table can’t serve two roles.`, why: `One table can play many roles. A copy just adds a second calendar that can drift; if you want a distinct name, use a zero-copy view.` },
+      { text: `Join <code>dim_date</code> twice under two aliases, one per key, filtering each quarter.`, why: `Right. Each foreign key is a role, so each needs its own aliased join. Both joins are cheap because <code>dim_date</code> is small and keyed on an indexed surrogate.` },
+      { text: `Self-join <code>fct_orders</code>, so one copy supplies order dates and the other due dates.`, why: `Both dates are on the same fact row. A self-join of the fact multiplies rows and still needs the calendar to know the quarters.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: 'Many dates',

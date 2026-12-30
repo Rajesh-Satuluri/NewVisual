@@ -21,6 +21,17 @@ export const polyglotPersistenceLesson = {
     { text: 'Use polyglot persistence when one engine genuinely cannot serve all patterns', step: 5 },
   ],
 
+  check: {
+    q: `On a product update the app writes Postgres, then Elasticsearch. A crash between the two writes leaves search showing the old price, with nothing to replay from. What does the lesson recommend?`,
+    answer: 3,
+    options: [
+      { text: `Write Elasticsearch first, so search is never behind Postgres.`, why: `Reordering dual writes only changes which store is wrong after a crash. There is still no safe ordering.` },
+      { text: `Make Elasticsearch the system of record so only one write is needed.`, why: `A search index is a lossy projection shaped for one kind of query. It isn’t a transactional source of truth.` },
+      { text: `Retry the Elasticsearch write in the app until it succeeds.`, why: `The crash kills the process holding the retry. With dual writes there is no durable record to replay.` },
+      { text: `Write only Postgres; feed Elasticsearch from it through CDC or an outbox.`, why: `Right. One ordered, replayable log from the system of record feeds every projection, which becomes eventually consistent instead of permanently wrong.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP
       chapter: 'setup', short: 'One DB can’t do it all',

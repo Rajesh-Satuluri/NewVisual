@@ -27,6 +27,17 @@ export const schemaEvolutionLesson = {
     { text: 'Additive first, destructive last — v2 arrives with zero downtime', step: 5 },
   ],
 
+  check: {
+    q: `During the dual-write window, the new app writes both <code>name</code> and <code>first_name</code>/<code>last_name</code>. Why does it keep <em>reading</em> <code>name</code> for now?`,
+    answer: 1,
+    options: [
+      { text: `Because the split columns are NOT NULL, so reading them fails until the backfill finishes.`, why: `The split columns are added as nullable. Reading a nullable column never fails; it just returns NULL.` },
+      { text: `Rows last written by old instances, which write only <code>name</code>, have stale split columns.`, why: `Right. Reads move to the new columns only after no old instance writes <code>name</code> alone and the backfill has finished.` },
+      { text: `Because reading the new columns would break old instances that are still running.`, why: `What one instance reads does not affect another. Old instances are safe because <code>name</code> still exists.` },
+      { text: `Because the backfill copies from the split columns into <code>name</code>.`, why: `The backfill runs the other way: it copies existing <code>name</code> values into the new split columns.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: 'v1 schema',

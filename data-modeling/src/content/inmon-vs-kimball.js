@@ -20,6 +20,17 @@ export const inmonVsKimballLesson = {
     { text: 'Pick by what you must protect: enterprise consistency or time-to-value', step: 5 },
   ],
 
+  check: {
+    q: `A company took the Kimball route. The sales team and the support team each built their own <code>dim_customer</code>, and the two marts now report different customer counts. What went wrong?`,
+    answer: 0,
+    options: [
+      { text: `Conformance was not enforced: both marts should reuse one conformed <code>dim_customer</code> from the bus matrix.`, why: `Right. Kimball marts stay consistent only through shared, conformed dimensions. That is a discipline the teams have to keep, and skipping it produces exactly these silos.` },
+      { text: `Denormalized dimensions always drift, so the only fix is an Inmon 3NF warehouse.`, why: `Inmon is one route, but Kimball has its own answer: conformed dimensions. The failure was skipping conformance, not denormalizing.` },
+      { text: `The bus matrix enforces conformance automatically, so one team must have bypassed it.`, why: `The bus matrix is a discipline, not a feature. Nothing enforces it, which is why two teams could build two dimensions.` },
+      { text: `Nothing: each mart should own a <code>dim_customer</code> shaped for its process, so different counts are expected.`, why: `Separate dimensions per mart are the silos Kimball is meant to prevent. The warehouse is meant to be the union of marts that agree.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP — the question
       chapter: 'setup', short: 'The central question',

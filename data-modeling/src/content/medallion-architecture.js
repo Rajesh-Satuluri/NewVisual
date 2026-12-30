@@ -20,6 +20,17 @@ export const medallionArchitectureLesson = {
     { text: 'Refine in durable layers, each queryable and reproducible from the last', step: 5 },
   ],
 
+  check: {
+    q: `After a change to a silver cleaning step, gold revenue doubles overnight. Source volumes did not change, and bronze looks normal. What is the most likely cause?`,
+    answer: 1,
+    options: [
+      { text: `Bronze holds duplicate records and needs a MERGE to remove them.`, why: `Bronze is meant to keep duplicates; it is the immutable raw archive. Deduplication belongs in silver, and bronze did not change here anyway.` },
+      { text: `A silver join against a dimension with a duplicate key fanned out the rows.`, why: `Right. A one-to-many join against a non-unique key silently fans out and inflates every gold aggregate. Check that each join key in silver is unique.` },
+      { text: `Gold cannot be rebuilt reliably, because the raw archive changes on every load.`, why: `Bronze is append-only, and every layer can be rebuilt from the one before. The change was in silver, so the cause is there.` },
+      { text: `Two gold marts compute revenue with slightly different filters.`, why: `That makes dashboards disagree with each other. It does not double one figure overnight after a change to silver.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP
       chapter: 'setup', short: 'Raw data arrives messy',

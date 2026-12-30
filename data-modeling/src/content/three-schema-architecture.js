@@ -27,6 +27,17 @@ export const threeSchemaArchitectureLesson = {
     { text: 'Each layer can change behind a stable interface', step: 5 },
   ],
 
+  check: {
+    q: `A reporting app reads <code>SELECT * FROM customer</code>. A developer adds a column to <code>customer</code>, and the app’s positional reads break. Which promise of the architecture was undermined?`,
+    answer: 2,
+    options: [
+      { text: `Physical data independence, because adding a column changes the internal schema.`, why: `A new column is a change to the design, the conceptual schema. Physical independence is about storage changes such as indexes, which never change query results.` },
+      { text: `None: the lesson says ADD COLUMN is always safe for existing applications.`, why: `ADD COLUMN is safe only for queries that name their columns. SELECT * passes the new column straight through to the app.` },
+      { text: `Logical data independence: SELECT * lets a conceptual-schema change reach the app.`, why: `Right. Logical independence lets the design evolve without changing apps, but SELECT * quietly removes the insulation. Naming columns explicitly is what keeps it.` },
+      { text: `None: only a change to the app’s own external view can ever affect an application.`, why: `The whole point of the layers is to stop lower changes leaking upward, and that can fail. Here a conceptual change reached the app because it read every column.` },
+    ],
+  },
+
   steps: [
     { // 0 — THREE SCHEMAS
       chapter: 'setup', short: 'Three schemas',

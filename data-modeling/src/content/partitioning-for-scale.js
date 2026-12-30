@@ -20,6 +20,17 @@ export const partitioningForScaleLesson = {
     { text: 'Partition by how you query and retain, so work shrinks as data grows', step: 5 },
   ],
 
+  check: {
+    q: `<code>orders</code> is range-partitioned by month on <code>order_date</code>. A dashboard query filters <code>WHERE date_trunc('month', order_date) = '2024-02-01'</code>, and <code>EXPLAIN</code> lists every child partition. Why?`,
+    answer: 3,
+    options: [
+      { text: `There are too many monthly partitions for the planner to prune.`, why: `Monthly partitions are the lesson’s recommended size for year-scale data. Too many partitions slow planning; they do not switch pruning off.` },
+      { text: `Range partitioning cannot prune on dates; hash partitioning on <code>order_date</code> would.`, why: `It is the other way round. Range is built for date pruning, while hash scatters dates across every partition and can prune nothing on a range.` },
+      { text: `The primary key does not include <code>order_date</code>, so the planner cannot use it.`, why: `That rule is about enforcing uniqueness across partitions. It has nothing to do with whether a filter can prune.` },
+      { text: `The function on the key hides it from the planner, so nothing can be pruned.`, why: `Right. Keep <code>order_date</code> bare on one side of the comparison, for example <code>order_date &gt;= '2024-02-01' AND order_date &lt; '2024-03-01'</code>, and the planner can prune to one partition.` },
+    ],
+  },
+
   steps: [
     { // 0 PROBLEM
       chapter: 'problem', short: 'One giant table',

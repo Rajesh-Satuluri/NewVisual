@@ -32,6 +32,17 @@ export const dimensionTablesLesson = {
     { text: 'Good dimensions trade storage for readable, verbose labels', step: 8 },
   ],
 
+  check: {
+    q: `A sale for customer C-981 arrives before the CRM feed creates that customer, so the load inserts an inferred member: <code>customer_key = 2001</code>, attributes “(inferred)”, <code>is_inferred = true</code>. The next day the CRM record arrives. <code>dim_customer</code> is Type 2. What should the dimension load do?`,
+    answer: 2,
+    options: [
+      { text: `Treat it as a change: expire row 2001 and insert a new version with the CRM values.`, why: `That is the trap the lesson warns about. The sale already loaded stays attached to the “(inferred)” row forever, because the placeholder has been turned into history.` },
+      { text: `Delete row 2001, then reload the sale against a freshly minted key for C-981.`, why: `Needless churn. Facts already point at 2001, and the right fix leaves them untouched, so no fact has to be reloaded.` },
+      { text: `Overwrite row 2001 in place with the CRM values and clear <code>is_inferred</code>.`, why: `Right. The placeholder was never a real version, so it gets a Type 1 overwrite even for Type 2 columns. Facts already point at 2001, so nothing else changes.` },
+      { text: `Remap the sale to the −1 Unknown member, because its customer row was incomplete.`, why: `That throws away the link to C-981, which is the reason the inferred member exists. “Unknown” is for facts whose customer can’t be identified at all.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP · anatomy
       chapter: 'setup', short: 'Context for facts',

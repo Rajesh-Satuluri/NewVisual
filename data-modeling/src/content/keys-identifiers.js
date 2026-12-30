@@ -22,6 +22,17 @@ export const keysIdentifiersLesson = {
     { text: 'Surrogate keys trade meaning for stability against natural keys', step: 4 },
   ],
 
+  check: {
+    q: `<code>customer</code> has a surrogate primary key <code>customer_id</code> and an <code>email</code> column with no constraint. A double-clicked signup form submits the same person twice. What happens?`,
+    answer: 1,
+    options: [
+      { text: `The primary key rejects the second insert, because it is the same customer.`, why: `A surrogate is minted fresh for each insert, so the second row gets a new customer_id and the primary key has nothing to object to.` },
+      { text: `Both rows are stored under two ids, because nothing declares email unique.`, why: `Right. The surrogate names rows; it does not prevent duplicates. Keeping the natural key as a UNIQUE alternate key is what stops the same customer being stored twice.` },
+      { text: `The database sees that email is unique in the data so far and treats it as a key.`, why: `A database enforces only the keys it is told about. Uniqueness in today’s rows can be an accident, and a real candidate key has to be declared.` },
+      { text: `It fails, since every candidate key is enforced as soon as a primary key is chosen.`, why: `Choosing a primary key enforces only that key. Each alternate key needs its own UNIQUE constraint, or the duplicate surfaces later.` },
+    ],
+  },
+
   steps: [
     { // 0 — SUPER & CANDIDATE
       chapter: 'setup', short: 'Super & candidate',

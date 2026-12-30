@@ -29,6 +29,17 @@ export const scdOverviewLesson = {
     { text: 'Choosing an SCD type per attribute is a core dimensional decision', step: 6 },
   ],
 
+  check: {
+    q: `<code>dim_customer</code> has <code>mailing_address</code> and <code>sales_region</code>. Customer 42 moves from the East to the West, changing both. Finance needs last year’s revenue by region to stay exactly as reported. How should each column be handled?`,
+    answer: 0,
+    options: [
+      { text: `Overwrite <code>mailing_address</code>; add a new row version for <code>sales_region</code>.`, why: `Right. The SCD choice is per attribute: mail goes where the customer lives today (overwrite), while <code>sales_region</code> keeps history so past revenue stays in the East.` },
+      { text: `Overwrite both, since the customer really does live in the West now.`, why: `Overwriting <code>sales_region</code> reattributes every past order to the West. Last year’s East revenue silently shrinks, with no error and no trace.` },
+      { text: `Preserve history for both, because any column might be asked about one day.`, why: `Versioning every column “just in case” multiplies rows on volatile attributes, and nobody reports by an old mailing address.` },
+      { text: `Freeze both at their original values so historical reports can never move.`, why: `That is Type 0 for both: mail keeps going to the old address and every new sale is booked to the East.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: 'Dimensions drift',

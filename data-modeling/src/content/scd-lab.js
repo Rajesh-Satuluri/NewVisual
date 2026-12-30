@@ -26,6 +26,17 @@ export const scdLabLesson = {
     { text: 'Match the SCD type to how much history each attribute deserves', step: 5 },
   ],
 
+  check: {
+    q: `<code>dim_customer</code> tracks region as Type 3 (<code>current_region</code>, <code>prior_region</code>). Customer 42 was East when a 2023 sale was booked, moved to West in 2024 and to North in 2025. What can a report now say about that sale’s region?`,
+    answer: 1,
+    options: [
+      { text: `East, because the sale’s surrogate key still points at the East version.`, why: `That is how Type 2 works. Type 3 keeps one row per customer, so there is no East version for the sale to point at.` },
+      { text: `East is lost: the second move pushed it out of <code>prior_region</code>.`, why: `Right. Type 3 has room for exactly one previous value. It answers “before vs after”, not “as of any date”.` },
+      { text: `West, because <code>prior_region</code> holds the value at the time of the sale.`, why: `<code>prior_region</code> holds the value just before the latest change, whenever that was. It is not tied to any fact’s date.` },
+      { text: `East, because Type 3 shifts each older value into a new column.`, why: `Type 3 adds one previous-value column, not a column per change. A second change overwrites the first previous value.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: 'The link',

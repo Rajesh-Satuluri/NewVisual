@@ -21,6 +21,17 @@ export const grainLesson = {
     { text: 'State the grain in one sentence and the design follows', step: 5 },
   ],
 
+  check: {
+    q: `<code>fact_daily_sales</code> has the grain “one row per product per store per day”. Marketing asks you to add a <code>customer_key</code> so they can slice it by customer segment. What is the right response?`,
+    answer: 1,
+    options: [
+      { text: `Add it, using the customer with the largest purchase of that product that day.`, why: `That pins one arbitrary customer onto a row that summarises many. Any slice by segment would be fiction.` },
+      { text: `It can’t attach at this grain; customers need a finer, per-transaction fact.`, why: `Right. One product-store-day row covers many customers, so customer sits below the grain. Only dimensions single-valued at the grain can attach; the fix is a finer grain, not a smuggled-in key.` },
+      { text: `Add it, writing one extra row per customer beside the existing daily totals.`, why: `That mixes two grains in one table. Every <code>SUM</code> then double-counts, because the daily rows already contain the customer rows.` },
+      { text: `Add it as a degenerate dimension, since it needs no dimension table of its own.`, why: `Degenerate dimensions are bare identifiers like <code>order_number</code>. The obstacle here is the grain, not whether a dimension table exists.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP · statement
       chapter: 'setup', short: 'One row means',

@@ -23,6 +23,17 @@ export const denormalizationLesson = {
     { text: 'It is a deliberate, reversible trade — not a default', step: 5 },
   ],
 
+  check: {
+    q: `An order page feels slow, and a developer proposes copying the customer name and product details into <code>orders</code> to skip the joins. What should happen first?`,
+    answer: 2,
+    options: [
+      { text: `Denormalize now: in a normalized schema, joins are always the bottleneck.`, why: `Joins on indexed foreign keys are often cheap. Many “slow because of joins” cases are a missing index or a bad plan.` },
+      { text: `Build a materialized view instead, since it refreshes itself and stays consistent.`, why: `A plain Postgres materialized view is a snapshot frozen at the last REFRESH. You own the refresh cadence, and it will not warn you it is stale.` },
+      { text: `Measure with EXPLAIN ANALYZE; if a join is the proven bottleneck, copy only that, with a keeper.`, why: `Right. Denormalize only a measured hotspot, and name what keeps every copy in sync. Often the plan shows a missing index, which costs nothing in consistency.` },
+      { text: `Make the wide table the source of truth and drop the normalized tables.`, why: `The normalized tables stay the source of truth so copies can always be rebuilt. Dropping them makes the trade irreversible.` },
+    ],
+  },
+
   steps: [
     { // 0 — NORMALIZED IS SLOW TO READ
       chapter: 'setup', short: 'Normalized is slow',

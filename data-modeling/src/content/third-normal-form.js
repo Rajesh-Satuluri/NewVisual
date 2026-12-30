@@ -27,6 +27,17 @@ export const thirdNormalFormLesson = {
     { text: 'No non-key attribute depends on another non-key attribute', step: 5 },
   ],
 
+  check: {
+    q: `<code>orders(order_id, customer_id, customer_city, customer_zip)</code>. Customer 42 moves, and the UPDATE misses two of their 50 order rows. What is the underlying problem and the fix?`,
+    answer: 3,
+    options: [
+      { text: `A partial dependency; split the composite key, which is the 2NF fix.`, why: `The key is order_id alone, a single column with no parts, so a partial dependency is impossible here.` },
+      { text: `The schema is fine; running the UPDATE in a transaction would have fixed it.`, why: `A transaction can keep the 50-row rewrite consistent, but it is still 50 writes for one fact. The redundancy is the real defect.` },
+      { text: `Index customer_id so that the UPDATE reliably finds every row.`, why: `An index makes the rows quicker to find. It does nothing about the same fact being stored 50 times.` },
+      { text: `order_id → customer_id → city is transitive; move city and zip into customers.`, why: `Right. City and zip describe the customer, not the order. Stored once in customers, keyed on customer_id, the move is a one-row update.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: 'A transitive chain',

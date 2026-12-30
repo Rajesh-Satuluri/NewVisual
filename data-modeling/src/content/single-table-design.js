@@ -22,6 +22,17 @@ export const singleTableDesignLesson = {
     { text: 'Model every access pattern into the key design before you build', step: 7 },
   ],
 
+  check: {
+    q: `Signup writes <code>PK=USER#42, SK=PROFILE</code> with <code>ConditionExpression attribute_not_exists(email)</code>, hoping to keep email addresses unique. Does it?`,
+    answer: 1,
+    options: [
+      { text: `Yes: the condition checks the whole table for any item with that email.`, why: `A condition expression only sees the item being written, here <code>USER#42 / PROFILE</code>. Other users’ items are invisible to it.` },
+      { text: `No: also put an <code>EMAIL#…</code> item with <code>attribute_not_exists</code>, in one transaction.`, why: `Right. Uniqueness on a non-key attribute needs its own item. <code>TransactWriteItems</code> makes the pair all-or-nothing, so a taken email cancels the signup too.` },
+      { text: `No: add a GSI on email and query it before writing to check for duplicates.`, why: `GSI reads are eventually consistent, and read-then-write races: two signups can both see the address as free.` },
+      { text: `Yes, as long as profile reads use <code>ConsistentRead</code>.`, why: `Read consistency doesn’t create a uniqueness constraint. The condition still checks only the one item being written.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP
       chapter: 'setup', short: 'One table, many types',

@@ -30,6 +30,8 @@ export const METRICS = {
   rewritten:  { label: 'Partitions rewritten', fmt: v => v, ic: 'layers' },
   snapshots:  { label: 'Snapshots', fmt: v => v, ic: 'layers' },
   dataFiles:  { label: 'Data files', fmt: v => typeof v === 'number' ? v.toLocaleString() : v, ic: 'file' },
+  filesRewritten: { label: 'Files rewritten', fmt: v => typeof v === 'number' ? v.toLocaleString() : v, good: 'low', ic: 'file' },
+  deleteFiles: { label: 'Delete files', fmt: v => typeof v === 'number' ? v.toLocaleString() : v, ic: 'trash' },
   // ── /DM3-C ──
   // ── DM3-D ──
   dqTests:       { label: 'Quality tests', fmt: v => v, ic: 'check' },
@@ -59,6 +61,7 @@ export const METRICS = {
   guard:       { label: 'Guard', fmt: v => v, ic: 'lock' },
   storedAs:    { label: 'Stored as', fmt: v => v, ic: 'database' },
   zone:        { label: 'Zone', fmt: v => v, ic: 'globe' },
+  tzGap:       { label: 'Berlin − New York', fmt: v => v, ic: 'clock' },
   // ── /DM3-F ──
 
   memtable:  { label: 'MemTable keys', fmt: v => v, ic: 'listOrdered' },

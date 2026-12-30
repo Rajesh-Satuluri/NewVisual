@@ -21,6 +21,17 @@ export const schemaCompatibilityLesson = {
     { text: 'Full compatibility — both directions — lets producer and consumer evolve freely', step: 5 },
   ],
 
+  check: {
+    q: `A Kafka subject uses the default BACKWARD mode. Producers will upgrade first and drop the field <code>coupon_code</code>, which existing consumers still require. The registry accepts the change. What happens during the rollout?`,
+    answer: 2,
+    options: [
+      { text: `Nothing breaks: the registry accepted the change, so it must be compatible.`, why: `It is compatible in the BACKWARD direction only, meaning new readers can read old data. The direction this rollout needs was never checked.` },
+      { text: `New consumers fail on old records that still contain the <code>coupon_code</code> field.`, why: `A new reader simply ignores the field it no longer asks for. New reader with old data is exactly the direction BACKWARD guarantees.` },
+      { text: `Old consumers fail on new records that lack <code>coupon_code</code>; this rollout needed FORWARD.`, why: `Right. BACKWARD allows deletes because new readers stop asking for the field. Old readers reading new data is forward compatibility, which this change breaks.` },
+      { text: `Both directions fail, because deleting any field always breaks both old and new readers.`, why: `Deleting a field is allowed under BACKWARD, so new readers are fine. Only the old-reader direction breaks.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP
       chapter: 'setup', short: 'Writer and reader drift',

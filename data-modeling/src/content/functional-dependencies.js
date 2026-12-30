@@ -27,6 +27,17 @@ export const functionalDependenciesLesson = {
     { text: 'FDs are the grammar the whole ladder is written in', step: 7 },
   ],
 
+  check: {
+    q: `R(A, B, C, D, E) with F = { AB → C, C → D, D → B, D → E }. A candidate finds the key AB, stops, and says C → D breaks 3NF because D is non-prime. What is the flaw?`,
+    answer: 0,
+    options: [
+      { text: `AC and AD are keys too, so D is prime and C → D breaks only BCNF; D → E is the real 2NF failure.`, why: `Right. “Prime” is defined by all candidate keys. With AD a key, D is prime, and D → E makes the non-prime E depend on part of a key.` },
+      { text: `C → D is fine because C is a superkey: the closure of {C} reaches every attribute.`, why: `{C}+ is {C, D, B, E}; it never reaches A, which is on no right-hand side. So C is not a superkey.` },
+      { text: `There is no flaw: D is non-prime, so C → D is a transitive dependency that breaks 3NF.`, why: `This is the trap the lesson warns about. Miss the keys AC and AD and D wrongly looks non-prime.` },
+      { text: `AB is not a key at all, because A also appears on the right side of an FD.`, why: `A appears on no right side, which is why it must be in every key. {A, B}+ reaches all five attributes, so AB is a key.` },
+    ],
+  },
+
   steps: [
     { // 0 — X → Y
       chapter: 'setup', short: 'X → Y',

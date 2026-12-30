@@ -26,6 +26,17 @@ export const starSchemaQueryLesson = {
     { text: 'The star answers it in shallow joins because the dimensions are flat', step: 5 },
   ],
 
+  check: {
+    q: `The business now asks for “revenue by customer segment, for stores in the West region, in Q1 2024”. Which dimensions does the query join to <code>fact_sales</code>?`,
+    answer: 0,
+    options: [
+      { text: `<code>dim_customer</code>, <code>dim_store</code> and <code>dim_date</code>; <code>dim_product</code> is not touched.`, why: `Right. Segment lives on <code>dim_customer</code>, region on <code>dim_store</code> and the quarter on <code>dim_date</code>. The question mentions no product attribute.` },
+      { text: `All four, because every fact row carries a key to every dimension.`, why: `Having a key is not a reason to join. Only the dimensions that hold a filter or group-by column are on the join list.` },
+      { text: `<code>dim_customer</code> and <code>dim_store</code>; the Q1 filter is applied on <code>fact_sales</code> itself.`, why: `The fact is narrow: measures and foreign keys. Month and quarter are descriptive attributes on <code>dim_date</code>, so the date filter needs that join.` },
+      { text: `<code>dim_customer</code>, <code>dim_store</code>, <code>dim_date</code>, and a region lookup table reached through <code>dim_store</code>.`, why: `A star keeps dimensions flat: region sits directly on <code>dim_store</code>. Chained lookup tables are what the star avoids.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: 'The star',

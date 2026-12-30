@@ -22,6 +22,17 @@ export const hierarchiesTreesLesson = {
     { text: 'Model the hierarchy as edges; walk up for ancestors, down for descendants', step: 5 },
   ],
 
+  check: {
+    q: `Categories are stored as <code>category(id, parent_id)</code> and read with a recursive CTE. Now “Gaming Laptops” must sit under both “Laptops” and “Gaming”. Which change does the lesson point to?`,
+    answer: 2,
+    options: [
+      { text: `Switch to nested sets, which give fast subtree reads and need no recursive query.`, why: `Nested sets encode a single path per node, so they assume exactly one parent. They cannot represent a category with two parents.` },
+      { text: `Add a <code>second_parent_id</code> column next to <code>parent_id</code> and follow both in the CTE.`, why: `That handles two parents but not three, and every recursive query must now follow both columns. The lesson moves parentage into its own table instead.` },
+      { text: `Store parentage in an edge table <code>(parent_id, child_id)</code>; count shared descendants once.`, why: `Right. A single <code>parent_id</code> holds one parent; an edge table can hold many. The recursive CTE still works, but shared descendants must be counted once.` },
+      { text: `Nothing: a recursive CTE already handles a DAG, as long as the hierarchy has no cycles.`, why: `The CTE could walk a DAG, but the table cannot store one: a single <code>parent_id</code> column has room for only one parent per row.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP — a tree
       chapter: 'setup', short: 'A hierarchy is a tree',

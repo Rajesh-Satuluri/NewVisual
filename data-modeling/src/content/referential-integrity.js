@@ -23,6 +23,17 @@ export const referentialIntegrityLesson = {
     { text: 'With the rules in place, every foreign key always resolves', step: 5 },
   ],
 
+  check: {
+    q: `To speed a bulk load, an engineer runs <code>SET FOREIGN_KEY_CHECKS = 0</code> in MySQL, loads 2 million orders, then turns checks back on. Some loaded orders reference customers that do not exist. What state is the database in?`,
+    answer: 0,
+    options: [
+      { text: `The orphans stay: re-enabling checks does not re-check rows already written.`, why: `Right. Only new writes are checked again. Rows loaded while checks were off remain dangling until you find them, for example with a LEFT JOIN anti-join.` },
+      { text: `Re-enabling the checks rescans the table and raises an error for each orphan.`, why: `Turning the flag back on does not re-validate existing rows. That is exactly why this habit leaves silent orphans behind.` },
+      { text: `ON DELETE CASCADE removes the orphans automatically once checks resume.`, why: `A referential action fires when a parent is deleted or updated. Nothing is deleted here, so no action runs.` },
+      { text: `Nothing is wrong: a foreign key only covers parents that existed when it was declared.`, why: `A foreign key promises that every non-NULL child value resolves to a real parent, whenever the child was written.` },
+    ],
+  },
+
   steps: [
     { // 0 — NO ORPHANS
       chapter: 'setup', short: 'No orphans',

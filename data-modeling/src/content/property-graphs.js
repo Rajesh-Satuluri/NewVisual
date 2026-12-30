@@ -20,6 +20,17 @@ export const propertyGraphsLesson = {
     { text: 'Model the relationships explicitly; walk them at query time', step: 5 },
   ],
 
+  check: {
+    q: `A recommendation query walks friends-of-friends from each user. It is fast for almost everyone, but it times out whenever the walk passes through one celebrity account that millions of people follow. What explains the slowdown?`,
+    answer: 2,
+    options: [
+      { text: `The <code>:Person</code> label has no index, so each hop scans every person.`, why: `An index helps find the starting node. Hops follow stored edge pointers, and a missing index would slow every user’s query, not only the ones that reach the celebrity.` },
+      { text: `The engine runs on a relational store underneath, so each hop is compiled into a join.`, why: `That would make every deep query slow, not only those that touch one account. The symptom is tied to a single node, not to the engine.` },
+      { text: `The celebrity is a supernode, so the walk must fan out across its millions of edges.`, why: `Right. Each hop costs the same, but a node with millions of edges multiplies the number of hops. The lesson’s fix is to model around the supernode or cap the fan-out.` },
+      { text: `Graphs are weak at aggregation, so this query belongs in a columnar warehouse.`, why: `This is a relationship walk, which is what graphs are good at. The slowdown comes from one node’s fan-out, not from bulk set-oriented math over a whole table.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP
       chapter: 'setup', short: 'Nodes and edges',

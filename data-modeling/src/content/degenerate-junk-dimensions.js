@@ -25,6 +25,17 @@ export const degenerateJunkDimensionsLesson = {
     { text: 'Both patterns tidy the fact table without inventing needless dimensions', step: 5 },
   ],
 
+  check: {
+    q: `You are building a junk dimension from <code>is_gift</code> (2 values), <code>payment_type</code> (3), <code>order_channel</code> (3) and <code>is_promo</code> (2). A colleague wants to fold in <code>coupon_code</code> as well, which has about 10,000 values. What should you do?`,
+    answer: 3,
+    options: [
+      { text: `Fold it in; a junk dimension stores only combinations that occur, so it stays tiny.`, why: `Storing only real combinations helps, but a 10,000-value column still multiplies them. The table stops being small.` },
+      { text: `Split the four flags into separate tiny dimensions to make room for it.`, why: `One two-row dimension per flag is the anti-pattern the junk dimension replaces, and it does nothing about <code>coupon_code</code>.` },
+      { text: `Leave all five as loose columns on the fact, since none deserves a dimension.`, why: `Loose flags widen the fact and give labels no home. The four low-cardinality flags still belong in a junk dimension.` },
+      { text: `Keep the four flags in the junk dimension and give <code>coupon_code</code> its own dimension.`, why: `Right. Junk dimensions stay small only when every flag is low-cardinality: 2 × 3 × 3 × 2 = 36 rows, which explodes once multiplied by 10,000.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP degenerate
       chapter: 'setup', short: 'A key, no table',

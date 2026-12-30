@@ -22,6 +22,17 @@ export const businessRulesLesson = {
     { text: 'Rules in the schema outlive any one application', step: 5 },
   ],
 
+  check: {
+    q: `Which of these rules can a CHECK constraint not express, so you would reach for a trigger or an assertion?`,
+    answer: 2,
+    options: [
+      { text: `An order’s total can never be negative.`, why: `This is a one-column boolean test, CHECK (total >= 0), which the database evaluates on every write.` },
+      { text: `An order cannot ship before the date it was ordered.`, why: `Both values are in the same row, so a cross-column CHECK (ship_date >= order_date) expresses it directly.` },
+      { text: `A customer’s orders together may not exceed their credit limit.`, why: `Right. The rule spans many rows and two tables, and a CHECK sees only one row. That is the case the lesson hands to a trigger or assertion.` },
+      { text: `A customer’s status may only be ‘active’ or ‘closed’.`, why: `This is a domain constraint on one column, easily written as a CHECK on the allowed values.` },
+    ],
+  },
+
   steps: [
     { // 0 — RULES AS CONSTRAINTS
       chapter: 'setup', short: 'Rules as constraints',

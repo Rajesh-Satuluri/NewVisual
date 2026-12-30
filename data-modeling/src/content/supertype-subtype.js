@@ -25,6 +25,17 @@ export const supertypeSubtypeLesson = {
     { text: 'Shared attributes go up, specific ones go down', step: 7 },
   ],
 
+  check: {
+    q: `Payments use table-per-type: <code>payments</code>, <code>card_payments</code> and <code>bank_transfers</code>. Payment 7 ends up with a row in both subtype tables. Which design makes the schema itself refuse that?`,
+    answer: 3,
+    options: [
+      { text: `A foreign key from each subtype’s payment_id to payments; that alone allows only one subtype.`, why: `Both foreign keys point at a valid payment 7, so both inserts pass. A plain FK cannot see the other subtype table.` },
+      { text: `Switch to table-per-concrete-class, which forbids the same id in two tables.`, why: `Per-concrete is the mapping that cannot stop the same id appearing in two subtype tables at all, since there is no shared table.` },
+      { text: `A CHECK on payments that its id appears in only one of the subtype tables.`, why: `A CHECK tests a single row; it cannot look into other tables. A rule like that would need a trigger.` },
+      { text: `UNIQUE (payment_id, payment_type), a CHECK-pinned type per subtype, and a composite FK.`, why: `Right. Payment 7 is stored with one type, say ‘card’. A bank_transfers row would have to reference (7, ‘bank’), which does not exist, so the insert fails.` },
+    ],
+  },
+
   steps: [
     { // 0 — HIERARCHY
       chapter: 'setup', short: 'Shared + specific',

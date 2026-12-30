@@ -23,6 +23,17 @@ export const associativeEntitiesLesson = {
     { text: 'M:N plus attributes equals an entity', step: 5 },
   ],
 
+  check: {
+    q: `<code>post_tags(post_id, tag_id)</code> has been a thin link table. Now product wants to record who added each tag and when, and moderation reports will need to point at individual taggings. What does the lesson suggest?`,
+    answer: 2,
+    options: [
+      { text: `Keep the thin link and store added_by on posts, since a post owns its tags.`, why: `A post has many tags, each added by someone different, so one column on posts cannot hold the fact. It belongs to the pairing.` },
+      { text: `Put added_by and added_at in an array on each tag row to avoid a new table.`, why: `An array has nowhere to say which post each entry belongs to, and foreign keys into array elements are not enforced.` },
+      { text: `Treat it as an associative entity; with dependents, a surrogate id plus UNIQUE(post_id, tag_id) fits.`, why: `Right. Attributes of its own and outside references show the pairing has its own identity. A single-column id is easier for reports to reference, and the UNIQUE keeps one tagging per pair.` },
+      { text: `Nothing changes, because a junction table is only ever a link, never an entity.`, why: `The lesson’s point is the reverse: a many-to-many relationship plus attributes of its own is an entity, and the first extra column is the signal.` },
+    ],
+  },
+
   steps: [
     { // 0 — PROBLEM
       chapter: 'setup', short: 'M:N with data',

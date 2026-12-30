@@ -21,6 +21,17 @@ export const schemaMigrationLesson = {
     { text: 'Never drop or rename in the same deploy that starts using the new shape', step: 5 },
   ],
 
+  check: {
+    q: `The first step of renaming <code>name</code> is <code>ALTER TABLE users ADD COLUMN full_name text NOT NULL</code>, shipped while the old app is still serving traffic. What goes wrong?`,
+    answer: 0,
+    options: [
+      { text: `Old rows have no value, so the <code>ALTER</code> fails or locks the table, and old inserts start failing.`, why: `Right. NOT NULL undoes the safety of an additive change. Add the column nullable, backfill it, and enforce NOT NULL later as a separate step.` },
+      { text: `Nothing: adding a column is additive, and additive changes are always safe to ship first.`, why: `Additive is safe only when the new column is nullable. A NOT NULL column demands a value from every existing row and every old insert.` },
+      { text: `Only the new app is affected, because it is the only code that knows about <code>full_name</code>.`, why: `The old app is hit hardest: its inserts do not mention <code>full_name</code>, so they now violate the NOT NULL rule.` },
+      { text: `The backfill just runs more slowly, because every row has to be checked against the constraint.`, why: `The problem comes before any backfill. The <code>ALTER</code> itself fails or locks the table, and old writes start failing at once.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP
       chapter: 'setup', short: 'A live schema',

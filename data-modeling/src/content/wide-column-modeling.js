@@ -20,6 +20,17 @@ export const wideColumnModelingLesson = {
     { text: 'Model the row as a partition whose columns are the query you run', step: 5 },
   ],
 
+  check: {
+    q: `A Cassandra table <code>feed(user_id, ts, event)</code> has <code>PRIMARY KEY (user_id, ts)</code>, clustered by <code>ts DESC</code>. A new screen needs each user’s 20 latest <em>login</em> events. What does the lesson say about this read?`,
+    answer: 0,
+    options: [
+      { text: `Type isn’t in the clustering key, so it’s no slice; add a table clustered by it.`, why: `Right. You can only range-slice on what is encoded in the column key. Cassandra’s rule is one table per query: dual-write each event into a table keyed for this read.` },
+      { text: `It is cheap: <code>LIMIT 20</code> with <code>event = 'login'</code> stops after 20 cells.`, why: `LIMIT stops after 20 matches, but logins are scattered through the partition, so the read sifts every non-login cell on the way.` },
+      { text: `Change the clustering order to sort by event type with an ALTER TABLE.`, why: `The on-disk order is fixed at design time. A different clustering key means writing a new table, not an ALTER.` },
+      { text: `Partition by event type instead, so every user’s logins sit together in one partition.`, why: `A low-cardinality partition key piles every user’s logins into one hot partition that grows without bound.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP
       chapter: 'setup', short: 'A map of maps',

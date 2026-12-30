@@ -22,6 +22,17 @@ export const conformedDimensionsLesson = {
     { text: 'Conformed dimensions are the warehouse bus', step: 5 },
   ],
 
+  check: {
+    q: `The sales fact uses a daily <code>dim_date</code>. A new forecast fact is monthly. You want “forecast vs actual by month” as a drill-across. Which approach keeps the two marts conformed?`,
+    answer: 3,
+    options: [
+      { text: `Give the forecast mart its own month table, with its own keys and labels like “Quarter 1”.`, why: `That is a private dimension, which makes a silo. Its keys and values won’t line up with <code>dim_date</code>, so the comparison fails or quietly mismatches.` },
+      { text: `Join <code>fact_forecast</code> directly to <code>fact_sales</code> on month and sum both measures.`, why: `Joining raw facts fans out: each forecast row matches every sales row in its month, inflating the sums. Aggregate each fact first, then join.` },
+      { text: `Spread each forecast evenly across days so it can use <code>dim_date</code> at day grain.`, why: `Conforming does not require the same grain. Inventing daily forecast rows fabricates numbers the business never produced.` },
+      { text: `Use a <code>dim_month</code> whose rows and attributes exactly match the month columns of <code>dim_date</code>.`, why: `Right. A shrunken rollup dimension conforms when every shared attribute has the same name, definition and values. Aggregate each fact to month, then join on the shared keys.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP · two marts
       chapter: 'setup', short: 'Two marts',

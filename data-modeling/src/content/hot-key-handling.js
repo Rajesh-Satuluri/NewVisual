@@ -21,6 +21,17 @@ export const hotKeyHandlingLesson = {
     { text: 'Pick high-cardinality, non-monotonic keys; salt or hash the rest', step: 5 },
   ],
 
+  check: {
+    q: `You salt a hot key <code>PROD#A1</code> into <code>PROD#A1#0</code> … <code>#9</code>. The app must still fetch individual items by <code>itemId</code>. How should each write choose its suffix?`,
+    answer: 1,
+    options: [
+      { text: `At random, so writes spread as evenly as possible.`, why: `Random spreads writes best, but a later read of one item can’t tell which shard holds it, so it must query all ten.` },
+      { text: `<code>hash(itemId) % 10</code>, so the shard can be recomputed at read time.`, why: `Right. A deterministic suffix still spreads writes, and a read by id goes straight to its one shard. Only reads of the whole logical key scatter-gather.` },
+      { text: `Round-robin across the shards, tracked by a counter in the app.`, why: `Round-robin spreads writes, but as with random, an item’s shard depends on arrival order, so its id doesn’t tell you where it is.` },
+      { text: `Put the suffix in the sort key and keep <code>PROD#A1</code> as the partition key.`, why: `Shards that share a partition key share a partition, so this spreads nothing at all.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP
       chapter: 'setup', short: 'Even spread is the goal',

@@ -26,6 +26,17 @@ export const oltpVsOlapLesson = {
     { text: 'Two systems, two shapes, tuned for opposite goals', step: 5 },
   ],
 
+  check: {
+    q: `Quarterly dashboards are slowing checkout on the production Postgres. The team points the dashboards at a streaming read replica. What have they gained?`,
+    answer: 3,
+    options: [
+      { text: `OLAP speed: the replica stores its data in a columnar layout for scans.`, why: `A streaming replica is a copy of the same row-oriented, normalized store. It does not become a column store.` },
+      { text: `Nothing: a replica shares the primary’s cache and disk, so contention stays.`, why: `A replica is a separate server; the lesson’s point is that scans on it never touch the primary.` },
+      { text: `A star schema kept up to date with no ETL pipeline to maintain.`, why: `The replica has the same normalized tables as the primary. Reshaping into a star is still the job of ETL/ELT.` },
+      { text: `Isolation: scans no longer hit the primary, but they stay slow on row storage.`, why: `Right. A read replica is the cheap middle ground: it protects the write path, but the scans are still over a normalized row store.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: 'One business, two jobs',

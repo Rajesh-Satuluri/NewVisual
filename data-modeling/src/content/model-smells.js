@@ -23,6 +23,17 @@ export const modelSmellsLesson = {
     { text: 'Clear entities, a key per table and controlled redundancy', step: 5 },
   ],
 
+  check: {
+    q: `A 40-column <code>activity</code> table holds customer, order, product and payment fields; most cells in any row are NULL. Its author says it “avoids joins”. How does the lesson read this?`,
+    answer: 0,
+    options: [
+      { text: `A god table: one row has no single subject. Split it along its real entities.`, why: `Right. Ask “what is one row about?”; with no single answer, the table is several entities glued together. A well-indexed join of clean tables is cheap; the join it avoids was never the real cost.` },
+      { text: `Uncontrolled redundancy, fixed by adding a trigger to keep the repeated copies in sync.`, why: `Redundancy is the same fact on many rows. Here the problem is many different kinds of thing in one table, and a trigger would not give it a clear entity.` },
+      { text: `Premature tuning, fixed by indexing every column so the wide table reads quickly.`, why: `Indexing everything is itself premature tuning and slows every write. The structure is the problem, not the missing indexes.` },
+      { text: `Not a smell: NULLs are cheap to store, so a wide, sparse table is a fine shape.`, why: `The cost is not the storage of NULLs but the lack of a clear entity: it cannot be keyed cleanly, is hard to index, and grows a column per new requirement.` },
+    ],
+  },
+
   steps: [
     { // 0 — WHAT A SMELL IS
       chapter: 'setup', short: 'What a smell is',

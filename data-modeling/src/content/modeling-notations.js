@@ -22,6 +22,17 @@ export const modelingNotationsLesson = {
     { text: 'Entities, relationships and cardinality are the substance', step: 5 },
   ],
 
+  check: {
+    q: `On a crow’s-foot diagram, the Order end of Customer–Order shows a circle and a crow’s foot. A colleague redraws it in UML with <code>1..*</code> on the Order end. What went wrong?`,
+    answer: 3,
+    options: [
+      { text: `Nothing: a circle plus a foot and 1..* both simply mean “many”.`, why: `Both do have “many” as the maximum, but they differ on the minimum, which is the part the colleague changed.` },
+      { text: `The circle means “one”, so the UML end should read 1, not 1..*.`, why: `In crow’s-foot a bar means one; a circle means zero. The foot still marks the maximum as many.` },
+      { text: `The circle marks the maximum, so the UML end should read 0..1.`, why: `The outer mark, the foot, is the maximum (many); the inner mark, the circle, is the minimum.` },
+      { text: `The circle is a minimum of zero, so the end is 0..*; 1..* makes orders mandatory.`, why: `Right. Each crow’s-foot end carries two facts, and the circle is the optional minimum. UML packs both into one label, and translating carelessly drops the zero.` },
+    ],
+  },
+
   steps: [
     { // 0 — WHY NOTATIONS
       chapter: 'setup', short: 'Why notations',

@@ -25,6 +25,17 @@ export const materializedAggregatesLesson = {
     { text: 'Materialize the aggregate the reads need; pay the cost on write', step: 7 },
   ],
 
+  check: {
+    q: `A like is stored as a LIKE item plus <code>ADD likes_count :1</code> on <code>POST#9 / META</code>. A client times out and retries, but its first attempt had actually succeeded. Which change to the write path stops the double count?`,
+    answer: 2,
+    options: [
+      { text: `Make the counter update an atomic ADD rather than a read-then-write.`, why: `It already is atomic. Atomicity prevents concurrent likes from clobbering each other; it can’t tell that a retry repeats the same like.` },
+      { text: `Shard the counter across <code>POST#9#0</code> … <code>POST#9#9</code> to spread the writes.`, why: `Sharding spreads the write load of a viral post. A retried +1 still lands, just on a different shard.` },
+      { text: `Put the like item with <code>attribute_not_exists</code>, ADD in the same transaction.`, why: `Right. The like item becomes the idempotency key: a retry finds it, the condition fails, the transaction is cancelled and the counter is untouched.` },
+      { text: `Read <code>likes_count</code> first and skip the ADD if it has already gone up.`, why: `Someone else’s like may have raised it, and read-then-decide races with every concurrent writer.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP
       chapter: 'setup', short: 'The read wants a total',

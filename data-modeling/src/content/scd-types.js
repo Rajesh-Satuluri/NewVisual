@@ -31,6 +31,17 @@ export const scdTypesLesson = {
     { text: 'Pick a type per attribute by the history each question needs', step: 8 },
   ],
 
+  check: {
+    q: `<code>dim_customer</code> is plain Type 2, with <code>customer_sk</code> per version and a durable <code>customer_dk</code> shared by all versions. Customer 42 moved East → West in July. Finance wants all of customer 42’s sales, 2023 included, under today’s region. Which query gives that?`,
+    answer: 2,
+    options: [
+      { text: `Join <code>fact_sales</code> to <code>dim_customer</code> on <code>customer_sk</code> and group by region.`, why: `That is as-was reporting: 2023 sales join the East-era version and stay in the East.` },
+      { text: `Join on <code>customer_sk</code> and keep only rows <code>WHERE is_current</code>.`, why: `Old facts point at non-current versions, so this filter simply drops every pre-move sale.` },
+      { text: `Join on <code>customer_sk</code>, then to the current row with the same <code>customer_dk</code>.`, why: `Right. The durable key links every version, so hopping from the fact’s version to the current row puts all history under today’s region: as-is reporting.` },
+      { text: `Group by <code>prior_region</code>, which Type 2 keeps for exactly this.`, why: `A prior-value column is Type 3, not Type 2, and it would hold the old region anyway, not today’s.` },
+    ],
+  },
+
   steps: [
     { // 0 — Type 1 (and Type 0)
       chapter: 'setup', short: 'Type 1 overwrite',

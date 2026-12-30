@@ -20,6 +20,17 @@ export const cdcModelingLesson = {
     { text: 'Read the log, not the table: an ordered change feed keeps targets in sync', step: 5 },
   ],
 
+  check: {
+    q: `A job polls <code>WHERE updated_at &gt; :last</code> every 15 minutes to sync orders into a search index. Orders that were hard-deleted keep showing up in search. Why, and what would log-based CDC change?`,
+    answer: 2,
+    options: [
+      { text: `The interval is too long; polling every minute would catch the deletes.`, why: `A deleted row is no longer there to be returned, however often you poll. Polling more often only shortens the lag for rows that still exist.` },
+      { text: `<code>updated_at</code> has no index, so the poll silently skips some changed rows.`, why: `A missing index makes the poll slow, not incomplete. Deleted rows are missed because they are gone from the table.` },
+      { text: `Deleted rows never match the poll; CDC reads each delete from the log as an event.`, why: `Right. Polling samples current state, so deletes leave no trace in it. The transaction log records every delete, and the consumer applies the tombstone.` },
+      { text: `The index applies changes out of order; topics should be partitioned by primary key.`, why: `Ordering is a concern for a CDC stream. This job only ever receives rows that still exist, so the deletes are missing, not out of order.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP
       chapter: 'setup', short: 'Keeping copies in sync',
