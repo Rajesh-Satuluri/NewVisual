@@ -98,22 +98,14 @@ import { renderModelingRoadmapScene } from './db/modeling-roadmap-scene.js';
 import { renderNormalFormsReferenceScene } from './db/normal-forms-reference-scene.js';
 import { renderEventTrackingSchemaScene } from './db/event-tracking-schema-scene.js';
 import { renderSessionizationScene } from './db/sessionization-scene.js';
-import { renderActiveUsersCumulativeScene } from './db/active-users-cumulative-scene.js';
 import { renderRetentionCohortsScene } from './db/retention-cohorts-scene.js';
 import { renderFunnelAnalysisScene } from './db/funnel-analysis-scene.js';
-import { renderExperimentDataModelScene } from './db/experiment-data-model-scene.js';
 import { renderSqlWindowPatternsScene } from './db/sql-window-patterns-scene.js';
-import { renderLateArrivingIdempotentLoadsScene } from './db/late-arriving-idempotent-loads-scene.js';
-import { renderLakehouseTableFormatsScene } from './db/lakehouse-table-formats-scene.js';
 import { renderDataContractsQualityScene } from './db/data-contracts-quality-scene.js';
-import { renderLedgerMoneyModelingScene } from './db/ledger-money-modeling-scene.js';
-import { renderMultiTenancyScene } from './db/multi-tenancy-scene.js';
 import { renderIdGenerationScene } from './db/id-generation-scene.js';
 import { renderSoftDeleteAuditGdprScene } from './db/soft-delete-audit-gdpr-scene.js';
-import { renderPolymorphicEavJsonScene } from './db/polymorphic-eav-json-scene.js';
 import { renderPermissionsRbacScene } from './db/permissions-rbac-scene.js';
 import { renderBookingInventoryScene } from './db/booking-inventory-scene.js';
-import { renderTimezonesTimestampsScene } from './db/timezones-timestamps-scene.js';
 import { renderKimballInmonVaultScene } from './db/kimball-inmon-vault-scene.js';
 import { renderModelingCheatSheetScene } from './db/modeling-cheat-sheet-scene.js';
 import { renderModelingGlossaryScene } from './db/modeling-glossary-scene.js';
@@ -211,22 +203,14 @@ import { modelingRoadmapLesson } from './content/modeling-roadmap.js';
 import { normalFormsReferenceLesson } from './content/normal-forms-reference.js';
 import { eventTrackingSchemaLesson } from './content/event-tracking-schema.js';
 import { sessionizationLesson } from './content/sessionization.js';
-import { activeUsersCumulativeLesson } from './content/active-users-cumulative.js';
 import { retentionCohortsLesson } from './content/retention-cohorts.js';
 import { funnelAnalysisLesson } from './content/funnel-analysis.js';
-import { experimentDataModelLesson } from './content/experiment-data-model.js';
 import { sqlWindowPatternsLesson } from './content/sql-window-patterns.js';
-import { lateArrivingIdempotentLoadsLesson } from './content/late-arriving-idempotent-loads.js';
-import { lakehouseTableFormatsLesson } from './content/lakehouse-table-formats.js';
 import { dataContractsQualityLesson } from './content/data-contracts-quality.js';
-import { ledgerMoneyModelingLesson } from './content/ledger-money-modeling.js';
-import { multiTenancyLesson } from './content/multi-tenancy.js';
 import { idGenerationLesson } from './content/id-generation.js';
 import { softDeleteAuditGdprLesson } from './content/soft-delete-audit-gdpr.js';
-import { polymorphicEavJsonLesson } from './content/polymorphic-eav-json.js';
 import { permissionsRbacLesson } from './content/permissions-rbac.js';
 import { bookingInventoryLesson } from './content/booking-inventory.js';
-import { timezonesTimestampsLesson } from './content/timezones-timestamps.js';
 import { kimballInmonVaultLesson } from './content/kimball-inmon-vault.js';
 import { modelingCheatSheetLesson } from './content/modeling-cheat-sheet.js';
 import { modelingGlossaryLesson } from './content/modeling-glossary.js';
@@ -325,22 +309,14 @@ const LESSONS = {
   'normal-forms-reference': normalFormsReferenceLesson,
   'event-tracking-schema': eventTrackingSchemaLesson,
   'sessionization': sessionizationLesson,
-  'active-users-cumulative': activeUsersCumulativeLesson,
   'retention-cohorts': retentionCohortsLesson,
   'funnel-analysis': funnelAnalysisLesson,
-  'experiment-data-model': experimentDataModelLesson,
   'sql-window-patterns': sqlWindowPatternsLesson,
-  'late-arriving-idempotent-loads': lateArrivingIdempotentLoadsLesson,
-  'lakehouse-table-formats': lakehouseTableFormatsLesson,
   'data-contracts-quality': dataContractsQualityLesson,
-  'ledger-money-modeling': ledgerMoneyModelingLesson,
-  'multi-tenancy': multiTenancyLesson,
   'id-generation': idGenerationLesson,
   'soft-delete-audit-gdpr': softDeleteAuditGdprLesson,
-  'polymorphic-eav-json': polymorphicEavJsonLesson,
   'permissions-rbac': permissionsRbacLesson,
   'booking-inventory': bookingInventoryLesson,
-  'timezones-timestamps': timezonesTimestampsLesson,
   'kimball-inmon-vault': kimballInmonVaultLesson,
   'modeling-cheat-sheet': modelingCheatSheetLesson,
   'modeling-glossary': modelingGlossaryLesson,
@@ -439,22 +415,14 @@ const SCENES = {
   'normal-forms-reference': renderNormalFormsReferenceScene,
   'event-tracking-schema': renderEventTrackingSchemaScene,
   'sessionization': renderSessionizationScene,
-  'active-users-cumulative': renderActiveUsersCumulativeScene,
   'retention-cohorts': renderRetentionCohortsScene,
   'funnel-analysis': renderFunnelAnalysisScene,
-  'experiment-data-model': renderExperimentDataModelScene,
   'sql-window-patterns': renderSqlWindowPatternsScene,
-  'late-arriving-idempotent-loads': renderLateArrivingIdempotentLoadsScene,
-  'lakehouse-table-formats': renderLakehouseTableFormatsScene,
   'data-contracts-quality': renderDataContractsQualityScene,
-  'ledger-money-modeling': renderLedgerMoneyModelingScene,
-  'multi-tenancy': renderMultiTenancyScene,
   'id-generation': renderIdGenerationScene,
   'soft-delete-audit-gdpr': renderSoftDeleteAuditGdprScene,
-  'polymorphic-eav-json': renderPolymorphicEavJsonScene,
   'permissions-rbac': renderPermissionsRbacScene,
   'booking-inventory': renderBookingInventoryScene,
-  'timezones-timestamps': renderTimezonesTimestampsScene,
   'kimball-inmon-vault': renderKimballInmonVaultScene,
   'modeling-cheat-sheet': renderModelingCheatSheetScene,
   'modeling-glossary': renderModelingGlossaryScene,

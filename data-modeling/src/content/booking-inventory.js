@@ -270,7 +270,7 @@ export const bookingInventoryLesson = {
       aside: [
         { kind: 'gotcha', text: `The gap is longer than it looks: connection-pool wait, a GC pause or a slow payment-fraud call between the check and the insert can stretch 50 ms to seconds, and that happens exactly when the system is under the load of a big sale.` },
       ],
-      metrics: { tables: 2, rows: 2, doubleBooked: '63% risk', guard: 'none (app check)' },
+      metrics: { tables: 2, rows: 2, doubleBooked: 'likely (63%)', guard: 'none (app check)' },
       beats: [
         { say: 'Ada’s request checks availability, then writes 50 ms later.', show: ['ada: SELECT … INSERT'], para: 0,
           fx: [{ pulse: 'ada: SELECT … INSERT' }] },

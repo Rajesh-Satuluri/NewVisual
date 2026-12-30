@@ -1,4 +1,4 @@
-/* catalog.js — Data Modeling curriculum (111 concepts, 10 sections).
+/* catalog.js — Data Modeling curriculum (103 concepts, 10 sections).
    Sibling course to db-scale; shares the Designed-to-Scale engine. 'built' marks
    lessons with a full implementation; the rest are navigable placeholders. */
 export const CATALOG = [
@@ -517,12 +517,6 @@ export const CATALOG = [
         "built": true
       },
       {
-        "slug": "active-users-cumulative",
-        "title": "DAU / MAU & Cumulative Tables",
-        "icon": "📈",
-        "built": true
-      },
-      {
         "slug": "retention-cohorts",
         "title": "Retention & Cohorts",
         "icon": "🔁",
@@ -535,27 +529,9 @@ export const CATALOG = [
         "built": true
       },
       {
-        "slug": "experiment-data-model",
-        "title": "A/B Experiment Data",
-        "icon": "🧪",
-        "built": true
-      },
-      {
         "slug": "sql-window-patterns",
         "title": "SQL Patterns on the Model",
         "icon": "🪟",
-        "built": true
-      },
-      {
-        "slug": "late-arriving-idempotent-loads",
-        "title": "Late Data & Idempotent Loads",
-        "icon": "🕰️",
-        "built": true
-      },
-      {
-        "slug": "lakehouse-table-formats",
-        "title": "Lakehouse Table Formats",
-        "icon": "🏞️",
         "built": true
       },
       {
@@ -571,18 +547,6 @@ export const CATALOG = [
     "name": "Application Data Patterns",
     "items": [
       {
-        "slug": "ledger-money-modeling",
-        "title": "Money & Ledgers",
-        "icon": "💰",
-        "built": true
-      },
-      {
-        "slug": "multi-tenancy",
-        "title": "Multi-Tenancy",
-        "icon": "🏢",
-        "built": true
-      },
-      {
         "slug": "id-generation",
         "title": "ID Generation",
         "icon": "🔢",
@@ -595,12 +559,6 @@ export const CATALOG = [
         "built": true
       },
       {
-        "slug": "polymorphic-eav-json",
-        "title": "Polymorphism, EAV & JSON",
-        "icon": "🧩",
-        "built": true
-      },
-      {
         "slug": "permissions-rbac",
         "title": "Permissions & RBAC",
         "icon": "🛡️",
@@ -610,12 +568,6 @@ export const CATALOG = [
         "slug": "booking-inventory",
         "title": "Bookings & Inventory",
         "icon": "📅",
-        "built": true
-      },
-      {
-        "slug": "timezones-timestamps",
-        "title": "Time Zones & Timestamps",
-        "icon": "🌐",
         "built": true
       }
     ]
@@ -730,5 +682,5 @@ export const CATALOG = [
   }
 ];
 
-export const TOTAL = 111;
-export const BUILT_COUNT = 111;
+export const TOTAL = 103;
+export const BUILT_COUNT = 103;
