@@ -28,10 +28,10 @@ export function renderPartitioningForScaleScene(snap, opts = {}) {
 
   /* ── split: big box splits into partitions ─────────────────────────────── */
   if (view === 'split') {
-    body += box(90, 230, { title: 'orders', sub: 'one logical table', icon: 'database', tone: 'accent', w: 190, badge: 'by month', delay: 0.3 }).svg;
+    body += box(90, 230, { title: 'orders', sub: 'one logical table', icon: 'database', tone: 'accent', w: 240, badge: 'by month', delay: 0.3 }).svg;
     MONTHS.forEach((m, i) => {
       body += box(430 + i * 150, 190, { title: 'orders_' + m, sub: 'partition', icon: 'grid', tone: 'violet', w: 140, delay: 0.9 + i * 0.15 }).svg;
-      body += connector({ x: 280, y: 290 }, { x: 430 + i * 150, y: 230 }, { tone: 'accent', hot: true, delay: 1.3 + i * 0.12 }).svg;
+      body += connector({ x: 330, y: 290 }, { x: 430 + i * 150, y: 230 }, { tone: 'accent', hot: true, delay: 1.3 + i * 0.12 }).svg;
     });
     body += chip(VW / 2, 120, 'one table → many physical slices', { icon: 'merge', iconVar: '--accent', w: 320, delay: 1.9 });
     body += chip(VW / 2, 410, 'partition key = order_date (month)', { icon: 'key', iconVar: '--violet', w: 330, delay: 2.1 });
