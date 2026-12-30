@@ -256,8 +256,8 @@ export function mount(container) {
         .fl-cap{font-size:12px;color:var(--text3);margin:0 2px 6px}
         .fl-cv{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
         .fl-cv .canvas-wrap{margin:0}
-        .fl-on{border-color:var(--accent)!important;color:var(--accent)!important}
-        .fl-panel a,.fl-why a,.fl-x a{color:var(--accent)}
+        .fl-on{border-color:var(--accent)!important;color:var(--accent-text)!important}
+        .fl-panel a,.fl-why a,.fl-x a{color:var(--accent-text)}
       </style>
 
       <div class="fl-bar">

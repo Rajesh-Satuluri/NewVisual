@@ -52,7 +52,7 @@ export function mount(container) {
       .dprv .dprv-fl { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--text3); margin-right:6px; }
       .dprv .dprv-chips { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
       .dprv .dprv-chips .ctrl-btn { font-size:12px; padding:5px 10px; }
-      .dprv .dprv-chips .ctrl-btn small { color:inherit; opacity:.7; margin-left:4px; }
+      .dprv .dprv-chips .ctrl-btn small { color:inherit; opacity:1; margin-left:4px; }
       .dprv .dprv-chips .ctrl-btn:disabled { opacity:.45; cursor:not-allowed; }
       .dprv .dprv-groups { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:8px; margin:6px 0 16px; }
       .dprv .dprv-g { text-align:left; background:var(--bg2); border:1px solid var(--border); border-radius:10px; padding:9px 11px; cursor:pointer; color:var(--text); font:inherit; }
@@ -112,7 +112,7 @@ export function mount(container) {
         </div>
       </div>
 
-      <div class="dprv-fl" style="margin-top:4px">Topic — click a group to focus the session ${filter.group !== 'all' ? `· <a href="#" id="dprv-allg" style="color:var(--accent);text-transform:none;letter-spacing:0">show all groups</a>` : ''}</div>
+      <div class="dprv-fl" style="margin-top:4px">Topic — click a group to focus the session ${filter.group !== 'all' ? `· <a href="#" id="dprv-allg" style="color:var(--accent-text);text-transform:none;letter-spacing:0">show all groups</a>` : ''}</div>
       <div class="dprv-groups">
         ${groups.map(g => {
           const w = v => g.deck ? (v / g.deck) * 100 : 0;
@@ -129,7 +129,7 @@ export function mount(container) {
       </button>
       <div class="rv-note">${upcoming.length ? `Scope: ${filter.group === 'all' ? 'all groups' : `<strong>${filter.group}</strong>`} · ${filter.kind === 'all' ? 'quiz + glossary cards' : filter.kind + ' cards'}. Due cards come first (oldest first), then up to ${filter.newLimit} new ones; at most 40 per session.`
         : `You've cleared this selection${st.nextDue ? ` — the next card is due in about <strong>${st.nextDue}</strong>` : ''}. Widen the filter or come back later.`}</div>
-      ${nGloss ? '' : `<div class="dprv-note">Glossary cards appear here automatically once the <a href="#dp-glossary" style="color:var(--accent)">DP Glossary</a> has terms — for now the deck is the ${nQuiz} module-quiz questions.</div>`}
+      ${nGloss ? '' : `<div class="dprv-note">Glossary cards appear here automatically once the <a href="#dp-glossary" style="color:var(--accent-text)">DP Glossary</a> has terms — for now the deck is the ${nQuiz} module-quiz questions.</div>`}
 
       <div class="section-header dprv-how">
         <div class="section-title">How the scheduling works</div>

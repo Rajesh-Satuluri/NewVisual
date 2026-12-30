@@ -89,7 +89,7 @@ function buildCanvas(container) {
   const tab = container.querySelector('#tab-sort');
   tab.innerHTML = `
     <div class="canvas-wrap">
-      <div class="canvas-caption">One <b>material node</b> at the bottom, fed by <b>alternate production edges</b>. Each edge carries its four comparison attributes: <b style="color:#6366F1">Prio</b> (Activity Priority), <b style="color:#38BDF8">Prop</b> (proportion enabled), <b style="color:#A78BFA">Key</b> (Activity key) and <b style="color:#F59E0B">End</b> (end date). Press <b>Run</b> to walk the keys in order, or <b>Step</b> one key at a time — eliminated edges dim, the deciding key lights up, and the winner feeds the node.</div>
+      <div class="canvas-caption">One <b>material node</b> at the bottom, fed by <b>alternate production edges</b>. Each edge carries its four comparison attributes: <b style="color:var(--accent-text)">Prio</b> (Activity Priority), <b style="color:#38BDF8">Prop</b> (proportion enabled), <b style="color:#A78BFA">Key</b> (Activity key) and <b style="color:#F59E0B">End</b> (end date). Press <b>Run</b> to walk the keys in order, or <b>Step</b> one key at a time — eliminated edges dim, the deciding key lights up, and the winner feeds the node.</div>
       <canvas id="src-canvas" width="800" height="300" style="width:100%;max-width:800px"></canvas>
       <div class="canvas-controls">
         <button class="ctrl-btn" id="src-run">▶ Run (sort &amp; select)</button>

@@ -196,9 +196,9 @@ export function mount(container) {
       .dpdb .dpdb-item:hover { border-color:var(--accent); color:var(--text); }
       .dpdb .dpdb-item small { font-size:10.5px; color:var(--text3); text-align:right; }
       .dpdb .dpdb-empty { font-size:12.5px; color:var(--text3); line-height:1.5; }
-      .dpdb .dpdb-empty a { color:var(--accent); }
+      .dpdb .dpdb-empty a { color:var(--accent-text); }
       .dpdb .dpdb-sel { font-size:12px; color:var(--text2); margin:6px 0 0; min-height:18px; }
-      .dpdb .dpdb-sel a, .dpdb .info-card-body a { color:var(--accent); }
+      .dpdb .dpdb-sel a, .dpdb .info-card-body a { color:var(--accent-text); }
       .dpdb table.dpdb-w { width:100%; border-collapse:collapse; font-size:12.5px; }
       .dpdb table.dpdb-w th, .dpdb table.dpdb-w td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--border); color:var(--text2); vertical-align:top; }
       .dpdb table.dpdb-w th { color:var(--text3); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.03em; }
@@ -275,7 +275,7 @@ export function mount(container) {
       </div>
 
       <div class="section-header" style="margin-top:22px"><div class="section-title">Review deck</div>
-        <div class="section-desc">Flashcards built from every DP module quiz and the DP glossary, scheduled separately from Supply. Drill them in the <a href="#dp-review" style="color:var(--accent)">DP Review Center</a>.</div></div>
+        <div class="section-desc">Flashcards built from every DP module quiz and the DP glossary, scheduled separately from Supply. Drill them in the <a href="#dp-review" style="color:var(--accent-text)">DP Review Center</a>.</div></div>
       <div class="info-grid">
         <div class="info-card" style="border-left:3px solid #F59E0B"><div class="info-card-title">Due now</div><div class="info-card-body"><strong>${d.srs.due}</strong> card(s) ready to review${d.srs.nextDue ? ` · next in ${d.srs.nextDue}` : ''}.</div></div>
         <div class="info-card" style="border-left:3px solid #38BDF8"><div class="info-card-title">New</div><div class="info-card-body"><strong>${d.srs.fresh}</strong> of ${d.srs.deck} card(s) not yet seen.</div></div>

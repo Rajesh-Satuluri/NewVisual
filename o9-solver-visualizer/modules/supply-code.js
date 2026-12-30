@@ -222,7 +222,7 @@ function mixMatchTab() {
       <div class="table-scroll">
         <table class="compare-table">
           <thead><tr><th>Demand supply code</th><th>Acceptable supply codes (ranked)</th><th>Effect</th></tr></thead>
-          <tbody>${fallback.map(([d, l, e]) => `<tr><td style="font-weight:700;color:var(--accent)">${d}</td><td style="color:var(--text)"><code>${l}</code></td><td>${e}</td></tr>`).join('')}</tbody>
+          <tbody>${fallback.map(([d, l, e]) => `<tr><td style="font-weight:700;color:var(--accent-text)">${d}</td><td style="color:var(--text)"><code>${l}</code></td><td>${e}</td></tr>`).join('')}</tbody>
         </table>
       </div>
 
@@ -248,9 +248,9 @@ function conceptsTab() {
         <table class="compare-table">
           <thead><tr><th>Step</th><th>What happens</th></tr></thead>
           <tbody>
-            <tr><td style="font-weight:700;color:var(--accent)">1 · Eligibility filter</td><td>Keep only supply whose code the demand may use — its own code (strict) or its ranked set (Mix &amp; Match), best-code-first.</td></tr>
-            <tr><td style="font-weight:700;color:var(--accent)">2 · Normal ranking</td><td>Within the surviving pool, apply the usual <strong>priority</strong>, <strong>FIFO / FEFO</strong> and lot-selection rules.</td></tr>
-            <tr><td style="font-weight:700;color:var(--accent)">3 · Peg or short</td><td>Consume the ranked supply; if the eligible pool can't cover the need, the remainder is a short with a code-related reason.</td></tr>
+            <tr><td style="font-weight:700;color:var(--accent-text)">1 · Eligibility filter</td><td>Keep only supply whose code the demand may use — its own code (strict) or its ranked set (Mix &amp; Match), best-code-first.</td></tr>
+            <tr><td style="font-weight:700;color:var(--accent-text)">2 · Normal ranking</td><td>Within the surviving pool, apply the usual <strong>priority</strong>, <strong>FIFO / FEFO</strong> and lot-selection rules.</td></tr>
+            <tr><td style="font-weight:700;color:var(--accent-text)">3 · Peg or short</td><td>Consume the ranked supply; if the eligible pool can't cover the need, the remainder is a short with a code-related reason.</td></tr>
           </tbody>
         </table>
       </div>

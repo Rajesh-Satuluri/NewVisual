@@ -179,7 +179,7 @@ function grossUpTab() {
       <div class="table-scroll">
         <table class="compare-table">
           <thead><tr><th>Required good</th><th>Yield</th><th>Started = ceil(good ÷ yield)</th><th>Scrap</th></tr></thead>
-          <tbody>${rows.map(([g, y, s, sc]) => `<tr><td>${g}</td><td>${y}</td><td style="font-weight:700;color:var(--accent)">${s}</td><td style="color:#EF4444">${sc}</td></tr>`).join('')}</tbody>
+          <tbody>${rows.map(([g, y, s, sc]) => `<tr><td>${g}</td><td>${y}</td><td style="font-weight:700;color:var(--accent-text)">${s}</td><td style="color:#EF4444">${sc}</td></tr>`).join('')}</tbody>
         </table>
       </div>
 

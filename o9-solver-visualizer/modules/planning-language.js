@@ -62,7 +62,7 @@ function buildAnatomy(container) {
   const tab = container.querySelector('#tab-anatomy');
   tab.innerHTML = `
     <div class="canvas-wrap">
-      <div class="canvas-caption">One order, four stops: <b style="color:#A78BFA">Customer</b> → <b style="color:#38BDF8">DC</b> → <b style="color:#6366F1">Plant</b> → <b style="color:#F59E0B">Supplier</b>. Step through the terms — each lights up where it lives in the plan.</div>
+      <div class="canvas-caption">One order, four stops: <b style="color:#A78BFA">Customer</b> → <b style="color:#38BDF8">DC</b> → <b style="color:var(--accent-text)">Plant</b> → <b style="color:#F59E0B">Supplier</b>. Step through the terms — each lights up where it lives in the plan.</div>
       <canvas id="lang-canvas" width="800" height="300" style="width:100%;max-width:800px"></canvas>
       <div class="canvas-controls">
         <button class="ctrl-btn" id="lang-prev">◀ Prev term</button>

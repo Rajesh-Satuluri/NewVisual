@@ -219,7 +219,7 @@ function matchTab() {
       <div class="table-scroll">
         <table class="compare-table">
           <thead><tr><th>Axis</th><th>The question</th><th>Example decision</th></tr></thead>
-          <tbody>${rows.map(([a, q, e]) => `<tr><td style="font-weight:700;color:var(--accent)">${a}</td><td>${q}</td><td style="color:var(--text2)">${e}</td></tr>`).join('')}</tbody>
+          <tbody>${rows.map(([a, q, e]) => `<tr><td style="font-weight:700;color:var(--accent-text)">${a}</td><td>${q}</td><td style="color:var(--text2)">${e}</td></tr>`).join('')}</tbody>
         </table>
       </div>
       <div class="section-header" style="margin-top:22px"><div class="section-title">What makes a plan "good"?</div></div>

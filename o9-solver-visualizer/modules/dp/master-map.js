@@ -83,8 +83,8 @@ export function mapModel(done = new Set(), quiz = {}) {
 export const STATUS = {
   mastered:  { label: 'Mastered',     color: '#10B981', hint: 'quiz passed' },
   attempted: { label: 'Attempted',    color: '#F59E0B', hint: 'quiz taken, not passed yet' },
-  ready:     { label: 'Ready',        color: '#6366F1', hint: 'every prerequisite mastered' },
-  locked:    { label: 'Not yet',      color: '#64748B', hint: 'a prerequisite is still open' },
+  ready:     { label: 'Ready',        color: 'var(--accent-text)', hint: 'every prerequisite mastered' },
+  locked:    { label: 'Not yet',      color: 'var(--text2)', hint: 'a prerequisite is still open' },
 };
 
 function readDone() {
@@ -157,7 +157,7 @@ export function mount(container) {
       .dpmm .dpmm-desc { font-size:12.5px; color:var(--text2); line-height:1.45; margin-top:7px; }
       .dpmm .dpmm-meta { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }
       .dpmm .dpmm-prereq { font-size:11.5px; color:var(--text3); margin-top:8px; padding-top:7px; border-top:1px dashed var(--border); line-height:1.5; }
-      .dpmm .dpmm-ref { color:var(--accent); text-decoration:none; }
+      .dpmm .dpmm-ref { color:var(--accent-text); text-decoration:none; }
       .dpmm .dpmm-unl { color:#38BDF8; }
       .dpmm .dpmm-hl { font-size:12px; color:var(--text3); margin:-6px 0 14px; display:flex; gap:14px; flex-wrap:wrap; }
       .dpmm .dpmm-hl i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }

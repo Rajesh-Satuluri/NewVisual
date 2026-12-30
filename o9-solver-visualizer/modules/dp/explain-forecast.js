@@ -114,13 +114,13 @@ export function mount(container) {
         .xf-opt.right{border-color:var(--green);background:rgba(16,185,129,.15)}
         .xf-opt.wrong{border-color:var(--red);background:rgba(248,113,113,.15)}
         .xf-result{font-size:14px;padding:12px 14px;border-radius:10px;margin:10px 0;color:var(--text);line-height:1.5}
-        .xf-result a{color:var(--accent)}
+        .xf-result a{color:var(--accent-text)}
         .xf-gain{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
         .xf-gain .xf-clue{min-width:130px}
         .xf-ref{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
         .xf-ref th,.xf-ref td{border-bottom:1px solid var(--border);padding:5px 6px;text-align:left;vertical-align:top;color:var(--text2)}
         .xf-ref th{color:var(--text3);font-size:12px}
-        .xf-ref a{color:var(--accent)}
+        .xf-ref a{color:var(--accent-text)}
         .xf-msg{font-size:13px;color:var(--text3);margin-left:6px}
         .xf-canvas{width:100%;display:block;border-radius:10px;cursor:crosshair}
       </style>

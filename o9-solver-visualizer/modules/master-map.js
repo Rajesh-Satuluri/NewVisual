@@ -129,7 +129,7 @@ export function mount(container) {
       .mm-group-num { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:50%; background:var(--accent,#6366F1); color:#fff; font-size:12px; font-weight:700; margin-right:4px; vertical-align:middle; }
       .mm-group-count { font-size:12px; color:var(--text2); font-weight:600; background:rgba(127,127,127,.12); border-radius:10px; padding:1px 9px; margin-left:6px; vertical-align:middle; }
       .mm-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(248px,1fr)); gap:12px; margin-top:12px; }
-      .mm-card { display:block; text-decoration:none; background:var(--surface,#111827); border:1px solid var(--border,#1e2a3f); border-left:3px solid var(--accent,#6366F1); border-radius:12px; padding:13px 15px; transition:transform .12s ease, border-color .12s ease, box-shadow .12s ease; }
+      .mm-card { display:block; text-decoration:none; background:var(--bg2); border:1px solid var(--border,#1e2a3f); border-left:3px solid var(--accent,#6366F1); border-radius:12px; padding:13px 15px; transition:transform .12s ease, border-color .12s ease, box-shadow .12s ease; }
       .mm-card:hover { transform:translateY(-2px); border-color:var(--accent,#818CF8); box-shadow:0 6px 20px rgba(0,0,0,.25); }
       .mm-card-head { display:flex; align-items:center; gap:9px; }
       .mm-icon { font-size:17px; }

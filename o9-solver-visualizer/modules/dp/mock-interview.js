@@ -124,7 +124,7 @@ export function mount(container) {
         .dpmi-pace.over>div{background:var(--red)}
         .dpmi-tip{margin-top:12px;padding:9px 12px;background:var(--accent-lo);border-radius:8px;font-size:13px;color:var(--text)}
         .dpmi-links{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--text3);align-items:center}
-        .dpmi-links a{border:1px solid var(--border);border-radius:999px;padding:2px 9px;color:var(--accent);text-decoration:none;font-weight:600}
+        .dpmi-links a{border:1px solid var(--border);border-radius:999px;padding:2px 9px;color:var(--accent-text);text-decoration:none;font-weight:600}
         .dpmi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px;margin:12px 0}
         .dpmi-kpi{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center}
         .dpmi-kpi b{display:block;font-size:26px;line-height:1.2}
@@ -216,7 +216,7 @@ export function mount(container) {
               <strong style="color:var(--text)">${Math.round(h.score * 100)}%</strong></li>`).join('')}</ul>`
             : `<p style="color:var(--text3);font-size:13px">No rounds yet. Finish a round to see it here.</p>`}
           ${weak.length ? `<h3 style="margin-top:14px">Weak spots</h3><ul class="dpmi-list">${weak.map(w => `
-            <li><span class="dpmi-dot" style="background:${w.v.rated === 'missed' ? '#EF4444' : '#F59E0B'}"></span><span style="flex:1">${esc(w.q.q)}<br><a href="#${esc(w.q.links[0] || 'dp-interview')}" style="font-size:12px;color:var(--accent)">${esc(w.q.label)}</a></span></li>`).join('')}</ul>` : ''}
+            <li><span class="dpmi-dot" style="background:${w.v.rated === 'missed' ? '#EF4444' : '#F59E0B'}"></span><span style="flex:1">${esc(w.q.q)}<br><a href="#${esc(w.q.links[0] || 'dp-interview')}" style="font-size:12px;color:var(--accent-text)">${esc(w.q.label)}</a></span></li>`).join('')}</ul>` : ''}
         </div>
       </div>`;
     const sync = () => {
@@ -318,7 +318,7 @@ export function mount(container) {
         <h3>Review this round</h3>
         <ul class="dpmi-list">${set.map(q => { const r = RATINGS.find(x => x.key === ratings[q.id]); return `
           <li><span class="dpmi-dot" style="background:${r ? r.color : 'var(--text3)'}"></span>
-            <span style="flex:1">${esc(q.q)}<br><span style="font-size:12px;color:var(--text3)">${r ? esc(r.label) : 'unrated'} · ${fmt(times[q.id] || 0)} · </span>${q.links.slice(0, 3).map(id => `<a href="#${esc(id)}" style="font-size:12px;color:var(--accent);margin-right:6px">${esc(LABEL[id] || id)}</a>`).join('')}</span></li>`; }).join('')}</ul>
+            <span style="flex:1">${esc(q.q)}<br><span style="font-size:12px;color:var(--text3)">${r ? esc(r.label) : 'unrated'} · ${fmt(times[q.id] || 0)} · </span>${q.links.slice(0, 3).map(id => `<a href="#${esc(id)}" style="font-size:12px;color:var(--accent-text);margin-right:6px">${esc(LABEL[id] || id)}</a>`).join('')}</span></li>`; }).join('')}</ul>
       </div>
       <div style="display:flex;gap:10px;justify-content:center;margin-top:10px;flex-wrap:wrap">
         <button class="ctrl-btn" id="dpmi-again" style="font-size:15px;padding:10px 22px">↺ Same settings, new draw</button>

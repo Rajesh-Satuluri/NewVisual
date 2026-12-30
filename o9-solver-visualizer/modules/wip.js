@@ -47,7 +47,7 @@ function buildCanvas(container) {
   const tab = container.querySelector('#tab-flow');
   tab.innerHTML = `
     <div class="canvas-wrap">
-      <div class="canvas-caption">A <b style="color:#6366F1">Planned WIP</b> (committed production already on the line) is due in <b>W5</b>; two customer <b style="color:#38BDF8">demands</b> sit around it. An <b style="color:#F59E0B">amber freeze window</b> covers W${FREEZE_FROM}–W${FREEZE_TO} near the current bucket. The small badge on each chip is its <b>planning order</b>. Press <b>Run Solver</b> to plan them one at a time — then toggle <b>WIP Interleaves With Demand</b> and watch the order change.</div>
+      <div class="canvas-caption">A <b style="color:var(--accent-text)">Planned WIP</b> (committed production already on the line) is due in <b>W5</b>; two customer <b style="color:#38BDF8">demands</b> sit around it. An <b style="color:#F59E0B">amber freeze window</b> covers W${FREEZE_FROM}–W${FREEZE_TO} near the current bucket. The small badge on each chip is its <b>planning order</b>. Press <b>Run Solver</b> to plan them one at a time — then toggle <b>WIP Interleaves With Demand</b> and watch the order change.</div>
       <canvas id="wip-canvas" width="820" height="300" style="width:100%;max-width:820px"></canvas>
       <div class="canvas-controls">
         <button class="ctrl-btn" id="wip-run">▶ Run Solver</button>
@@ -331,7 +331,7 @@ function moreTab() {
       <div class="table-scroll">
         <table class="compare-table">
           <thead><tr><th>WIP Capacity Bands</th><th>Meaning</th></tr></thead>
-          <tbody>${bands.map(([v, m]) => `<tr><td style="font-weight:700;color:var(--accent)"><code>${v}</code></td><td>${m}</td></tr>`).join('')}</tbody>
+          <tbody>${bands.map(([v, m]) => `<tr><td style="font-weight:700;color:var(--accent-text)"><code>${v}</code></td><td>${m}</td></tr>`).join('')}</tbody>
         </table>
       </div>
 

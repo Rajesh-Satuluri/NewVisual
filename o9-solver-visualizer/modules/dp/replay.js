@@ -576,7 +576,7 @@ export function mount(container) {
         .fr-stage.done{color:var(--text2)} .fr-stage.cur{background:var(--accent);border-color:var(--accent);color:#fff}
         .fr-now{background:var(--bg2);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:10px;padding:10px 12px;margin:6px 0 10px;font-size:14px;line-height:1.5;color:var(--text);min-height:64px}
         .fr-now small{color:var(--text3);display:block;margin-bottom:3px;font-size:11px;letter-spacing:.04em;text-transform:uppercase}
-        .fr-now a{color:var(--accent)}
+        .fr-now a{color:var(--accent-text)}
         .fr-km{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin:8px 0 12px}
         .fr-chips{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:0 0 10px}
         .fr-chips .ctrl-label{margin:0 4px 0 0}
@@ -585,8 +585,8 @@ export function mount(container) {
         .fr-kc{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--text2)}
         .fr-kc.on{border-color:var(--accent)}
         .fr-kc button{all:unset;cursor:pointer;color:var(--text);font-weight:600;font-size:13px;display:block;margin-bottom:3px}
-        .fr-kc button:hover{color:var(--accent)}
-        .fr-kc a{color:var(--accent);margin-right:8px;font-size:11px}
+        .fr-kc button:hover{color:var(--accent-text)}
+        .fr-kc a{color:var(--accent-text);margin-right:8px;font-size:11px}
         .fr-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
         @media (max-width:600px){.fr-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
         .fr-kpi{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;min-width:0}
@@ -595,7 +595,7 @@ export function mount(container) {
         @media (max-width:980px){.fr-cols{grid-template-columns:minmax(0,1fr)}}
         .fr-log{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:6px;font-size:12px;max-height:600px;overflow:auto}
         .fr-log div{padding:3px 5px;border-radius:6px;color:var(--text2);cursor:pointer;overflow-wrap:anywhere}
-        .fr-log div.future{color:var(--text3);opacity:.55}
+        .fr-log div.future{color:var(--text3)}
         .fr-log div.cur{background:var(--accent-lo);color:var(--text)}
         .fr-log div.km{border-left:3px solid var(--accent)}
         .fr-cap{font-size:12px;color:var(--text3);margin:4px 0 8px}
@@ -603,8 +603,8 @@ export function mount(container) {
       </style>
 
       <div class="fr-bar">
-        <span class="ctrl-label">Run</span><select id="fr-run">${RUNS.map(r => `<option value="${r.value}">${r.label}</option>`).join('')}</select>
-        <span class="ctrl-label">Series</span><select id="fr-filter"></select>
+        <span class="ctrl-label">Run</span><select id="fr-run" aria-label="Run">${RUNS.map(r => `<option value="${r.value}">${r.label}</option>`).join('')}</select>
+        <span class="ctrl-label">Series</span><select id="fr-filter" aria-label="Series filter"></select>
       </div>
       <div class="fr-bar">
         <button class="ctrl-btn" id="fr-reset" title="Back to the start">⏮</button>
@@ -612,9 +612,9 @@ export function mount(container) {
         <button class="ctrl-btn" id="fr-play">▶ Play</button>
         <button class="ctrl-btn" id="fr-step" title="Step forward">▶|</button>
         <button class="ctrl-btn" id="fr-end" title="Jump to the finished run">⏭ End</button>
-        <span class="ctrl-label">Speed</span><input type="range" id="fr-speed" min="1" max="15" value="4" style="width:120px"><span class="ctrl-label"><b id="fr-speed-val">4</b> events/s</span>
+        <span class="ctrl-label">Speed</span><input type="range" id="fr-speed" aria-label="Speed, events per second" min="1" max="15" value="4" style="width:120px"><span class="ctrl-label"><b id="fr-speed-val">4</b> events/s</span>
       </div>
-      <div class="fr-bar"><input type="range" class="fr-scrub" id="fr-scrub" min="0" value="0"><span id="fr-pos" class="ctrl-label"></span></div>
+      <div class="fr-bar"><input type="range" class="fr-scrub" id="fr-scrub" aria-label="Replay position" min="0" value="0"><span id="fr-pos" class="ctrl-label"></span></div>
       <div class="fr-stages" id="fr-stages"></div>
       <div class="fr-now" id="fr-now"></div>
 
@@ -634,7 +634,7 @@ export function mount(container) {
         </div>
         <div>
           <div class="section-desc" style="margin-bottom:6px">Decision log (click to jump; ▌ = key moment)</div>
-          <div class="fr-log" id="fr-log"></div>
+          <div class="fr-log" id="fr-log" tabindex="0" role="region" aria-label="Decision log"></div>
         </div>
       </div>
 

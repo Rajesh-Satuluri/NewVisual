@@ -230,7 +230,7 @@ export function mount(container) {
         .mll-chip[aria-pressed="false"]{opacity:.55;text-decoration:line-through}
         .mll-row{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--text2);margin:6px 0;flex-wrap:wrap}
         .mll-status{font-size:12px;color:var(--text3);margin-top:8px;min-height:16px}
-        .mll-status.busy{color:var(--accent)}
+        .mll-status.busy{color:var(--accent-text)}
         .mll-why{background:var(--accent-lo);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--text);margin:6px 0 10px;min-height:18px}
         .mll-exp{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
         .mll-up{color:var(--green)} .mll-down{color:var(--red)} .mll-same{color:var(--text3)}
@@ -535,7 +535,7 @@ export function mount(container) {
     const p = canvasPoint(main.c, e), i = mainGeom.tAt(p.x), t = VIEW_FROM + i, s = series(), R = S.R;
     S.hover = i; drawMain();
     const parts = [`<b>${PANEL.labels[t]}</b>`, `actual ${s.history[t]}`];
-    if (s.drivers.promo[t]) parts.push('<span style="color:var(--accent)">promo</span>');
+    if (s.drivers.promo[t]) parts.push('<span style="color:var(--accent-text)">promo</span>');
     if (t >= CUT) {
       const k = t - CUT;
       for (const [lab, r] of [['direct', R.def], ['recursive', R.rec], ['hybrid', R.hyb], ['statistical', R.stat]]) if (r) parts.push(`${lab} ${fmt(r.forecasts[s.id][k], 1)}`);

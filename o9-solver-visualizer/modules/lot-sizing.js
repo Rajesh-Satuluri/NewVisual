@@ -64,7 +64,7 @@ function buildCanvas(container) {
   const tab = container.querySelector('#tab-lot');
   tab.innerHTML = `
     <div class="canvas-wrap">
-      <div class="canvas-caption">Pick a raw net requirement, then <b>Step</b> through (or <b>Run</b>) the pipeline. The first three boxes call the real <code>roundToLot()</code> from <code>sim/scs-engine.js</code> — raise to <b style="color:#6366F1">MIN</b>, ceil to <b style="color:#A78BFA">MULTIPLE</b>, cap at <b style="color:#38BDF8">MAX LOT</b>. The last two are further ceilings on what can be <i>held</i>: <b style="color:#F59E0B">MAX STOCK</b> then <b style="color:#10B981">STORAGE</b>.</div>
+      <div class="canvas-caption">Pick a raw net requirement, then <b>Step</b> through (or <b>Run</b>) the pipeline. The first three boxes call the real <code>roundToLot()</code> from <code>sim/scs-engine.js</code> — raise to <b style="color:var(--accent-text)">MIN</b>, ceil to <b style="color:#A78BFA">MULTIPLE</b>, cap at <b style="color:#38BDF8">MAX LOT</b>. The last two are further ceilings on what can be <i>held</i>: <b style="color:#F59E0B">MAX STOCK</b> then <b style="color:#10B981">STORAGE</b>.</div>
       <canvas id="lot-canvas" width="860" height="330" style="width:100%;max-width:860px"></canvas>
       <div class="canvas-controls">
         <button class="ctrl-btn" id="lot-raw-0">Raw ${PRESETS[0]}</button>
@@ -258,7 +258,7 @@ function sizingTab() {
       <div class="table-scroll">
         <table class="compare-table">
           <thead><tr><th>Min, Multiple</th><th>Demand</th><th>Output production / flow qty</th></tr></thead>
-          <tbody>${behavior.map(([lm, d, o]) => `<tr><td><code>${lm}</code></td><td>${d}</td><td style="font-weight:700;color:var(--accent)">${o}</td></tr>`).join('')}</tbody>
+          <tbody>${behavior.map(([lm, d, o]) => `<tr><td><code>${lm}</code></td><td>${d}</td><td style="font-weight:700;color:var(--accent-text)">${o}</td></tr>`).join('')}</tbody>
         </table>
       </div>
 
@@ -290,7 +290,7 @@ function maxStoreTab() {
       <div class="table-scroll">
         <table class="compare-table">
           <thead><tr><th>Value</th><th>Constraint initialized…</th></tr></thead>
-          <tbody>${initRows.map(([v, d]) => `<tr><td style="font-weight:700;color:var(--accent)"><code>${v}</code></td><td>${d}</td></tr>`).join('')}</tbody>
+          <tbody>${initRows.map(([v, d]) => `<tr><td style="font-weight:700;color:var(--accent-text)"><code>${v}</code></td><td>${d}</td></tr>`).join('')}</tbody>
         </table>
       </div>
 

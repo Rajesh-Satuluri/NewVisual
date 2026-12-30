@@ -37,7 +37,7 @@ export function mount(container) {
         .dpiv-a ul,.dpiv-a ol{padding-left:20px;margin:6px 0}
         .dpiv-tip{margin-top:12px;padding:9px 12px;background:var(--accent-lo);border-radius:8px;font-size:13px;color:var(--text)}
         .dpiv-links{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--text3)}
-        .dpiv-links a{border:1px solid var(--border);border-radius:999px;padding:2px 9px;color:var(--accent);text-decoration:none;font-weight:600}
+        .dpiv-links a{border:1px solid var(--border);border-radius:999px;padding:2px 9px;color:var(--accent-text);text-decoration:none;font-weight:600}
         .dpiv-links a:hover{background:var(--accent-lo)}
         .dpiv-stats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
         .dpiv-chip{border:1px solid var(--border);background:var(--bg2);color:var(--text2);border-radius:999px;padding:4px 11px;font-size:12px;cursor:pointer;font:inherit;font-size:12px}

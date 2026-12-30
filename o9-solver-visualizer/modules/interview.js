@@ -37,7 +37,7 @@ export function mount(container) {
               </div>
               ${g.entries.map(e => e.questions.map((qq, i) => `
                 <div class="iv-item" data-q="${esc((qq.q + ' ' + e.label).toLowerCase())}" style="margin:0 0 10px">
-                  <button class="iv-q" aria-expanded="false" style="width:100%;text-align:left;background:var(--surface2,#111827);border:1px solid var(--border,#1e2a3f);border-left:3px solid var(--accent,#6366f1);border-radius:10px;padding:13px 15px;cursor:pointer;color:var(--text,#e2e8f0);font:inherit;font-weight:600;line-height:1.5">
+                  <button class="iv-q" aria-expanded="false" style="width:100%;text-align:left;background:var(--bg3);border:1px solid var(--border,#1e2a3f);border-left:3px solid var(--accent,#6366f1);border-radius:10px;padding:13px 15px;cursor:pointer;color:var(--text,#e2e8f0);font:inherit;font-weight:600;line-height:1.5">
                     <span style="display:block;font-size:11px;font-weight:600;color:var(--text2,#94a3b8);margin-bottom:4px">${esc(e.label)}</span>
                     ${esc(qq.q)}
                   </button>

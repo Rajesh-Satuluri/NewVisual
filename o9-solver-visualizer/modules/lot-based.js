@@ -193,7 +193,7 @@ function genealogyTab() {
         <h3>One finished lot, traced both ways</h3>
         <pre style="font-family:ui-monospace,monospace;font-size:12px;line-height:1.7;color:var(--text2);overflow-x:auto;margin:0">
   CUST ORDER SO-7781  (80 ea)
-    └─ pegs to  FG lot  <b style="color:var(--accent)">F-900</b>  (made W3)
+    └─ pegs to  FG lot  <b style="color:var(--accent-text)">F-900</b>  (made W3)
          ├─ consumed  COMP lot  <b style="color:#38BDF8">C-412</b>  (40 ea, recv W1)
          ├─ consumed  COMP lot  <b style="color:#38BDF8">C-418</b>  (40 ea, recv W2)
          │       └─ made from  RAW lot  <b style="color:#F59E0B">R-205</b>  (supplier S2)
@@ -239,9 +239,9 @@ function conceptsTab() {
         <table class="compare-table">
           <thead><tr><th>Rule</th><th>Ranks lots by…</th><th>Use when</th></tr></thead>
           <tbody>
-            <tr><td style="font-weight:700;color:var(--accent)">FIFO</td><td>Earliest receipt date first.</td><td>You want oldest stock to move first (general rotation).</td></tr>
-            <tr><td style="font-weight:700;color:var(--accent)">FEFO</td><td>Earliest expiry date first.</td><td>Shelf life varies lot to lot; you want to minimise write-offs.</td></tr>
-            <tr><td style="font-weight:700;color:var(--accent)">Attribute match</td><td>Only lots whose grade / spec matches the demand are eligible; then FIFO/FEFO among them.</td><td>A demand requires a specific grade, source or certification.</td></tr>
+            <tr><td style="font-weight:700;color:var(--accent-text)">FIFO</td><td>Earliest receipt date first.</td><td>You want oldest stock to move first (general rotation).</td></tr>
+            <tr><td style="font-weight:700;color:var(--accent-text)">FEFO</td><td>Earliest expiry date first.</td><td>Shelf life varies lot to lot; you want to minimise write-offs.</td></tr>
+            <tr><td style="font-weight:700;color:var(--accent-text)">Attribute match</td><td>Only lots whose grade / spec matches the demand are eligible; then FIFO/FEFO among them.</td><td>A demand requires a specific grade, source or certification.</td></tr>
           </tbody>
         </table>
       </div>

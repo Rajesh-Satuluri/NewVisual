@@ -285,7 +285,7 @@ function timevarTab() {
       <div class="table-scroll">
         <table class="compare-table">
           <thead><tr><th>Bucket range</th><th>Lead Time</th></tr></thead>
-          <tbody>${tv.map(([b, l]) => `<tr><td style="font-weight:600;color:var(--text)">${b}</td><td style="color:var(--accent);font-weight:700">${l}</td></tr>`).join('')}</tbody>
+          <tbody>${tv.map(([b, l]) => `<tr><td style="font-weight:600;color:var(--text)">${b}</td><td style="color:var(--accent-text);font-weight:700">${l}</td></tr>`).join('')}</tbody>
         </table>
       </div>
       <div class="canvas-explainer"><p>When a demand is planned on a later bucket, the solver uses the lead time in effect for that bucket — e.g. a demand consuming in the W07+ zone uses the raised lead time of <strong>3</strong>, not the earlier value.</p></div>

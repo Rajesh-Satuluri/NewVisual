@@ -231,7 +231,7 @@ export function mount(container) {
       <style>
         .br-note{background:var(--bg2);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:10px;padding:10px 14px;font-size:13px;color:var(--text2);margin-bottom:14px;line-height:1.5}
         .br-note b{color:var(--text)}
-        .br a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+        .br a{color:var(--accent-text);text-decoration:underline;text-underline-offset:2px}
         .br h3.br-h{font-size:15px;margin:18px 0 8px;color:var(--text)}
         .br h3.br-h small{font-weight:400;color:var(--text3);font-size:12px;margin-left:6px}
         .br-grid{display:grid;grid-template-columns:290px minmax(0,1fr);gap:14px;align-items:start}

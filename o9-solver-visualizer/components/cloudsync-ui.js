@@ -47,7 +47,7 @@ const CSS = `
 .cs-note{margin-top:14px;font-size:11.5px;color:var(--text3);line-height:1.5;}
 .cs-warn{margin:10px 0;padding:10px 12px;border-radius:9px;font-size:12px;color:var(--text2);
   background:var(--accent-lo);border:1px solid var(--border);}
-.cs-warn code{font-family:ui-monospace,Menlo,monospace;color:var(--accent);}
+.cs-warn code{font-family:ui-monospace,Menlo,monospace;color:var(--accent-text);}
 `;
 
 let overlay = null, codeInput = null, statusEl = null, fileInput = null;

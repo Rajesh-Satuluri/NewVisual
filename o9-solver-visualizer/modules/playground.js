@@ -63,17 +63,17 @@ export function mount(container) {
         <div class="info-grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
           <div class="info-card" style="border-left:3px solid #38BDF8">
             <div class="info-card-title">① Net Requirement</div>
-            <div style="font:700 34px system-ui;color:#38BDF8;margin:6px 0" id="pg-net">0</div>
+            <div style="font:700 34px system-ui;color:var(--pg-net,#38BDF8);margin:6px 0" id="pg-net">0</div>
             <div class="info-card-body" id="pg-net-why"></div>
           </div>
           <div class="info-card" style="border-left:3px solid #A78BFA">
             <div class="info-card-title">② Lot-Rounded Quantity</div>
-            <div style="font:700 34px system-ui;color:#A78BFA;margin:6px 0" id="pg-lot">0</div>
+            <div style="font:700 34px system-ui;color:var(--pg-lot,#A78BFA);margin:6px 0" id="pg-lot">0</div>
             <div class="info-card-body" id="pg-lot-why"></div>
           </div>
           <div class="info-card" style="border-left:3px solid #10B981">
             <div class="info-card-title">③ Start Day</div>
-            <div style="font:700 34px system-ui;color:#10B981;margin:6px 0" id="pg-start">—</div>
+            <div style="font:700 34px system-ui;color:var(--pg-start,#10B981);margin:6px 0" id="pg-start">—</div>
             <div class="info-card-body" id="pg-start-why"></div>
           </div>
         </div>
@@ -227,9 +227,9 @@ export function mount(container) {
     dbody.innerHTML = demands.map((d, i) => `
       <tr>
         <td style="font-weight:600;color:var(--text)">${d.key}</td>
-        <td><input class="pg-d" data-i="${i}" data-f="priority" type="number" value="${d.priority}" style="width:64px"></td>
-        <td><input class="pg-d" data-i="${i}" data-f="dueDate" type="number" value="${d.dueDate}" style="width:64px"></td>
-        <td><input class="pg-d" data-i="${i}" data-f="qty" type="number" value="${d.qty}" style="width:72px"></td>
+        <td><input class="pg-d" data-i="${i}" data-f="priority" aria-label="${d.key} priority" type="number" value="${d.priority}" style="width:64px"></td>
+        <td><input class="pg-d" data-i="${i}" data-f="dueDate" aria-label="${d.key} due date" type="number" value="${d.dueDate}" style="width:64px"></td>
+        <td><input class="pg-d" data-i="${i}" data-f="qty" aria-label="${d.key} quantity" type="number" value="${d.qty}" style="width:72px"></td>
       </tr>`).join('');
     dbody.querySelectorAll('.pg-d').forEach(inp => inp.addEventListener('input', () => {
       const i = +inp.dataset.i, f = inp.dataset.f;
@@ -242,7 +242,7 @@ export function mount(container) {
   function renderOrder() {
     const sorted = sortDemands(demands);
     orderEl.innerHTML = sorted.map((d, i) =>
-      `<span style="display:inline-block;margin-right:6px"><b style="color:var(--accent)">${i + 1}.</b> ${d.key} <span style="color:var(--text3);font-weight:400">(pri ${d.priority}, due ${d.dueDate}, qty ${d.qty})</span></span>`
+      `<span style="display:inline-block;margin-right:6px"><b style="color:var(--accent-text)">${i + 1}.</b> ${d.key} <span style="color:var(--text3);font-weight:400">(pri ${d.priority}, due ${d.dueDate}, qty ${d.qty})</span></span>`
     ).join(' <span style="color:var(--text3)">→</span> ');
   }
 
@@ -258,6 +258,6 @@ function ctrl(id, label, value, min, max) {
     <div class="info-card" style="padding:12px 14px">
       <label for="${id}" class="info-card-title" style="display:block;margin-bottom:6px;font-size:12px">${label}</label>
       <input id="${id}" type="number" value="${value}" min="${min}" max="${max}"
-             style="width:100%;background:#0d1322;border:1px solid #1e2a3f;border-radius:6px;color:var(--text);padding:7px 9px;font:600 15px system-ui">
+             style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:7px 9px;font:600 15px system-ui">
     </div>`;
 }
