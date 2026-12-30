@@ -11,41 +11,55 @@
 // squared error (g = prediction − y, h = 1, λ = 0) the gain is exactly the
 // reduction in squared error and the leaf is the mean residual — so the same
 // tree serves squared error, Poisson and Tweedie objectives.
-import { sum } from '../util.js';
 
 export const TREE_DEFAULTS = { maxDepth: 3, minLeaf: 3, lambda: 1, minGain: 1e-9 };
 
 const score = (G, H, lambda) => (G * G) / (H + lambda);
 
-/** Best split of the given row indices, or null. */
-function bestSplit(X, g, h, idx, { minLeaf, lambda, minGain }) {
-  const G = sum(idx.map(i => g[i])), H = sum(idx.map(i => h[i]));
-  const parent = score(G, H, lambda);
+/**
+ * Best split of the rows in `inNode` (a boolean mask), scanning each feature
+ * in a pre-sorted order — sorting once per tree instead of once per node keeps
+ * training fast enough to run live in the browser.
+ */
+function bestSplit(X, g, h, idx, inNode, orders, { minLeaf, lambda, minGain }) {
+  let G = 0, H = 0;
+  for (const i of idx) { G += g[i]; H += h[i]; }
+  const parent = score(G, H, lambda), n = idx.length;
   let best = null;
-  for (let f = 0; f < X[0].length; f++) {
-    const order = [...idx].sort((a, b) => X[a][f] - X[b][f]);
-    let GL = 0, HL = 0;
-    for (let k = 0; k < order.length - 1; k++) {
-      GL += g[order[k]]; HL += h[order[k]];
-      const nL = k + 1, nR = order.length - nL;
-      const v = X[order[k]][f], next = X[order[k + 1]][f];
-      if (v === next || nL < minLeaf || nR < minLeaf) continue;
-      const gain = score(GL, HL, lambda) + score(G - GL, H - HL, lambda) - parent;
-      if (gain > minGain && (!best || gain > best.gain + 1e-12)) best = { feature: f, threshold: (v + next) / 2, gain, left: order.slice(0, nL), right: order.slice(nL) };
+  for (let f = 0; f < orders.length; f++) {
+    let GL = 0, HL = 0, nL = 0, prev = -1;
+    for (const i of orders[f]) {
+      if (!inNode[i]) continue;
+      if (prev >= 0 && X[prev][f] !== X[i][f] && nL >= minLeaf && n - nL >= minLeaf) {
+        const gain = score(GL, HL, lambda) + score(G - GL, H - HL, lambda) - parent;
+        if (gain > minGain && (!best || gain > best.gain + 1e-12)) best = { feature: f, threshold: (X[prev][f] + X[i][f]) / 2, gain };
+      }
+      GL += g[i]; HL += h[i]; nL++; prev = i;
     }
+  }
+  if (best) {
+    best.left = idx.filter(i => X[i][best.feature] < best.threshold);
+    best.right = idx.filter(i => X[i][best.feature] >= best.threshold);
   }
   return best;
 }
 
+/** Row indices sorted by each feature (ties keep row order). */
+export const presort = X => (X.length ? X[0].map((_, f) => X.map((_, i) => i).sort((a, b) => X[a][f] - X[b][f] || a - b)) : []);
+
 /** Grow a tree. Returns the root node; splits are also listed for importance. */
-export function fitTree(X, g, h, opts = {}) {
+export function fitTree(X, g, h, opts = {}, orders = presort(X)) {
   const o = { ...TREE_DEFAULTS, ...opts };
   const splits = [];
+  const inNode = new Uint8Array(X.length);
   const grow = (idx, depth) => {
-    const G = sum(idx.map(i => g[i])), H = sum(idx.map(i => h[i]));
+    let G = 0, H = 0;
+    for (const i of idx) { G += g[i]; H += h[i]; }
     const leaf = { leaf: true, value: -G / (H + o.lambda), n: idx.length };
     if (depth >= o.maxDepth || idx.length < 2 * o.minLeaf) return leaf;
-    const s = bestSplit(X, g, h, idx, o);
+    for (const i of idx) inNode[i] = 1;
+    const s = bestSplit(X, g, h, idx, inNode, orders, o);
+    for (const i of idx) inNode[i] = 0;
     if (!s) return leaf;
     splits.push({ feature: s.feature, threshold: s.threshold, gain: s.gain, depth });
     return { feature: s.feature, threshold: s.threshold, gain: s.gain, n: idx.length, left: grow(s.left, depth + 1), right: grow(s.right, depth + 1) };

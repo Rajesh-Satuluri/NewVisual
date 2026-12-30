@@ -12,7 +12,7 @@
 //               h = −(1−ρ)·y·e^{(1−ρ)F} + (2−ρ)·e^{(2−ρ)F}
 //
 // A log link can never predict a negative quantity; squared error can.
-import { fitTree, predictTree, TREE_DEFAULTS } from './tree.js';
+import { fitTree, predictTree, presort, TREE_DEFAULTS } from './tree.js';
 import { mean, sum } from '../util.js';
 
 export const GBM_DEFAULTS = { objective: 'tweedie', rho: 1.5, rounds: 80, learningRate: 0.1, ...TREE_DEFAULTS };
@@ -48,9 +48,10 @@ export function fitGBM(X, y, names = [], opts = {}) {
   const gainImp = Object.fromEntries(names.map(n => [n, 0])), splitImp = Object.fromEntries(names.map(n => [n, 0]));
   const toMu = f => (log ? Math.exp(f) : f);
   lossHistory.push(loss(o.objective, o.rho, y, F.map(toMu)));
+  const orders = presort(X);
   for (let r = 0; r < o.rounds; r++) {
     const gh = y.map((v, i) => grad(o.objective, o.rho, F[i], v));
-    const { root, splits } = fitTree(X, gh.map(p => p[0]), gh.map(p => p[1]), o);
+    const { root, splits } = fitTree(X, gh.map(p => p[0]), gh.map(p => p[1]), o, orders);
     if (root.leaf && Math.abs(root.value) < 1e-12) break;   // nothing left to learn
     trees.push(root);
     for (const s of splits) { const n = names[s.feature] ?? `f${s.feature}`; gainImp[n] = (gainImp[n] || 0) + s.gain; splitImp[n] = (splitImp[n] || 0) + 1; }
