@@ -9,7 +9,10 @@
 // Built-in structure the ML pages rely on:
 //   • regions have DIFFERENT seasonality (North peaks in summer, South in
 //     spring and autumn) → a reason to slice by region
-//   • promotions lift demand, with a planned calendar known for the horizon
+//   • promotions lift demand, with a planned calendar known for the horizon —
+//     items respond to promotions very differently (KIDS-BIKE most, SPARE-PART
+//     not at all), and North shoppers somewhat more than South — a global
+//     model has to learn all of that at once (a reason to consider slicing)
 //   • Christmas lifts KIDS-BIKE strongly, and the month BEFORE too (gift
 //     buying) → lead/lag encodings matter; Easter lifts ROAD-BIKE
 //   • E-BIKE grows every year → trend
@@ -24,6 +27,8 @@ export const REGION_SEASON = {
   NORTH: [0.5, 0.55, 0.8, 1.1, 1.35, 1.55, 1.6, 1.4, 1.05, 0.8, 0.6, 0.7],
   SOUTH: [0.8, 0.95, 1.3, 1.45, 1.2, 0.85, 0.7, 0.75, 1.05, 1.3, 1.0, 0.65],
 };
+// How strongly each region responds to a promotion (× the item's promo lift).
+export const PROMO_RESPONSE = { NORTH: 1.3, SOUTH: 0.7 };
 export const STORES = [
   { store: 'N1', region: 'NORTH', size: 1.3 }, { store: 'N2', region: 'NORTH', size: 1.0 }, { store: 'N3', region: 'NORTH', size: 0.7 },
   { store: 'S1', region: 'SOUTH', size: 1.2 }, { store: 'S2', region: 'SOUTH', size: 0.9 }, { store: 'S3', region: 'SOUTH', size: 0.6 },
@@ -61,7 +66,7 @@ export function makePanel(seed = 21) {
     const history = range(P_HISTORY).map(t => {
       const s = 1 + it.seasonal * (season[t % 12] - 1);
       const mu = it.base * st.size * s * (1 + it.trend * t)
-        * (1 + it.promoLift * promo[t])
+        * (1 + it.promoLift * PROMO_RESPONSE[st.region] * promo[t])
         * (1 + it.xmas * (t % 12 === 11 ? 1 : 0) + it.xmasLead * (t % 12 === 10 ? 1 : 0))
         * (1 + it.easter * (t % 12 === 3 ? 1 : 0));
       if (it.item === 'SPARE-PART') return poisson(rng, mu * 0.6);
