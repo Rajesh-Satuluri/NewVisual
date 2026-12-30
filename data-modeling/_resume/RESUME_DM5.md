@@ -59,3 +59,17 @@ condition in ON (paid orders per customer); 2 anti-join NOT EXISTS (starter NOT 
 vs COUNT(col) vs COUNT(DISTINCT) per city + pick; 5 fan-out trap, aggregate items before joining; 6 pivot SUM(CASE)/FILTER (trap
 COUNT(CASE … ELSE 0)); 7 self-join referrals incl. 0; 8 dedupe orders_raw (trap SUM(DISTINCT)); 9 interview Q: paid revenue by category
 with NULL → 'Uncategorized' + distinct buyers, follow-up net revenue per customer after refunds; 10 recap + sort.
+
+### Agent F (8 case studies, 16 SQL tasks): NOT STARTED (no files touched). Put each task right after the step's `scene:` line.
+Scope: music-streaming has 3 metric steps — do Per artist + Top N (Retention optional 17th); ad-attribution: tasks on Attribution and
+CTR & CPA (not the Dedup step). Planned: social-feed — DAP/day 9–11 Mar (traps COUNT(*), reshare filtered) + 24h like-rate per post
+(Ben double like, Dee at 25h outside, Ben after midnight inside, viewed post 0 likes). ride-sharing — completion rate + avg wait per city
+for local day (UTC date makes SF 100%) + driver utilisation with midnight cut via date table (Kai trip 705). home-rentals — April occupancy
+from ~92-row nightly table (traps check-in month 46.7%, group by listing_key splits L10, blocked nights) + search-to-book 5 searchers/2
+bookers = 40% (÷searches 25%, WHERE vs ON, eli declined, cara too late, ada duplicate). music — streams & listeners per artist (p3 loaded
+twice, skips <30 s; Nova 4/3, Kito 2/1, Lumen 2/2) + top-2 per country keeping ties with RANK (GB tie; DENSE_RANK/ROW_NUMBER differ).
+ecommerce — GMV & net 3–4 Mar shipped only (join shipments $170, two partial refunds on L6, EUR conversion) + repeat rate 33.3%.
+payments — auth rate per network 2 Mar (risk-blocked not sent, per attempt, int division, 3 Mar attempt) + net volume per merchant per
+day (fees/payout/dispute fee excluded). chat — messages per active user 3 Mar = 2.6 (system notice, dup opens) + median first response
+over 1:1 chats 12 min (LEAD trap, mean, group chat). ads — last click within 7 days (window, invalid clicks, post-conversion click,
+other advertiser, first vs last) + CTR/CPA for LA day via date(ts,'-7 hours') (impr×clicks join 15 rows; UTC date CTR 50%).
