@@ -62,3 +62,14 @@ test('AR(1) recovers φ = 0.5 on a halving series; ARIMA(1,1,0) integrates the d
   assert.deepEqual(m.forecast.map(v => round(v, 9)), [31.5, 31.75]);
   assert.deepEqual(m.fitted.map(v => (v == null ? v : round(v, 9))), [null, null, 24, 28, 30, 31]);
 });
+
+test('causal model drops a constant driver and a perfectly collinear one, and reports both', () => {
+  const y = [10, 30, 11, 31, 12, 32, 13, 33, 14, 34];
+  const promo = [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1];
+  const price = promo.map(p => 199 - 20 * p);      // exact function of promo
+  const flat = promo.map(() => 5);
+  const m = fitModel('causal', y, { drivers: { promo, price, flat } }, 2);
+  assert.deepEqual(m.state.dropped.map(d => d.name), ['flat', 'price']);
+  assert.match(m.state.dropped[1].reason, /collinear/);
+  assert.ok(m.forecast[1] - m.forecast[0] > 15, 'promo effect still learned');
+});

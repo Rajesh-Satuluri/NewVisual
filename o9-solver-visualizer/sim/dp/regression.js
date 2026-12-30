@@ -81,17 +81,34 @@ export function ols(X, y, names = X[0].map((_, j) => `x${j + 1}`)) {
  * regression fits, not one-step-ahead — the one documented exception.
  */
 export function causalModel(y, { drivers = {}, trend = true, seasonDummies = false, m = 12 }, h) {
-  const names = [...(trend ? ['trend'] : []), ...Object.keys(drivers), ...(seasonDummies ? Array.from({ length: m - 1 }, (_, i) => `month_${i + 2}`) : [])];
-  const row = t => [
-    ...(trend ? [t] : []),
-    ...Object.values(drivers).map(d => d[t]),
-    ...(seasonDummies ? Array.from({ length: m - 1 }, (_, i) => (t % m === i + 1 ? 1 : 0)) : []),
-  ];
   const n = y.length;
-  const fit = ols(y.map((_, t) => row(t)), y, names);
   for (const d of Object.values(drivers)) if (d.length < n + h) throw new Error('driver values must cover the forecast horizon');
-  const forecast = Array.from({ length: h }, (_, i) => sum(row(n + i).map((v, j) => v * fit.beta[j + 1])) + fit.beta[0]);
-  return { fitted: fit.fitted, forecast, state: { regression: fit } };
+  let cols = [
+    ...(trend ? [{ name: 'trend', at: t => t }] : []),
+    ...Object.entries(drivers).map(([name, d]) => ({ name, at: t => d[t], driver: true })),
+    ...(seasonDummies ? Array.from({ length: m - 1 }, (_, i) => ({ name: `month_${i + 2}`, at: t => (t % m === i + 1 ? 1 : 0) })) : []),
+  ];
+  // A driver that never varies in the training window carries no information,
+  // and one that is an exact function of the others (price = 199 − 20·promo)
+  // makes the system singular — multicollinearity. Drop them and say so.
+  const dropped = [];
+  cols = cols.filter(c => {
+    const v = y.map((_, t) => c.at(t));
+    if (v.every(x => x === v[0])) { dropped.push({ name: c.name, reason: 'constant in the training window' }); return false; }
+    return true;
+  });
+  let fit = null;
+  while (!fit) {
+    try { fit = ols(y.map((_, t) => cols.map(c => c.at(t))), y, cols.map(c => c.name)); }
+    catch (e) {
+      const i = cols.map(c => !!c.driver).lastIndexOf(true);
+      if (i < 0) throw e;
+      dropped.push({ name: cols[i].name, reason: 'collinear with other drivers in the training window' });
+      cols = cols.filter((_, j) => j !== i);
+    }
+  }
+  const forecast = Array.from({ length: h }, (_, i) => fit.beta[0] + sum(cols.map((c, j) => c.at(n + i) * fit.beta[j + 1])));
+  return { fitted: fit.fitted, forecast, state: { regression: fit, dropped } };
 }
 
 // ── ARIMA(p, d, 0) — differencing + autoregression ─────────────────────────
