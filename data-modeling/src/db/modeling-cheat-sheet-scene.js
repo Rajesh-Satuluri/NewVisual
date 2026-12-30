@@ -10,7 +10,10 @@
    Input: a view-snapshot { view, note }.
    Output: { svg, layer, rail, flows, note } (shell contract).
 
-   Views: 'keys', 'normalize', 'relationships', 'dimensional', 'nosql', 'recap'.
+   Views: 'keys', 'normalize', 'relationships', 'dimensional', 'nosql',
+   'windows', 'cohorts', 'funnels', 'loads', 'money', 'integrity', 'recap'.
+   The six later cards are SQL cards: two tableCards whose rows read
+   "what it is" (left) → "the exact shape" (right, mono), plus two gotcha chips.
    Any unknown view falls through to the 'recap' path. */
 
 import { tableCard, connector, chip, band, caption, assemble, VW } from '../engine/schema2d.js';
@@ -25,9 +28,161 @@ function refCard(x, y, w, title, sub, rows, delay, iv) {
   return s;
 }
 
+/* a SQL card: a tableCard whose rows are "meaning → exact shape" */
+function sqlCard(x, y, w, name, tone, icon, rows, delay) {
+  return tableCard(x, y, { name, icon, tone, w, delay, cols: rows.map(([n, t, hot]) => ({ name: n, type: t, hot: !!hot })) });
+}
+
+/* the six SQL views: two cards side by side, two gotcha chips, a caption */
+const SQL_VIEWS = {
+  windows: {
+    aria: 'Sessions and window-function reference card',
+    left: ['sessionize', 'green', 'clock', [
+      ['previous event', 'LAG(event_ts) OVER w'],
+      ['new-session flag', 'NULL or gap > 30 min → 1', true],
+      ['session number', 'running SUM(is_new) OVER w', true],
+      ['window w', 'PARTITION BY user ORDER BY ts, id'],
+      ['session rows', 'GROUP BY user_id, session_seq'],
+    ]],
+    right: ['window patterns', 'accent', 'layers', [
+      ['latest / dedupe', 'ROW_NUMBER() OVER (…) = 1', true],
+      ['top-N with ties', 'RANK 1,2,2,4 · DENSE 1,2,2,3'],
+      ['running total', 'SUM … ROWS UNBOUNDED PRECEDING'],
+      ['last N days', 'RANGE frame, or a date spine'],
+      ['day over day', 'LAG(x), check day − LAG(day)'],
+      ['streaks', 'day − ROW_NUMBER() = island id'],
+    ]],
+    chips: [['timeout from the gap distribution, then frozen', 'clock', '--green'], ['ORDER BY with no frame = RANGE: write ROWS', 'alert', '--amber']],
+    cap: 'Sessions are LAG, a flag and a running SUM. Every other pattern is a choice of PARTITION BY, ORDER BY and frame.',
+  },
+  cohorts: {
+    aria: 'Active users, cumulative tables and retention reference card',
+    left: ['users_cumulated', 'green', 'app', [
+      ['grain', 'user × snapshot_date'],
+      ['build', 'yesterday FULL OUTER JOIN today', true],
+      ['shift + set', 'bits >> 1 | IF(active, 1 << 27, 0)', true],
+      ['DAU', 'bits >> 27 = 1'],
+      ['WAU · L7', 'BIT_COUNT(bits >> 21) > 0'],
+      ['MAU · L28', 'BIT_COUNT(bits) > 0'],
+    ]],
+    right: ['retention', 'accent', 'grid', [
+      ['day_n', 'DATE_DIFF(activity, cohort, DAY)'],
+      ['numerator', 'COUNT(DISTINCT user_id)'],
+      ['denominator', 'size from the cohort table', true],
+      ['classic D7', 'day_n = 7'],
+      ['bracket D7', 'day_n BETWEEN 7 AND 13'],
+      ['unbounded D7', 'day_n >= 7'],
+    ]],
+    chips: [['Σ DAU = user-days, not users', 'alert', '--amber'], ['average mature cohorts: SUM(retained) / SUM(size)', 'check', '--green']],
+    cap: 'Fold activity into one bitmap per user per day; read DAU, WAU and MAU from one partition. Retention: cohort ⋈ activity ÷ cohort size.',
+  },
+  funnels: {
+    aria: 'Funnel and experiment SQL reference card',
+    left: ['funnel', 'green', 'chevron', [
+      ['anchor', 'first view → viewed_at'],
+      ['next step', 'LEFT JOIN … AND e.ts > prev_ts', true],
+      ['window', 'AND e.ts <= viewed_at + 7 DAY'],
+      ['first time', 'MIN(e.ts) AS carted_at'],
+      ['counts', 'COUNT(viewed_at), COUNT(carted_at)'],
+      ['overall', 'product of the step rates'],
+    ]],
+    right: ['experiment', 'violet', 'scale', [
+      ['bucket', 'hash(salt, unit_id) mod 100'],
+      ['outcome join', 'o.ts >= first_exposed_at in ON', true],
+      ['zero units', 'LEFT JOIN from exposures'],
+      ['ITT', 'all assigned · unbiased, diluted'],
+      ['triggered', 'reached the change · symmetric'],
+      ['SRM check', 'χ² = Σ (n − expected)² / expected', true],
+    ]],
+    chips: [['each funnel step a subset of the one before', 'check', '--green'], ['SRM test before reading any metric', 'alert', '--amber']],
+    cap: 'A funnel counts journeys in order and in a window. An experiment counts units from exposure, at the unit you randomized.',
+  },
+  loads: {
+    aria: 'Late data, idempotent loads, lakehouse and data-quality reference card',
+    left: ['late data loads', 'amber', 'clock', [
+      ['partition by', 'event_date (event time)'],
+      ['lookback', 'rebuild the last N event dates', true],
+      ['aggregates', 'overwrite whole partitions'],
+      ['events', 'MERGE ON t.event_id = s.event_id', true],
+      ['insert rule', 'WHEN NOT MATCHED THEN INSERT'],
+      ['source dedupe', 'ROW_NUMBER() … = 1 first'],
+      ['late dim row', 'point at an inferred member'],
+    ]],
+    right: ['lakehouse + quality', 'accent', 'database', [
+      ['commit', 'pointer swap or log entry'],
+      ['time travel', 'VERSION AS OF <n>'],
+      ['copy-on-write', 'rewrite files · plain reads'],
+      ['merge-on-read', 'delete files · compact later'],
+      ['upkeep', 'compaction + snapshot expiry'],
+      ['row tests', 'unique · not_null · relationships'],
+      ['publish', 'write → audit → atomic swap', true],
+    ]],
+    chips: [['INSERT … SELECT is not idempotent', 'alert', '--red'], ['MERGE matches source to target, not to itself', 'alert', '--amber']],
+    cap: 'Report by event time, rebuild a lookback window, and make every load safe to run twice. Table formats and tests keep it honest.',
+  },
+  money: {
+    aria: 'Ledger, multi-tenancy and ID generation reference card',
+    left: ['ledger', 'amber', 'listOrdered', [
+      ['entry rule', 'Σ amount = 0 per entry, currency', true],
+      ['audit query', 'GROUP BY entry_id HAVING SUM <> 0'],
+      ['enforce', 'deferred constraint trigger'],
+      ['amounts', 'bigint minor units + currency'],
+      ['retries', 'UNIQUE idem_key · ON CONFLICT', true],
+      ['corrections', 'reversing entry, never UPDATE'],
+      ['balance', 'SUM(postings), cache + version'],
+    ]],
+    right: ['tenancy + ids', 'accent', 'key', [
+      ['primary key', 'PRIMARY KEY (tenant_id, id)', true],
+      ['index', '(tenant_id, status, due)'],
+      ['foreign key', '(tenant_id, project_id) → projects'],
+      ['backstop', 'RLS: tenant_id = app.tenant_id'],
+      ['one database', 'bigint identity, 8 bytes'],
+      ['many writers', 'UUIDv7 · ULID · Snowflake'],
+      ['in URLs', 'opaque public_id + authz'],
+    ]],
+    chips: [['postings sum to zero, per entry, per currency', 'check', '--green'], ['tenant_id leads every key, index and FK', 'key', '--accent']],
+    cap: 'Money: append-only double entry in integer minor units, idempotent by key. Tenants: tenant_id first. IDs: pick by who mints them.',
+  },
+  integrity: {
+    aria: 'Time zones, JSON, polymorphic shapes, bookings and deletes reference card',
+    left: ['time + json', 'violet', 'clock', [
+      ['past events', 'timestamptz = a UTC instant', true],
+      ['where / who', 'tz text: an IANA name'],
+      ['future local', 'local timestamp + tz'],
+      ['local day', '(ts AT TIME ZONE tz)::date'],
+      ['JSON search', 'attrs @> \'{"size": "M"}\''],
+      ['JSON index', 'GIN (attrs jsonb_path_ops)'],
+      ['hot key', 'GENERATED ALWAYS AS (…) STORED'],
+    ]],
+    right: ['shapes + bookings', 'amber', 'grid', [
+      ['exclusive arc', 'CHECK (num_nonnulls(a, b) = 1)', true],
+      ['supertype', 'one FK → commentables(id)'],
+      ['no overlap', 'EXCLUDE … (room_id WITH =, stay WITH &&)', true],
+      ['counter', 'UPDATE … WHERE booked < total'],
+      ['soft delete', 'partial UNIQUE on live rows'],
+      ['RBAC check', 'EXISTS user_roles ⋈ role_perms'],
+    ]],
+    chips: [['timestamptz stores no zone: keep the name', 'clock', '--violet'], ['->> = skips GIN: search with @>', 'alert', '--amber']],
+    cap: 'Instants in UTC, zones by name; JSONB searched by containment; references and bookings guarded by constraints, not app checks.',
+  },
+};
+
 export function renderModelingCheatSheetScene(snap, opts = {}) {
   const view = snap.view || 'recap';
   let body = '';
+
+  /* ── the six SQL cards (product analytics + application patterns) ──────── */
+  if (SQL_VIEWS[view]) {
+    const v = SQL_VIEWS[view];
+    const L = sqlCard(45, 118, 465, v.left[0], v.left[1], v.left[2], v.left[3], 0.2);
+    const R = sqlCard(530, 118, 465, v.right[0], v.right[1], v.right[2], v.right[3], 0.45);
+    body += L.svg + R.svg;
+    const cy = Math.max(L.bottom, R.bottom) + 38;
+    body += chip(L.cx, cy, v.chips[0][0], { icon: v.chips[0][1], iconVar: v.chips[0][2], delay: 1.2 });
+    body += chip(R.cx, cy, v.chips[1][0], { icon: v.chips[1][1], iconVar: v.chips[1][2], delay: 1.35 });
+    body += caption(VW / 2, 562, v.cap, { delay: 1.6 });
+    return assemble({ slug: 'modeling-cheat-sheet', aria: v.aria, body, note: snap.note });
+  }
 
   /* ── keys: natural vs surrogate vs composite ───────────────────────────── */
   if (view === 'keys') {
@@ -57,13 +212,14 @@ export function renderModelingCheatSheetScene(snap, opts = {}) {
       { t: '2NF', s: 'no partial dependency on a composite key' },
       { t: '3NF', s: 'no transitive dependency (non-key → non-key)' },
       { t: 'BCNF', s: 'every determinant is a candidate key' },
+      { t: 'Min cover', s: 'split RHS · strip extraneous LHS · drop implied FDs' },
     ];
     rungs.forEach((r, i) => {
-      const y = 120 + i * 80;
+      const y = 112 + i * 78;
       body += band(120, y, 620, 64, r.t, { sub: r.s, delay: 0.2 + i * 0.15 });
-      body += chip(840, y + 32, r.t, { icon: 'check', iconVar: '--green', w: 110, delay: 0.5 + i * 0.15 });
+      body += chip(840, y + 32, i < 4 ? r.t : '→ 3NF synthesis', { icon: i < 4 ? 'check' : 'chevron', iconVar: '--green', w: i < 4 ? 110 : 170, delay: 0.5 + i * 0.15 });
     });
-    body += caption(VW / 2, 560, 'The key, the whole key, and nothing but the key — 1NF gives the key, 2NF the whole key, 3NF nothing but the key, BCNF tightens the last rung.', { delay: 1.1 });
+    body += caption(VW / 2, 562, 'The key, the whole key, and nothing but the key. A minimal cover is the input to 3NF synthesis: lossless and dependency-preserving.', { delay: 1.1 });
     return assemble({ slug: 'modeling-cheat-sheet', aria: 'Normalization reference card: 1NF through BCNF', body, note: snap.note });
   }
 
@@ -109,15 +265,20 @@ export function renderModelingCheatSheetScene(snap, opts = {}) {
       { x: dim.left, y: dim.rowCy(0), side: 'left' },
       { from: 'many', to: 'one', delay: 0.9 }).svg;
     body += chip(fact.cx, fact.top - 26, 'grain = one row per sale', { icon: 'target', iconVar: '--amber', w: 250, delay: 1.1 });
-    body += band(740, 150, 230, 240, 'SCD types', { sub: 'when a dim attribute changes', delay: 0.6 });
+    body += band(725, 112, 270, 410, 'SCD types', { sub: 'when a dim attribute changes', delay: 0.6 });
     [
+      { t: 'Type 0 · retain original', iv: '--ink-2' },
       { t: 'Type 1 · overwrite', iv: '--red' },
-      { t: 'Type 2 · new version', iv: '--green' },
-      { t: 'Type 3 · prior column', iv: '--violet' },
+      { t: 'Type 2 · new versioned row', iv: '--green' },
+      { t: 'Type 3 · prior-value column', iv: '--violet' },
+      { t: 'Type 4 · mini-dimension', iv: '--accent' },
+      { t: 'Type 5 · 4 + current outrigger', iv: '--accent' },
+      { t: 'Type 6 · 1 + 2 + 3 hybrid', iv: '--amber' },
+      { t: 'Type 7 · surrogate + durable key', iv: '--amber' },
     ].forEach((r, i) => {
-      body += chip(855, 230 + i * 52, r.t, { icon: 'layers', iconVar: r.iv, w: 210, delay: 1.2 + i * 0.12 });
+      body += chip(860, 186 + i * 42, r.t, { icon: 'layers', iconVar: r.iv, w: 246, delay: 1.2 + i * 0.08 });
     });
-    body += caption(VW / 2, 540, 'Fact = measures plus keys, dimension = context to slice by, grain = what one fact row means. SCD type decides how a changed attribute treats history.', { delay: 1.7 });
+    body += caption(VW / 2, 562, 'Fact = measures plus keys, dimension = context, grain = what one fact row means. The SCD type is chosen per attribute.', { delay: 1.7 });
     return assemble({ slug: 'modeling-cheat-sheet', aria: 'Dimensional reference card: fact, dimension, grain and SCD types', body, note: snap.note });
   }
 
@@ -127,7 +288,8 @@ export function renderModelingCheatSheetScene(snap, opts = {}) {
       'list the queries first',
       'embed what you read together',
       'reference what you read apart',
-    ], 0.2, [{ ic: 'search', v: '--accent' }, { ic: 'merge', v: '--green' }, { ic: 'file', v: '--violet' }]);
+      'guard writes: attribute_not_exists',
+    ], 0.2, [{ ic: 'search', v: '--accent' }, { ic: 'merge', v: '--green' }, { ic: 'file', v: '--violet' }, { ic: 'check', v: '--amber' }]);
     const tbl = tableCard(620, 160, {
       name: 'single-table', icon: 'database', tone: 'violet', w: 340,
       cols: [
@@ -144,18 +306,20 @@ export function renderModelingCheatSheetScene(snap, opts = {}) {
   }
 
   /* ── recap / pick: OLTP vs OLAP, normalize vs denormalize ──────────────── */
-  body += band(70, 140, 420, 280, 'OLTP', { sub: 'run the business · writes', delay: 0.2 });
-  body += band(550, 140, 420, 280, 'OLAP', { sub: 'report on it · reads', delay: 0.4 });
+  body += band(70, 140, 420, 320, 'OLTP', { sub: 'run the business · writes', delay: 0.2 });
+  body += band(550, 140, 420, 320, 'OLAP', { sub: 'report on it · reads', delay: 0.4 });
   [
     { x: 280, y: 215, t: 'normalized schema', ic: 'check', iv: '--green' },
     { x: 280, y: 275, t: 'integrity by keys', ic: 'key', iv: '--amber' },
     { x: 280, y: 335, t: 'write-safe', ic: 'check', iv: '--green' },
-  ].forEach(c => { body += chip(c.x, c.y, c.t, { icon: c.ic, iconVar: c.iv, w: 250, delay: 0.8 }); });
+    { x: 280, y: 395, t: 'constraints guard invariants', ic: 'key', iv: '--amber' },
+  ].forEach(c => { body += chip(c.x, c.y, c.t, { icon: c.ic, iconVar: c.iv, w: 290, delay: 0.8 }); });
   [
     { x: 760, y: 215, t: 'denormalized shapes', ic: 'check', iv: '--green' },
     { x: 760, y: 275, t: 'star · document · view', ic: 'grid', iv: '--accent' },
     { x: 760, y: 335, t: 'read-fast', ic: 'bolt', iv: '--violet' },
-  ].forEach(c => { body += chip(c.x, c.y, c.t, { icon: c.ic, iconVar: c.iv, w: 250, delay: 1.0 }); });
-  body += caption(VW / 2, 480, 'Normalize for correctness in the system of record; denormalize deliberately where reads dominate. Name the workload, and the rest of the cheat sheet follows.', { delay: 1.5 });
+    { x: 760, y: 395, t: 'events as transaction facts', ic: 'listOrdered', iv: '--green' },
+  ].forEach(c => { body += chip(c.x, c.y, c.t, { icon: c.ic, iconVar: c.iv, w: 290, delay: 1.0 }); });
+  body += caption(VW / 2, 530, 'Normalize for correctness in the system of record; denormalize deliberately where reads dominate. Name the workload, then open the card.', { delay: 1.5 });
   return assemble({ slug: 'modeling-cheat-sheet', aria: 'Pick-the-model reference card: OLTP versus OLAP', body, note: snap.note });
 }

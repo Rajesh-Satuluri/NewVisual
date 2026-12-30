@@ -63,6 +63,39 @@ export const METRICS = {
   zone:        { label: 'Zone', fmt: v => v, ic: 'globe' },
   tzGap:       { label: 'Berlin − New York', fmt: v => v, ic: 'clock' },
   // ── /DM3-F ──
+  // ── DM4-A ──
+  sfrStage:  { label: 'Interview stage', fmt: v => v, ic: 'target' },
+  sfrResult: { label: 'Answer so far', fmt: v => v, ic: 'gauge' },
+  // ── /DM4-A ──
+  // ── DM4-B ──
+  hrOccupancy: { label: 'L10 occupancy', fmt: v => typeof v === 'number' ? v + '%' : v, good: 'high', ic: 'gauge' },
+  msStreams:   { label: 'Streams (sample)', fmt: v => v, ic: 'play' },
+  // ── /DM4-B ──
+  // ── DM4-C ──
+  ecOrders:   { label: 'Orders', fmt: v => v, ic: 'scroll' },
+  ecGmv:      { label: 'GMV', fmt: v => v, ic: 'scale' },
+  chMsgs:     { label: 'Messages', fmt: v => v, ic: 'listOrdered' },
+  chKey:      { label: 'Message key', fmt: v => v, ic: 'key' },
+  // ── /DM4-C ──
+  // ── DM4-D ──
+  pyStage:  { label: 'Interview stage', fmt: v => v, ic: 'target' },
+  pyModel:  { label: 'Model', fmt: v => v, ic: 'layers' },
+  pyAuth:   { label: 'Visa auth rate', fmt: v => v, good: 'high', ic: 'check' },
+  pyNet:    { label: 'Brewly net, 2 Mar', fmt: v => v, ic: 'scale' },
+  adStage:  { label: 'Interview stage', fmt: v => v, ic: 'target' },
+  adGrain:  { label: 'Fact grain', fmt: v => v, ic: 'grid' },
+  adCtr:    { label: 'CTR c_10', fmt: v => v, good: 'high', ic: 'search' },
+  adCpa:    { label: 'CPA c_10', fmt: v => v, good: 'low', ic: 'scale' },
+  // ── /DM4-D ──
+  // ── DM4-E ──
+  qzSet:   { label: 'Question set', fmt: v => v, ic: 'listOrdered' },
+  qzQs:    { label: 'Questions here', fmt: v => v, ic: 'target' },
+  qzBank:  { label: 'Bank so far', fmt: v => v, ic: 'layers' },
+  mkRound: { label: 'Round', fmt: v => v, ic: 'target' },
+  mkMin:   { label: 'Clock', fmt: v => typeof v === 'number' ? v + ' / 60 min' : v, ic: 'clock' },
+  icStep:  { label: 'Framework step', fmt: v => v, ic: 'listOrdered' },
+  icRound: { label: 'Round type', fmt: v => v, ic: 'target' },
+  // ── /DM4-E ──
 
   memtable:  { label: 'MemTable keys', fmt: v => v, ic: 'listOrdered' },
   sstables:  { label: 'SSTables', fmt: v => v, ic: 'file' },
