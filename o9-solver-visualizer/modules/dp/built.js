@@ -49,5 +49,10 @@ export const DP_BUILT = new Set([
   'dp-rolling-forecast',
   'dp-time-fence',
   'dp-to-supply',
+  // Phase 6 playground pages
+  'dp-forecast-lab',
+  'dp-replay',
+  'dp-ml-lab',
+  'dp-bridge',
 
 ]);
