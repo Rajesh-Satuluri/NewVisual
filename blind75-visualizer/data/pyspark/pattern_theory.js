@@ -4320,7 +4320,7 @@ T["35 · UDFs, pandas UDFs & RDDs"] = {
       note: "Follow c2: it placed no order, so left_anti keeps it (never bought) and left_semi drops it. c1 has two orders but left_semi emits it just once, never doubled. The NOT IN query should also return c2 and c4, but order 104's null customer_id makes 'c2 NOT IN (c1, c1, c3, null, c9)' evaluate to NULL, so NOT IN silently returns 0 rows instead of 2."
     },
     pitfall: {
-      bad: '# NOT IN on a nullable subquery\norders.createOrReplaceTempView("o")\nnever = spark.sql("SELECT * FROM c WHERE customer_id NOT IN (SELECT customer_id FROM o)")\n# order 104 has a null customer_id -> 0 rows, not c2/c4',
+      bad: '# NOT IN on a nullable subquery\ncustomers.createOrReplaceTempView("c"); orders.createOrReplaceTempView("o")\nnever = spark.sql("SELECT * FROM c WHERE customer_id NOT IN (SELECT customer_id FROM o)")\n# order 104 has a null customer_id -> 0 rows, not c2/c4',
       badNote: "Because one row in orders has a null customer_id, 'x NOT IN (..., null)' is NULL (never true) for every customer — the query returns 0 rows instead of the two customers (c2, c4) who never ordered.",
       fix: 'never = customers.join(orders, "customer_id", "left_anti")',
       fixNote: "left_anti is NOT EXISTS semantics — it ignores the null on the right and correctly keeps c2 and c4."
