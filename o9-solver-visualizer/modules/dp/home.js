@@ -1,6 +1,7 @@
 // dp/home.js — Demand Planning home: the full curriculum at a glance.
 // At this stage every module is a planned outline (structure for review).
 import { DP_MODULES, DP_GROUP_ORDER, DP_PAGES, DP_SOURCES } from '../../components/dp-curriculum.js';
+import { DP_BUILT } from './built.js';
 import { clear, drawLineChart, drawBars, drawLegend, canvasPoint, DPV, fmt, pct } from '../../components/dp-viz.js';
 
 const GROUP_BLURB = {
@@ -42,7 +43,7 @@ export function mount(container) {
         </div>
 
         <div class="section-header">
-          <div class="section-title">Curriculum · ${DP_MODULES.length} modules in ${DP_GROUP_ORDER.length} groups</div>
+          <div class="section-title">Curriculum · ${DP_MODULES.length} modules in ${DP_GROUP_ORDER.length} groups · ${DP_MODULES.filter(m => DP_BUILT.has(m.id)).length} built</div>
           <div class="section-desc">Use the <strong>Supply | Demand</strong> switch at the top of the sidebar to move between the two tools. Progress is tracked separately for each.</div>
         </div>
         ${DP_GROUP_ORDER.map((g, i) => `
@@ -53,7 +54,7 @@ export function mount(container) {
                 <a href="#${m.id}" class="info-card" style="text-decoration:none; display:block">
                   <div class="info-card-title">${m.icon} ${m.label}</div>
                   <div class="info-card-body">${m.desc}</div>
-                  <div class="dp-card-meta"><span class="dp-chip dp-depth-${m.depth}">${m.depth === 'deep' ? 'o9 deep' : m.depth === 'map' ? 'map level' : 'theory'}</span><span class="dp-chip">${m.level}</span><span class="dp-chip">${m.src.join(' · ')}</span></div>
+                  <div class="dp-card-meta">${DP_BUILT.has(m.id) ? '<span class="dp-chip dp-built">✓ built</span>' : '<span class="dp-chip">outline</span>'}<span class="dp-chip dp-depth-${m.depth}">${m.depth === 'deep' ? 'o9 deep' : m.depth === 'map' ? 'map level' : 'theory'}</span><span class="dp-chip">${m.level}</span><span class="dp-chip">${m.src.join(' · ')}</span></div>
                 </a>`).join('')}
             </div>
           </div>`).join('')}
