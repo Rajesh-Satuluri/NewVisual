@@ -7,8 +7,8 @@
    Input: a view-snapshot { view, note }.
    Output: { svg, layer, rail, flows, note } (shell contract).
 
-   Views: 'transaction', 'periodic', 'accumulating', 'compare', 'additivity',
-   'recap'. Any unknown view falls through to the 'recap' path. */
+   Views: 'transaction', 'periodic', 'accumulating', 'compare', 'timespan',
+   'additivity', 'late', 'reversal', 'recap'. Any unknown view falls through to the 'recap' path. */
 
 import { tableCard, connector, chip, band, caption, assemble, VW } from '../engine/schema2d.js';
 
@@ -68,19 +68,94 @@ export function renderFactTableTypesScene(snap, opts = {}) {
 
   if (view === 'accumulating') {
     const cols = ACCUMULATING.map((c, i) => ({ ...c, hot: i >= 1 && i <= 3 }));
-    let b = '';
-    const w = 310, x = VW / 2 - w / 2, y = 120;
-    const card = tableCard(x, y, { name: 'fact_order_pipeline', icon: 'listOrdered', tone: 'green', cols, w });
-    b += card.svg;
-    b += chip(card.cx, y - 30, 'grain: one row per order', { icon: 'grid', iconVar: '--green', w: 220, delay: 0.5 });
-    b += chip(card.right + 128, card.rowCy(2), 'UPDATED as it advances', { icon: 'bolt', iconVar: '--amber', w: 220, delay: 0.75 });
-    b += connector(
-      { x: card.right, y: card.rowCy(2), side: 'right' },
-      { x: card.right + 18, y: card.rowCy(2), side: 'left' },
-      { delay: 0.6, ghost: true }).svg;
-    b += caption(card.cx, card.bottom + 36, 'Three date FKs fill in as the order ships and delivers; lag measured in place.', { delay: 0.95 });
-    body += b;
-    return assemble({ slug: 'fact-table-types', aria: 'An accumulating snapshot fact table', body, note: snap.note });
+    const card = tableCard(90, 120, { name: 'fact_order_pipeline', icon: 'listOrdered', tone: 'green', cols, w: 310 });
+    const dd = tableCard(680, 170, { name: 'dim_date', icon: 'clock', tone: 'violet', w: 250, delay: 0.3,
+      cols: [
+        { name: 'date_key', type: 'int', key: true },
+        { name: 'full_date', type: 'date' },
+        { name: 'month', type: 'text' },
+        { name: 'year', type: 'int' },
+      ] });
+    body += card.svg + dd.svg;
+    [1, 2, 3].forEach((r, k) => {
+      body += connector({ x: card.right, y: card.rowCy(r), side: 'right' }, { x: dd.left, y: dd.rowCy(0), side: 'left' }, { from: 'many', to: 'one', delay: 0.7 + k * 0.12 }).svg;
+    });
+    body += chip(card.cx, card.top - 30, 'grain: one row per order', { icon: 'grid', iconVar: '--green', w: 220, delay: 0.5 });
+    body += chip(dd.cx, dd.top - 30, 'role-playing: 3 date roles', { icon: 'layers', iconVar: '--violet', w: 236, delay: 1.0 });
+    body += chip(card.cx, card.bottom + 34, 'UPDATED as it advances', { icon: 'bolt', iconVar: '--amber', w: 220, delay: 0.75 });
+    body += caption(VW / 2, 470, 'Three date FKs fill in as the order ships and delivers — all three point at one dim_date, playing three roles.', { delay: 1.2 });
+    return assemble({ slug: 'fact-table-types', aria: 'An accumulating snapshot fact table with role-playing date keys', body, note: snap.note });
+  }
+
+  /* ── timespan: a row per period vs a row per state ───────────────────────── */
+  if (view === 'timespan') {
+    const daily = tableCard(60, 150, { name: 'fact_account_daily', icon: 'clock', tone: 'slate', w: 360,
+      cols: [
+        { name: 'Mar 01', type: 'balance 500' },
+        { name: 'Mar 02', type: 'balance 500' },
+        { name: '… 7 more days', type: 'balance 500' },
+        { name: 'Mar 10', type: 'balance 650', hot: true },
+        { name: '… 21 more days', type: 'balance 650' },
+      ] });
+    const span = tableCard(500, 150, { name: 'fact_balance_span', icon: 'layers', tone: 'accent', w: 480, delay: 0.3,
+      cols: [
+        { name: 'balance = 500', type: '2024-03-01 → 2024-03-09' },
+        { name: 'balance = 650', type: '2024-03-10 → 9999-12-31', hot: true },
+      ] });
+    body += daily.svg + span.svg;
+    body += chip(daily.cx, daily.top - 30, '31 rows / month', { icon: 'alert', iconVar: '--amber', w: 170, delay: 0.6 });
+    body += chip(span.cx, span.top - 30, '2 rows / month', { icon: 'check', iconVar: '--green', w: 160, delay: 0.8 });
+    body += chip(span.cx, span.bottom + 50, 'as of 03-05 → BETWEEN', { icon: 'search', iconVar: '--accent', w: 222, delay: 1.0 });
+    body += caption(VW / 2, 440, 'Account 7 in March: one row per day, or one row per state with effective_from → effective_to.', { delay: 1.2 });
+    return assemble({ slug: 'fact-table-types', aria: 'A periodic snapshot beside an effective-dated timespan fact', body, note: snap.note });
+  }
+
+  /* ── late: a late-arriving fact looks up the version effective at the event ─ */
+  if (view === 'late') {
+    const stg = tableCard(50, 200, { name: 'stg_sale', icon: 'download', tone: 'amber', w: 280,
+      cols: [
+        { name: 'sale_date = 2024-06-20', type: 'date', hot: true },
+        { name: 'customer_id = 42', type: 'int' },
+        { name: 'loaded_on = 2024-07-05', type: 'date' },
+        { name: 'amount = 80.00', type: 'dec' },
+      ] });
+    const v1 = tableCard(600, 36, { name: 'dim_customer · v1', icon: 'app', tone: 'accent', w: 380, delay: 0.2,
+      cols: [
+        { name: 'customer_sk = 1', type: 'int', key: true },
+        { name: 'region = East', type: 'text', hot: true },
+        { name: 'effective_from = 2019-02-01', type: 'date' },
+        { name: 'effective_to = 2024-06-30', type: 'date' },
+        { name: 'is_current = false', type: 'bool' },
+      ] });
+    const v2 = tableCard(600, 290, { name: 'dim_customer · v2', icon: 'app', tone: 'slate', w: 380, delay: 0.4,
+      cols: [
+        { name: 'customer_sk = 2', type: 'int', key: true },
+        { name: 'region = West', type: 'text' },
+        { name: 'effective_from = 2024-07-01', type: 'date' },
+        { name: 'effective_to = 9999-12-31', type: 'date' },
+        { name: 'is_current = true', type: 'bool' },
+      ] });
+    body += stg.svg + v1.svg + v2.svg;
+    body += connector({ x: stg.right, y: stg.rowCy(0), side: 'right' }, { x: v1.left, y: v1.rowCy(0), side: 'left' }, { label: 'BETWEEN → sk 1', delay: 0.8 }).svg;
+    body += connector({ x: stg.right, y: stg.rowCy(1), side: 'right' }, { x: v2.left, y: v2.rowCy(0), side: 'left' }, { label: 'is_current → sk 2', delay: 1.0, ghost: true }).svg;
+    body += caption(VW / 2, 560, 'A June sale loaded in July joins the version whose window holds 2024-06-20 — v1, East — not the current row.', { delay: 1.3 });
+    return assemble({ slug: 'fact-table-types', aria: 'A late-arriving fact looking up the dimension version at its event date', body, note: snap.note });
+  }
+
+  /* ── reversal: corrections appended, not updated ─────────────────────────── */
+  if (view === 'reversal') {
+    const card = tableCard(100, 160, { name: 'fact_sales', icon: 'database', tone: 'accent', w: 430,
+      cols: [
+        { name: 'sale 1001 · +120.00', type: 'original · 06-02' },
+        { name: 'sale 1001 · −120.00', type: 'reversal · 06-05', hot: true },
+        { name: 'sale 1001 · +102.00', type: 'correction · 06-05', hot: true },
+      ] });
+    body += card.svg;
+    body += chip(card.cx, card.top - 30, 'append-only ledger', { icon: 'listOrdered', iconVar: '--green', w: 200, delay: 0.5 });
+    body += chip(card.cx, card.bottom + 34, 'SUM = 102.00', { icon: 'check', iconVar: '--green', w: 150, delay: 0.9 });
+    body += chip(800, card.rowCy(0), 'UPDATE … SET net_amount = 102', { icon: 'alert', iconVar: '--red', w: 290, delay: 0.7 });
+    body += caption(VW / 2, 440, 'A correction is new rows: a reversal cancels the posted line, a correction posts the right amount.', { delay: 1.2 });
+    return assemble({ slug: 'fact-table-types', aria: 'A fact correction made with reversal and correction rows', body, note: snap.note });
   }
 
   /* ── compare / recap: three grains as side-by-side column bands ──────────── */

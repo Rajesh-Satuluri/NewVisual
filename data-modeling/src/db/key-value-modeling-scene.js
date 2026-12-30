@@ -3,9 +3,17 @@
    values, with a GET lighting one hot slot in O(1).
 
    Input: a view-snapshot { view, note }.
-   Views: 'dict', 'get', 'keydesign', 'opaque', 'usecases', 'recap'. Unknown → recap. */
+   Views: 'dict', 'get', 'keydesign', 'ordered', 'opaque', 'cas', 'usecases', 'recap'.
+   Unknown → recap. */
 
 import { kvStore, docCard, chip, tag, caption, band, arrow, assemble, VW } from '../engine/nosql2d.js';
+
+/* give the n-th `<g class="CLS">` group in an svg string a data-key, so lesson
+   beats can address one line / row as '#key' */
+function keyed(svg, cls, keys) {
+  let i = 0;
+  return svg.replace(new RegExp(`<g class="${cls}"[^>]*>`, 'g'), m => { const k = keys[i++]; return k ? m.replace(/>$/, ` data-key="${k}">`) : m; });
+}
 
 /* the core key-value store */
 const ROWS = [
@@ -56,6 +64,57 @@ export function renderKeyValueModelingScene(snap, opts = {}) {
     body += chip(kv.cx, kv.top - 26, 'namespace : id : field', { icon: 'sliders', iconVar: '--violet', w: 236, delay: 1.2 });
     body += caption(VW / 2, kv.bottom + 40, 'Design keys the app can construct from data it already holds — the key is the query, pre-answered by naming convention.', { delay: 1.5 });
     return assemble({ slug: 'key-value-modeling', aria: 'Composite keys encoding the access pattern', body, note: snap.note });
+  }
+
+  /* ── technique: hash vs ordered key-space — can you range over keys? ───── */
+  if (view === 'ordered') {
+    body += band(50, 110, 450, 330, 'HASH KV', { sub: 'Redis · Memcached · DynamoDB partition key', delay: 0.2 });
+    body += band(540, 110, 450, 330, 'ORDERED KV', { sub: 'etcd · FoundationDB · RocksDB · HBase', delay: 0.4 });
+    const hs = kvStore(70, 172, { title: 'placed by hash(key)', icon: 'grid', tone: 'slate', w: 410, keyW: 230, delay: 0.5, rows: [
+      { k: 'order:42:2024-06-03', v: '{ … }' },
+      { k: 'session:abc123', v: '{ … }' },
+      { k: 'order:42:2024-05-28', v: '{ … }' },
+      { k: 'user:7:cart', v: '{ … }' },
+    ] });
+    body += keyed(hs.svg, 'ns-drop', ['h-0', 'h-1', 'h-2', 'h-3']);
+    const os = kvStore(560, 172, { title: 'sorted by key bytes', icon: 'layers', tone: 'accent', w: 410, keyW: 230, delay: 0.7, rows: [
+      { k: 'order:42:2024-05-28', v: '{ … }' },
+      { k: 'order:42:2024-06-01', v: '{ … }' },
+      { k: 'order:42:2024-06-03', v: '{ … }' },
+      { k: 'order:43:2024-05-30', v: '{ … }' },
+    ] });
+    body += keyed(os.svg, 'ns-drop', ['o-0', 'o-1', 'o-2', 'o-3']);
+    body += chip(275, 404, 'exact key only', { icon: 'key', iconVar: '--ink-2', w: 160, delay: 1.1 });
+    body += chip(765, 404, 'range scan: prefix order:42:', { icon: 'search', iconVar: '--accent', w: 270, delay: 1.2 });
+    body += chip(VW / 2, 470, 'zero-pad numbers, ISO dates: byte order = logical order', { icon: 'sliders', iconVar: '--violet', w: 450, delay: 1.4 });
+    body += caption(VW / 2, 510, 'A hash store scatters neighbours; an ordered store keeps them adjacent, so a key prefix becomes a range query.', { delay: 1.6 });
+    return assemble({ slug: 'key-value-modeling', aria: 'A hash key-value store beside an ordered one serving a prefix range scan', body, note: snap.note });
+  }
+
+  /* ── technique: conditional writes (CAS) and TTL expiry ────────────────── */
+  if (view === 'cas') {
+    const cw = docCard(50, 110, { name: 'conditional writes', icon: 'lock', tone: 'violet', w: 470, delay: 0.3, lines: [
+      { k: 'Redis', v: 'SET lock:job7 w1 NX PX 30000' },
+      { k: 'Redis', v: 'WATCH k · MULTI … EXEC → nil if k changed' },
+      { k: 'DynamoDB', v: 'PutItem … attribute_not_exists(PK)' },
+      { k: 'etcd', v: 'Txn If mod_revision(k) = 41 Then Put' },
+    ] });
+    body += keyed(cw.svg, 'ns-unfold', ['cw-nx', 'cw-watch', 'cw-ddb', 'cw-etcd']);
+    const st = kvStore(600, 110, { title: 'compare-and-set', icon: 'key', tone: 'accent', w: 380, keyW: 240, delay: 0.5, rows: [
+      { k: 'stock:A1 = 5 · rev 41', v: 'CAS target', hot: true },
+    ] });
+    body += keyed(st.svg, 'ns-drop', ['stock']);
+    body += chip(695, 232, 'A: set 4 if rev = 41', { icon: 'check', iconVar: '--green', w: 184, delay: 0.9 });
+    body += chip(890, 232, 'B: set 4 if rev = 41', { icon: 'alert', iconVar: '--amber', w: 184, delay: 1.0 });
+    const ttl = kvStore(50, 320, { title: 'expiring keys (TTL)', icon: 'clock', tone: 'green', w: 470, keyW: 220, delay: 0.7, rows: [
+      { k: 'session:abc123', v: 'EX 1800 · 30 min' },
+      { k: 'idem:req-7f3', v: 'NX EX 86400 · 1 day' },
+    ] });
+    body += keyed(ttl.svg, 'ns-drop', ['ttl-s', 'ttl-i']);
+    body += chip(790, 344, 'Redis: an expired key is never returned', { icon: 'clock', iconVar: '--green', w: 330, delay: 1.2 });
+    body += chip(790, 394, 'DynamoDB TTL: deleted later, filter on read', { icon: 'alert', iconVar: '--amber', w: 360, delay: 1.3 });
+    body += caption(VW / 2, 490, 'Write only if the key is absent or unchanged, and let keys expire on their own: locks, sessions, idempotency keys.', { delay: 1.6 });
+    return assemble({ slug: 'key-value-modeling', aria: 'Conditional key-value writes and TTL-expiring keys', body, note: snap.note });
   }
 
   /* ── tradeoff: the value is opaque — no query inside ───────────────────── */

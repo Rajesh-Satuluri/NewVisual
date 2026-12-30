@@ -8,7 +8,8 @@
    Input: a view-snapshot { view, note }.
    Output: { svg, layer, rail, flows, note } (shell contract).
 
-   Views: 'fd', 'key-fd', 'partial-transitive', 'closure', 'why', 'recap'.
+   Views: 'fd', 'key-fd', 'partial-transitive', 'closure', 'keys-exercise',
+   'min-cover', 'why', 'recap'.
    Any unknown view falls through to the 'recap' path. */
 
 import { tableCard, connector, chip, band, caption, assemble, VW } from '../engine/schema2d.js';
@@ -112,6 +113,45 @@ export function renderFunctionalDependenciesScene(snap, opts = {}) {
     body += chip(760, 226 + steps.length * 52 + 8, 'A is a candidate key', { icon: 'key', iconVar: '--amber', w: 220, delay: 1.9 });
     body += caption(VW / 2, 560, 'Seed with A, keep applying FDs whose left side you hold. {A}⁺ reaches every attribute, so A is a key.', { delay: 2.1 });
     return assemble({ slug: 'functional-dependencies', aria: 'Attribute closure growing to reveal a candidate key', body, note: snap.note });
+  }
+
+  /* ── keys-exercise: find every candidate key of R(A,B,C,D,E) ──────────── */
+  if (view === 'keys-exercise') {
+    body += band(40, 50, 320, 260, 'R(A, B, C, D, E)', { sub: 'the four FDs that hold', delay: 0 });
+    ['AB → C', 'C → D', 'D → B', 'D → E'].forEach((t, i) => {
+      body += chip(200, 130 + i * 44, t, { icon: 'merge', w: 150, delay: 0.2 + i * 0.1 });
+    });
+    body += chip(200, 360, 'A: on no right side', { icon: 'key', iconVar: '--amber', w: 250, delay: 0.7 });
+    body += chip(200, 406, 'E: only on right sides', { icon: 'alert', w: 250, delay: 0.8 });
+    body += caption(720, 74, 'Closure tests: A plus one more', { delay: 0.6 });
+    const tests = [
+      ['{A}⁺ = {A}', 'alert'], ['{A,B}⁺ = ABCDE', 'check'], ['{A,C}⁺ = ABCDE', 'check'],
+      ['{A,D}⁺ = ABCDE', 'check'], ['{A,E}⁺ = {A,E}', 'alert'],
+    ];
+    tests.forEach(([t, ic], i) => {
+      body += chip(720, 114 + i * 44, t, { icon: ic, iconVar: ic === 'check' ? '--green' : '--red', w: 210, delay: 0.9 + i * 0.12 });
+    });
+    body += connector({ x: 360, y: 180, side: 'right' }, { x: 615, y: 202, side: 'left' }, { label: 'apply', delay: 0.8 }).svg;
+    body += chip(720, 360, 'keys: AB · AC · AD', { icon: 'key', iconVar: '--amber', w: 230, delay: 1.6 });
+    body += chip(720, 406, 'D → E: partial, so 1NF only', { icon: 'alert', iconVar: '--red', w: 290, delay: 1.8 });
+    body += caption(VW / 2, 540, 'A is in every key, E in none. Test A plus each of B, C, D: three candidate keys, and a partial dependency on E.', { delay: 2.0 });
+    return assemble({ slug: 'functional-dependencies', aria: 'Finding every candidate key with attribute closure', body, note: snap.note });
+  }
+
+  /* ── min-cover: split, strip extraneous left attributes, drop implied FDs ── */
+  if (view === 'min-cover') {
+    body += chip(VW / 2, 56, 'F = { A → BC, B → C, AB → D }', { icon: 'merge', w: 320, delay: 0 });
+    body += band(120, 100, 330, 300, 'after splitting', { sub: 'one attribute on every right side', delay: 0.2 });
+    ['A → B', 'A → C', 'B → C', 'AB → D'].forEach((t, i) => {
+      body += chip(285, 186 + i * 50, t, { icon: 'chevron', w: 150, delay: 0.4 + i * 0.1 });
+    });
+    const ops = ['1 · split right sides', '2 · extraneous left attributes', '3 · redundant FDs'];
+    ops.forEach((t, i) => { body += chip(730, 150 + i * 62, t, { icon: 'check', w: 300, delay: 0.9 + i * 0.15 }); });
+    body += chip(730, 345, '{A}⁺ = {A, B, C, D}', { icon: 'layers', w: 220, delay: 1.4 });
+    body += connector({ x: 450, y: 250, side: 'right' }, { x: 580, y: 212, side: 'left' }, { delay: 0.8 }).svg;
+    body += chip(VW / 2, 450, 'minimal cover: A → B · B → C · A → D', { icon: 'key', iconVar: '--amber', w: 380, delay: 1.7 });
+    body += caption(VW / 2, 530, 'B is extraneous in AB → D, and A → C already follows from A → B, B → C. What is left says the same with nothing spare.', { delay: 1.9 });
+    return assemble({ slug: 'functional-dependencies', aria: 'Reducing an FD set to its minimal cover', body, note: snap.note });
   }
 
   /* ── why: each normal form is one FD rule, as bands ────────────────────── */

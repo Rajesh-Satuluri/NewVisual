@@ -174,9 +174,8 @@ const CK = 'dm:checks';
 export function loadChecks() { try { return JSON.parse(localStorage.getItem(CK) || '{}') || {}; } catch { return {}; } }
 function saveCheck(slug, rec) { try { const all = loadChecks(); all[slug] = rec; localStorage.setItem(CK, JSON.stringify(all)); } catch {} }
 
-export function renderCheck(L, onResult) {
-  const c = L.check;
-  const prev = loadChecks()[L.id];
+export function renderCheck(L, onResult, c = L.check, key = L.id, kicker = 'Check yourself') {
+  const prev = loadChecks()[key];
   const fb = h('div.check__fb', { 'aria-live': 'polite' });
   const opts = c.options.map((o, k) => h('button.check__opt', { onClick: () => pick(k) }, [
     h('span.check__key', String.fromCharCode(65 + k)),
@@ -195,10 +194,10 @@ export function renderCheck(L, onResult) {
     fb.appendChild(h('div.check__fb-head', [h('span.check__fb-ic', { html: icon(ok ? 'check' : 'alert') }), h('b', ok ? 'Correct.' : 'Not quite.')]));
     fb.appendChild(h('div.check__fb-t', { html: c.options[k].why || '' }));
     if (!ok) fb.appendChild(h('button.check__retry', { onClick: () => { opts.forEach(b => b.classList.remove('is-picked', 'is-right', 'is-wrong')); fb.className = 'check__fb'; fb.innerHTML = ''; } }, 'Try again'));
-    if (!quiet) { saveCheck(L.id, { ok, pick: k }); onResult && onResult(ok); }
+    if (!quiet) { saveCheck(key, { ok, pick: k }); onResult && onResult(ok); }
   }
   const card = h('section.check', { 'aria-label': 'Check yourself' }, [
-    h('div.check__head', [h('span.check__ic', { html: icon('target') }), h('span.check__kicker', 'Check yourself'),
+    h('div.check__head', [h('span.check__ic', { html: icon('target') }), h('span.check__kicker', kicker),
       prev && prev.ok ? h('span.check__done', [h('span', { html: icon('check') }), 'passed']) : null]),
     h('p.check__q', { html: c.q }),
     h('div.check__opts', opts),
@@ -206,4 +205,25 @@ export function renderCheck(L, onResult) {
   ]);
   if (prev && prev.ok && prev.pick === c.answer) pick(c.answer, true);
   return card;
+}
+
+/* ── quiz ─────────────────────────────────────────────────────────────────
+   step.quiz: [{ q, options: [{ text, why }], answer }] — several scored
+   questions on one step (the course quiz, interview drills). Each question
+   persists under '<lesson>#<step>.<i>' in the same store as lesson checks,
+   and a running score heads the set. */
+export function quizKey(L, step, i) { return `${L.id}#${step}.${i}`; }
+export function renderQuiz(L, step, list, onResult) {
+  const score = h('span.quiz__score');
+  const update = () => {
+    const all = loadChecks();
+    const right = list.filter((_, i) => all[quizKey(L, step, i)] && all[quizKey(L, step, i)].ok).length;
+    score.textContent = `${right} / ${list.length} correct`;
+  };
+  const cards = list.map((c, i) => renderCheck(L, ok => { update(); onResult && onResult(ok); }, c, quizKey(L, step, i), `Question ${i + 1} of ${list.length}`));
+  update();
+  return h('section.quiz', { 'aria-label': 'Quiz' }, [
+    h('div.quiz__head', [h('span.check__ic', { html: icon('target') }), h('b', 'Practice set'), score]),
+    ...cards,
+  ]);
 }

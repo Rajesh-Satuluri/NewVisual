@@ -13,7 +13,7 @@ export const snowflakeSchemaLesson = {
   title: 'Snowflake Schema',
   group: 'Dimensional Modeling',
   summary: 'A snowflake schema normalizes a star dimension into sub-dimensions, so one wide dimension branches into a chain. It removes redundancy and saves storage, at the cost of more joins and more complexity.',
-  minutes: 7,
+  minutes: 8,
   level: 'intermediate',
   metrics: ['dimensions', 'joins', 'redundancy', 'tables'],
   legend: [],
@@ -23,7 +23,8 @@ export const snowflakeSchemaLesson = {
     { text: 'Snowflaking normalizes the hierarchy into sub-dimensions', step: 2 },
     { text: 'The dimension becomes a branching chain of joins', step: 3 },
     { text: 'The tradeoff: integrity and storage vs query simplicity', step: 4 },
-    { text: 'Most Kimball practitioners keep the star', step: 5 },
+    { text: 'Snowflake one branch when it is large, shared or refreshed separately (an outrigger)', step: 5 },
+    { text: 'Most Kimball practitioners keep the star', step: 6 },
   ],
 
   steps: [
@@ -105,12 +106,40 @@ export const snowflakeSchemaLesson = {
       metrics: { dimensions: 3, joins: 3, redundancy: 6, tables: 3 },
       scene: { view: 'tradeoff', note: 'Star: wide, redundant, one hop. Snowflake: normalized, compact, many hops. Opposite bets.' },
     },
-    { // 5 — RECAP
+    { // 5 — TECHNIQUE / when snowflaking is justified
+      chapter: 'technique', short: 'Outriggers',
+      title: 'When snowflaking earns its place',
+      body: [
+        `Snowflaking is justified when a branch is <b>large, shared and changes on its own schedule</b>. Take geography: one row per postcode, each with region and census attributes such as <code>median_income</code>, used by both <code>dim_customer</code> and <code>dim_store</code>. Kimball calls this an <span class="term">outrigger</span>: a secondary dimension that a dimension, not the fact, points to. One <code>dim_geography</code> table is loaded once and shared, instead of copying its columns into two dimensions.`,
+        `The strongest reason is history. If <code>dim_customer</code> is Type 2 and holds the census columns, a yearly census refresh changes every customer row and creates a new version of every customer. In an outrigger the census changes in one table and <code>dim_customer</code> keeps its versions for real customer changes. Small, stable hierarchies like product → category → department still stay flat.`,
+      ],
+      callout: { kind: 'tip', text: 'Snowflake one branch when it is large, reused by several dimensions, or refreshed on a different cadence. Otherwise flatten.' },
+      aside: [
+        { kind: 'practice', text: `A common hybrid: keep the outrigger, and also copy the one or two attributes analysts filter on constantly (say <code>region</code>) into <code>dim_customer</code>. Hot attributes stay one hop away; the long tail of census columns lives once in <code>dim_geography</code>.` },
+        { kind: 'gotcha', text: `Kimball allows outriggers sparingly: one level, a few per model. A chain of outriggers off outriggers is just a snowflake again, with all the join cost this lesson warned about.` },
+      ],
+      changes: ['+ dim_geography outrigger, shared by dim_customer and dim_store', '~ census refresh touches one table, not every customer version'],
+      metrics: { dimensions: 3, joins: 2, redundancy: 10, tables: 4 },
+      beats: [
+        { say: 'Both dim_customer and dim_store need geography: postcode, region, census figures.', show: ['dim_customer', 'dim_store'], para: 0,
+          fx: [{ pulse: ['dim_customer.geo_key', 'dim_store.geo_key'] }] },
+        { say: 'Instead of copying those columns twice, both point to one shared outrigger, dim_geography.', show: ['dim_customer', 'dim_store', 'dim_geography', 'outrigger · shared · refreshed yearly'], para: 0,
+          fx: [{ draw: ['dim_customer.geo_key', 'dim_geography.geo_key'] }, { draw: ['dim_store.geo_key', 'dim_geography.geo_key'], at: 400 }, { pulse: 'outrigger · shared · refreshed yearly', at: 900 }] },
+        { say: 'The fact still points only at dim_customer and dim_store; the outrigger is one hop further out.', show: ['fact_sales', 'dim_customer', 'dim_store', 'dim_geography'], para: 0,
+          fx: [{ fly: ['fact_sales.customer_key', 'dim_customer.customer_key'], kind: 'read', stay: false }, { fly: ['dim_customer.geo_key', 'dim_geography.geo_key'], kind: 'read', stay: false, at: 700 }] },
+        { say: 'A yearly census refresh changes one table, so Type 2 dim_customer gets no new versions from it.', show: ['dim_geography', 'dim_customer'], para: 1,
+          fx: [{ pulse: 'dim_geography.median_income', tone: 'warn' }, { tag: ['dim_geography', 'census refresh'], tone: 'info', below: true, at: 300 }, { tag: ['dim_customer', 'no new versions'], tone: 'good', at: 800 }] },
+        { say: 'Small, stable hierarchies like product, category and department stay flat.', show: ['product → category → department: keep flat'], para: 1,
+          fx: [{ pulse: 'product → category → department: keep flat', tone: 'good' }] },
+      ],
+      scene: { view: 'outrigger', note: 'dim_geography is a shared outrigger: large, reused by two dimensions, refreshed on its own schedule.' },
+    },
+    { // 6 — RECAP
       chapter: 'recap', short: 'Summary',
       title: 'Prefer the star; snowflake with care',
       body: [
         `Snowflaking normalizes a star dimension into a chain of sub-dimensions — <code>product → category → department</code> — removing the repeated parent levels at the cost of extra joins. It buys storage savings and referential integrity on the dimension, and gives up the star's defining one-hop simplicity.`,
-        `Because the storage saved is negligible and the complexity added is constant, most Kimball-school practitioners <b>keep the star</b> and denormalize dimensions fully, reserving snowflaking for a genuinely large or volatile hierarchy. When in doubt, flatten: readability is the reason the warehouse exists.`,
+        `Because the storage saved is negligible and the complexity added is constant, most Kimball-school practitioners <b>keep the star</b> and denormalize dimensions fully, reserving snowflaking for a genuinely large, shared or separately refreshed branch, such as a geography <b>outrigger</b>. When in doubt, flatten: readability is the reason the warehouse exists.`,
       ],
       callout: { kind: 'insight', text: 'Snowflake = normalize a dimension into a chain. It trades simple joins for integrity and storage — a trade most star schemas decline.' },
       aside: [

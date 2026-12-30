@@ -3,9 +3,17 @@
    rows contrasted against a docCard with a ref line + an arrow to a second docCard.
 
    Input: a view-snapshot { view, note }.
-   Views: 'choice', 'embed', 'reference', 'rule', 'hybrid', 'recap'. Unknown → recap. */
+   Views: 'choice', 'embed', 'reference', 'rule', 'bounded', 'anomaly', 'hybrid', 'recap'.
+   Unknown → recap. */
 
-import { docCard, band, arrow, chip, tag, caption, assemble, VW } from '../engine/nosql2d.js';
+import { docCard, kvStore, band, arrow, chip, tag, caption, assemble, VW } from '../engine/nosql2d.js';
+
+/* give the n-th `<g class="CLS">` group in an svg string a data-key, so lesson
+   beats can address one line / row as '#key' */
+function keyed(svg, cls, keys) {
+  let i = 0;
+  return svg.replace(new RegExp(`<g class="${cls}"[^>]*>`, 'g'), m => { const k = keys[i++]; return k ? m.replace(/>$/, ` data-key="${k}">`) : m; });
+}
 
 export function renderEmbeddingVsReferencingScene(snap, opts = {}) {
   const view = snap.view || 'recap';
@@ -83,6 +91,52 @@ export function renderEmbeddingVsReferencingScene(snap, opts = {}) {
     body += embedCard.svg + refCard.svg;
     body += caption(VW / 2, 490, 'Three questions settle it: ownership, boundedness, access. Embed owned+bounded+read-together; reference shared, unbounded, or large.', { delay: 1.4 });
     return assemble({ slug: 'embedding-vs-referencing', aria: 'The embed-versus-reference decision rule in two columns', body, note: snap.note });
+  }
+
+  /* ── bounded: an unbounded array vs the 16 MB limit + three patterns ────── */
+  if (view === 'bounded') {
+    const post = docCard(50, 110, { name: 'post', icon: 'file', tone: 'rose', w: 380, delay: 0.2, lines: [
+      { k: '_id', v: '"p#9"' },
+      { k: 'title', v: '"Launch day"' },
+      { k: 'comments', v: '[', embed: true },
+      { k: '0', v: '{ user:"u#7", text:… }', depth: 1, embed: true },
+      { k: '1', v: '{ user:"u#8", text:… }', depth: 1, embed: true },
+      { v: '… 480,000 more, growing', depth: 1, hot: true },
+      { v: ']', embed: true },
+    ] });
+    body += keyed(post.svg, 'ns-unfold', ['p-id', 'p-title', 'p-arr', 'p-c0', 'p-c1', 'p-more', 'p-end']);
+    body += chip(240, 382, '16 MB BSON document limit', { icon: 'alert', iconVar: '--red', w: 250, delay: 1.0 });
+    const PAT = [
+      ['bucket · fixed-size docs', 'accent', [{ k: 'p#9 · bucket 7', v: 'count: 100 · comments[100]' }, { k: 'p#9 · bucket 8', v: 'count: 37 ← $push here', hot: true }]],
+      ['subset · embed the hot few', 'violet', [{ k: 'product p#A1', v: 'recent_reviews: [last 10]', hot: true }, { k: 'reviews collection', v: 'all 52,000 reviews' }]],
+      ['outlier · flag the rare giant', 'green', [{ k: 'user u#7', v: 'followers: [≤ 1,000]' }, { k: 'user u#1 · celebrity', v: 'has_overflow: true', hot: true }]],
+    ];
+    PAT.forEach(([title, tone, rows], i) => {
+      const kv = kvStore(500, 100 + i * 130, { title, icon: 'layers', tone, w: 490, keyW: 200, delay: 0.5 + i * 0.2, rows });
+      body += keyed(kv.svg, 'ns-drop', [`pt${i}-a`, `pt${i}-b`]);
+    });
+    body += caption(VW / 2, 525, 'An array that grows with usage eventually breaks the document. Bucket it, embed a subset, or flag the outliers.', { delay: 1.6 });
+    return assemble({ slug: 'embedding-vs-referencing', aria: 'An unbounded embedded array against the 16 MB limit, and the bucket, subset and outlier patterns', body, note: snap.note });
+  }
+
+  /* ── anomaly: embedded live copies go stale ─────────────────────────────── */
+  if (view === 'anomaly') {
+    const user = docCard(50, 160, { name: 'user', icon: 'file', tone: 'green', w: 320, delay: 0.2, lines: [
+      { k: '_id', v: '"u#42"' },
+      { k: 'name', v: '"Ada"' },
+      { k: 'email', v: '"ada@new.io"', hot: true },
+    ] });
+    body += keyed(user.svg, 'ns-unfold', ['u-id', 'u-name', 'u-email']);
+    const orders = ['o#1001', 'o#1002', 'o#1003'].map((id, i) => docCard(560, 96 + i * 128, { name: `order ${id}`, icon: 'file', tone: 'rose', w: 420, delay: 0.5 + i * 0.15, lines: [
+      { k: 'customer', v: '{ _id:"u#42", name:"Ada",', embed: true },
+      { v: '  email:"ada@old.io" }  // copy', depth: 1, embed: true },
+    ] }));
+    orders.forEach((o, i) => { body += keyed(o.svg, 'ns-unfold', [`o${i}-c`, `o${i}-e`]); });
+    body += arrow({ x: user.right, y: user.lineY(2), side: 'right' }, { x: orders[1].left, y: orders[1].lineY(1), side: 'left' }, { label: 'copies?', delay: 1.1, ghost: true }).svg;
+    body += chip(210, 342, 'updateMany: N docs, not one atomic write', { icon: 'alert', iconVar: '--amber', w: 340, delay: 1.3 });
+    body += chip(210, 392, 'fix: extended reference', { icon: 'merge', iconVar: '--green', w: 230, delay: 1.5 });
+    body += caption(VW / 2, 520, 'Embedding a live field copies it into every parent; change it once and every copy is stale until you rewrite them all.', { delay: 1.7 });
+    return assemble({ slug: 'embedding-vs-referencing', aria: 'A user email embedded in many orders going stale after it changes', body, note: snap.note });
   }
 
   /* ── hybrid / recap: embed a stable summary + reference the full doc ────── */

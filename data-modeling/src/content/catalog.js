@@ -230,7 +230,7 @@ export const CATALOG = [
       },
       {
         "slug": "scd-types",
-        "title": "SCD Types 0–6",
+        "title": "SCD Types 0–7",
         "icon": "🔢",
         "built": true
       },
