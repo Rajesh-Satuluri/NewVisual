@@ -1,5 +1,6 @@
 // Prev/Next pager, derived from the curated module order.
-import { MODULES } from './nav.js';
+import { modulesFor } from './nav.js';
+import { domainOf } from './dp-curriculum.js';
 
 export function renderPager(activeId) {
   const canvas = document.getElementById('module-canvas');
@@ -7,6 +8,7 @@ export function renderPager(activeId) {
   const page = canvas.querySelector('.module-page') || canvas;
   page.querySelector('.pager')?.remove();
 
+  const MODULES = modulesFor(domainOf(activeId));
   const idx = MODULES.findIndex(m => m.id === activeId);
   if (idx === -1) return; // not a numbered module (e.g. Study Hub)
 
