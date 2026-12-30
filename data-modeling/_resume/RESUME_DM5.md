@@ -38,3 +38,14 @@ Steps 0 intro + % of total SUM() OVER (); 1 latest per user ROW_NUMBER (tie → 
 vs ROW_NUMBER 4); 3 running total ROWS vs RANGE on Mar 1 tie; 4 7-day moving avg + date spine (say "round to 2 decimals");
 5 LAG days since previous active day; 6 sessionization gap > 30 min via strftime('%s'); 7 islands one row per streak;
 8 FIRST_VALUE/LAST_VALUE default-frame trap; 9 mixed: top spender per country + share, days between 1st and 2nd payment; 10 recap + sort.
+
+### Agent A (normalization-lab, scd-lab, er-builder-lab): NOT STARTED (no files touched). Labs have 6 steps each, no beats/asides/tasks.
+Plan: normalization (6→7) — pick anomalies (0); SQL products stored >1 way (trap COUNT(name)>1 also lists Pen: 1 name, 2 prices → use
+COUNT(DISTINCT name)) (1); sort FDs partial/transitive/full (3); sort columns into the four 3NF tables (4); new step 5 "Rejoin": SQL rebuild
+wide row with inner joins (traps: customer w/o orders, product never ordered, order w/o lines) + SQL per-customer order count & revenue
+(COUNT(DISTINCT) after join). scd (6→8) — Type 1 pick reports that change; Type 2 order the 5 MERGE steps; new as-of join step: SQL revenue
+by region at time of sale using `sale_date BETWEEN effective_from AND effective_to` (lab closes rows inclusively the day before; sales on
+boundary days; is_current or strict < must differ); new audit step: SQL LEAD to find gaps/overlaps (include a clean 3-row customer);
+recap sort scenarios into Types 0/1/2/3/6 (+ short intro paragraph for 0 and 6). er-builder (6→7) — sort phrases entity/attribute/
+relationship (0); pick cardinality + FK side; sort attributes onto Member/Book/Loan; new "query it" step: SQL books on loan per member incl.
+zero (traps: WHERE return_date IS NULL drops Eve; COUNT(*) gives Dee 1; inner join drops both). Beats only needed on new steps.
