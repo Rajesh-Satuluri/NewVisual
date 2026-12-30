@@ -1,0 +1,268 @@
+// dp/judgment.js — Overrides & Stakeholders (Framing the Forecast).
+// Canvas: the engine's last 12 lag-1 statistical forecasts for a series
+// against what actually sold. Apply overrides — drag any month, a blanket
+// %, or replace the stat with the simulated sales / marketing inputs or the
+// engine's weighted consensus — and see the error (accuracy.wmape, bias,
+// trackingSignal) and the forecast value added (consensus.fva) move. The
+// streams are rebuilt exactly as sim/dp-engine.js builds its FVA window
+// (versions, atLag, plannerInputs with the same seed).
+import { createModuleShell, createIQSection } from '../../components/module-shell.js';
+import { clear, drawLineChart, drawWaterfall, drawBars, drawLegend, canvasPoint, DPV, fmt, pct } from '../../components/dp-viz.js';
+import { versions, atLag, plannerInputs, weightedConsensus, fva } from '../../sim/dp/consensus.js';
+import { wmape, bias, trackingSignal } from '../../sim/dp/accuracy.js';
+import { getRun, C, cards, table, section, prose, scroll, canvasBlock, explainer, slider, select, button } from './shared.js';
+
+const SERIES = [
+  { value: 'KIDS-BIKE@DC-NORTH', label: 'KIDS-BIKE @ DC-NORTH — promotions' },
+  { value: 'KIDS-BIKE@DC-SOUTH', label: 'KIDS-BIKE @ DC-SOUTH — promotions' },
+  { value: 'CITY-BIKE@DC-NORTH', label: 'CITY-BIKE @ DC-NORTH — seasonal' },
+  { value: 'HELMET@DC-NORTH', label: 'HELMET @ DC-NORTH — stable' },
+];
+
+// ── The FVA window, rebuilt from the engine's building blocks (tested) ──────
+const CACHE = new Map();
+export function fvaWindow(key, run = getRun()) {
+  if (run === getRun() && CACHE.has(key)) return CACHE.get(key);
+  const g = run.groups.find(x => x.key === key), idx = run.groups.indexOf(g);
+  const y = g.cleansed.slice(g.offset), A = g.history.slice(g.offset);
+  const cycles = Math.min(run.config.fvaMonths, y.length - 2);
+  const vers = versions(y, g.winner.name, g.fixedFor[g.winner.name] || {}, { cycles, h: run.config.maxLag });
+  const targets = []; for (let t = y.length - cycles; t < y.length; t++) if (atLag(vers, t, 1) != null) targets.push(t);
+  const actual = targets.map(t => A[t]), naive = targets.map(t => y[t - 1]), stat = targets.map(t => atLag(vers, t, 1));
+  const inputs = plannerInputs(stat, { promo: g.drivers.promo, offset: g.offset + targets[0], seed: 11 + idx });
+  const cons = weightedConsensus({ stat, ...inputs }, run.config.consensusWeights).forecast;
+  const out = { g, targets: targets.map(t => t + g.offset), actual, naive, stat, sales: inputs.sales, marketing: inputs.marketing, consensus: cons, promo: targets.map(t => g.drivers.promo[t + g.offset]) };
+  if (run === getRun()) CACHE.set(key, out);
+  return out;
+}
+
+/** Final forecast: a base stream, scaled by a blanket %, with month overrides on top. */
+export function applyOverrides(base, { blanket = 0, months = {} } = {}) {
+  return base.map((v, i) => (months[i] != null ? months[i] : v * (1 + blanket)));
+}
+
+/** Score a forecast against actuals, with FVA versus naïve and stat. */
+export function score(W, forecast) {
+  const steps = fva(W.actual, [{ name: 'naive', forecast: W.naive }, { name: 'stat', forecast: W.stat }, { name: 'final', forecast }]);
+  const helped = forecast.filter((f, i) => Math.abs(f - W.actual[i]) < Math.abs(W.stat[i] - W.actual[i]) - 1e-9).length;
+  const hurt = forecast.filter((f, i) => Math.abs(f - W.actual[i]) > Math.abs(W.stat[i] - W.actual[i]) + 1e-9).length;
+  return { steps, wmape: wmape(W.actual, forecast), bias: bias(W.actual, forecast), ts: trackingSignal(W.actual, forecast), helped, hurt, fvaVsStat: steps[1].wmape - steps[2].wmape };
+}
+
+export function FACTS(run = getRun()) {
+  const k = fvaWindow('KIDS-BIKE@DC-NORTH', run), ks = fvaWindow('KIDS-BIKE@DC-SOUTH', run), h = fvaWindow('HELMET@DC-NORTH', run);
+  const eng = key => run.groups.find(g => g.key === key).fva;
+  return {
+    kidsStat: wmape(k.actual, k.stat), engineKidsStat: eng('KIDS-BIKE@DC-NORTH')[1].wmape,
+    kidsSales: wmape(k.actual, k.sales), engineKidsSales: eng('KIDS-BIKE@DC-NORTH')[2].wmape,
+    kidsMarketing: wmape(k.actual, k.marketing), kidsCons: wmape(k.actual, k.consensus), engineKidsCons: eng('KIDS-BIKE@DC-NORTH')[3].wmape,
+    kidsSouthStat: wmape(ks.actual, ks.stat), kidsSouthCons: wmape(ks.actual, ks.consensus), kidsSouthMarketing: wmape(ks.actual, ks.marketing),
+    kidsNaive: wmape(k.actual, k.naive),
+    kidsSalesBias: bias(k.actual, k.sales), kidsStatBias: bias(k.actual, k.stat),
+    helmStat: wmape(h.actual, h.stat), helmSales: wmape(h.actual, h.sales),
+    helmUp10: wmape(h.actual, applyOverrides(h.stat, { blanket: 0.1 })), helmUp10Bias: bias(h.actual, applyOverrides(h.stat, { blanket: 0.1 })),
+    kidsPromoMonths: k.promo.filter(Boolean).length,
+    helmUp10Hurt: score(h, applyOverrides(h.stat, { blanket: 0.1 })).hurt, helmUp10Helped: score(h, applyOverrides(h.stat, { blanket: 0.1 })).helped,
+    kidsPromo20: wmape(k.actual, applyOverrides(k.stat, { months: Object.fromEntries(k.promo.map((p, i) => [i, p ? k.stat[i] * 1.2 : null]).filter(e => e[1] != null)) })), window: [run.labels[k.targets[0]], run.labels[k.targets.at(-1)]],
+  };
+}
+
+export const IQ = [
+  { q: 'When should a planner override the statistical forecast?',
+    a: 'When they have <strong>information the model does not</strong>: a confirmed promotion or price change not yet in the drivers, a new listing or a lost customer, a competitor stock-out, a supply-constrained month in the history. Not because of a hunch, a target, or a desire to "round up to be safe". Overrides should be few, large enough to matter, documented with a reason, and measured — Forecast Value Added compares the overridden forecast with the stat forecast it replaced, and planners whose overrides do not add value should make fewer of them.',
+    tip: 'Say "information the model does not have" and "measure it with FVA". Mention that small tweaks rarely add value.' },
+  { q: 'What is the right way to bring judgment into a forecast?',
+    a: 'Structure it. Domain knowledge plus statistics makes the forecast; anecdotes do not. Generate several possible explanations for an expected change, turn each into a hypothesis, and test each one independently against data before changing the number. Then record the override and its reason, and review afterwards whether it helped. Structured methods (consensus meetings with a clear owner, Delphi-style rounds) reduce the bias that loud or senior voices bring.',
+    tip: 'Contrast "I remember this happened last year" with a tested hypothesis.' },
+  { q: 'Who are the stakeholders in a demand forecast?',
+    a: '<strong>Internal</strong>: sales or commercial teams (customer intelligence, but optimistic), marketing (promotions, launches, pricing), regions and subsidiaries (local market knowledge), finance (budget and revenue), supply chain and operations (capacity, constraints), product management (lifecycle). <strong>External</strong>: distributors and retailers (sell-through, inventory, POS), key customers (collaborative forecasts), and suppliers who need visibility. Each brings information and bias; the demand planner\'s job is to combine the information and neutralise the bias.',
+    tip: 'Pair each stakeholder with what they know and how they tend to bias the number.' },
+  { q: 'How do budgets relate to the forecast?',
+    a: 'The <strong>forecast</strong> is the best unbiased estimate of what will happen; the <strong>budget</strong> is a financial plan with funds allocated to teams; a <strong>target</strong> is an ambition. Budgets are built from contributions of several teams and should be updated once the forecast feedback loop closes — actuals versus forecast reviewed, assumptions revised — so funds follow the latest view of demand. Forcing the forecast to equal the budget turns it into a target and destroys its value for supply.',
+    tip: 'Keep forecast, budget and target distinct — interviewers probe exactly this.' },
+];
+
+export function mount(container) {
+  container.innerHTML = createModuleShell({
+    tag: 'Demand Planning · Framing the Forecast',
+    title: 'Overrides & Stakeholders',
+    subtitle: 'Human judgment can add information no model has — or add bias no model would. Overrides are worth making when they bring new information, structured when they are made, and measured afterwards. Many stakeholders have a say; the planner\'s job is to keep their information and drop their bias.',
+    tabs: [
+      { id: 'live', label: '🗣️ Override the forecast' },
+      { id: 'judge', label: '⚖️ Judgment done right', content: judgeTab() },
+      { id: 'people', label: '👥 Stakeholders & budgets', content: peopleTab() },
+      { id: 'iq', label: '🎯 Interview Q&A' },
+    ],
+  });
+  container.querySelector('#tab-iq').innerHTML = createIQSection(IQ);
+  return buildCanvas(container);
+}
+
+function buildCanvas(container) {
+  const tab = container.querySelector('#tab-live');
+  const run = getRun();
+  tab.innerHTML = canvasBlock({
+    id: 'jd',
+    height: 470,
+    caption: 'Top: the last 12 months the engine scores for FVA. White is what actually sold; violet dashed is the <b>statistical forecast made one month ahead</b> (lag 1); grey dotted is naïve (last month\'s actual); teal dots are <b>your final forecast</b> — drag any of them. Orange triangles mark promotion months. Bottom-left: WMAPE from naïve → stat → your forecast (green steps add value). Bottom-right: for each month, how much your override changed the absolute error versus stat (green = helped, red = hurt).',
+    controls: select('jd-series', 'Series', SERIES, SERIES[0].value) + select('jd-base', 'Start from', [{ value: 'stat', label: 'Statistical forecast' }, { value: 'sales', label: 'Sales team input' }, { value: 'marketing', label: 'Marketing input' }, { value: 'consensus', label: 'Engine consensus (50/25/25)' }], 'stat') + slider('jd-blanket', 'Blanket adjustment %', -30, 30, 1, 0),
+    controls2: button('jd-promo', '📣 +20% in promo months') + button('jd-clear', '↺ Clear month overrides') + button('jd-reset', 'Reset all'),
+  }) + explainer(`
+    <h3>What you're watching</h3>
+    <p>The statistical forecast is already good on most series. Start from the <strong>sales input</strong> — on average 12% optimistic — and the WMAPE jumps and the bias turns positive: optimism is not information. Try a <strong>blanket +10%</strong> "to be safe" on HELMET: most months get worse and WMAPE climbs. On KIDS-BIKE, compare the <strong>marketing input</strong> — a 45% promotion lift on top of a causal model that already knows the promotions — with stat: it double-counts and loses. Then try <strong>+20% in promo months</strong>: on this window it happens to help, because the model under-shot both promotions. Knowing that only with hindsight is exactly the trap.</p>
+    <p>Now drag single months. An override helps only if you know something the model does not; with hindsight it is easy to "fix" a month, which is exactly why overrides must be logged before the actuals arrive and scored afterwards.</p>
+    <p><b>Interview angle:</b> FVA is the referee. If an override step does not beat the stat forecast it replaced, it is cost and bias, not value.</p>`);
+
+  const canvas = tab.querySelector('#jd-canvas');
+  const ctx = canvas.getContext('2d');
+  const $ = s => tab.querySelector(s);
+  let key = SERIES[0].value, base = 'stat', blanket = 0, months = {}, drag = -1, hover = -1, geo = null, lockMax = null;
+
+  function draw() {
+    const W = fvaWindow(key);
+    const final = applyOverrides(W[base], { blanket, months });
+    const S = score(W, final);
+    const labels = W.targets.map(t => run.labels[t]);
+    clear(ctx);
+    drawLegend(ctx, 56, 14, [
+      { label: 'Actual', color: DPV.actual }, { label: 'Stat (lag 1)', color: DPV.fitted, dash: [5, 4] },
+      { label: 'Naïve', color: '#94A3B8', dash: [2, 3] }, { label: 'Your final forecast (drag)', color: DPV.forecast, kind: 'dot' }, { label: 'Promotion', color: DPV.promo, kind: 'dot' },
+    ]);
+    const yMax = lockMax ?? Math.max(...W.actual, ...W.stat, ...final, ...W.naive) * 1.15;
+    geo = drawLineChart(ctx, { x: 56, y: 32, w: 744, h: 210 }, {
+      labels,
+      series: [
+        { values: W.naive, color: '#94A3B8', dash: [2, 3], width: 1.2 },
+        { values: W.stat, color: DPV.fitted, dash: [5, 4], width: 1.8 },
+        { values: W.actual, color: DPV.actual, width: 2, dots: true, dotR: 2 },
+        { values: final, color: DPV.forecast, width: 2.2, dots: true, dotR: 4.5 },
+      ],
+      markers: [
+        ...W.promo.map((p, i) => (p ? { t: i, v: 0, color: DPV.promo, shape: 'tri' } : null)).filter(Boolean),
+        ...Object.keys(months).map(i => ({ t: +i, v: final[i], color: DPV.warn })),
+      ],
+      cursor: hover >= 0 ? hover : null, yMin: 0, yMax, labelEvery: 1,
+    });
+
+    ctx.fillStyle = DPV.text; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillText('WMAPE by step — bar labels are the change (lower is better)', 56, 290);
+    drawWaterfall(ctx, { x: 56, y: 304, w: 360, h: 130 }, {
+      base: { label: 'Naïve', value: S.steps[0].wmape },
+      steps: [{ label: 'Stat', value: S.steps[1].wmape }, { label: 'Your final', value: S.steps[2].wmape }],
+      mode: 'level', goodWhen: 'down', valueFmt: v => pct(v, 1), yFmt: v => pct(v, 0), yMin: 0,
+    });
+    ctx.fillStyle = DPV.text; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'left';
+    ctx.fillText('Change in absolute error vs stat, per month', 460, 290);
+    const dErr = final.map((f, i) => Math.abs(f - W.actual[i]) - Math.abs(W.stat[i] - W.actual[i]));
+    drawBars(ctx, { x: 470, y: 304, w: 330, h: 130 }, {
+      labels: labels.map(l => l.slice(0, 3)), values: dErr, valueFmt: false, yFmt: v => fmt(v),
+      yMin: -Math.max(2, ...dErr.map(Math.abs)), yMax: Math.max(2, ...dErr.map(Math.abs)),
+      colorOf: v => (v < -1e-9 ? DPV.good : v > 1e-9 ? DPV.bad : C.slate), barRatio: 0.7,
+    });
+
+    $('#jd-blanket-val').textContent = (blanket >= 0 ? '+' : '') + Math.round(blanket * 100) + '%';
+    const n = Object.keys(months).length;
+    $('#jd-status').textContent = drag >= 0 ? `Overriding ${labels[drag]} → ${fmt(final[drag], 1)} units`
+      : hover >= 0 ? `${labels[hover]} · actual ${fmt(W.actual[hover])} · stat ${fmt(W.stat[hover], 1)} · final ${fmt(final[hover], 1)}${W.promo[hover] ? ' · promotion' : ''}`
+      : `Window ${labels[0]} – ${labels.at(-1)} · drag a teal dot to override that month`;
+    $('#jd-ledger').innerHTML = cards([
+      { color: C.violet, title: 'Stat forecast', body: `WMAPE <b>${pct(S.steps[1].wmape)}</b>, bias <b>${S.steps[1].bias >= 0 ? '+' : ''}${pct(S.steps[1].bias)}</b>. Naïve scores ${pct(S.steps[0].wmape)}, so stat adds ${pct(S.steps[1].fvaVsPrevious)}.` },
+      { color: S.fvaVsStat >= 0 ? C.green : C.red, title: 'Your final forecast', body: `WMAPE <b>${pct(S.wmape)}</b>, bias <b>${S.bias >= 0 ? '+' : ''}${pct(S.bias)}</b>, tracking signal <b>${fmt(S.ts, 1)}</b>. FVA vs stat: <b>${S.fvaVsStat >= 0 ? '+' : ''}${pct(S.fvaVsStat)}</b> — ${Math.abs(S.fvaVsStat) < 1e-9 ? 'no change' : S.fvaVsStat > 0 ? 'value added' : 'value destroyed'}.` },
+      { color: C.amber, title: 'Overrides scored', body: `${n} month override${n === 1 ? '' : 's'}${blanket ? `, blanket ${blanket > 0 ? '+' : ''}${Math.round(blanket * 100)}%` : ''}${base !== 'stat' ? `, starting from the ${base} stream` : ''}. Months better than stat: <b>${S.helped}</b>; worse: <b>${S.hurt}</b>.` },
+    ]);
+  }
+
+  const resetMonths = () => { months = {}; };
+  $('#jd-series').addEventListener('change', e => { key = e.target.value; resetMonths(); draw(); });
+  $('#jd-base').addEventListener('change', e => { base = e.target.value; draw(); });
+  $('#jd-blanket').addEventListener('input', e => { blanket = +e.target.value / 100; draw(); });
+  $('#jd-promo').addEventListener('click', () => {
+    const W = fvaWindow(key); const cur = applyOverrides(W[base], { blanket, months });
+    W.promo.forEach((p, i) => { if (p) months[i] = cur[i] * 1.2; }); draw();
+  });
+  $('#jd-clear').addEventListener('click', () => { resetMonths(); draw(); });
+  $('#jd-reset').addEventListener('click', () => { resetMonths(); base = 'stat'; blanket = 0; $('#jd-base').value = 'stat'; $('#jd-blanket').value = 0; draw(); });
+  canvas.addEventListener('mousedown', e => {
+    if (!geo) return; const p = canvasPoint(canvas, e);
+    const W = fvaWindow(key); const final = applyOverrides(W[base], { blanket, months });
+    const i = geo.tAt(p.x);
+    if (p.y < 250 && Math.abs(geo.yOf(final[i]) - p.y) < 16) { drag = i; lockMax = geo.hi; e.preventDefault(); }
+  });
+  canvas.addEventListener('mousemove', e => {
+    if (!geo) return; const p = canvasPoint(canvas, e);
+    if (drag >= 0) { months[drag] = Math.max(0, geo.yOf.invert(Math.max(32, Math.min(242, p.y)))); draw(); return; }
+    const i = p.y < 250 ? geo.tAt(p.x) : -1;
+    canvas.style.cursor = i >= 0 ? 'ns-resize' : 'default';
+    if (i !== hover) { hover = i; draw(); }
+  });
+  const end = () => { if (drag >= 0) { drag = -1; lockMax = null; draw(); } };
+  canvas.addEventListener('mouseup', end);
+  canvas.addEventListener('mouseleave', () => { end(); hover = -1; draw(); });
+  draw();
+  return null;
+}
+
+function judgeTab() {
+  const f = FACTS();
+  return scroll(
+    section('The art of forecasting', 'Domain knowledge + statistics = an effective forecast.',
+      cards([
+        { color: C.amber, title: 'Domain knowledge', body: 'Knowing the market: which customers are listing the product, what the competition is doing, which events are coming. It finds the opportunities and risks a history cannot show.' },
+        { color: C.violet, title: 'Statistics', body: 'Collecting and analysing numerical data to infer the structure — level, trend, season, driver effects — that is predictable in the demand history.' },
+        { color: C.teal, title: 'Effective forecast', body: 'Unbiased, and capturing the predictable structure in the history plus the information the history cannot contain.' },
+      ])) +
+    section('Judgmental overriding — two ways', 'The same meeting, two planners.',
+      table(['', 'Anecdotal override', 'Structured override'], [
+        ['Trigger', '"Last year the same thing happened and it sorted itself out"', 'A specific new fact: a retailer confirmed an extra promotion slot'],
+        ['Method', 'One idea, accepted because it is familiar or senior', 'Several candidate explanations, each a hypothesis tested independently against data'],
+        ['Size', 'Small nudges everywhere ("+5% to be safe")', 'Few, material changes where the information applies'],
+        ['Record', 'None', 'Reason, owner, expected effect — logged before actuals arrive'],
+        ['Review', 'Never', 'FVA of the override step, every cycle'],
+      ])) +
+    section('What the engine data says', `Lag-1 forecasts over ${f.window[0]} – ${f.window[1]}.`,
+      table(['Forecast for KIDS-BIKE @ DC-NORTH', 'WMAPE', 'Reading'], [
+        ['Naïve (last month)', pct(f.kidsNaive), 'Misses every promotion swing'],
+        ['Statistical (causal, knows the promo calendar)', pct(f.kidsStat), 'The bar every override must beat'],
+        ['Sales input (optimistic)', pct(f.kidsSales), `Bias ${f.kidsSalesBias >= 0 ? '+' : ''}${pct(f.kidsSalesBias)} vs stat ${f.kidsStatBias >= 0 ? '+' : ''}${pct(f.kidsStatBias)}: optimism is not information`],
+        ['Marketing input (adds a promo lift)', pct(f.kidsMarketing), 'Double-counts promotions the stat model already includes'],
+        ['Weighted consensus (50/25/25)', pct(f.kidsCons), 'Averaging opposing biases happens to help here…'],
+        ['…same blend at DC-SOUTH', pct(f.kidsSouthCons), `…and hurts there (stat ${pct(f.kidsSouthStat)}). Blending is not automatically value-adding.`],
+      ])) +
+    section('Common misconceptions', '',
+      table(['Belief', 'Reality'], [
+        ['Planners always improve the stat forecast.', `On HELMET a blanket +10% "to be safe" takes WMAPE from ${pct(f.helmStat)} to ${pct(f.helmUp10)} and the bias to +${pct(f.helmUp10Bias)}. Safety belongs in safety stock, not the forecast.`],
+        ['More inputs make a better consensus.', 'Only if each input carries information; biased inputs need weights earned by track record.'],
+        ['An override that matched the actual proves the planner was right.', 'One month is luck or hindsight. Judge overrides in aggregate, over many cycles, with FVA.'],
+      ]))
+  );
+}
+
+function peopleTab() {
+  return scroll(
+    section('Stakeholders in the forecast', 'Each brings information — and a typical bias.',
+      table(['Stakeholder', 'Internal / external', 'Brings', 'Typical bias'], [
+        ['Sales / commercial team', 'Internal', 'Customer plans, listings, deals', 'Optimistic (or sandbagging when quotas loom)'],
+        ['Marketing team', 'Internal', 'Promotions, launches, pricing, media', 'Overstates campaign lift'],
+        ['Regions & subsidiaries', 'Internal', 'Local market and channel knowledge', 'Local priorities over the global view'],
+        ['Finance', 'Internal', 'Budget, revenue targets, price plans', 'Pulls the forecast toward the budget'],
+        ['Supply chain & operations', 'Internal', 'Capacity, lead times, constraints', 'Confuses constrained supply with demand'],
+        ['Distributors & retailers', 'External', 'Sell-through, POS, channel inventory', 'Order patterns distort true consumption'],
+        ['Key customers', 'External', 'Collaborative forecasts, promotion calendars', 'Hedging; plans change late'],
+      ])) +
+    section('Budgeting and budget updates', '',
+      cards([
+        { color: C.teal, title: 'What a budget is', body: 'A financial plan built from the contributions of several teams — for example sales, marketing and operations each owning a share of the total — with funds allocated against it.' },
+        { color: C.amber, title: 'When it updates', body: 'Once the forecast feedback loop closes — actuals compared with forecast, assumptions revised — the budget plan is updated and funds re-allocated to match the latest view of demand.' },
+        { color: C.red, title: 'Keep them apart', body: 'Forecast = best unbiased estimate. Budget = funded plan. Target = ambition. When the forecast is forced to equal the budget, supply plans to a wish.' },
+      ])) +
+    section('Day-to-day challenges', 'What planners fight every cycle, in bike-company terms.',
+      table(['Challenge', 'Why it hurts', 'Mitigation'], [
+        ['Noisy data', 'Bad data gives bad forecasts whatever the system', 'Cleansing, outlier review, data ownership'],
+        ['Promotions and seasonal changes', 'New events have no prior history to learn from', 'Driver-based (causal / ML) models; like-item history'],
+        ['Short-life products', 'Model-year colours and limited editions sell for one season only', 'Attribute-based forecasting, NPI methods, frequent re-forecasting'],
+        ['Skills', 'Few people who understand both the data and the business', 'Automation for the routine; planners on exceptions'],
+      ])) +
+    section('Rethinking forecasting with ML (map level)', '',
+      prose('<p>The course positions machine-learning forecasting as part of the answer: self-learning models detect patterns and relationships across large data volumes that people could not process, adapt as events and seasons change, and reduce the manual cleansing burden. Judgment does not disappear — it moves to the information a model cannot have and to reviewing exceptions. See the Machine Learning modules for how this works in practice.</p>'))
+  );
+}

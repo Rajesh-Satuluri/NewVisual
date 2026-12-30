@@ -1,0 +1,32 @@
+// built.js — Demand Planning modules that have their own screen. Each id maps
+// to modules/dp/<id without the "dp-" prefix>.js; every other DP module still
+// renders as its outline (modules/dp/planned.js).
+export const DP_BUILT = new Set([
+  'dp-what-is-dp',
+  'dp-demand-types',
+  'dp-process',
+  'dp-planning-vs-forecasting',
+  'dp-sensing-shaping',
+  'dp-aggregate-mbe',
+  'dp-horizon-cycle',
+  'dp-granularity',
+  'dp-demand-function',
+  'dp-data-exploration',
+  'dp-outliers',
+  'dp-correlation-regression',
+  'dp-segmentation',
+  'dp-judgment',
+  'dp-model-types',
+  'dp-naive',
+  'dp-ses',
+  'dp-holt',
+  'dp-holt-winters',
+  'dp-arima',
+  'dp-causal',
+  'dp-qualitative',
+  'dp-accuracy',
+  'dp-backtesting',
+  'dp-best-fit',
+  'dp-lag-accuracy',
+  'dp-fva',
+]);

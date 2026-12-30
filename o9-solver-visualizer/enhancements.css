@@ -1967,6 +1967,7 @@ body[data-domain="dp"] .domain-switch button.active { background: #0EA5A4; }
 .dp-chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text2); }
 .dp-depth-theory { border-color: var(--blue); color: var(--blue); }
 .dp-depth-deep { border-color: var(--green); color: var(--green); }
+.dp-built { border-color: #0EA5A4; color: #0EA5A4; background: rgba(14,165,164,0.10); }
 .dp-depth-map { border-color: var(--amber); color: var(--amber); }
 .dp-topics { margin: 0; padding-left: 18px; }
 .dp-topics li { margin: 3px 0; }
