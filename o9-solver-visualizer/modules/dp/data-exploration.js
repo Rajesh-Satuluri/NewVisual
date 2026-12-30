@@ -29,6 +29,20 @@ export function subseries(y, m = 12) {
     return { month: i, values: vals, mean: mean(vals) };
   });
 }
+/** Gaussian kernel density estimate. Bandwidth defaults to Silverman's rule
+ *  0.9 · min(SD, IQR/1.34) · n^(−1/5). Returns the grid of { x, d } (d integrates to 1) and the bandwidth. */
+export function kde(y, { bw, points = 80, lo, hi } = {}) {
+  const n = y.length, s = sd(y), f = iqr(y), spread = Math.min(s, (f.q3 - f.q1) / 1.34) || s || 1;
+  const h = bw ?? 0.9 * spread * Math.pow(n, -0.2);
+  const a = lo ?? Math.min(...y) - 3 * h, b = hi ?? Math.max(...y) + 3 * h, k = 1 / (n * h * Math.sqrt(2 * Math.PI));
+  const grid = Array.from({ length: points }, (_, i) => {
+    const x = a + (i / (points - 1)) * (b - a);
+    return { x, d: k * y.reduce((acc, v) => acc + Math.exp(-0.5 * ((x - v) / h) ** 2), 0) };
+  });
+  return { grid, bw: h };
+}
+/** Facet panels for the small-multiples view: one item per panel, same DC. */
+export const FACET_KEYS = ['CITY-BIKE@DC-NORTH', 'E-BIKE@DC-NORTH', 'KIDS-BIKE@DC-NORTH', 'HELMET@DC-NORTH', 'SPARE-WHEEL@DC-NORTH', 'E-KIT@DC-NORTH'];
 /** Summary statistics a planner reads first. */
 export function describe(y) {
   const f = iqr(y);
@@ -58,6 +72,8 @@ export function FACTS(run = getRun()) {
     cityPeakMonth: city.peakMonth, cityPeakIndex: city.peakIndex, cityCov: profile(g('CITY-BIKE@DC-NORTH').cleansed).cov,
     spareZeros: spare.zeros, spareN: spare.n,
     top3Share: top3, top3: sorted.slice(0, 3).map(v => v.id), aCount: Object.values(cls).filter(c => c.cls === 'A').length,
+    facetCov: Object.fromEntries(FACET_KEYS.map(k => [k, describe(g(k).cleansed).cov])),
+    helmBw: kde(g('HELMET@DC-NORTH').cleansed).bw,
   };
 }
 
@@ -100,9 +116,9 @@ function buildCanvas(container) {
   tab.innerHTML = canvasBlock({
     id: 'de',
     height: 500,
-    caption: 'Top: the monthly history of one engine series (raw as recorded, or cleansed by the engine), with its mean as a dashed line and points beyond the box-plot fences ringed in red. Bottom-left: a <b>histogram</b> — how many months fall in each demand range. Bottom-middle: a <b>box plot</b> — median, quartiles, 1.5 × IQR whiskers and outliers. Bottom-right: a <b>seasonal-subseries</b> plot — each month\'s values across the three years with that month\'s mean — or a <b>Pareto</b> of volume across all series.',
+    caption: 'Top: the monthly history of one engine series (raw as recorded, or cleansed by the engine), with its mean as a dashed line and points beyond the box-plot fences ringed in red. Bottom-left: a <b>histogram</b> — how many months fall in each demand range — with an optional smoothed <b>density curve</b> (Gaussian kernel density estimate, scaled to counts, clipped to the data range). Bottom-middle: a <b>box plot</b> — median, quartiles, 1.5 × IQR whiskers and outliers. Bottom-right: a <b>seasonal-subseries</b> plot — each month\'s values across the three years with that month\'s mean — or a <b>Pareto</b> of volume across all series — or <b>small multiples</b>: the same histogram for six items at DC-NORTH, one panel each.',
     controls: select('de-series', 'Series', opts, 'HELMET@DC-NORTH') + select('de-data', 'Data', [{ value: 'raw', label: 'Raw history' }, { value: 'clean', label: 'Cleansed by the engine' }], 'raw') + slider('de-bins', 'Histogram bins', 4, 16, 1, 8),
-    controls2: select('de-view', 'Bottom-right view', [{ value: 'sub', label: 'Seasonal subseries' }, { value: 'pareto', label: 'Pareto of volume (all series)' }], 'sub') + button('de-toggle', '⇄ Raw ↔ cleansed'),
+    controls2: select('de-view', 'Bottom-right view', [{ value: 'sub', label: 'Seasonal subseries' }, { value: 'pareto', label: 'Pareto of volume (all series)' }, { value: 'facet', label: 'Small multiples by item (DC-NORTH)' }], 'sub') + select('de-kde', 'Density curve', [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }], 'on') + button('de-toggle', '⇄ Raw ↔ cleansed'),
   }) + explainer(`
     <h3>What you're watching</h3>
     <p>Start on <strong>HELMET @ DC-NORTH, raw</strong>: the time plot shows one month at three times the usual level, the histogram has a lone bar far to the right, the box plot shows it beyond the upper fence, and the mean line sits above most of the data. Switch to <strong>cleansed</strong> and every view snaps back — that is what one bad record does.</p>
@@ -112,7 +128,7 @@ function buildCanvas(container) {
   const canvas = tab.querySelector('#de-canvas');
   const ctx = canvas.getContext('2d');
   const $ = s => tab.querySelector(s);
-  let key = 'HELMET@DC-NORTH', data = 'raw', bins = 8, view = 'sub', hover = null, geoLine = null, histGeo = null, paretoGeo = null;
+  let key = 'HELMET@DC-NORTH', data = 'raw', bins = 8, view = 'sub', showKde = true, hover = null, geoLine = null, histGeo = null, paretoGeo = null;
 
   function boxPlot(box, d, y) {
     const lo = Math.min(d.min, d.fenceLo), hi = Math.max(d.max, d.fenceHi);
@@ -184,12 +200,46 @@ function buildCanvas(container) {
     return { vols, g };
   }
 
+  /** Overlay a KDE (scaled to counts) on a histogram drawn by drawBars. */
+  function kdeOverlay(geo, hb, y, color = C.pink) {
+    const w = hb[0].hi - hb[0].lo, lo = hb[0].lo, hi = hb.at(-1).hi;
+    const { grid } = kde(y, { lo, hi, points: 80 });
+    ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+    grid.forEach((p, i) => { const x = geo.box.x + geo.slot * (p.x - lo) / w, yy = geo.yOf(p.d * y.length * w); i ? ctx.lineTo(x, yy) : ctx.moveTo(x, yy); });
+    ctx.stroke(); ctx.restore();
+  }
+  const kdePeak = (hb, y) => { const w = hb[0].hi - hb[0].lo; return Math.max(...kde(y, { lo: hb[0].lo, hi: hb.at(-1).hi, points: 80 }).grid.map(p => p.d * y.length * w)); };
+
+  function facetPlot(box) {
+    const cols = 3, gap = 10, pw = (box.w - gap * (cols - 1)) / cols, ph = (box.h - 18) / 2;
+    ctx.save();
+    FACET_KEYS.forEach((k, i) => {
+      const gk = groupOf(k), y = data === 'raw' ? gk.history : gk.cleansed, hb = histogram(y, 8), d = describe(y);
+      const px = box.x + (i % cols) * (pw + gap), py = box.y + Math.floor(i / cols) * (ph + 18);
+      const top = Math.max(...hb.map(b => b.count), showKde ? kdePeak(hb, y) : 0);
+      const bx = { x: px, y: py + 14, w: pw, h: ph - 26 };
+      ctx.strokeStyle = DPV.grid; ctx.strokeRect(bx.x, bx.y, bx.w, bx.h);
+      const slot = bx.w / hb.length, yOf = v => bx.y + bx.h - (v / top) * bx.h;
+      ctx.fillStyle = k === key ? C.teal : C.blue; ctx.globalAlpha = 0.8;
+      hb.forEach((b, j) => ctx.fillRect(bx.x + j * slot + 1, yOf(b.count), slot - 2, bx.y + bx.h - yOf(b.count)));
+      ctx.globalAlpha = 1;
+      if (showKde) kdeOverlay({ box: bx, slot, yOf }, hb, y);
+      ctx.fillStyle = DPV.text; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText(k.split('@')[0], px, py + 10);
+      ctx.fillStyle = DPV.muted; ctx.font = '9px system-ui'; ctx.textBaseline = 'top';
+      ctx.textAlign = 'left'; ctx.fillText(fmt(hb[0].lo), bx.x, bx.y + bx.h + 2);
+      ctx.textAlign = 'right'; ctx.fillText(fmt(hb.at(-1).hi), bx.x + bx.w, bx.y + bx.h + 2);
+      ctx.fillStyle = DPV.text; ctx.textAlign = 'center'; ctx.fillText(`CoV ${d.cov.toFixed(2)}`, bx.x + bx.w / 2, bx.y + bx.h + 2);
+    });
+    ctx.restore();
+  }
+
   function draw() {
     const g = groupOf(key);
     const y = data === 'raw' ? g.history : g.cleansed;
     const d = describe(y);
     clear(ctx);
-    drawLegend(ctx, 56, 14, [{ label: data === 'raw' ? 'Raw history' : 'Cleansed history', color: data === 'raw' ? DPV.actual : DPV.cleansed }, { label: 'Mean', color: DPV.warn, dash: [5, 4] }, { label: 'Beyond the IQR fences', color: DPV.bad }]);
+    drawLegend(ctx, 56, 14, [{ label: data === 'raw' ? 'Raw history' : 'Cleansed history', color: data === 'raw' ? DPV.actual : DPV.cleansed }, { label: 'Mean', color: DPV.warn, dash: [5, 4] }, { label: 'Beyond the IQR fences', color: DPV.bad }, ...(showKde ? [{ label: 'Density curve (KDE)', color: C.pink }] : [])]);
     geoLine = drawLineChart(ctx, { x: 56, y: 30, w: 744, h: 160 }, {
       labels: run.labels.slice(0, N),
       series: [{ values: y, color: data === 'raw' ? DPV.actual : DPV.cleansed, width: 1.8, dots: true }, { values: y.map(() => d.mean), color: DPV.warn, dash: [5, 4], width: 1.2 }],
@@ -201,19 +251,24 @@ function buildCanvas(container) {
     ctx.fillText('Histogram (months per demand range)', 56, 240);
     histGeo = drawBars(ctx, { x: 56, y: 254, w: 250, h: 196 }, {
       labels: hb.map(b => fmt(b.lo)), values: hb.map(b => b.count), yMin: 0, barRatio: 0.95, valueFmt: v => (v ? String(v) : ''),
+      yMax: Math.max(...hb.map(b => b.count), showKde ? kdePeak(hb, y) : 0),
       colorOf: (_, i) => (d.flagged.some(t => y[t] >= hb[i].lo && (y[t] < hb[i].hi || i === hb.length - 1)) ? DPV.bad : C.blue),
       yFmt: v => String(Math.round(v)),
     });
+    if (showKde) kdeOverlay(histGeo, hb, y);
     ctx.fillStyle = DPV.text; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'left';
     ctx.fillText('Box plot', 360, 240);
     boxPlot({ x: 360, y: 254, w: 90, h: 196 }, d, y);
     ctx.fillStyle = DPV.text; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'left';
     if (view === 'sub') {
-      ctx.fillText('Seasonal subseries (each month across Y1–Y3; bar = month mean)', 500, 240);
+      ctx.fillText('Seasonal subseries (Y1–Y3 · bar = month mean)', 500, 240);
       subseriesPlot({ x: 510, y: 254, w: 290, h: 196 }, y);
-    } else {
+    } else if (view === 'pareto') {
       ctx.fillText('Pareto: cleansed volume by series, cumulative share', 500, 240);
       paretoGeo = paretoPlot({ x: 510, y: 254, w: 270, h: 196 });
+    } else {
+      ctx.fillText('Small multiples: one histogram per item (own scale)', 500, 240);
+      facetPlot({ x: 500, y: 250, w: 300, h: 222 });
     }
 
     $('#de-bins-val').textContent = bins;
@@ -233,6 +288,7 @@ function buildCanvas(container) {
   $('#de-data').addEventListener('change', e => { data = e.target.value; draw(); });
   $('#de-bins').addEventListener('input', e => { bins = +e.target.value; draw(); });
   $('#de-view').addEventListener('change', e => { view = e.target.value; draw(); });
+  $('#de-kde').addEventListener('change', e => { showKde = e.target.value === 'on'; draw(); });
   $('#de-toggle').addEventListener('click', () => { data = data === 'raw' ? 'clean' : 'raw'; $('#de-data').value = data; draw(); });
   canvas.addEventListener('mousemove', e => {
     const p = canvasPoint(canvas, e);
@@ -295,6 +351,15 @@ function exploreTab() {
         ['Seasonal subseries', 'Each season position across years', 'Check whether the same months are high every year'],
         ['Pareto chart', 'Categories ranked, with cumulative share', 'Find the vital few items, causes or customers'],
         ['Scatter plot', 'One numeric variable against another', 'See a relationship (price vs demand) — see Correlation & Regression'],
+        ['Density curve (KDE)', 'A smoothed outline of the distribution', 'See its shape — peaks, skew, a second hump — without the result depending on where the bin edges fall'],
+        ['Small multiples (facets)', 'The same chart repeated per group on a grid', 'Compare items, families or DCs side by side; spot a pattern that holds in one group and not another'],
+        ['2-D density / hexbin plot', 'A scatter binned into shaded cells', 'Read a scatter with thousands of overlapping points, where dots pile on top of each other'],
+      ])) +
+    section('Smoothing and splitting the picture', '',
+      cards([
+        { color: C.blue, title: 'Density curve vs histogram', body: `A histogram's shape changes with the bin count and where the edges fall — move the bins slider and watch. A <b>kernel density estimate</b> places a small bell curve on every observation and adds them up, so it shows the underlying shape without bin artefacts. Its own knob is the <b>bandwidth</b>: too narrow and every month becomes a spike, too wide and real structure is smoothed away. The canvas uses Silverman's rule of thumb (HELMET @ DC-NORTH cleansed: about ${fmt(f.helmBw, 1)} units).` },
+        { color: C.teal, title: 'Small multiples', body: `Pooling every item into one chart averages away the differences that matter. Repeat the chart per group instead: the canvas's small-multiples view shows CITY-BIKE spread wide by its season (CoV ${f.facetCov['CITY-BIKE@DC-NORTH'].toFixed(2)}), HELMET tight (CoV ${f.facetCov['HELMET@DC-NORTH'].toFixed(2)}) and SPARE-WHEEL piled at zero. The same idea applies to relationships: a driver can move demand strongly in one family and not at all in another — a promotion lifts a bike line while an accessory sold alongside barely notices — so check the relationship per group before modelling it across all of them.` },
+        { color: C.violet, title: 'When a scatter is a blob', body: 'With store × day × item data a scatter can hold hundreds of thousands of points; dots overlap and the dense regions look the same as sparse ones. A <b>2-D density plot</b> (contours) or a <b>hexbin</b> plot counts points per cell and shades by count, so you can see where the mass of the data actually sits.' },
       ])) +
     section('Worked examples on the engine data', '',
       cards([

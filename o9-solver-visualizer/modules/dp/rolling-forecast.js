@@ -223,7 +223,7 @@ function whyTab() {
         ['The horizon should be 12 months because the year has 12 months.', 'The horizon should cover the longest supply decision: capacity or long-lead materials may need 18 months or more.'],
       ])) +
     section('In o9 and in this tool', '',
-      prose('<p>Each cycle\'s forecast is kept as a version, which is what makes accuracy by lag possible — see <a href="#dp-horizon-cycle">Horizon, Cycle &amp; Versions</a> and <a href="#dp-lag-accuracy">Lag-Based Accuracy</a>. How much a new version may change the near term is the subject of <a href="#dp-time-fence">Time Fences &amp; Capacity</a>. The o9 guide describes its forecasting capabilities as covering the full rolling planning horizon; cycle configuration is not covered in the course material.</p>'))
+      prose('<p>Each cycle\'s forecast is kept as a version, which is what makes accuracy by lag possible — see <a href="#dp-horizon-cycle">Horizon, Cycle &amp; Versions</a> and <a href="#dp-lag-accuracy">Lag-Based Accuracy</a>. How much a new version may change the near term is the subject of <a href="#dp-time-fence">Time Fences &amp; Capacity</a>. In general practice a rolling process re-forecasts the whole horizon each cycle, so the window always reaches the same distance ahead; in the o9 guide the phrase "full rolling horizon" appears only in its description of machine-learning forecast iterations, and how planning cycles are configured is not covered in the course material.</p>'))
   );
 }
 
@@ -244,6 +244,19 @@ function adoptTab() {
         ['4 · Balance for the most valuable customers', 'People accountable for the whole organisation balance capacity and demand of the most valuable consumers.', 'Explicit allocation and service policies by customer segment.'],
       ]) +
       prose('<p>The course frames the path as learning to walk before running: a rolling forecast without a value focus and shared information just produces a monthly argument faster.</p>')) +
+    section('A best-practice ladder for DSI', 'A second maturity view: what "good" looks like as a company climbs.',
+      table(['Rung', 'What it looks like'], [
+        ['1 · Business-led', 'The process is owned by the business — commercial and general management chair it — not run as a supply-chain or IT project.'],
+        ['2 · Continuous-improvement culture', 'Forecast error, bias and FVA are reviewed every cycle and the process is adjusted; mistakes are studied, not hidden.'],
+        ['3 · Demand-planning excellence', 'A clean demand history, a segmented statistical baseline, structured overrides measured with FVA, and an unconstrained consensus forecast delivered on time.'],
+        ['4 · Digitally enabled DSI', 'One planning platform links demand, supply and finance; downstream signals flow in automatically; scenarios are costed in hours, not weeks.'],
+        ['5 · Sustained DSI mastery', 'The calendar runs without heroics, incentives are aligned across functions, and the process survives changes of people and leadership.'],
+      ]) +
+      cards([
+        { color: C.blue, title: 'Foundation · business intelligence', body: 'Reporting and analytics that everyone trusts — the same KPIs, the same definitions — so meetings decide instead of reconciling spreadsheets.' },
+        { color: C.teal, title: 'Foundation · supply-planning excellence', body: 'A capacity forecast as credible as the demand forecast. Integration fails if only one side of the table brings reliable numbers.' },
+        { color: C.amber, title: 'Where most companies stall', body: 'Between rung 3 and rung 4. Buying a platform is easy; feeding it clean data and keeping process discipline is not, so the tool arrives before the organisation can use it.' },
+      ])) +
     section('Interview angle', '',
       prose('<p>"How would you introduce rolling forecasts?" — start with an automated statistical baseline, a fixed monthly calendar and version storage; keep the budget as the target and report the gap; protect the near term with time fences; extend the horizon to cover the longest supply lead time. See also <a href="#dp-dsi">Demand–Supply Integration</a>.</p>'))
   );

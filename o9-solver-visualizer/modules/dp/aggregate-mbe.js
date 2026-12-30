@@ -311,7 +311,9 @@ function mbeTab() {
       cards([
         { color: C.teal, title: 'Know your ideal customer', body: 'Segment demand by customer and channel; plan for the customers you most want to win.' },
         { color: C.blue, title: 'Understand the competition', body: 'Competitor stock-outs, launches and prices are demand drivers — sense them.' },
+        { color: C.amber, title: 'Know your brand', body: 'Be clear what the brand stands for and where it sits on price and positioning. That sets the realistic share of a market a top-down forecast can claim — a premium e-bike brand should not plan on mass-market volumes.' },
         { color: C.pink, title: 'Build brand awareness', body: 'Marketing initiatives as planned demand inputs, measured after the event.' },
+        { color: C.green, title: 'Create referrals', body: 'Word of mouth, reviews and loyalty or refer-a-friend schemes bring in customers the campaign calendar did not. After a well-received launch, expect a second wave of demand from referrals and plan it as a driver rather than calling it an exception.' },
       ])) +
     section('Common misconceptions', '',
       table(['Belief', 'Reality'], [

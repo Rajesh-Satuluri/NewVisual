@@ -299,6 +299,6 @@ function cadenceTab() {
         ['The cycle is linear and done once.', 'It repeats every period; measurement at the end feeds preparation at the start.'],
       ])) +
     section('In o9', '',
-      prose('<p>The same sequence — data preparation and cleansing, the statistical / ML forecast run, collaboration inputs, consensus, and publishing the demand plan for supply planning — is what an o9 demand planning cycle walks through; the individual o9 capabilities are taught at map level in this path. The illustrative engine here mirrors the sequence at a teaching grain; it is not o9\'s engine.</p>'))
+      prose('<p>The o9 DP Product Guide\'s capability list follows the same sequence — data preparation (for example Outlier Correction), the statistical / ML forecast run, Collaborative Demand Planning inputs, consensus (Consensus Forecast Creation) and Publish Forecast, with a forecast transfer from DP to A&amp;R — though how a tenant hands the plan to supply planning is not described; the individual o9 capabilities are taught at map level in this path. The illustrative engine here mirrors the sequence at a teaching grain; it is not o9\'s engine.</p>'))
   );
 }

@@ -333,6 +333,6 @@ function loopTab() {
         { color: C.red, title: 'Peak month', body: `${f.peakLabel}: ${f.peak.kpi.short} units short even on consensus — a DSI conversation (build ahead, shape demand), not a forecasting one.` },
       ])) +
     section('In o9', '',
-      prose('<p>In o9 the demand plan is published to supply planning, where the Supply Chain Solver plans it — the Supply side of this tool teaches that solver\'s logic in depth (start at <a href="#replay">Solver Replay</a>). How a specific tenant maps forecast to demand records (levels, consumption rules, priorities) is configuration; the course material does not prescribe it, so the rules on this page are standard practice.</p>'))
+      prose('<p>In practice the released demand plan is handed off to supply planning, which plans against it — the Supply side of this tool teaches the documented logic of o9\'s Supply Chain Solver in depth (start at <a href="#replay">Solver Replay</a>). The o9 DP Product Guide names a Publish Forecast step and a weekly and daily forecast transfer from DP to A&amp;R, but does not describe the supply-side integration. How a specific tenant maps forecast to demand records (levels, consumption rules, priorities) is configuration; the course material does not prescribe it, so the rules on this page are standard practice.</p>'))
   );
 }

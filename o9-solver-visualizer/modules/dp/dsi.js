@@ -123,6 +123,9 @@ export const IQ = [
   { q: 'Which reviews make up a DSI cycle and what does each produce?',
     a: 'A typical monthly cycle has five steps. <strong>Portfolio and product review</strong> — new launches, phase-outs and SKU changes that alter future demand. <strong>Demand review</strong> — an <em>unconstrained</em> consensus demand forecast. <strong>Supply review</strong> — a capacity forecast: what can be made, bought and moved, including inventory. <strong>Reconciliation review</strong> — gaps between the two and costed options to close them, including the financial view. <strong>Executive review</strong> — senior leaders with P&amp;L responsibility decide the trade-offs that the teams could not. The output is one agreed operating plan that ties to the financial plan.',
     tip: 'Stress that the demand review produces an unconstrained forecast; constraining happens in reconciliation, visibly.' },
+  { q: 'What is the S&OP / DSI "sweet spot", and how do you find it?',
+    a: 'It is the balance point between three goals that conflict: <strong>maximum customer service</strong>, <strong>minimum inventory</strong> and <strong>minimum operating cost</strong>. Each has a natural champion — sales wants service, finance wants less working capital, operations wants long efficient runs — and each one optimised alone pushes cost onto the others. You find the sweet spot by putting all three on one table in the integrated process: cost the options (holding, overtime or expediting, shaping spend, lost margin on missed sales), differentiate by segment — high service for key accounts and A-items, leaner on the tail — and let an executive with P&amp;L ownership choose the trade-off. It is not a fixed point: when holding cost, labour cost or the margin on a lost sale changes, it moves, so it is re-evaluated each cycle.',
+    tip: 'Name the three corners and their owners, then say "segment it" and "it moves with the relative costs".' },
   { q: 'What principles make DSI work in practice?',
     a: 'It is <strong>demand-driven</strong> (starts from what customers want, not what the plant can make), <strong>collaborative</strong> (sales, marketing, supply, finance and key partners share the same information) and <strong>disciplined</strong> (a fixed calendar, agendas and pre-reads ahead of meetings, the right decision-makers present, decisions recorded). Senior leadership has to take part, and evaluation and reward schemes have to support it — if sales is paid on volume alone and operations on cost alone, the meetings become negotiations instead of decisions.',
     tip: 'Incentives are the answer interviewers listen for: misaligned rewards break DSI faster than bad tools.' },
@@ -257,6 +260,13 @@ function idealTab() {
   return scroll(
     section('The ideal state', 'Two forecasts, one plan.',
       prose(`<p>On the <b>demand</b> side, sales, marketing and channel partners — guided by the strategic direction from senior leadership — produce an unconstrained <b>demand forecast</b>. On the <b>supply</b> side, operations, logistics, procurement and suppliers produce a <b>capacity forecast</b>: what can be made, bought and moved, including inventory. Integration reconciles the two into a <b>demand plan</b> and an <b>operational plan</b> (supply and inventory) that tie to the <b>financial plan</b> finance owns. When it works, everyone plans against the same numbers.</p>`)) +
+    section('What DSI asks of the demand process', 'Integration only works if the demand side delivers more than a monthly number.',
+      cards([
+        { color: C.teal, title: 'Sense channel demand', body: 'Read what is happening downstream — point-of-sale, distributor sell-through and inventory, orders as they arrive — rather than waiting for the monthly history. See <a href="#dp-sensing-shaping">Sensing &amp; Shaping</a>.' },
+        { color: C.violet, title: 'Shape demand actively', body: 'Treat price, promotion and incentives as levers to be optimised against supply, not as events that simply happen to the forecast — the "shape demand" lever on the canvas.' },
+        { color: C.blue, title: 'Respond with analytics', body: 'Use advanced analytics to turn signals into decisions: which accounts to protect, where to move stock, which promotion to pull forward or delay.' },
+      ]) +
+      prose('<p><b>Demand latency</b> is the delay between a consumer buying and that purchase reaching the people who plan supply. With only monthly orders from distributors, latency can be weeks, and the order signal is already distorted by the distributor\'s own stocking decisions. Synchronised downstream signals cut it — provided they are organised <b>hierarchically</b> along the same dimensions the plan uses: <b>product</b> (item → family), <b>time</b> (day → week → month), <b>geography</b> (store → region → country), <b>network</b> (store → DC → plant) and <b>attributes</b> (colour, size, channel). Then a signal seen at one level can be aggregated or disaggregated to the level where each decision is made, and forecast accuracy and quality improve because the plan reacts to fresher, cleaner information.</p>')) +
     section('Deviations from the ideal', 'What happens when one function dominates.',
       table(['Pattern', 'What it looks like', 'Consequence'], [
         ['Supply-driven', 'Operations "runs the business": plan what the plant can make, then ask sales to sell it.', 'Stock of the wrong items, missed demand on the right ones; demand-side levers unused.'],
@@ -285,7 +295,9 @@ function idealTab() {
         { color: C.blue, title: 'Better value creation', body: '"How best to serve each customer" replaces "make what we can, then sell it".' },
         { color: C.violet, title: 'Smarter resource allocation', body: 'Leaders weigh demand and supply together and put scarce capacity where it earns most.' },
         { color: C.amber, title: 'Team empowerment', body: 'Decisions are judged by their effect on the whole company, not one department.' },
-        { color: C.green, title: 'Focus on profitability', body: 'Short-term flex decisions use demand and margin data, prioritising the most profitable customers.' },
+        { color: C.green, title: 'Focus on profitability', body: 'The question becomes how to meet each customer\'s needs at a profit, which pushes the business to streamline processes and keep order scheduling flexible enough to follow the market.' },
+        { color: C.pink, title: 'Improved collaboration', body: 'Planners work closely with every internal function and with suppliers and customers; the relationship moves beyond buying and selling to joint planning and shared knowledge and risk — which in practice needs technology that lets partners see the same data.' },
+        { color: C.orange, title: 'Increased efficiency', body: 'Short-term decisions draw on detailed demand and profitability data, so operations can flex where it protects margin most — for example serving the most profitable key customers first when capacity is tight.' },
       ]))
   );
 }
@@ -298,10 +310,21 @@ function procTab() {
         { color: C.blue, title: 'Collaborative', body: 'Sales, marketing, supply, finance and key partners bring reliable information and share one set of numbers.' },
         { color: C.violet, title: 'Disciplined', body: 'A fixed calendar, agendas set ahead, the right people in the room, senior management present, and evaluation and reward schemes that support the process.' },
       ])) +
+    section('The sweet spot', 'Three goals that pull against each other — and the place where the business sits between them.',
+      table(['Goal', 'Who naturally pushes it', 'Pushed alone, it means'], [
+        ['Maximise customer service', 'Sales and customer service', 'Stock of everything, everywhere, and capacity held for any order — high fill rate, high cost'],
+        ['Minimise inventory', 'Finance (working capital, cash)', 'Lean stock and short runs — cash freed, but stock-outs whenever demand surprises'],
+        ['Minimise operating cost', 'Operations and procurement', 'Long, level production runs and full trucks — low unit cost, but stock builds up and responsiveness falls'],
+      ]) +
+      cards([
+        { color: C.amber, title: 'Why no single function can find it', body: 'Each goal is measured and rewarded in a different department. Left alone, each optimises its own corner and pushes cost into the others: sales\' extra service becomes finance\'s inventory, finance\'s lean stock becomes operations\' overtime and expediting.' },
+        { color: C.teal, title: 'How DSI finds it', body: 'The <b>demand-driven</b>, <b>collaborative</b> and <b>disciplined</b> process puts all three costs on one table and asks the executive owner to choose the trade-off explicitly — usually differentiated by segment (protect service on key accounts and A-items, run leaner on the long tail).' },
+        { color: C.violet, title: 'The canvas is the search in miniature', body: 'On the <b>Close the gap</b> tab the cost ledger adds holding (inventory), overtime (operating cost), shaping spend and lost margin (service). Press <b>Cheapest mix</b> under each cost profile: the sweet spot moves when the relative costs move, which is the whole point.' },
+      ])) +
     section('The five components of a DSI cycle', 'One month, five reviews.',
       table(['Review', 'Owner', 'Output'], [
         ['1 · Portfolio & product review', 'Product management', 'Launches, phase-outs and SKU changes that alter future demand'],
-        ['2 · Demand review', 'Demand planning with sales & marketing', 'Unconstrained consensus demand forecast'],
+        ['2 · Demand review', 'Chaired by a business executive with P&amp;L responsibility; demand planning prepares the numbers with sales &amp; marketing', 'Unconstrained consensus demand forecast — a business commitment, not just a planning output'],
         ['3 · Supply review', 'Operations, procurement, logistics', 'Capacity forecast, including inventory'],
         ['4 · Reconciliation review', 'Planning + finance', 'Gaps, costed options, the financial view'],
         ['5 · Executive DSI review', 'Leaders with P&amp;L responsibility', 'Decisions on trade-offs; one agreed plan'],

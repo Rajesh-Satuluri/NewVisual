@@ -58,6 +58,9 @@ export const IQ = [
   { q: 'What limits would you keep in mind when scoping CML?',
     a: 'o9 recommends CML for scopes under roughly <strong>200,000 time series</strong>; beyond that, training can be slow or fail and needs experienced data-science support. Direct strategies need more memory (one model per bucket), and a memory optimisation release cut memory substantially at a small runtime cost. Multi-level CML levels are configured once at implementation — changing them after go-live needs the success / COE and product teams. Driver aggregation and disaggregation only work within one hierarchy (week to planning month yes, week to calendar month no), and drivers must be wired in several places.',
     tip: 'Scope questions are where implementation experience shows — mention series count, slicing and strategy as the runtime levers.' },
+  { q: 'Walk me through setting up Multi-CML for a new client. What do you check before the first run?',
+    a: 'First the route: if one planning-level ML forecast is enough, the legacy planning-level CML still works; otherwise Multi-CML. Prerequisites: compliant master data — stat and stat-parent attributes populated — the Python infrastructure configured, history loaded with the population and refresh procedures run, and iteration types and reconciliation set up. Then per iteration in Forecast Setup → Forecast Engine: the engine (Stat, ML or both) and best fit vs ensemble; the CML setup parameters; driver aggregation / disaggregation, categorical flags and null handling; and the driver setup with lead/lag. Generation runs through the System Stat actions (batch) or the full-scope ML action; review in the Details view, the ML Drivers / Outlook / Breakdown views and the Analysis Cockpit best fit. Two things I would flag in the design workshop: the stat-parent set-up is effectively irreversible once Generate Stat Actuals has run, and the UI does not validate CML parameters — the checks only show in the logs.',
+    tip: 'End with the irreversibility warning — it shows you know where implementations actually go wrong.' },
 ];
 
 export function mount(container) {
@@ -68,6 +71,7 @@ export function mount(container) {
     tabs: [
       { id: 'live', label: '🪜 Three iterations, one line' },
       { id: 'why', label: '🧩 Horizons, levels & reconciliation', content: '<div id="mh-why">' + prose('<p>Running the three iterations…</p>') + '</div>' },
+      { id: 'run', label: '🛠️ Running CML in o9', content: runTab() },
       { id: 'lim', label: '⚠️ Seams & scale limits', content: limitsTab() },
       { id: 'iq', label: '🎯 Interview Q&A' },
     ],
@@ -188,6 +192,45 @@ function whyTab(f) {
   );
 }
 
+function runTab() {
+  return scroll(
+    section('Two routes', 'Since R2024.09 there are two ways to run CML (paraphrased from the Guide).',
+      table(['Route', 'When', 'Notes'], [
+        ['Planning-level CML (legacy)', 'One ML forecast at the planning level is enough', 'Still supported for backwards compatibility; follows the earlier (R2024.06) workflow.'],
+        ['Multi-level, multi-horizon CML (Multi-CML)', 'Different levels, buckets, horizons, scopes or engines per horizon', 'Iterations per forecast type, each with its own engine and set-up; the rest of this page.'],
+      ])) +
+    section('Prerequisites', 'Before the first Multi-CML iteration.',
+      table(['Prerequisite', 'Why'], [
+        ['Compliant master data', 'Stat attributes (stat item, stat account …) and stat-parent attributes (stat item group, stat account group) are populated, with the segmentation LOB attribute set to a dummy.'],
+        ['Python infrastructure', 'CML runs as a Python plugin; its infrastructure configuration must be complete.'],
+        ['History loaded and refreshed', 'Actuals uploaded and the history population and daily refresh procedures run.'],
+        ['Iterations defined', 'Iteration types and reconciliation set up in the iteration set-up.'],
+      ])) +
+    section('Set-up, per iteration', 'In the Demand Analyst workspace: System Fcst → Forecast Setup.',
+      table(['Step', 'What you set'], [
+        ['1. Forecast Engine', 'Stat only, ML only, or Stat & ML for this iteration; and the forecast strategy across engines — best fit or ensemble.'],
+        ['2. CML Setup', 'The CML parameters for this iteration and bucket — objective, leaves, min leaf data, estimators, forecast strategy, model horizon, slice level, lag list … (see the <a href="#dp-ml-basics">parameter sheet</a>). After a slice-level change, run the CML Parameter refresh action.'],
+        ['3. ML Driver Agg Disagg', 'How each driver is aggregated and disaggregated to the forecast level, categorical flags, null handling; add or remove drivers.'],
+        ['4. ML Driver Setup', 'Which drivers this iteration uses, and the lead/lag method with its lead and lag.'],
+      ])) +
+    section('Generate and review', '',
+      table(['Action', 'What happens'], [
+        ['System Stat (Generate Forecast)', 'The existing system statistical forecast actions now also generate CML, following the ensemble settings — normally as a batch.'],
+        ['Generate system ML forecast (full scope)', 'A separate action in the forecast-engine set-up runs CML for the whole scope.'],
+        ['Review: Generate Forecast → Details', 'Inspect the CML forecast (and, for data scientists, feature-level importance).'],
+        ['Review Fcst', 'ML Drivers (importance), Outlook and Breakdown (decomposition).'],
+        ['Analysis Cockpit', 'With engine ML or Stat & ML, CML appears as a candidate in the system best fit.'],
+      ])) +
+    section('Caveats to raise in a design workshop', 'From the Guide\'s known limitations.',
+      cards([
+        { color: C.red, title: 'Irreversible stat-parent set-up', body: 'Created stat attribute members cannot be deleted. If the stat-parent level is configured wrongly and Generate Stat Actuals is run, it cannot be rolled back — the tenant data may have to be deleted and the iteration set-up redone.' },
+        { color: C.amber, title: 'Levels fixed at go-live', body: 'Multi-CML levels are a one-time implementation choice; changing forecast levels later needs the customer-success / COE and product teams.' },
+        { color: C.blue, title: 'No parameter validation in the UI', body: 'Wrong CML parameter values are caught only by repository checks visible in the logs — review the logs after the first runs.' },
+        { color: C.violet, title: 'Drivers wired in several places', body: 'A new driver must appear in the plugin inputs, the plugin script and the driver control table.' },
+      ]))
+  );
+}
+
 function limitsTab() {
   return scroll(
     section('Why stitching can jump', 'Three differences meet at every seam.',
@@ -201,6 +244,10 @@ function limitsTab() {
         { color: C.red, title: 'Series count', body: 'CML is recommended for scopes under about <b>200,000</b> time series; beyond that training may be slow or fail, and experienced data scientists should be involved.' },
         { color: C.amber, title: 'Memory', body: 'Feature creation used to build lags and rolling statistics for all horizons at once in one large table. A later release refactored it: memory down by up to about half for a standard run, runtime up roughly 10%.' },
         { color: C.blue, title: 'Runtime levers', body: 'Slicing (one model per slice), strategy (recursive and hybrid train fewer models than direct), and grouping forecast buckets into fewer direct models.' },
+        { color: C.green, title: 'What costs runtime', body: 'The Guide\'s benchmark on a 200,000-series scope (71 slices) shows that switching on validation and decomposition adds substantially to runtime, and that recursive runs finish well ahead of direct ones. Plan batch windows with those switches in mind.' },
+        { color: C.teal, title: 'Faster engine (R2025.04)', body: 'Feature generation was refactored and slow Pandas steps replaced with Polars (which must be installed in the tenant\'s Python environment). On the Guide\'s ~220,000-series weekly benchmark this cut runtime to roughly a third and memory by about 40%.' },
+        { color: C.indigo, title: 'Containers (beta)', body: 'CML can run in a Docker container on Kubernetes — for scalability, easier package upgrades, reproducible environments and lower hardware cost. It needs extra infrastructure set-up and is selected per iteration with Stat Archetype = Container; feature-level importance is not available there (it also needs platform Q4P1 or later).' },
+        { color: C.slate, title: 'Positioning', body: 'The Guide calls CML the preferred ML forecasting method for capacity planning in o9\'s DP reference model; the memory and runtime work is about lowering its hardware needs.' },
         { color: C.violet, title: 'Configuration', body: 'Multi-level CML levels are set once during implementation — changing forecast levels after go-live involves the success / COE and product teams. Driver aggregation / disaggregation only works within a single hierarchy (week → planning month, not week → calendar month).' },
       ])) +
     section('Common misconceptions', '',

@@ -180,6 +180,6 @@ function useTab() {
         ['The forecast should go up and down like the history.', 'An SES forecast is one flat line: every future month gets the current level.'],
       ])) +
     section('In o9', '',
-      prose('<p>Exponential smoothing models are part of the statistical model library a best-fit run chooses from; which ones are candidates for a series depends on its segment (stable, trending, seasonal, intermittent). See <a href="#dp-best-fit">Best-Fit Model Selection</a> and <a href="#dp-segmentation">Segmentation</a>.</p>'))
+      prose('<p>Exponential smoothing models are a standard part of the statistical model library a best-fit run chooses from. In this tool\'s engine, which ones are candidates for a series depends on its segment (stable, trending, seasonal, intermittent); the o9 DP Product Guide names Segmentation, rules-based statistical forecasting and Best Fit but does not document which models each segment gets. See <a href="#dp-best-fit">Best-Fit Model Selection</a> and <a href="#dp-segmentation">Segmentation</a>.</p>'))
   );
 }

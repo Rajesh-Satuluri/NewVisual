@@ -39,6 +39,53 @@ export function fitPoints(points) {
 
 export const strength = r => { const a = Math.abs(r); return a >= 0.8 ? 'strong' : a >= 0.5 ? 'moderate' : a >= 0.3 ? 'weak' : 'little or no'; };
 
+// ── Student-t distribution (for P>|t| and confidence intervals) ─────────────
+function lnGamma(x) {
+  const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+  let y = x, tmp = x + 5.5; tmp -= (x + 0.5) * Math.log(tmp);
+  let ser = 1.000000000190015; for (const ci of c) ser += ci / ++y;
+  return -tmp + Math.log(2.5066282746310005 * ser / x);
+}
+function betaCF(a, b, x) {
+  const EPS = 3e-14, FPMIN = 1e-300; let qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+  if (Math.abs(d) < FPMIN) d = FPMIN; d = 1 / d; let h = d;
+  for (let m = 1; m <= 300; m++) {
+    const m2 = 2 * m; let aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+    d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN; d = 1 / d; h *= d * c;
+    aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+    d = 1 + aa * d; if (Math.abs(d) < FPMIN) d = FPMIN; c = 1 + aa / c; if (Math.abs(c) < FPMIN) c = FPMIN; d = 1 / d;
+    const del = d * c; h *= del; if (Math.abs(del - 1) < EPS) break;
+  }
+  return h;
+}
+/** Regularised incomplete beta I_x(a, b). */
+export function betaInc(x, a, b) {
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  const bt = Math.exp(lnGamma(a + b) - lnGamma(a) - lnGamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+  return x < (a + 1) / (a + b + 2) ? bt * betaCF(a, b, x) / a : 1 - bt * betaCF(b, a, 1 - x) / b;
+}
+/** Student-t CDF P(T ≤ t) with df degrees of freedom. */
+export function tCdf(t, df) {
+  if (!isFinite(t)) return t > 0 ? 1 : 0;
+  const tail = 0.5 * betaInc(df / (df + t * t), df / 2, 0.5);
+  return t >= 0 ? 1 - tail : tail;
+}
+/** Two-sided p-value for a t statistic: P(|T| ≥ |t|). */
+export const pTwoSided = (t, df) => (isFinite(t) ? betaInc(df / (df + t * t), df / 2, 0.5) : 0);
+/** Student-t quantile: the t with P(T ≤ t) = p (bisection on tCdf). */
+export function tQuantile(p, df) {
+  if (p <= 0) return -Infinity; if (p >= 1) return Infinity; if (p === 0.5) return 0;
+  if (p < 0.5) return -tQuantile(1 - p, df);
+  let lo = 0, hi = 1; while (tCdf(hi, df) < p) hi *= 2;
+  for (let i = 0; i < 200 && hi - lo > 1e-12; i++) { const mid = (lo + hi) / 2; if (tCdf(mid, df) < p) lo = mid; else hi = mid; }
+  return (lo + hi) / 2;
+}
+/** One coefficient row as a stats package prints it: p-value and 95 % interval from t and the residual dof. */
+export function inferRow(c, dof, level = 0.95) {
+  const tc = tQuantile(1 - (1 - level) / 2, dof);
+  return { ...c, dof, p: pTwoSided(c.t, dof), tCrit: tc, lo: c.value - tc * c.se, hi: c.value + tc * c.se };
+}
+
 /** The multiple regression read in the theory tab: KIDS-BIKE demand ~ price + Christmas. */
 export function kidsMultiple(run = getRun()) {
   const k = run.groups.find(x => x.key === 'KIDS-BIKE@DC-NORTH'), N = run.history;
@@ -55,6 +102,10 @@ export function FACTS(run = getRun()) {
     multiPrice: m.multi.coef[1], multiXmas: m.multi.coef[2], multiR2: m.multi.r2, multiAdj: m.multi.adjR2, simpleR2: m.simple.r2, n: m.n,
     multiIntercept: m.multi.coef[0].value,
     kidsOutlierR: kidsOutlier.r,
+    dof: m.multi.n - m.multi.k,
+    rows: m.multi.coef.map(c => inferRow(c, m.multi.n - m.multi.k)),
+    tCrit10: tQuantile(0.975, 10),
+    helmetRow: (h => inferRow({ name: 'E-BIKE units', value: h.b, se: h.se, t: h.t }, h.n - 2))(f('helmet')),
   };
 }
 
@@ -65,6 +116,9 @@ export const IQ = [
   { q: 'Read me a regression output: what do coef, std err, t and R² mean?',
     a: 'Each <strong>coefficient</strong> is the expected change in the dependent variable for a one-unit change in that independent variable, holding the others constant; the intercept is the prediction when all are zero. The <strong>standard error</strong> is the uncertainty of that estimate; <strong>t = coef ÷ std err</strong>, and |t| above about 2 (p &lt; 0.05) means the effect is distinguishable from zero. <strong>R²</strong> is the share of variance in the dependent variable the model explains; <strong>adjusted R²</strong> penalises extra variables, so it is the one to compare across models. In the tool, KIDS-BIKE demand falls about 2.5 units for every euro of price, with |t| around 11.',
     tip: 'Always interpret a coefficient "holding the others constant" and give its units.' },
+  { q: 'Walk me through this regression table.',
+    a: 'I read it top to bottom. First the model: what is the dependent variable, how many observations, and the residual <strong>degrees of freedom</strong> (n minus the number of estimated coefficients) — in the tool, 36 months of KIDS-BIKE demand on price and a Christmas flag leaves 33. Then fit: <strong>R²</strong> and, to compare models, <strong>adjusted R²</strong>. Then each row: the <strong>coef</strong> with its units and "holding the others constant" (about −2.6 bikes per euro; roughly +22 in December), the <strong>std err</strong> as its uncertainty, <strong>t = coef ÷ std err</strong>, <strong>P&gt;|t|</strong> as the probability of a t that extreme if the true effect were zero, and the <strong>95 % interval</strong> as coef ± t<sub>crit</sub>·se. An interval that excludes zero is the same statement as p &lt; 0.05. Finally the caveats: significance is not size or causation, the intercept is often an extrapolation, and in-sample fit is not forecast accuracy — check residuals and a holdout.',
+    tip: 'Say out loud that "CI crosses zero" and "p > 0.05" are the same test, and always quote a coefficient with its units.' },
   { q: 'Why use multiple regression rather than several simple ones?',
     a: 'Demand responds to several determinants at once, and they are often correlated with each other. A simple regression on price alone attributes to price everything that moves with price; multiple regression separates the effects, so each coefficient is the effect of that variable with the others held fixed. The cost is multicollinearity: if two predictors move together (promo flag and promo price), their separate coefficients become unstable or impossible to estimate.',
     tip: 'Name multicollinearity and give the promo-flag vs promo-price example.' },
@@ -239,7 +293,9 @@ function corrTab() {
 
 function regTab() {
   const f = FACTS();
-  const row = c => [c.name, fmt(c.value, 3), fmt(c.se, 3), fmt(c.t, 2), Math.abs(c.t) > 2 ? 'yes' : 'no'];
+  const fp = p => (p < 0.001 ? '&lt; 0.001' : p.toFixed(3));
+  const row = c => [c.name, fmt(c.value, 3), fmt(c.se, 3), fmt(c.t, 2), fp(c.p), `[${fmt(c.lo, 2)}, ${fmt(c.hi, 2)}]`];
+  const [rInt, rPrice, rXmas] = f.rows, h = f.helmetRow;
   return scroll(
     section('Simple and multiple linear regression', '',
       table(['Model', 'Equation', 'Use'], [
@@ -247,14 +303,22 @@ function regTab() {
         ['Multiple', 'y = β₀ + β₁x₁ + β₂x₂ + … + ε', 'Several drivers at once; each β is the effect holding the others constant'],
       ])) +
     section('Reading a regression output', `KIDS-BIKE @ DC-NORTH, cleansed demand on list price and a Christmas flag, ${f.n} months.`,
-      table(['Term', 'coef', 'std err', 't', '|t| > 2?'], [row({ ...f.multiPrice, name: 'price (€)' }), row({ ...f.multiXmas, name: 'christmas (0/1)' })]) +
-      prose(`<p>R² = <b>${f.multiR2.toFixed(3)}</b>, adjusted R² = <b>${f.multiAdj.toFixed(3)}</b>. Price alone gives R² = ${f.simpleR2.toFixed(3)}; adding Christmas explains more of the variance and survives the adjustment.</p>`)) +
+      table(['Term', 'coef', 'std err', 't', 'P>|t|', '[0.025, 0.975]'], [row({ ...rInt, name: 'intercept' }), row({ ...rPrice, name: 'price (€)' }), row({ ...rXmas, name: 'christmas (0/1)' })]) +
+      prose(`<p>R² = <b>${f.multiR2.toFixed(3)}</b>, adjusted R² = <b>${f.multiAdj.toFixed(3)}</b>. Price alone gives R² = ${f.simpleR2.toFixed(3)}; adding Christmas explains more of the variance and survives the adjustment. Residual degrees of freedom = n − k = ${f.n} − 3 = <b>${f.dof}</b>; the p-values and intervals are computed here from each t and that dof with a Student-t distribution (critical value t<sub>0.975, ${f.dof}</sub> = ${rPrice.tCrit.toFixed(3)}).</p>`)) +
     section('How to read each column', '',
       cards([
         { color: C.teal, title: 'coef', body: `Price: <b>${fmt(f.multiPrice.value, 2)}</b> units per euro — a €20 promotional cut adds about ${fmt(-20 * f.multiPrice.value, 0)} bikes a month here, Christmas held fixed. Christmas: <b>+${fmt(f.multiXmas.value, 1)}</b> units in December, price held fixed.` },
         { color: C.violet, title: 'std err and t', body: `t = coef ÷ std err. Price t = <b>${fmt(f.multiPrice.t, 1)}</b>: far from zero. Christmas t = <b>${fmt(f.multiXmas.t, 1)}</b>: significant, but with only three Decembers the estimate is wide.` },
         { color: C.amber, title: 'Intercept', body: `${fmt(f.multiIntercept, 1)} units "at a price of €0" — an extrapolation far outside the data, meaningful only as the line's anchor.` },
         { color: C.blue, title: 'R² vs adjusted R²', body: 'R² never falls when a variable is added; adjusted R² does if the variable does not pull its weight. Compare models on adjusted R² or, better, on holdout error.' },
+        { color: C.green, title: 'P>|t| — the p-value', body: `If the true effect were zero, how often would sampling noise alone produce a t at least this far from zero? Christmas: p = <b>${fp(rXmas.p)}</b> — rare enough to reject "no effect" at the usual 5 % level. It is <i>not</i> the probability that the effect is real, and it says nothing about whether the effect is large.` },
+        { color: C.red, title: '[0.025, 0.975] — the 95 % interval', body: `coef ± t<sub>crit</sub> × std err: the range of coefficient values the data cannot rule out. Christmas: ${fmt(rXmas.value, 1)} ± ${rXmas.tCrit.toFixed(2)} × ${fmt(rXmas.se, 2)} = <b>[${fmt(rXmas.lo, 1)}, ${fmt(rXmas.hi, 1)}]</b> units — clearly positive, but the uplift could be anywhere in that band, which is what three Decembers buy you.` },
+      ])) +
+    section('An interval that crosses zero ⇔ p > 0.05', 'The two columns are the same test seen two ways.',
+      cards([
+        { color: C.teal, title: 'Why they always agree', body: `The 95 % interval excludes zero exactly when |coef| > t<sub>crit</sub> × std err, i.e. when |t| > t<sub>crit</sub> — which is exactly when the two-sided p-value falls below 0.05. Read either column; they cannot disagree (for the same 5 % level).` },
+        { color: C.amber, title: 'A case that crosses zero', body: `Regress HELMET on E-BIKE demand (both DC-NORTH, n = ${h.dof + 2}): slope ${fmt(h.value, 3)}, t = ${fmt(h.t, 2)}, p = <b>${fp(h.p)}</b>, 95 % interval <b>[${fmt(h.lo, 3)}, ${fmt(h.hi, 3)}]</b>. Zero sits inside the interval and p is above 0.05: the data cannot tell this slope from no relationship at all.` },
+        { color: C.violet, title: 'The rule of thumb behind |t| > 2', body: `With enough data t<sub>crit</sub> approaches 1.96, so "|t| above about 2" is the 5 % test in shorthand. With few observations the bar is higher (t<sub>0.975</sub> = ${f.tCrit10.toFixed(2)} at 10 dof), which is why small samples need bigger effects to count.` },
       ])) +
     section('Why not price and the promotion flag together?', '',
       prose('<p>In this data the promotional price is exactly list price minus €20 in promotion months, so price and the promo flag carry nearly the same information. Put both in and the regression cannot tell their effects apart: coefficients become unstable and their standard errors balloon — <b>multicollinearity</b>. The engine\'s causal model detects exactly collinear drivers and drops them, reporting which.</p>')) +

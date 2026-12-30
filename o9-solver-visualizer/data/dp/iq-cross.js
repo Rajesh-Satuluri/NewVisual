@@ -156,7 +156,7 @@ export const IQ_CROSS = [
 <li><strong>Where it wins</strong> — by segment and by lag. ML often wins on promoted, driver-rich items and loses or ties on stable or very sparse ones; a per-segment choice beats a blanket switch.</li>
 <li><strong>Bias</strong> — a lower WMAPE with a new systematic bias can still raise inventory or cut service.</li>
 <li><strong>Operational cost</strong> — run time, driver data that must be maintained for the future horizon, and whether planners can explain the number (importance, decomposition).</li>
-<li><strong>Options in between</strong> — in o9 an iteration can run Stat &amp; ML and choose by best fit per intersection or blend them in an ensemble, so it needn't be all-or-nothing.</li>
+<li><strong>Options in between</strong> — in o9 a forecast iteration can run Stat &amp; ML and combine them by best fit or an ensemble (the Forecast Strategy setting per iteration), so it needn't be all-or-nothing.</li>
 </ul>
 <p>Then run it in parallel for a few cycles and compare frozen-version, lag-based accuracy before committing.</p>`,
     tip: 'Check origins, segments, lags and bias; prefer per-segment best fit or an ensemble; confirm in parallel run before switching.',

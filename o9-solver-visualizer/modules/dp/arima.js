@@ -243,6 +243,6 @@ function acfTab() {
         ['A series that passes a stationarity check has no pattern left.', 'A lag-1 check can miss a seasonal pattern. Look at lag 12.'],
       ])) +
     section('In o9', '',
-      prose('<p>ARIMA-family models are part of the statistical forecasting library alongside exponential smoothing; which one a series gets is decided by the best-fit backtest. The course also lists automatic ARIMA parameterisation among the advantages of deep-learning approaches to time series. These are taught at map level — see <a href="#dp-best-fit">Best-Fit Model Selection</a> and <a href="#dp-ml-basics">ML for Forecasting</a>.</p>'))
+      prose('<p>ARIMA-family models are a standard part of a statistical forecasting library alongside exponential smoothing, and typically a best-fit backtest decides which one a series gets (as in this tool\'s engine). The o9 DP Product Guide does not list its individual statistical models; it names Best Fit and Backtesting as capabilities. The course also lists automatic ARIMA parameterisation among the advantages of deep-learning approaches to time series. These are taught at map level — see <a href="#dp-best-fit">Best-Fit Model Selection</a> and <a href="#dp-ml-basics">ML for Forecasting</a>.</p>'))
   );
 }

@@ -164,3 +164,59 @@ test('dp-judgment: the FVA window is the engine\'s; quoted effects hold', () => 
   const s = jd.score(W, W.stat);
   assert.equal(s.helped + s.hurt, 0); assert.ok(Math.abs(s.fvaVsStat) < 1e-12);
 });
+
+test('dp-correlation-regression: Student-t helpers match published tables', () => {
+  const near = (a, b, tol) => assert.ok(Math.abs(a - b) < tol, `${a} vs ${b}`);
+  near(cr.pTwoSided(2.0, 30), 0.0546, 5e-4);          // two-sided p for t = 2, 30 dof
+  near(cr.tQuantile(0.975, 30), 2.042, 1e-3);         // t-table critical values
+  near(cr.tQuantile(0.975, 10), 2.228, 1e-3);
+  near(cr.tQuantile(0.95, 5), 2.015, 1e-3);
+  near(cr.tCdf(-1, 5), 0.1816, 1e-3);
+  near(cr.pTwoSided(1.959964, 1e7), 0.05, 1e-4);      // → normal for large dof
+  near(cr.tCdf(0, 7), 0.5, 1e-12);
+  near(cr.tQuantile(0.025, 30), -cr.tQuantile(0.975, 30), 1e-9);
+  near(cr.betaInc(0.5, 2, 2), 0.5, 1e-12);
+});
+
+test('dp-correlation-regression: p-values and 95 % intervals in the output table', () => {
+  const f = cr.FACTS();
+  assert.equal(f.n, 36); assert.equal(f.dof, 33);                       // "36 months … leaves 33"
+  const [, price, xmas] = f.rows;
+  assert.ok(price.value < -2.5 && price.value > -2.7);                  // "about −2.6 bikes per euro"
+  assert.ok(xmas.value > 21 && xmas.value < 23);                        // "roughly +22 in December"
+  for (const r of f.rows) {
+    near2(r.lo, r.value - r.tCrit * r.se); near2(r.hi, r.value + r.tCrit * r.se);
+    assert.equal(r.lo > 0 || r.hi < 0, r.p < 0.05);                     // CI excludes 0 ⇔ p < 0.05
+  }
+  assert.ok(price.p < 0.001 && xmas.p < 0.05 && xmas.lo > 0);
+  const h = f.helmetRow;                                                // the crossing-zero example
+  assert.ok(h.lo < 0 && h.hi > 0 && h.p > 0.05);
+  assert.ok(Math.abs(f.tCrit10 - 2.228) < 1e-3);
+  function near2(a, b) { assert.ok(Math.abs(a - b) < 1e-9); }
+});
+
+test('dp-judgment: newsvendor critical ratio worked example', () => {
+  assert.equal(jd.criticalRatio(2, 1), 2 / 3);
+  assert.ok(Math.abs(jd.normInv(0.975) - 1.95996) < 1e-4);
+  assert.ok(Math.abs(jd.normInv(0.01) + 2.32635) < 1e-4);
+  const n = jd.newsvendor(jd.BAKERY);
+  assert.equal(n.cu, 2); assert.equal(n.co, 1);
+  assert.ok(Math.abs(n.z - 0.4307) < 1e-3);
+  assert.equal(Math.round(n.qty), 109);                                 // "bake ≈ 109 loaves"
+  const even = jd.newsvendor({ ...jd.BAKERY, cost: 1.5 });               // Cu = Co → order the mean
+  assert.ok(Math.abs(even.qty - jd.BAKERY.mean) < 1e-6);
+  assert.ok(jd.newsvendor({ ...jd.BAKERY, cost: 2 }).qty < jd.BAKERY.mean);
+});
+
+test('dp-data-exploration: KDE and the small-multiples facts', () => {
+  const { grid, bw } = de.kde([1, 2, 3, 4, 10]);
+  let area = 0; for (let i = 1; i < grid.length; i++) area += (grid[i].x - grid[i - 1].x) * (grid[i].d + grid[i - 1].d) / 2;
+  assert.ok(Math.abs(area - 1) < 0.01 && bw > 0);
+  const fixed = de.kde([0], { bw: 1, lo: 0, hi: 0, points: 2 });
+  assert.ok(Math.abs(fixed.grid[0].d - 1 / Math.sqrt(2 * Math.PI)) < 1e-12);
+  const f = de.FACTS();
+  const cov = f.facetCov;
+  assert.ok(cov['CITY-BIKE@DC-NORTH'] > 0.25 && cov['HELMET@DC-NORTH'] < 0.1);   // "spread wide" vs "tight"
+  assert.ok(cov['SPARE-WHEEL@DC-NORTH'] > 1);                                     // piled at zero
+  assert.ok(f.helmBw > 0);
+});

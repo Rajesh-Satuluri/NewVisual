@@ -325,6 +325,6 @@ function prepTab() {
         ['Promotions are outliers to be removed.', 'They are demand with a known cause. Remove them from the baseline only if you model them as a driver.'],
       ])) +
     section('In o9', '',
-      prose('<p>Statistical forecasting in o9 runs a library of time-series models chosen by rules per segment, with best fit selected by backtest; causal drivers feed the ML-based forecasting covered later. Planner judgment enters through overrides and consensus. These capabilities are taught here at map level — see <a href="#dp-best-fit">Best-Fit Model Selection</a> and <a href="#dp-judgment">Overrides & Stakeholders</a>.</p>'))
+      prose('<p>The o9 DP Product Guide lists Segmentation, Assigning Rules for Rules-Based Statistical Forecast, Backtesting and Best Fit among its statistical capabilities; read together, they suggest the usual pattern of a model library narrowed by rules per segment with best fit chosen on backtest accuracy, but the Guide gives only the headings, so treat that as an inference; causal drivers feed the ML-based forecasting covered later. Planner judgment enters through overrides and consensus. These capabilities are taught here at map level — see <a href="#dp-best-fit">Best-Fit Model Selection</a> and <a href="#dp-judgment">Overrides & Stakeholders</a>.</p>'))
   );
 }

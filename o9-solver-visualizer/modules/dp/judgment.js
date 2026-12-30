@@ -49,6 +49,29 @@ export function score(W, forecast) {
   return { steps, wmape: wmape(W.actual, forecast), bias: bias(W.actual, forecast), ts: trackingSignal(W.actual, forecast), helped, hurt, fvaVsStat: steps[1].wmape - steps[2].wmape };
 }
 
+// ── Perishables: the newsvendor critical ratio (pure, tested) ───────────────
+/** Inverse standard-normal CDF (Acklam's rational approximation, |error| < 1.2e-9 after refinement). */
+export function normInv(p) {
+  if (p <= 0) return -Infinity; if (p >= 1) return Infinity;
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+  const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+  const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+  const pl = 0.02425; let q, r;
+  if (p < pl) { q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  if (p > 1 - pl) return -normInv(1 - p);
+  q = p - 0.5; r = q * q;
+  return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+}
+/** Critical ratio Cu / (Cu + Co): the service level at which one more unit stops paying. */
+export const criticalRatio = (cu, co) => cu / (cu + co);
+/** Newsvendor order for one day/store: price, unit cost, salvage value of an unsold unit, normal demand (mean, sd). */
+export function newsvendor({ price, cost, salvage = 0, mean, sd }) {
+  const cu = price - cost, co = cost - salvage, cr = criticalRatio(cu, co), z = normInv(cr);
+  return { cu, co, cr, z, qty: mean + z * sd };
+}
+export const BAKERY = { price: 3, cost: 1, salvage: 0, mean: 100, sd: 20 };
+
 export function FACTS(run = getRun()) {
   const k = fvaWindow('KIDS-BIKE@DC-NORTH', run), ks = fvaWindow('KIDS-BIKE@DC-SOUTH', run), h = fvaWindow('HELMET@DC-NORTH', run);
   const eng = key => run.groups.find(g => g.key === key).fva;
@@ -260,8 +283,16 @@ function peopleTab() {
         ['Noisy data', 'Bad data gives bad forecasts whatever the system', 'Cleansing, outlier review, data ownership'],
         ['Promotions and seasonal changes', 'New events have no prior history to learn from', 'Driver-based (causal / ML) models; like-item history'],
         ['Short-life products', 'Model-year colours and limited editions sell for one season only', 'Attribute-based forecasting, NPI methods, frequent re-forecasting'],
+        ['Perishable / short-shelf-life goods', 'Fresh items expire in days: an unsold unit becomes waste, not next week\'s stock, so errors cannot be netted out over the month', 'Plan at day × store grain with weather and day-of-week drivers; ML pattern learning; set the order level from the cost of waste vs the cost of a lost sale'],
         ['Skills', 'Few people who understand both the data and the business', 'Automation for the routine; planners on exceptions'],
       ])) +
+    section('Perishables: when over- and under-forecasting cost different amounts', 'Our bikes do not spoil, so this uses a neutral example: a bakery\'s daily fresh loaf.',
+      cards([
+        { color: C.teal, title: 'Why the grain changes', body: 'A bike unsold in March sells in April; a loaf unsold today is thrown away tonight. Errors no longer average out across the month, so the forecast must be made where the decision is made — <b>each day, at each store</b> — and drivers that move single days matter: weather, day of the week, local events.' },
+        { color: C.amber, title: 'Two different costs', body: '<b>Cu</b> (cost of under-forecasting) is the margin lost on a sale you could not make. <b>Co</b> (cost of over-forecasting) is the cost of a unit that is wasted, less anything recovered by marking it down or donating it. When Cu ≠ Co, ordering exactly the mean forecast is not the best decision.' },
+        { color: C.violet, title: 'The critical ratio', body: 'Order up to the quantile of the demand distribution where <b>P(demand ≤ order) = Cu ÷ (Cu + Co)</b>. Past that point the expected waste from one more unit outweighs the expected margin it saves. This is the classic single-period (newsvendor) result.' },
+      ]) +
+      (() => { const n = newsvendor(BAKERY); return prose(`<p><b>Worked example.</b> A loaf sells for €${BAKERY.price} and costs €${BAKERY.cost}; unsold loaves are worth €${BAKERY.salvage}. So Cu = ${BAKERY.price} − ${BAKERY.cost} = €${n.cu} and Co = ${BAKERY.cost} − ${BAKERY.salvage} = €${n.co}. Critical ratio = ${n.cu} ÷ (${n.cu} + ${n.co}) = <b>${n.cr.toFixed(3)}</b>. If daily demand at the store is roughly normal with mean ${BAKERY.mean} and standard deviation ${BAKERY.sd}, the z for ${pct(n.cr, 1)} is ${n.z.toFixed(2)}, so bake ${BAKERY.mean} + ${n.z.toFixed(2)} × ${BAKERY.sd} ≈ <b>${Math.round(n.qty)}</b> loaves — deliberately above the mean, because a lost sale costs twice what a wasted loaf does. If the loaf cost more to make, Co grows and Cu shrinks: once they are equal the ratio is 0.5 and the order is the mean; beyond that it drops below it.</p><p>The forecast supplies the mean and the spread; the cost asymmetry decides where in that spread to order. A planner who improves accuracy narrows the spread and so cuts waste and lost sales at the same time.</p>`); })()) +
     section('Rethinking forecasting with ML (map level)', '',
       prose('<p>The course positions machine-learning forecasting as part of the answer: self-learning models detect patterns and relationships across large data volumes that people could not process, adapt as events and seasons change, and reduce the manual cleansing burden. Judgment does not disappear — it moves to the information a model cannot have and to reviewing exceptions. See the Machine Learning modules for how this works in practice.</p>'))
   );

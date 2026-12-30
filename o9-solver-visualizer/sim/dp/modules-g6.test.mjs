@@ -183,3 +183,44 @@ test('quiz and self-explain banks: shape for every group-6 module', () => {
     assert.ok(m.IQ.length >= 3 && m.IQ.every(x => x.q && x.a && x.tip));
   }
 });
+
+// ── Coverage additions: o9 parameter sheet, documented slice scoring, hybrid / decomposition specifics ──
+test('dp-ml-basics: CML parameter sheet carries the Guide defaults; Model Horizon must divide the period', () => {
+  const by = Object.fromEntries(basics.CML_PARAMS.map(x => [x.name, x]));
+  assert.equal(by['CML Objective Function'].def, 'tweedie');
+  assert.match(by['CML Leaves'].def, /150 weekly.*64 monthly/);
+  assert.match(by['CML Min Leaf Data'].def, /50 weekly.*20 monthly/);
+  assert.equal(by['CML Estimators'].def, '100');
+  assert.equal(by['CML Feature Importance Type'].def, 'gain');
+  assert.match(by['ML Driver Lead / Lag'].def, /lead 3.*lag 2/);
+  assert.match(by['Tweedie Variance Power'].def, /none stated/, 'the Guide gives a range, not a default power');
+  assert.deepEqual(basics.modelHorizonOptions(104), [1, 2, 4, 8, 13, 26, 52, 104]);
+  assert.ok(basics.GUIDE_MH_EXAMPLE.listed.every(d => 104 % d === 0), 'every value the Guide lists divides 104');
+  assert.deepEqual(basics.modelHorizonOptions(104).filter(d => !basics.GUIDE_MH_EXAMPLE.listed.includes(d)), [8], 'the Guide list omits only 8');
+  assert.equal(basics.directModels(104, 4), 26); assert.equal(basics.directModels(104, 13), 8);
+  assert.throws(() => basics.directModels(104, 5));
+  assert.ok(basics.IQ.length >= 4);
+});
+
+test('dp-cml-slicing: documented components on the worked example and the balanced panel', () => {
+  const e = slicing.EX;
+  assert.deepEqual(slicing.EX_SIZES, [18, 6, 3, 2, 1]);
+  assert.equal(e.medianBalance, 0.5);
+  assert.equal(Math.round(e.iqrScore * 100) / 100, 0.67);
+  assert.equal(Math.round(e.imbalancePenalty * 100) / 100, 3.6);
+  assert.equal(Math.round(e.sliceCountPenalty * 1000) / 1000, 0.167);
+  assert.ok(e.maxSize < 45000, 'no ×2 boost in the example');
+  const by = Object.fromEntries(slicing.DOC.map(r => [r.label, r]));
+  assert.ok(Math.abs(by.item.composite - by.store.composite) < 1e-9, 'item and store tie on size-only scoring');
+  assert.equal(slicing.DOC[0].scaled, 99); assert.equal(slicing.DOC.at(-1).scaled, 1);
+  assert.equal(slicing.DOC.at(-1).label, 'store × item');
+  assert.ok(slicing.IQ.some(x => /Median Balance/.test(x.a) && /1–99/.test(x.a)));
+});
+
+test('coverage text: hybrid specifics, decomposition limits, driver catalogue, Multi-CML workflow; triangular labelled as interpretation', () => {
+  const drvIQ = drivers.IQ.find(x => /triangular/i.test(x.a));
+  assert.match(drvIQ.a, /our interpretation/);
+  assert.ok(strategy.IQ.some(x => /40%/.test(x.a) && /multiple/.test(x.a)));
+  assert.ok(explain.IQ.some(x => /global/.test(x.a) && /not available for backtests/.test(x.a)));
+  assert.ok(multi.IQ.some(x => /irreversible/.test(x.a) && /Python infrastructure/.test(x.a)));
+});

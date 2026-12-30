@@ -223,6 +223,6 @@ function kindsTab() {
         ['Promotions every spring are seasonality.', 'Only if they recur on the same calendar. Moving events (Easter, promotions) belong in a causal driver.'],
       ])) +
     section('In o9', '',
-      prose('<p>Seasonal smoothing models are part of the statistical library; segmentation tests each series for seasonality (the engine here uses a detrended autocorrelation at lag 12), and only series that pass get seasonal candidates. See <a href="#dp-segmentation">Segmentation</a>.</p>'))
+      prose('<p>Seasonal smoothing models are a standard part of a statistical model library. In this tool\'s engine, segmentation tests each series for seasonality (a detrended autocorrelation at lag 12) and only series that pass get seasonal candidates — a common design, but the o9 DP Product Guide names Segmentation and rules-based statistical forecasting without documenting such a rule, so the product side is taught at map level. See <a href="#dp-segmentation">Segmentation</a>.</p>'))
   );
 }

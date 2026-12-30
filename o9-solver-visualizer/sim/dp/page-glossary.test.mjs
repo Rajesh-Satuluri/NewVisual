@@ -210,3 +210,15 @@ test('demand-class examples match the engine and its cut-offs', () => {
     assert.equal(demandClass(i), e.cls);
   }
 });
+
+test('coverage additions: CML parameter section in the cheat sheet; new glossary terms; corrected slice-recommender and assortment entries', () => {
+  const cml = sections().find(s => s.id === 'cml');
+  assert.ok(cml, 'cheat sheet has a CML parameter section');
+  const text = cml.items.flat().join(' ');
+  for (const w of ['CML Leaves', '150 weekly', 'CML Min Leaf Data', 'CML Estimators', 'tweedie', '1, 2, 4, 8, 13, 26, 52, 104', 'lead 3']) assert.ok(text.includes(w), `CML section lacks ${w}`);
+  const T = Object.fromEntries(DP_TERMS.map(x => [x.t, x]));
+  for (const t of ['Demand Assumption (DA)', 'Demand Latency', 'Model Horizon (CML)']) assert.ok(T[t], `missing ${t}`);
+  assert.equal(T['Demand Latency'].m, 'dp-dsi');
+  assert.ok(!/not documented/.test(T['Slice Recommender'].d) && /1–99/.test(T['Slice Recommender'].d));
+  assert.ok(!/not generated or published/.test(T['Assortment'].d));
+});

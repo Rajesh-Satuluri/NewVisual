@@ -280,6 +280,6 @@ function useTab() {
         ['A tiny negative FVA can be ignored.', `A small negative overall (here ${(f.consVsStat * 100).toFixed(2)} pts) still means the meeting cost time and made the number worse; look at it by input.`],
       ])) +
     section('In o9 (map level)', '',
-      prose('<p>The course introduces FVA as the metric for judging how effective market intelligence has been: the final forecast\'s accuracy is compared with the statistical forecast\'s. o9 stores forecast versions and the inputs of each stream, which is what such an analysis needs; how a particular implementation reports FVA is project configuration, not something the Product Guide documents. The sales and marketing streams in this tool are simulated, so the size of each effect is illustrative — the method is the point.</p>'))
+      prose('<p>The course introduces FVA as the metric for judging how effective market intelligence has been: the final forecast\'s accuracy is compared with the statistical forecast\'s. Such an analysis needs each stream\'s inputs and frozen forecast versions kept side by side. The o9 DP Product Guide lists Forecast Value Add (with Forecast Comparison and Post-Game Analysis) under Collaborative Demand Planning, but only by name; how a particular implementation stores and reports FVA is project configuration, not something the Guide documents. The sales and marketing streams in this tool are simulated, so the size of each effect is illustrative — the method is the point.</p>'))
   );
 }

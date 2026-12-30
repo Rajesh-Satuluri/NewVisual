@@ -298,6 +298,6 @@ function tradeoffsTab() {
         ['Qualitative forecasting is only for launches.', 'Also for structural breaks, new channels and long-range volumes — and as an overlay on stable items when an event is coming.'],
       ])) +
     section('In o9', '',
-      prose('<p>Qualitative input enters the o9 planning process as stakeholder forecasts — sales, marketing and other inputs captured alongside the statistical forecast and blended into consensus, with accuracy and FVA tracked per input. This is taught at map level; see <a href="#dp-consensus">Weighted Consensus</a> and <a href="#dp-judgment">Overrides & Stakeholders</a>.</p>'))
+      prose('<p>Qualitative input enters the o9 planning process as stakeholder forecasts — sales, marketing and other inputs captured alongside the statistical forecast and blended into consensus. Good practice is to track accuracy and FVA per input; the o9 DP Product Guide lists Forecast Value Add and Consensus Forecast Creation under Collaborative Demand Planning but only by name, so this is taught at map level; see <a href="#dp-consensus">Weighted Consensus</a> and <a href="#dp-judgment">Overrides & Stakeholders</a>.</p>'))
   );
 }

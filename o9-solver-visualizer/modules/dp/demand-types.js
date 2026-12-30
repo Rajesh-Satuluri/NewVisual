@@ -319,6 +319,6 @@ function handoffTab() {
         ['Dependent demand has no uncertainty.', 'It inherits the uncertainty of the parent plan — which is why the parent forecast matters so much.'],
       ])) +
     section('In o9', '',
-      prose('<p>In o9 the released demand plan for sold items is the demand the supply plan consumes; netting, BOM explosion and constraint checks happen on the supply side. See the Supply modules for how the solver works, and <a href="#dp-process">The Demand Planning Process</a> for where dependent-demand planning sits in the cycle.</p>'))
+      prose('<p>Typically the released demand plan for sold items is the demand the supply plan consumes, and netting, full BOM explosion and constraint checks happen in supply planning. The o9 DP Product Guide does, however, list <b>Consensus Kit (BOM)</b> and <b>Attach Rate</b> among its Collaborative Demand Planning capabilities, so some kit and attach-rate logic sits on the demand side; the Guide only names them, so they are taught at map level here. See the Supply modules for how the solver works, and <a href="#dp-process">The Demand Planning Process</a> for where dependent-demand planning sits in the cycle.</p>'))
   );
 }

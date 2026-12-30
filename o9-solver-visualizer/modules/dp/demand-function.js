@@ -308,6 +308,7 @@ function frameTab() {
         { color: C.teal, title: 'Season & calendar', body: `For bikes the strongest determinant of all: July demand is <b>+${pct(f.julyVsAvg)}</b> vs an average month at identical prices.` },
         { color: C.violet, title: 'Distribution & outlets', body: 'A product that is not on the shelf has no demand to measure. New stores or a new online channel shift demand.' },
         { color: C.blue, title: 'Design & government policy', body: 'Product design and style, regulation (e-bike subsidies, safety rules) and taxes all move the curve.' },
+        { color: C.green, title: 'Weather', body: 'Distinct from the season: a wet, cold May depresses bike sales below the usual May, and a warm spell pulls them forward. Short-term weather forecasts are a typical external driver for near-term sensing; the canvas does not model weather.' },
       ])) +
     section('Worked example', 'Price elasticity −1.5, every other determinant at base.',
       prose(`<p>Cut the price from €499 to €449, a change of −10.0%. Demand scales by (449 ÷ 499)<sup>−1.5</sup> ≈ 1.171, so 1,000 units become <b>${fmt(f.priceAt449)}</b>. Revenue goes from €499k to about €${fmt(f.priceAt449 * 449 / 1000)}k — elastic demand (|ε| &gt; 1) means a price cut raises revenue.</p>`))

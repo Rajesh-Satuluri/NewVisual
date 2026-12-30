@@ -44,6 +44,9 @@ export function FACTS(r) {
 }
 
 export const IQ = [
+  { q: 'A planner asks why the decomposition at her planning level shows a promo contribution on a store that never ran the promotion. What do you tell her?',
+    a: 'That is a documented limit of decomposing a <strong>global</strong> model: CML learns across many intersections, so a promo correlation learnt on one series can be projected onto another where it does not reflect reality — spurious correlations can show up as contributions. I would check the driver data for that store (is the promo flag really zero?), whether the store shares a slice with heavily promoted stores, and whether slicing or better driver features would separate them. I would also remind her of the other limits: decomposition is not available for backtests, it exists only for CML, the baseline cannot be split into trend and seasonality, and under Tweedie SHAP output is on a log scale — stepwise is the safer method there. At planning level the components arrive via System Stat → Disaggregate Stat → Reconciled Fcst after setting CML Decomposition to True, and the useful check is to compare the driver contributions with her demand assumptions so nothing is counted twice.',
+    tip: 'Say "global model — contributions can spill over between intersections" and then turn it into an action: check the driver data, the slice, and double-counting against DAs.' },
   { q: 'Feature importance by gain vs by split — what is the difference, and what does neither tell you?',
     a: '<strong>Gain</strong> sums the loss reduction a feature delivered across every split that used it — how much it improved the model. <strong>Split</strong> counts how often a feature was used to split, ignoring how useful each split was. They can rank features differently: a feature used in many small refinements ranks high by split but modestly by gain. o9 defaults to gain and also groups features into buckets (seasonality, trend, holiday, promo…). Neither says how much a driver <em>contributed to a particular forecast</em>, or in which direction: importance is predictive power across the training set. For per-forecast attribution you need a decomposition — SHAP or stepwise.',
     tip: 'The o9 Guide says it plainly: importance is predictive power, not contribution to the prediction. Interviewers like that distinction.' },
@@ -235,7 +238,34 @@ function o9Tab() {
         ['SHAP (introduced first)', 'Fair-share attribution with formal properties; drivers with several inputs (temperature, sunshine…) can be grouped into one component', 'Baseline is a global average, not the business baseline; best with the regression objective — under Tweedie components come out on a log scale and o9 states SHAP does not work with Tweedie; sensible output may need accuracy compromises'],
         ['Stepwise (later release)', 'Business-interpretable baseline; works with any model and objective, including Tweedie; no accuracy compromise', 'Higher runtime; driver order matters and can confuse scenario runs'],
       ]) + prose('<p>Both depend on driver data that is accurate and well correlated with demand, and on good feature engineering; spurious correlations can show up as contributions. Decomposition was later extended to history and, in the multi-level ML workflow, disaggregated from the statistical level down to planning level (baseline, holiday, promo, price, marketing, weather and residual components) so planners can overlay drivers and components in one chart.</p>')) +
-    section('This tool vs o9', '', prose('<p>The engine here computes exact Shapley values over driver groups against a background sample of training rows, on predictions in units — so it works for Tweedie too. That is a teaching choice; in o9, choose stepwise when the objective is Tweedie.</p>')) +
+    section('Why o9 decomposes — and how', 'Paraphrased from the Guide.',
+      cards([
+        { color: C.teal, title: 'Open the black box', body: 'An ML forecast has many inputs and complex maths, so it can feel like a black box. Explaining <em>why</em> the system forecast a number builds trust; trust drives adoption; adoption lets the business automate more of the planning process. Data scientists use the same view to see how well driver effects were modelled and where to improve.' },
+        { color: C.blue, title: 'Choice of method', body: 'The Guide names LIME and SHAP as two common ways to explain complex models and says o9 relied on SHAP for its first decomposition, later adding stepwise (set <b>CML Decomposition Strategy</b> to stepwise, then compare the two in Review Forecast). It does not give a reason for preferring SHAP over LIME. (General background: LIME fits a simple local surrogate model around one prediction; SHAP distributes the prediction by Shapley values.)' },
+        { color: C.amber, title: 'Review views', body: '<b>Outlook</b> shows the components as a stacked area chart that adds up to the forecast; <b>Breakdown</b> shows them as a table next to the forecast values.' },
+      ])) +
+    section('More documented limits', 'Beyond the SHAP/Tweedie issue in the table above.',
+      table(['Limit', 'What it means for a planner'], [
+        ['Not enabled for backtesting', 'You cannot decompose the backtest forecasts — the components exist for the live forecast (and, later, history), not for the validation runs.'],
+        ['CML only', 'Decomposition is available for the CML algorithms, not for the statistical models.'],
+        ['Global-model spill-over', 'CML is a global model, so a correlation learnt on one intersection can show up as a contribution on another where it does not reflect reality — e.g. a promo effect learnt on E-BIKE appearing on a store that never ran the promotion.'],
+        ['Baseline not split further', 'o9 groups seasonality, trend, lags and leads (and the attribute drivers) into one <b>Baseline</b> component; trend, seasonality and the unexplained part cannot be separated.'],
+      ])) +
+    section('Decomposition at planning level (R2025.04)', 'In the multi-level ML workflow, components computed at the statistical level are disaggregated to planning level.',
+      table(['Step', 'Where / what'], [
+        ['1. Switch it on', 'In the CML setup, set <b>CML Decomposition</b> to True — decomposition is then populated for future forecasts and history at stat level.'],
+        ['2. System Stat', 'Run the System Stat action for the version and forecast iteration — this generates the components.'],
+        ['3. Disaggregate Stat', 'Split the components from stat level down to planning level.'],
+        ['4. Reconciled Fcst', 'Run the Reconciled Fcst action to reconcile the disaggregated components.'],
+        ['5. Review', 'Review forecast and history decomposition in Review Forecast — in the Guide\'s example, forecast spikes line up with spikes in the promo driver.'],
+      ]) +
+      prose('<p><b>The measures:</b> each stat-level component <code>ML Fcst L1 CML &lt;X&gt;</code> becomes a planning-level <code>Stat Fcst CML &lt;X&gt;</code>, for X = Baseline, Holiday, Promo, Price, Marketing, Weather and <b>Residual</b>.</p>') +
+      cards([
+        { color: C.pink, title: 'Drivers vs demand assumptions', body: 'Planners can compare what the model attributes to drivers with their <b>demand assumptions (DA)</b> — documented, quantified adjustments with a reason and an owner (e.g. "+150 E-BIKE in May for a dealer launch"). If the model already credits the promo with +150, adding the same DA on top double-counts it. (DA is used, not defined, in the Guide; this definition is general practice.)' },
+        { color: C.green, title: 'Which component changed', body: 'When this cycle\'s forecast differs from the last, the components show whether promo, price, weather or the baseline moved.' },
+        { color: C.violet, title: 'Overlay', body: 'Drivers, forecast and components in one chart — not possible at stat level.' },
+      ])) +
+    section('This tool vs o9', '', prose('<p>The engine here computes exact Shapley values over driver groups against a background sample of training rows, on predictions in units — so it works for Tweedie too. That is a teaching choice; in o9, choose stepwise when the objective is Tweedie.</p><p>Grouping also differs: the canvas shows <b>Seasonality</b>, <b>Recent history</b> (lags and rolling means) and <b>Trend</b> as separate groups so you can see what the model leans on. In o9 all of these roll into a single <b>Baseline</b> component, next to Holiday, Promo, Price, Marketing and Weather — so do not expect a "recent history" component in the product.</p>')) +
     section('Interview angle', '', prose('<p>Separate the three questions (what the model relies on, why this number, what the business baseline is), name gain vs split, explain SHAP\'s base + contributions with its fairness properties, then give o9\'s practical guidance: stepwise for Tweedie and for planner-facing baselines.</p>'))
   );
 }

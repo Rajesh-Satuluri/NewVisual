@@ -223,6 +223,6 @@ function compareTab() {
         ['The trend goes on forever.', 'The model assumes it does. The planner has to judge whether growth will continue — a lifecycle question, not a statistical one.'],
       ])) +
     section('In o9', '',
-      prose('<p>Trend models sit in the statistical library next to single and triple smoothing; segmentation flags trending series and the best-fit run decides whether the trend model actually wins the backtest. See <a href="#dp-segmentation">Segmentation</a> and <a href="#dp-best-fit">Best-Fit Model Selection</a>.</p>'))
+      prose('<p>Trend models typically sit in a statistical library next to single and triple smoothing. In this tool\'s engine, segmentation flags trending series and the best-fit run decides whether the trend model actually wins the backtest; the o9 DP Product Guide names Segmentation and Best Fit but does not document these rules, so the product side is taught at map level. See <a href="#dp-segmentation">Segmentation</a> and <a href="#dp-best-fit">Best-Fit Model Selection</a>.</p>'))
   );
 }

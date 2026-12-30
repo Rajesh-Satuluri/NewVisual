@@ -10,7 +10,7 @@ import { clear, drawLineChart, drawLegend, canvasPoint, DPV, fmt, pct } from '..
 import { PANEL } from '../../sim/dp/ml/panel.js';
 import { prepare, pooledMatrix } from '../../sim/dp/ml/strategy.js';
 import { DEFAULT_SPEC } from '../../sim/dp/ml/features.js';
-import { fitGBM } from '../../sim/dp/ml/gbm.js';
+import { fitGBM, GBM_DEFAULTS } from '../../sim/dp/ml/gbm.js';
 import { predictTree } from '../../sim/dp/ml/tree.js';
 import { wmape } from '../../sim/dp/accuracy.js';
 import { C, cards, table, section, prose, scroll, canvasBlock, explainer, slider, select, later } from './shared.js';
@@ -75,6 +75,39 @@ export function bayesLevel(prior, obsSd, ys) {
 }
 export const BAYES_EXAMPLE = { prior: { mean: 40, sd: 15 }, obsSd: 12, ys: [62, 55, 58] };
 
+
+// ── CML parameter sheet (paraphrased from the o9 DP Product Guide R2025.04). ──
+// Only values the Guide states are given as defaults; "—" where it states none.
+// Shared with the DP cheat sheet (modules/dp/cheatsheet.js). Tested in
+// sim/dp/modules-g6.test.mjs.
+export const CML_PARAMS = [
+  { name: 'CML Objective Function', group: 'Algorithm', def: 'tweedie', range: 'regression, poisson, regression_l1, regression_l2, fair, quantile, gamma', note: 'Tweedie is the default because demand is skewed toward small values with many zeros.' },
+  { name: 'Tweedie Variance Power', group: 'Algorithm', def: '— (none stated)', range: 'between 1 and 2', note: 'Near 1 for sparse, count-like data; near 2 for continuous, skewed data. Tune from the target\'s variance behaviour.' },
+  { name: 'CML Feature Importance Type', group: 'Algorithm', def: 'gain', range: 'gain, split', note: 'Gain = total loss improvement from a feature\'s splits; split = how often it is used.' },
+  { name: 'CML Leaves', group: 'Algorithm (tree)', def: '150 weekly · 64 monthly and planning-month', range: 'integer', note: 'Main complexity control: too high overfits, too low underfits.' },
+  { name: 'CML Min Leaf Data', group: 'Algorithm (tree)', def: '50 weekly · 20 monthly', range: 'integer', note: 'Smallest sample a leaf may hold; raise it to generalise better.' },
+  { name: 'CML Estimators', group: 'Algorithm (tree)', def: '100', range: 'integer', note: 'Number of boosted trees — the other complexity control.' },
+  { name: 'CML Forecast Strategy', group: 'Model', def: '— (none stated)', range: 'direct, recursive; hybrid from R2024.12.03', note: 'Direct = one model per bucket; recursive = one model fed its own predictions; hybrid = direct to a cutoff, then recursive.' },
+  { name: 'CML Hybrid Direct Horizon', group: 'Model', def: '— (none stated)', range: 'buckets', note: 'The hybrid cutoff. Month and planning-month horizons must be a multiple of it (Guide example: 104 weeks with 52 → 24 months mid term, 36 planning months long term).' },
+  { name: 'CML Model Horizon', group: 'Model', def: '1 (one model per bucket — most accurate, most costly)', range: 'a divisor of the ML Forecast Period', note: 'Groups buckets into one model to cut runtime when there are many buckets (e.g. more than 52).' },
+  { name: 'CML Slice Level', group: 'Model', def: '— (none stated)', range: 'unsliced; item, location, channel, account or region levels; class segment (AX … DISC); volume segment (A / B / C) — one or a combination', note: 'After changing it, run the CML Parameter refresh action. Segment options need the segmentation workflow first.' },
+  { name: 'CML Lag List', group: 'Features', def: '— (named only)', range: '—', note: 'Named as a CML setup parameter; the Guide gives no values.' },
+  { name: 'ML Driver Lead Lag Method', group: 'Drivers', def: 'triangular (first release)', range: 'triangular; one-hot from R2024.12.03', note: 'How categorical drivers such as holidays are encoded around the event.' },
+  { name: 'ML Driver Lead / Lag', group: 'Drivers', def: 'lead 3 · lag 2', range: 'buckets', note: 'How far before and after an event the encoding reaches.' },
+  { name: 'CML Decomposition', group: 'Explainability', def: '— (none stated)', range: 'True / False', note: 'True populates decomposition for forecast and history at stat level and lets it be disaggregated to planning level.' },
+  { name: 'CML Decomposition Strategy', group: 'Explainability', def: '— (none stated)', range: 'SHAP, stepwise', note: 'Stepwise works with Tweedie; SHAP is meant for the regression objective.' },
+];
+
+/** All valid CML Model Horizon values for an ML Forecast Period: its divisors. */
+export const modelHorizonOptions = period => Array.from({ length: period }, (_, i) => i + 1).filter(d => period % d === 0);
+/** Direct models trained for one iteration: one per group of `modelHorizon` buckets. */
+export function directModels(period, modelHorizon) {
+  if (period % modelHorizon) throw new Error(`Model Horizon ${modelHorizon} does not divide the forecast period ${period}`);
+  return period / modelHorizon;
+}
+/** The divisor list the Guide prints for a 104-bucket period (it omits 8, which also divides 104). */
+export const GUIDE_MH_EXAMPLE = { period: 104, listed: [1, 2, 4, 13, 26, 52, 104] };
+
 /** Numbers quoted in the prose (tested in sim/dp/modules-g6.test.mjs). */
 export function FACTS(off = complexityLab('off'), on = complexityLab('on')) {
   const fin = (lab, k) => DEPTHS.map(dp => lab[dp][k].at(-1));
@@ -99,6 +132,9 @@ export const IQ = [
   { q: 'What is overfitting and how do you detect and prevent it in a forecasting model?',
     a: 'Overfitting is when a model learns the noise of its training data rather than the signal: training error keeps falling while error on unseen data rises. Detect it by keeping a true holdout — for time series, the most recent periods, never a random shuffle — and comparing in-sample and out-of-sample error (or rolling-origin backtests). Prevent it by limiting complexity (tree depth or number of leaves, minimum samples per leaf, regularisation), stopping boosting early when validation error stops improving, using fewer, better features, and pooling more data. In o9\'s CML the corresponding knobs are the number of leaves, minimum leaf data and number of estimators.',
     tip: 'Mention that time-series validation must respect time order — random cross-validation leaks the future.' },
+  { q: 'Which CML parameters control model complexity, and what are their documented starting points?',
+    a: 'Three tree parameters. <strong>CML Leaves</strong> is the main one — the Guide starts at 150 for weekly and 64 for monthly or planning-month buckets; too many leaves overfit, too few underfit. <strong>CML Min Leaf Data</strong> sets the smallest number of samples a leaf may hold (50 weekly, 20 monthly); raising it stops splits on a handful of rows and generalises better. <strong>CML Estimators</strong> is the number of boosted trees (default 100). Around them: the objective (Tweedie by default, variance power between 1 and 2 with no stated default), and the runtime lever <strong>CML Model Horizon</strong>, which must divide the ML Forecast Period. I would tune complexity against a time-ordered backtest, in a test environment, remembering that the UI does not validate the values — errors only show in the logs.',
+    tip: 'Quote the defaults as "starting points", and pair each knob with the over- or under-fitting direction it moves.' },
   { q: 'What is the Bayesian approach and why is it attractive for demand forecasting?',
     a: 'Start from a <strong>prior</strong> belief about a quantity (e.g. a new product\'s level from analogue products), and update it with the <strong>likelihood</strong> of the data observed: posterior ∝ likelihood × prior (Bayes\' theorem, with the evidence term normalising). The posterior is a full distribution, not a point. Attractive because it encodes business knowledge where data is thin (launches), shrinks noisy estimates toward sensible values — which reduces overfitting — and quantifies uncertainty directly, which feeds safety stock and scenario ranges. As data accumulates the data dominates the prior.',
     tip: 'Give the launch example: prior from analogues, then each month of actuals moves the estimate and narrows the uncertainty.' },
@@ -245,7 +281,14 @@ function mlTab(f) {
         ['ML replaces statistical models.', 'In o9, ML and statistical forecasts compete or combine in best-fit / ensemble; simple models remain strong on short, stable series.'],
         ['Random cross-validation is fine for demand.', 'It leaks future information; use time-ordered holdouts.'],
       ])) +
-    section('In o9', '', prose('<p>The tree-complexity knobs on this canvas have direct counterparts in CML\'s setup (paraphrasing the Guide): the <b>number of leaves</b> controls tree complexity — too many overfits, too few underfits; <b>minimum leaf data</b> sets the smallest number of samples a leaf may hold, raised to generalise better; and the <b>number of estimators</b> sets how many boosted trees are fitted. These are data-science settings, tuned in a test environment, not planner levers. See <a href="#dp-cml-drivers">Drivers & Feature Engineering</a> for what the trees learn from.</p>'))
+    section('In o9 — the CML parameter sheet', 'CML is set up per forecast iteration and per forecast bucket in the forecast-engine set-up. Defaults and options as the Product Guide gives them (paraphrased); "—" means the Guide states no default.',
+      table(['Parameter', 'Default (Guide)', 'Options / range', 'What it does'], CML_PARAMS.map(x => [`<b>${x.name}</b>`, x.def, x.range, x.note])) +
+      cards([
+        { color: C.blue, title: 'Mapping to this canvas', body: `CML Leaves ↔ <b>tree depth</b> (a depth-d tree has up to 2<sup>d</sup> leaves); Min Leaf Data ↔ the <b>min leaf</b> in the regularisation switch; Estimators ↔ <b>boosting rounds</b>. This tool's own engine defaults are depth ${GBM_DEFAULTS.maxDepth}, min leaf ${GBM_DEFAULTS.minLeaf}, ${GBM_DEFAULTS.rounds} rounds — sized for a 30-series teaching panel, not for o9's scale.` },
+        { color: C.violet, title: 'Model Horizon must divide the period', body: `With an ML Forecast Period of ${GUIDE_MH_EXAMPLE.period} weeks the valid values are ${modelHorizonOptions(104).join(', ')}. Model Horizon 4 trains ${directModels(104, 4)} direct models instead of ${directModels(104, 1)}; 13 trains ${directModels(104, 13)}. (The Guide's example list is ${GUIDE_MH_EXAMPLE.listed.join(', ')} — it leaves out 8, which divides 104 too.)` },
+        { color: C.amber, title: 'Who changes these, and when', body: 'The Guide recommends that data scientists change them in a test environment. They are mostly one-time set-up with a review every 6–12 months, not weekly or monthly planner levers.' },
+        { color: C.red, title: 'No validation in the UI', body: 'The setup screens do not validate CML parameters; the checks run in the code repository and show up only in the logs. A later release added tooltips with definitions and relevant validation hints to every CML setup parameter.' },
+      ]) + prose('<p><b>What would you tune first?</b> A sensible order: get the slice level and objective right (they change what is learnt), then complexity (leaves, min leaf data, estimators) against a time-ordered backtest, then runtime levers (model horizon, strategy). See <a href="#dp-cml-objective">Objective Functions</a>, <a href="#dp-cml-strategy">Direct · Recursive · Hybrid</a>, <a href="#dp-cml-slicing">Slicing</a> and <a href="#dp-cml-drivers">Drivers & Feature Engineering</a>.</p>'))
   );
 }
 

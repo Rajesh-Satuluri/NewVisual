@@ -79,6 +79,7 @@ export const DP_TERMS = [
   // ── Hierarchy & Consensus ──
   { t: 'Top-Down Forecasting', c: HC, m: 'dp-top-down-bottom-up', d: 'Forecast at an aggregate node, then split to children by mix %. Stable signal, but child-level patterns that differ from the parent are lost.' },
   { t: 'Bottom-Up Forecasting', c: HC, m: 'dp-top-down-bottom-up', d: 'Forecast every leaf and sum up. Keeps detail-level patterns, but leaves are noisy and their errors add up in the aggregate.' },
+  { t: 'Demand Assumption (DA)', c: HC, m: 'dp-judgment', d: 'A documented, quantified adjustment to the forecast with a reason, an owner and a time window — e.g. “+150 E-BIKE in May for a dealer launch, owner: sales”. Keeping assumptions explicit lets them be reviewed, reversed and scored. The Guide mentions bulk DA creation by upload and comparing driver contributions with DAs at planning level; the definition here is general practice.' },
   { t: 'Middle-Out Forecasting', c: HC, m: 'dp-top-down-bottom-up', d: 'Forecast at a middle level with enough signal, split down to leaves and sum up to totals — the common compromise.' },
   { t: 'Reconciliation', c: HC, m: 'dp-top-down-bottom-up', d: 'Making forecasts at different levels agree. Proportional reconciliation scales the children so they sum exactly to the parent while keeping their relative shape.' },
   { t: 'Mix % (Split Ratio)', c: HC, m: 'dp-disaggregation', d: 'Each child’s share of the parent, usually from history over a chosen window (recent months react to change; longer windows are steadier). The shares sum to 100 %.' },
@@ -98,7 +99,8 @@ export const DP_TERMS = [
   { t: 'Recursive Strategy', c: ML, m: 'dp-cml-strategy', d: 'Train one 1-step model and feed each prediction back as the newest lag to predict the next step. One model, but errors compound along the horizon.' },
   { t: 'Hybrid Strategy', c: ML, m: 'dp-cml-strategy', d: 'Direct models up to a cutoff step C, then the step-C model applied recursively on those predictions. Trains C models instead of H.' },
   { t: 'Slicing', c: ML, m: 'dp-cml-slicing', d: 'Training separate ML models for subsets of series (by region, item class…) instead of one global model. Helps when slices behave differently; hurts when slices become too small to learn from.' },
-  { t: 'Slice Recommender', c: ML, m: 'dp-cml-slicing', d: 'An o9 capability that suggests which attributes to slice by. This tool imitates it by ranking attributes on how differently their groups behave; o9’s own statistics are not documented.' },
+  { t: 'Slice Recommender', c: ML, m: 'dp-cml-slicing', d: 'An o9 capability that ranks candidate slicing attributes (or combinations) for CML. Its <strong>score</strong> is built from the slice sizes — Median Balance (median ÷ mean, ideally ≈ 1), IQR Score, Shape Penalty (skew, kurtosis, max ÷ mean), Imbalance Penalty (max ÷ total + max ÷ mean, doubled above 45,000) and Slice Count Penalty (slices ÷ intersections) — weighted, rescaled to 1–99 and ranked. This tool’s canvas ranks by behaviour (seasonal shape, promo response) instead, and says so.' },
+  { t: 'Model Horizon (CML)', c: ML, m: 'dp-cml-strategy', d: 'The CML parameter that groups several forecast buckets into one direct model. 1 = one model per bucket, usually most accurate and most expensive; larger values cut runtime. It must divide the ML Forecast Period — for 104 weeks: 1, 2, 4, 8, 13, 26, 52 or 104.' },
   { t: 'Multi-Level, Multi-Horizon', c: ML, m: 'dp-multi-level', d: 'Running separate forecast iterations for short, mid and long horizons, each at its own level and strategy (e.g. item × store weekly, item × region monthly), then splitting and stitching them into one stream.' },
   { t: 'Forecast Iteration', c: ML, m: 'dp-multi-level', d: 'In o9, one forecast run for a forecast type (short, mid or long term) at its own level and settings; several iterations can exist for the same type without duplicating reports.' },
   { t: 'Feature / Driver Importance', c: ML, m: 'dp-explainability', d: 'How much each input contributes to the model overall — by total split gain or by number of splits — optionally grouped into driver buckets (history, calendar, promo, price).' },
@@ -109,7 +111,7 @@ export const DP_TERMS = [
   // ── o9 DP Platform (map level) ──
   { t: 'Capability Map', c: O9, m: 'dp-capability-map', d: 'The o9 DP solution’s building blocks — foundation, stat and ML forecasting, NPI, promotions, consensus, exceptions, sensing, publishing. Most appear in the Guide by name only and are taught here at map level.' },
   { t: 'Dimension, Attribute & Measure', c: O9, m: 'dp-data-foundation', d: 'The o9 data model: <em>dimensions</em> (item, location, time, version…) with <em>attributes</em> organised in hierarchies, and <em>measures</em> (history, stat forecast, consensus) stored at a grain of those dimensions.' },
-  { t: 'Assortment', c: O9, m: 'dp-data-foundation', d: 'The set of valid item × location (× customer) combinations to forecast. Forecasts outside the active assortment are not generated or published.' },
+  { t: 'Assortment', c: O9, m: 'dp-data-foundation', d: 'The set of valid item × location (× customer) combinations a business sells and therefore forecasts. In general practice, planning only active combinations keeps forecasts from being made for things that cannot be sold. The Guide names Active Assortment as a capability without describing its rules, so it is taught at map level.' },
   { t: 'NPI Forecasting (Like-Item)', c: O9, m: 'dp-npi-promo', d: 'Forecasting a new product with no history by borrowing the profile of similar existing items, scaled by judgment and launch plans. o9’s NPI capabilities are taught at map level.' },
   { t: 'Promotion Lift', c: O9, m: 'dp-npi-promo', d: 'The extra volume a promotion adds above baseline, often followed by a post-promo dip and cannibalisation of related items. Planned as a separate layer so the baseline stays clean.' },
   { t: 'Forecast Exception', c: O9, m: 'dp-collab-exceptions', d: 'An automatic alert when a series breaks a rule (error above target, large change between versions, forecast vs history gap), ideally with a recommended action. Taught at map level.' },
@@ -117,6 +119,7 @@ export const DP_TERMS = [
   // ── Demand–Supply Integration ──
   { t: 'Demand–Supply Integration (DSI)', c: DS, m: 'dp-dsi', d: 'Balancing demand plans and supply capability continuously so the business commits to what it can deliver profitably. Broader and more demand-led than a monthly S&amp;OP meeting.' },
   { t: 'Unconstrained vs Constrained Forecast', c: DS, m: 'dp-to-supply', d: '<em>Unconstrained</em> = what customers would buy if supply were unlimited (the demand plan). <em>Constrained</em> = what can actually be supplied after material and capacity limits — the output of supply planning.' },
+  { t: 'Demand Latency', c: DS, m: 'dp-dsi', d: 'The delay between demand happening at the end customer and the planner seeing it — for example, orders that reach the factory weeks after shelf sales. The course links synchronised downstream data (sell-out, point of sale) to lower demand latency and a more accurate forecast.' },
   { t: 'Market Intelligence', c: DS, m: 'dp-market-intel', d: 'Information from outside the company — customers’ own forecasts, competitor moves, social and economic signals — used to adjust the forecast. Contrasted with business intelligence, which analyses internal data.' },
   { t: 'Rolling Forecast', c: DS, m: 'dp-rolling-forecast', d: 'A forecast that always covers the same length ahead (e.g. 18 months) and is re-made every cycle, rather than stopping at the fiscal year end.' },
   { t: 'Time Fence', c: DS, m: 'dp-time-fence', d: 'Policy boundaries in the horizon: inside the <em>frozen</em> zone changes are not accepted; in the <em>slushy</em> zone they are limited (e.g. ±10 %) or need approval; beyond it (<em>liquid</em>) the plan is free to change.' },
@@ -210,7 +213,7 @@ export function mount(container) {
       .dpg-btn { padding:6px 12px; font-size:13px; }
       .dpg-chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
       .dpg-chip { padding:5px 10px; font-size:12.5px; border-radius:999px; }
-      .dpg-chip span { opacity:.65; margin-left:3px; font-variant-numeric:tabular-nums; }
+      .dpg-chip span { opacity:1; color:var(--text2); margin-left:3px; font-variant-numeric:tabular-nums; }
       .dpg-letters { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:12px; }
       .dpg-l { min-width:28px; padding:4px 6px; font-size:12px; font-weight:600; }
       .dpg-l:disabled { opacity:.3; cursor:default; }
@@ -220,11 +223,11 @@ export function mount(container) {
       .dpg-item { display:flex; flex-direction:column; min-width:0; }
       .dpg-item .info-card-body { flex:1; }
       .dpg-cat { align-self:flex-start; font-size:10.5px; color:var(--text3); border:1px solid var(--border); border-radius:999px; padding:1px 7px; margin:2px 0 8px; }
-      .dpg-link { display:inline-block; margin-top:8px; font-size:12.5px; color:var(--accent); text-decoration:none; }
+      .dpg-link { display:inline-block; margin-top:8px; font-size:12.5px; color:var(--accent-text); text-decoration:none; }
       .dpg-link:hover { text-decoration:underline; }
       .dpg-item mark { background:var(--accent-lo); color:inherit; border-radius:3px; padding:0 1px; }
       .dpg-empty { color:var(--text2); padding:24px 0; }
-      .dpg-letter { font-size:20px; font-weight:700; color:var(--accent); margin:18px 0 8px; }
+      .dpg-letter { font-size:20px; font-weight:700; color:var(--accent-text); margin:18px 0 8px; }
       @media print { .dpg-bar, .dpg-chips, .dpg-letters { display:none; } .dpg-item { break-inside:avoid; } }
     </style>`;
 

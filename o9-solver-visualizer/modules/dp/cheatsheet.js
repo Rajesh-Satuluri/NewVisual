@@ -6,6 +6,7 @@
 // arithmetic shown here is the arithmetic the engine does. Key terms in each
 // section link to the glossary (DP_TERMS) and to the module that teaches them.
 import { DP_TERMS } from './glossary.js';
+import { CML_PARAMS, modelHorizonOptions, directModels } from './ml-basics.js';
 
 // ── Worked examples (inputs → outputs). Tested; rendered from here. ────────
 export const EX = {
@@ -160,6 +161,17 @@ export function sections() {
       ],
     },
     {
+      id: 'cml', title: 'CML parameters (o9)', m: 'dp-ml-basics', lead: 'The CML set-up per forecast iteration, with the defaults the Product Guide states (paraphrased). "—" = no default stated.',
+      terms: ['Model Horizon (CML)', 'Slice Recommender', 'Tweedie Loss / Variance Power', 'Hybrid Strategy'],
+      items: [
+        ...[['Algorithm & trees', g => g.startsWith('Algorithm')], ['Strategy, horizon & slicing', g => g === 'Model' || g === 'Features'], ['Drivers & explainability', g => g === 'Drivers' || g === 'Explainability']].map(([k, keep]) =>
+          [k, `<table class="dpc-t"><tr><th>Parameter</th><th>Default</th><th>Options</th></tr>${CML_PARAMS.filter(x => keep(x.group)).map(x => `<tr><td>${x.name}</td><td>${x.def}</td><td>${x.range}</td></tr>`).join('')}</table>`]),
+        ['Model Horizon rule', f('Model Horizon must divide the ML Forecast Period · direct models = period ÷ Model Horizon') +
+          ex(`Period 104 → valid values ${modelHorizonOptions(104).join(', ')}. Model Horizon 4 → <b>${directModels(104, 4)}</b> models instead of ${directModels(104, 1)}.`)],
+        ['Ground rules', note('Changed by data scientists in a test environment; one-time set-up reviewed every 6–12 months. No validation in the UI — repository checks show only in the logs. Refresh the CML parameters after changing the slice level.')],
+      ],
+    },
+    {
       id: 'classes', title: 'Demand classes', m: 'dp-segmentation', lead: 'ADI = periods / non-zero periods; CV² = (sd / mean)² of the non-zero sizes. Cut-offs 1.32 and 0.49 are general practice (not course material).',
       terms: ['Demand Class (ADI / CV²)', 'ABC / XYZ Segmentation', 'Croston’s Method'],
       items: [
@@ -234,10 +246,10 @@ export function mount(container) {
       .dpc-terms { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px; padding-top:10px; border-top:1px dashed var(--border); }
       .dpc-chip { font:inherit; font-size:11.5px; padding:3px 8px; border:1px solid var(--border); background:transparent; color:var(--text2); border-radius:999px; cursor:pointer; }
       .dpc-chip.on { background:var(--accent-lo); color:var(--text); border-color:var(--accent); }
-      .dpc-mod { margin-left:auto; font-size:12px; color:var(--accent); text-decoration:none; }
+      .dpc-mod { margin-left:auto; font-size:12px; color:var(--accent-text); text-decoration:none; }
       .dpc-def { margin-top:8px; font-size:12.5px; line-height:1.55; color:var(--text2); background:var(--accent-lo); border-radius:8px; padding:8px 10px; }
       .dpc-def b { color:var(--text); }
-      .dpc-def a { color:var(--accent); }
+      .dpc-def a { color:var(--accent-text); }
       .dpc-empty { color:var(--text2); padding:12px 0; }
       .dpc-foot { font-size:12px; color:var(--text3); margin-top:18px; }
       @media print {

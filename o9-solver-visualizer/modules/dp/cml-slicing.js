@@ -7,7 +7,7 @@
 import { createModuleShell, createIQSection } from '../../components/module-shell.js';
 import { clear, drawGroupedBars, drawLegend, canvasPoint, DPV, fmt, pct } from '../../components/dp-viz.js';
 import { PANEL } from '../../sim/dp/ml/panel.js';
-import { recommendSlices, globalVsSliced } from '../../sim/dp/ml/slicing.js';
+import { recommendSlices, globalVsSliced, documentedSliceRanking, sliceScoreComponents } from '../../sim/dp/ml/slicing.js';
 import { C, cards, table, section, prose, scroll, canvasBlock, explainer, slider, select, later } from './shared.js';
 
 export const ATTRS = ['item', 'region', 'store'];
@@ -30,6 +30,9 @@ export function FACTS(gvs = Object.fromEntries(ATTRS.map(a => [a, globalVsSliced
     spareSliced: gvs.item.sliced.bySlice['SPARE-PART'], spareGlobal: gvs.item.global.bySlice['SPARE-PART'],
     kidsSliced: gvs.item.sliced.bySlice['KIDS-BIKE'], kidsGlobal: gvs.item.global.bySlice['KIDS-BIKE'],
     cuts: gvs.item.cuts.map(c => PANEL.labels[c]),
+    docRanking: DOC.map(r => r.label), docTie: Math.abs(DOC_BY.item.composite - DOC_BY.store.composite) < 1e-9,
+    docItem: DOC_BY.item.composite, docStore: DOC_BY.store.composite,
+    example: { sizes: EX_SIZES, ...EX },
   };
 }
 
@@ -38,8 +41,11 @@ export const IQ = [
     a: 'A global model learns one set of relationships across every series. If parts of the business behave differently — different seasonality, different promo response, different price elasticity (stores vs e-commerce, bikes vs parts) — one model has to average them, and it may fit none of them well. Training one model per <strong>slice</strong> lets each model specialise and cross-learn only among similar series (a new store\'s ramp-up transfers to other items in that store). The cost: each slice has less data, so too fine a slicing raises variance, and more models mean more runtime and maintenance. The right answer is found by backtesting global vs sliced, not by intuition.',
     tip: 'Say "cross-learning within similar series" — that is the reason global models work at all, and slicing is about choosing who learns from whom.' },
   { q: 'What does o9\'s Slice Recommender do, and what would you still check yourself?',
-    a: 'It analyses master and transaction data and returns a <strong>ranked list of candidate slicing attributes</strong> (or combinations) with supporting statistics, and the top-ranked one can populate the CML slice level as a starting point. Its documented scoring rewards balanced slices and penalises skewed, fragmented or oversized slices, and its known limits include fixed weights and no awareness of seasonal or lifecycle patterns or driver data. So I would still validate the recommendation with a backtest — global vs sliced, several origins, error per slice — and check that no slice is too small to train on.',
+    a: 'It analyses master and transaction data and returns a <strong>ranked list of candidate slicing attributes</strong> (or combinations) with supporting statistics, and the top-ranked one can populate the CML slice level as a starting point. Its documented scoring looks at slice sizes: <strong>Median Balance</strong> (median ÷ mean, ideally near 1), <strong>IQR Score</strong>, a <strong>Shape Penalty</strong> for skewed or peaked size distributions, an <strong>Imbalance Penalty</strong> for one dominant slice (doubled for very large slices) and a <strong>Slice Count Penalty</strong> for fragmentation; a weighted composite is rescaled to 1–99 and ranked. Its known limits include fixed weights and no awareness of seasonal or lifecycle patterns or driver data. So I would still validate the recommendation with a backtest — global vs sliced, several origins, error per slice — and check that no slice is too small to train on.',
     tip: 'Distinguish "statistically tidy slices" (what a recommender scores) from "slices that forecast better" (what a backtest proves).' },
+  { q: 'How does the Slice Recommender score a candidate slicing, and what can that score not tell you?',
+    a: 'It describes the slicing by the <strong>sizes of its slices</strong> and computes five components: Median Balance (median ÷ mean slice size — near 1 means evenly spread), IQR Score (interquartile range ÷ mean — lower is better), Shape Penalty (0.7 × skew + 0.3 × kurtosis + max ÷ mean — penalises skewed, peaked distributions), Imbalance Penalty (max ÷ total plus max ÷ mean, the latter doubled above 45,000 — penalises one dominant slice) and Slice Count Penalty (slices ÷ intersections — penalises fragmentation). Each has a fixed weight; the weighted composite is MinMax-rescaled to 1–99 and ranked. What it cannot tell you is whether the slices <em>behave</em> differently — it is not pattern-aware and ignores drivers. Two equally balanced slicings get the same score even if one separates very different promo responses and the other separates look-alike stores. So I use it to shortlist healthy, runnable slicings and a backtest to pick the accurate one.',
+    tip: 'Naming even two components with their direction ("median ÷ mean near 1; slice count ÷ intersections, lower is better") plus "rescaled 1–99" shows you have read past the marketing summary.' },
   { q: 'Slicing by store made the forecast worse. Why might that happen?',
     a: 'Each store model only sees that store\'s handful of series, so it has far less data — and if the stores behave alike (same seasonality, same promo response), there was nothing to specialise on. The model loses the cross-learning from other stores and gains nothing, so variance goes up and accuracy goes down. Slice on the attribute that explains real differences in behaviour (here: item, where promo response varies a lot), and keep slices large enough.',
     tip: 'Name the bias–variance trade-off explicitly: slicing lowers bias only if the slices really differ, and always raises variance.' },
@@ -213,6 +219,12 @@ function whyTab(f) {
   );
 }
 
+/** Documented slice-size scoring (Guide formulas) — worked example and the panel's candidates. Tested. */
+export const EX_SIZES = [18, 6, 3, 2, 1];
+export const EX = sliceScoreComponents(EX_SIZES);
+export const DOC = documentedSliceRanking(PANEL.series);
+const DOC_BY = Object.fromEntries(DOC.map(r => [r.label, r]));
+
 function o9Tab() {
   return scroll(
     section('Where slicing lives in o9', 'CML trains one model per slice of the data; the slice level is a CML setup parameter per forecast iteration.',
@@ -223,14 +235,34 @@ function o9Tab() {
           ['Class segmentation', 'Classes from the statistical segmentation (e.g. AX, BY, NEW, DISC) — needs segmentation run first'],
           ['Volume segmentation', 'A / B / C volume segments — the Guide notes this has worked well because low- and high-volume items behave differently'],
         ]) + prose('<p>After changing the slice level the CML parameters must be refreshed (an action in the forecast-engine setup). The Guide recommends that data scientists change these settings in a test environment; they are one-time set-up with periodic review, not weekly planner levers.</p>')) +
-    section('The Slice Recommender', 'Automates the manual, trial-and-error search for slicing attributes.',
+    section('The Slice Recommender', 'Automates the manual, trial-and-error search for slicing attributes (paraphrased from the Guide).',
       cards([
-        { color: C.teal, title: 'What it does', body: 'Analyses master and transaction data and returns a <b>ranked list</b> of attributes or attribute combinations with supporting statistics. The first-ranked combination pre-fills the slice level; planners can apply it or choose another, then run the ML forecast.' },
-        { color: C.blue, title: 'How it scores (documented)', body: 'A weighted composite of components that reward balanced slices and penalise skewed or peaked slice-size distributions, one dominant slice, and too many small fragments; scores are rescaled to a 1–99 range and ranked.' },
+        { color: C.teal, title: 'What it does', body: 'Analyses master and transaction data and returns a <b>ranked list</b> of attributes or attribute combinations with supporting statistics, as a starting point for CML slicing.' },
         { color: C.amber, title: 'Why it matters', body: 'Saves data-science time, avoids slicings that blow up runtime, warns before running an unsliced model on a huge scope, and makes the supporting statistics consistent across projects.' },
-        { color: C.red, title: 'Known limits', body: 'Fixed scoring weights; not aware of temporal patterns (seasonality, trend, lifecycle); does not use driver data to explain slice behaviour.' },
+        { color: C.red, title: 'Known limits', body: 'Fixed scoring weights (user-configurable weights are named as future scope); not aware of temporal patterns (seasonality, trend, lifecycle); does not use driver data to explain slice behaviour.' },
       ])) +
-    section('How this tool\'s recommender differs', '', prose('<p>The recommender on the canvas is a teaching simplification and deliberately looks at the thing o9 lists as a limitation: it ranks attributes by how much of the difference in <b>seasonal shape</b> and <b>promo response</b> between series they explain (adjusted η², penalising extra slices), and flags any slice with too few series. o9\'s exact statistics are not documented beyond the component list above, so treat our scores as an illustration of the idea, not as o9\'s numbers.</p>')) +
+    section('How it scores — the five documented components', 'Each candidate slicing is described by the sizes of its slices. The Guide gives a formula for each component (restated here in our notation; "count" = size of a slice).',
+      table(['Component', 'Formula (Guide)', 'What it measures', 'Ideal'], [
+        ['Median Balance', 'median count ÷ mean count', 'How evenly the data is spread over the slices', 'Close to 1'],
+        ['IQR Score', 'IQR of counts ÷ mean count', 'Spread of slice sizes', 'Lower'],
+        ['Shape Penalty', '0.7 × skew + 0.3 × kurtosis + max ÷ mean', 'Skewed or peaked size distributions', 'Lower'],
+        ['Imbalance Penalty', 'max ÷ total + (max ÷ mean) × (2 if max &gt; 45,000, else 1)', 'One dominant slice — globally (vs all data) and locally (vs the average slice); very large slices are penalised double', 'Lower'],
+        ['Slice Count Penalty', 'number of slices ÷ number of intersections', 'Too many small or fragmented slices', 'Lower'],
+      ]) + prose('<p><b>Then:</b> each component carries a weight; the weighted sum is the composite score; composite scores are rescaled with a MinMax scaler to <b>1–99</b> so that different attribute combinations and datasets can be compared; slices are ranked, highest first. The weights themselves are not published.</p>') +
+      prose(`<p><b>Worked example</b> (invented sizes): an attribute that splits 30 intersections into slices of ${EX_SIZES.join(', ')}. Mean 6, median 3 → Median Balance <b>${fmt(EX.medianBalance, 2)}</b>. Q1 = 2, Q3 = 6 → IQR Score 4 ÷ 6 = <b>${fmt(EX.iqrScore, 2)}</b>. Skew ${fmt(EX.skew, 2)}, excess kurtosis ${fmt(EX.kurt, 2)} → Shape Penalty 0.7 × ${fmt(EX.skew, 2)} + 0.3 × (${fmt(EX.kurt, 2)}) + 18 ÷ 6 = <b>${fmt(EX.shapePenalty, 2)}</b>. Imbalance 18 ÷ 30 + 18 ÷ 6 = <b>${fmt(EX.imbalancePenalty, 2)}</b> (no ×2: the largest slice is far below 45,000). Slice Count 5 ÷ 30 = <b>${fmt(EX.sliceCountPenalty, 3)}</b>. The Guide does not say which skewness / kurtosis variant it uses; we use population skewness and excess kurtosis.</p>`)) +
+    section('The workflow in o9', 'Paraphrased; all in the Demand Analyst system-forecast set-up.',
+      table(['Step', 'What happens'], [
+        ['1. Attribute Inclusion', 'In a pivot, choose the dimension attributes that must be part of every recommendation (forced attributes), and save.'],
+        ['2. Generate Slice Ranking', 'The recommender scores the candidate combinations. The <b>CML Slice Level</b> is filled automatically with the first-ranked combination.'],
+        ['3. Apply Slice Level', 'Apply the chosen ranking row as the slice level for the iteration.'],
+        ['4. Review and run', 'A planner can overwrite the combination in the <b>CML Planner Slice Level</b>; when the ML forecast runs, the CML Slice Level is aligned to that planner value.'],
+      ])) +
+    section('How this tool\'s recommender differs', 'The canvas does not use o9\'s scoring — and on this panel o9\'s components would hardly help.',
+      prose(`<p><b>On the canvas</b> (<code>recommendSlices</code>): attributes are ranked by how much of the series-to-series difference in <b>seasonal shape</b> and <b>promo response</b> they explain (adjusted η², penalising extra slices), with a minimum-slice-size check. That deliberately looks at behaviour — exactly what the Guide lists as a limitation of o9's recommender (not pattern-aware, no driver data).</p>
+        <p><b>o9's documented components</b> look only at <em>slice sizes</em>. Our panel is perfectly balanced — every slicing gives equal-sized slices — so Median Balance is 1, IQR and skew are 0 for every candidate, and only "max ÷ total" and "slices ÷ intersections" differ. With equal weights (our assumption) the 1–99 ranking would be:</p>`) +
+      table(['Candidate', 'Slices', 'Imbalance', 'Slice count', 'Composite (equal weights)', 'Rescaled 1–99'],
+        DOC.map(r => [r.label, String(r.slices), fmt(r.imbalancePenalty, 3), fmt(r.sliceCountPenalty, 3), fmt(r.composite, 3), fmt(r.scaled, 0)])) +
+      prose(`<p>Item and store tie (${fmt(DOC_BY.item.composite, 3)} each): a size-only score cannot see that items respond very differently to promotions while stores behave alike — yet the backtest on the first tab shows item slicing helping and store slicing hurting. That is why both views matter: size statistics guard runtime and slice health; behaviour and a backtest decide accuracy. Treat our numbers as an illustration, not as o9's output.</p>`)) +
     section('Interview angle', '', prose('<p>Good answer shape: <b>why</b> slice (heterogeneous behaviour), <b>cost</b> (data per slice, runtime), <b>how</b> to choose (recommender to shortlist, multi-origin backtest to decide, check minimum slice size), and <b>side effect</b> (driver importance is per slice — all series in a slice share one importance profile).</p>'))
   );
 }

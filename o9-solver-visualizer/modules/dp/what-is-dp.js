@@ -300,6 +300,6 @@ function useTab() {
         ['A perfect forecast is the goal.', 'The goal is a plan good enough that supply decisions are right — measured by service, inventory and cost, not by accuracy alone.'],
       ])) +
     section('In o9', '',
-      prose('<p>In o9 the demand plan lives in the same platform as supply planning, so the released consensus forecast is what the supply plan consumes. The capabilities behind each step — statistical and ML forecasting, consensus, sensing, exceptions — each have their own module in this path; the illustrative engine here is a teaching implementation, not o9\'s engine. Next: <a href="#dp-demand-types">Independent vs Dependent</a> and <a href="#dp-process">The Demand Planning Process</a>.</p>'))
+      prose('<p>In practice the released consensus forecast is what supply planning consumes. The o9 DP Product Guide names the hand-off steps — publishing forecasts (for example an opportunity forecast published to Collaborative Demand Planning) and a weekly and daily forecast transfer from DP to Allocation &amp; Replenishment (A&amp;R) — without detailing the supply-side integration. The capabilities behind each step — statistical and ML forecasting, consensus, sensing, exceptions — each have their own module in this path; the illustrative engine here is a teaching implementation, not o9\'s engine. Next: <a href="#dp-demand-types">Independent vs Dependent</a> and <a href="#dp-process">The Demand Planning Process</a>.</p>'))
   );
 }
