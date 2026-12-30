@@ -28,3 +28,27 @@ in chat after the last run). hud DM4-C keys: ecOrders, ecGmv, chMsgs, chKey. Dou
   3 analytics: fact_workout + dim_user (SCD2) + dim_date + dim_activity; 4 metric SQL (spec card, sample output, trap chips);
   5 scale & change; 6 scoring rubric strong vs weak (+3-question quiz); 7 myth: common mistakes paired with fixes;
   8 recap: study map, 4 bands (one per round type) with lesson + case-study chips. Plus a lesson check. Metrics icStep, icRound.
+
+### Agent A — case-social-feed: DONE (all gates). case-ride-sharing: DONE except contrast + screenshots not confirmed
+(if contrast fails, likely the tinted 'geo' heat-grid cells). hud DM4-A: sfrStage, sfrResult.
+### Agent B — case-home-rentals, case-music-streaming: DONE (all gates; final combined re-run unseen). hud DM4-B: hrOccupancy, msStreams.
+### Agent D — case-payments, case-ad-attribution: beats (both viewports), validate-checks, inventory pass. TODO: contrast;
+look at ad-attribution screenshots (all) and payments steps 5–10 + step 1 (cards moved). hud DM4-D: pyStage..adCpa (8 keys).
+### Agent F — concept-map, modeling-roadmap: DONE (beats at 1440; 1280 not run). Case-study links are "suggested prep" from
+titles only — re-check against built cases. modeling-cheat-sheet: PARTIAL (content+scene complete; TODO 1280 run,
+validate-checks, contrast, screenshots). modeling-glossary: NOT STARTED. Design: reuse glossaryGroup (≤6 rows, defs < ~90 chars);
+add 6th row: normalization "minimal cover", dimensional "OBT" (+ SCD types 0–7), NoSQL "conditional write". New groups:
+1 Events & sessions (tracking plan, event envelope, identity map, event vs arrival time, session); 2 Users & cohorts (DAU/MAU
+non-additive, cumulative table, cohort, D7 retention classic/bracket/unbounded, growth accounting); 3 Funnels & experiments
+(funnel, conversion window, ITT, triggered analysis, SRM); 4 SQL & loads (ROWS vs RANGE frame, gaps & islands, idempotent load,
+lookback window, inferred member); 5 Lakehouse & quality (table format, time travel, COW/MOR, data contract, write-audit-publish);
+6 Money, tenants & IDs (double entry + reversing entries, idempotency key, tenant_id-first key, RLS, UUIDv7/Snowflake id);
+7 Deletes, shapes & access (soft delete, crypto-shredding, polymorphic association, exclusive arc, EAV, RBAC/ReBAC tuple);
+8 Time, JSON & bookings (timestamptz, IANA zone, JSONB containment + GIN, exclusion constraint, booking hold). Take definitions
+from the section 07/08 lessons themselves. Renumber goals; add a check.
+
+## To finish step 4
+1. Build interview-center (design above) and modeling-glossary (design above); finish mock-modeling-interview gates.
+2. Run the TODO gates listed above; re-check concept-map/roadmap case links against the built cases.
+3. Commit, worktree snapshot, full validation (beats both viewports on changed slugs, full-course check-scenes, contrast,
+   validate-checks), delete this file, deploy via PR, then step 5 (interactive labs + SQL practice).
