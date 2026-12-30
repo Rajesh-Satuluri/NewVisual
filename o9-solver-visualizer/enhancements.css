@@ -1946,3 +1946,27 @@ body.cmdk-open { overflow: hidden; }
 .study-path-label:hover { background:var(--accent-lo); }
 .study-path-icon { width:18px; text-align:center; }
 .study-path-check { color:var(--green); }
+
+/* ── Supply | Demand switch ─────────────────────────────────────────────── */
+.domain-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0 12px 8px; padding: 3px; background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; flex-shrink: 0; }
+.domain-switch button { border: 0; background: transparent; color: var(--text2); font: inherit; font-size: 12.5px; font-weight: 600; padding: 7px 6px; border-radius: 7px; cursor: pointer; transition: background .15s, color .15s; }
+.domain-switch button:hover { color: var(--text); }
+.domain-switch button.active { background: var(--accent); color: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+body[data-domain="dp"] .domain-switch button.active { background: #0EA5A4; }
+.domain-switch button:focus-visible { outline: 2px solid var(--accent2); outline-offset: 1px; }
+
+/* ── Demand Planning outline pages ──────────────────────────────────────── */
+.dp-status-banner { margin-top: 12px; padding: 9px 13px; border: 1px dashed #0EA5A4; border-radius: 10px; background: rgba(14,165,164,.08); color: var(--text2); font-size: 13px; line-height: 1.5; }
+.dp-status-banner strong { color: var(--text); }
+.dp-group { margin: 18px 0 8px; }
+.dp-group-head { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.dp-group-num { flex: 0 0 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgba(14,165,164,.15); color: #0EA5A4; font-weight: 700; font-size: 13px; }
+.dp-group-title { font-weight: 700; font-size: 15px; color: var(--text); }
+.dp-group-blurb { font-size: 12.5px; color: var(--text2); }
+.dp-card-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.dp-chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text2); }
+.dp-depth-theory { border-color: var(--blue); color: var(--blue); }
+.dp-depth-deep { border-color: var(--green); color: var(--green); }
+.dp-depth-map { border-color: var(--amber); color: var(--amber); }
+.dp-topics { margin: 0; padding-left: 18px; }
+.dp-topics li { margin: 3px 0; }
