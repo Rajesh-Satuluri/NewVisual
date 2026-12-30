@@ -49,3 +49,13 @@ boundary days; is_current or strict < must differ); new audit step: SQL LEAD to 
 recap sort scenarios into Types 0/1/2/3/6 (+ short intro paragraph for 0 and 6). er-builder (6→7) — sort phrases entity/attribute/
 relationship (0); pick cardinality + FK side; sort attributes onto Member/Book/Loan; new "query it" step: SQL books on loan per member incl.
 zero (traps: WHERE return_date IS NULL drops Eve; COUNT(*) gives Dee 1; inner join drops both). Beats only needed on new steps.
+
+### Agent C (sql-practice-joins): NOT STARTED (stub untouched). Scene can import grid/sqlCard from sql-window-patterns-scene.js.
+Dataset (one setup string): customers 8 (Ana, Ben, Caro, Dev, Eli, Fay, Gus, Hal; Gus+Hal no orders; referrals Ben,Caro←Ana, Dev←Ben,
+Fay←Caro, Hal←Eli; Hal moves to Lisbon); orders 101–109 (101,102 Ana both 64; 104 cancelled; 108 pending; 109 guest NULL customer_id →
+breaks NOT IN); order_items multi-item on 101,102,105,106; products 6 (gift card NULL category; pen never sold); refunds 4 (order 101 two
+refunds of 12); orders_raw landing table with 106 loaded twice. Steps: 0 intro + SQLite dialect + warm-up date filter; 1 LEFT JOIN with
+condition in ON (paid orders per customer); 2 anti-join NOT EXISTS (starter NOT IN returns nothing); 3 GROUP BY + HAVING ≥75; 4 COUNT(*)
+vs COUNT(col) vs COUNT(DISTINCT) per city + pick; 5 fan-out trap, aggregate items before joining; 6 pivot SUM(CASE)/FILTER (trap
+COUNT(CASE … ELSE 0)); 7 self-join referrals incl. 0; 8 dedupe orders_raw (trap SUM(DISTINCT)); 9 interview Q: paid revenue by category
+with NULL → 'Uncategorized' + distinct buyers, follow-up net revenue per customer after refunds; 10 recap + sort.
