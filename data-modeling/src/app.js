@@ -8,7 +8,7 @@ import { onRoute, go, parseHash } from './engine/router.js';
 import { createFlowSystem } from './engine/flows.js';
 import { createBeatPlayer, autoBeats } from './engine/beats.js';
 import { fitScene, contentBox } from './engine/layout.js';
-import { renderCalc, renderMyth, renderCheck, loadChecks } from './db/learn-cards.js';
+import { renderCalc, renderMyth, renderCheck, renderQuiz, loadChecks } from './db/learn-cards.js';
 import { renderDataModelBasicsScene } from './db/data-model-basics-scene.js';
 import { renderConceptualLogicalPhysicalScene } from './db/conceptual-logical-physical-scene.js';
 import { renderEntitiesAttributesScene } from './db/entities-attributes-scene.js';
@@ -96,6 +96,16 @@ import { renderSchemaEvolutionLabScene } from './db/schema-evolution-lab-scene.j
 import { renderConceptMapScene } from './db/concept-map-scene.js';
 import { renderModelingRoadmapScene } from './db/modeling-roadmap-scene.js';
 import { renderNormalFormsReferenceScene } from './db/normal-forms-reference-scene.js';
+import { renderEventTrackingSchemaScene } from './db/event-tracking-schema-scene.js';
+import { renderSessionizationScene } from './db/sessionization-scene.js';
+import { renderRetentionCohortsScene } from './db/retention-cohorts-scene.js';
+import { renderFunnelAnalysisScene } from './db/funnel-analysis-scene.js';
+import { renderSqlWindowPatternsScene } from './db/sql-window-patterns-scene.js';
+import { renderDataContractsQualityScene } from './db/data-contracts-quality-scene.js';
+import { renderIdGenerationScene } from './db/id-generation-scene.js';
+import { renderSoftDeleteAuditGdprScene } from './db/soft-delete-audit-gdpr-scene.js';
+import { renderPermissionsRbacScene } from './db/permissions-rbac-scene.js';
+import { renderBookingInventoryScene } from './db/booking-inventory-scene.js';
 import { renderKimballInmonVaultScene } from './db/kimball-inmon-vault-scene.js';
 import { renderModelingCheatSheetScene } from './db/modeling-cheat-sheet-scene.js';
 import { renderModelingGlossaryScene } from './db/modeling-glossary-scene.js';
@@ -191,6 +201,16 @@ import { schemaEvolutionLesson } from './content/schema-evolution-lab.js';
 import { conceptMapLesson } from './content/concept-map.js';
 import { modelingRoadmapLesson } from './content/modeling-roadmap.js';
 import { normalFormsReferenceLesson } from './content/normal-forms-reference.js';
+import { eventTrackingSchemaLesson } from './content/event-tracking-schema.js';
+import { sessionizationLesson } from './content/sessionization.js';
+import { retentionCohortsLesson } from './content/retention-cohorts.js';
+import { funnelAnalysisLesson } from './content/funnel-analysis.js';
+import { sqlWindowPatternsLesson } from './content/sql-window-patterns.js';
+import { dataContractsQualityLesson } from './content/data-contracts-quality.js';
+import { idGenerationLesson } from './content/id-generation.js';
+import { softDeleteAuditGdprLesson } from './content/soft-delete-audit-gdpr.js';
+import { permissionsRbacLesson } from './content/permissions-rbac.js';
+import { bookingInventoryLesson } from './content/booking-inventory.js';
 import { kimballInmonVaultLesson } from './content/kimball-inmon-vault.js';
 import { modelingCheatSheetLesson } from './content/modeling-cheat-sheet.js';
 import { modelingGlossaryLesson } from './content/modeling-glossary.js';
@@ -287,6 +307,16 @@ const LESSONS = {
   'concept-map': conceptMapLesson,
   'modeling-roadmap': modelingRoadmapLesson,
   'normal-forms-reference': normalFormsReferenceLesson,
+  'event-tracking-schema': eventTrackingSchemaLesson,
+  'sessionization': sessionizationLesson,
+  'retention-cohorts': retentionCohortsLesson,
+  'funnel-analysis': funnelAnalysisLesson,
+  'sql-window-patterns': sqlWindowPatternsLesson,
+  'data-contracts-quality': dataContractsQualityLesson,
+  'id-generation': idGenerationLesson,
+  'soft-delete-audit-gdpr': softDeleteAuditGdprLesson,
+  'permissions-rbac': permissionsRbacLesson,
+  'booking-inventory': bookingInventoryLesson,
   'kimball-inmon-vault': kimballInmonVaultLesson,
   'modeling-cheat-sheet': modelingCheatSheetLesson,
   'modeling-glossary': modelingGlossaryLesson,
@@ -383,6 +413,16 @@ const SCENES = {
   'concept-map': renderConceptMapScene,
   'modeling-roadmap': renderModelingRoadmapScene,
   'normal-forms-reference': renderNormalFormsReferenceScene,
+  'event-tracking-schema': renderEventTrackingSchemaScene,
+  'sessionization': renderSessionizationScene,
+  'retention-cohorts': renderRetentionCohortsScene,
+  'funnel-analysis': renderFunnelAnalysisScene,
+  'sql-window-patterns': renderSqlWindowPatternsScene,
+  'data-contracts-quality': renderDataContractsQualityScene,
+  'id-generation': renderIdGenerationScene,
+  'soft-delete-audit-gdpr': renderSoftDeleteAuditGdprScene,
+  'permissions-rbac': renderPermissionsRbacScene,
+  'booking-inventory': renderBookingInventoryScene,
   'kimball-inmon-vault': renderKimballInmonVaultScene,
   'modeling-cheat-sheet': renderModelingCheatSheetScene,
   'modeling-glossary': renderModelingGlossaryScene,
@@ -394,8 +434,8 @@ const TABS = ['Learn', 'Practice', 'Design Lab', 'Cheatsheets'];
 const TAB_ICON = { 'Learn': 'book', 'Practice': 'target', 'Design Lab': 'sliders', 'Cheatsheets': 'grid' };
 const SECTION_ICON_COLORS = ['#c98a3e', '#2f8a43', '#6b4fbb', '#2a7a6b', '#c0392b', '#3b82c9', '#b5892b', '#7a8290', '#5a6b8c'];
 const CALLOUT_ICON = { warn: 'alert', insight: 'gauge', tip: 'check' };
-const ASIDE_ICON = { practice: 'server', gotcha: 'alert', tryit: 'bolt' };
-const ASIDE_LABEL = { practice: 'In practice', gotcha: 'Watch out', tryit: 'Try it' };
+const ASIDE_ICON = { practice: 'server', gotcha: 'alert', tryit: 'bolt', interview: 'target' };
+const ASIDE_LABEL = { practice: 'In practice', gotcha: 'Watch out', tryit: 'Try it', interview: 'Interview angle' };
 const CHAPTER_LABEL = { setup: 'Setup', problem: 'Problem', solution: 'Solution', technique: 'How it works', tradeoff: 'Trade-off', recap: 'Recap', insight: 'Insight', numbers: 'In numbers', myth: 'Misconception' };
 
 // section index that contains a given slug (for auto-expand)
@@ -776,6 +816,7 @@ function renderBuilt(L, step) {
     h('div.scene-wrap', [isLab ? null : renderTransport(), sceneBox]),
     legendEl || h('div'),
     st.calc && st.chapter !== 'numbers' ? renderCalc(st.calc) : null,
+    st.quiz ? renderQuiz(L, step, st.quiz) : null,
     (step === L.steps.length - 1 && L.check) ? renderCheck(L, () => renderSidebar(L.id)) : null,
     renderStepRail(L, step),
   ]));
