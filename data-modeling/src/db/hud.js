@@ -6,6 +6,61 @@ import { icon } from '../engine/icons.js';
 
 /* metric display config: key -> { label, fmt, good: 'low'|'high'|null, ic } */
 export const METRICS = {
+  // ── DM3-A ──
+  eventTypes:  { label: 'Event types', fmt: v => v, ic: 'listOrdered' },
+  sessions:    { label: 'Sessions', fmt: v => v, ic: 'clock' },
+  gapRule:     { label: 'Gap rule', fmt: v => v, ic: 'clock' },
+  activeUsers: { label: 'Active users', fmt: v => v, ic: 'app' },
+  lookback:    { label: 'Window', fmt: v => v, ic: 'clock' },
+  // ── /DM3-A ──
+  // ── DM3-B ──
+  cohorts:       { label: 'Cohorts', fmt: v => v, ic: 'layers' },
+  cohortSize:    { label: 'Cohort size', fmt: v => typeof v === 'number' ? v.toLocaleString() : v, ic: 'grid' },
+  retainedPct:   { label: 'Retention', fmt: v => typeof v === 'number' ? v + '%' : v, good: 'high', ic: 'check' },
+  funnelSteps:   { label: 'Funnel steps', fmt: v => v, ic: 'listOrdered' },
+  convRate:      { label: 'Conversion', fmt: v => typeof v === 'number' ? v + '%' : v, good: 'high', ic: 'target' },
+  expUnits:      { label: 'Units', fmt: v => typeof v === 'number' ? v.toLocaleString() : v, ic: 'app' },
+  expArms:       { label: 'Variants', fmt: v => v, ic: 'split' },
+  // ── /DM3-B ──
+  // ── DM3-C ──
+  winFrame:   { label: 'Window frame', fmt: v => v, ic: 'grid' },
+  outRows:    { label: 'Rows out', fmt: v => typeof v === 'number' ? v.toLocaleString() : v, ic: 'listOrdered' },
+  lateEvents: { label: 'Late events', fmt: v => v, good: 'low', ic: 'clock' },
+  dupRows:    { label: 'Duplicate rows', fmt: v => v, good: 'low', ic: 'alert' },
+  rewritten:  { label: 'Partitions rewritten', fmt: v => v, ic: 'layers' },
+  snapshots:  { label: 'Snapshots', fmt: v => v, ic: 'layers' },
+  dataFiles:  { label: 'Data files', fmt: v => typeof v === 'number' ? v.toLocaleString() : v, ic: 'file' },
+  // ── /DM3-C ──
+  // ── DM3-D ──
+  dqTests:       { label: 'Quality tests', fmt: v => v, ic: 'check' },
+  dqFails:       { label: 'Failing checks', fmt: v => v, good: 'low', ic: 'alert' },
+  dqCaught:      { label: 'Caught before BI', fmt: v => v, ic: 'target' },
+  lgEntries:     { label: 'Journal entries', fmt: v => v, ic: 'scroll' },
+  lgPostings:    { label: 'Postings', fmt: v => v, ic: 'listOrdered' },
+  lgNet:         { label: 'Σ postings', fmt: v => v, ic: 'scale' },
+  lgAda:         { label: "Ada's balance", fmt: v => v, ic: 'app' },
+  mtTenants:     { label: 'Tenants', fmt: v => v, ic: 'app' },
+  mtModel:       { label: 'Isolation', fmt: v => v, ic: 'layers' },
+  mtLeaks:       { label: 'Cross-tenant rows', fmt: v => v, good: 'low', ic: 'alert' },
+  // ── /DM3-D ──
+  // ── DM3-E ──
+  idBits:     { label: 'ID size', fmt: v => v + ' bits', ic: 'key' },
+  idSortable: { label: 'Time-sortable', fmt: v => v, ic: 'clock' },
+  idCoord:    { label: 'Coordination', fmt: v => v, ic: 'server' },
+  idLocality: { label: 'Insert locality', fmt: v => v, ic: 'layers' },
+  piiCopies:  { label: 'PII copies', fmt: v => v, good: 'low', ic: 'alert' },
+  erasure:    { label: 'Erasure', fmt: v => v, ic: 'trash' },
+  typeSafety: { label: 'Type safety', fmt: v => v, ic: 'check' },
+  // ── /DM3-E ──
+  // ── DM3-F ──
+  grants:      { label: 'Grant rows', fmt: v => typeof v === 'number' ? v.toLocaleString() : v, ic: 'key' },
+  authz:       { label: 'Access model', fmt: v => v, ic: 'lock' },
+  doubleBooked:{ label: 'Double bookings', fmt: v => v, good: 'low', ic: 'alert' },
+  guard:       { label: 'Guard', fmt: v => v, ic: 'lock' },
+  storedAs:    { label: 'Stored as', fmt: v => v, ic: 'database' },
+  zone:        { label: 'Zone', fmt: v => v, ic: 'globe' },
+  // ── /DM3-F ──
+
   memtable:  { label: 'MemTable keys', fmt: v => v, ic: 'listOrdered' },
   sstables:  { label: 'SSTables', fmt: v => v, ic: 'file' },
   levels:    { label: 'Levels w/ data', fmt: v => v, ic: 'layers' },

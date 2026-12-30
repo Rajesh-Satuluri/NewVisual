@@ -1,4 +1,4 @@
-/* catalog.js — Data Modeling curriculum (93 concepts, 8 sections).
+/* catalog.js — Data Modeling curriculum (111 concepts, 10 sections).
    Sibling course to db-scale; shares the Designed-to-Scale engine. 'built' marks
    lessons with a full implementation; the rest are navigable placeholders. */
 export const CATALOG = [
@@ -502,6 +502,126 @@ export const CATALOG = [
   },
   {
     "n": "07",
+    "name": "Product Analytics Modeling",
+    "items": [
+      {
+        "slug": "event-tracking-schema",
+        "title": "Event & Telemetry Schemas",
+        "icon": "📡",
+        "built": true
+      },
+      {
+        "slug": "sessionization",
+        "title": "Sessionization",
+        "icon": "⏱️",
+        "built": true
+      },
+      {
+        "slug": "active-users-cumulative",
+        "title": "DAU / MAU & Cumulative Tables",
+        "icon": "📈",
+        "built": true
+      },
+      {
+        "slug": "retention-cohorts",
+        "title": "Retention & Cohorts",
+        "icon": "🔁",
+        "built": true
+      },
+      {
+        "slug": "funnel-analysis",
+        "title": "Funnel Analysis",
+        "icon": "🔻",
+        "built": true
+      },
+      {
+        "slug": "experiment-data-model",
+        "title": "A/B Experiment Data",
+        "icon": "🧪",
+        "built": true
+      },
+      {
+        "slug": "sql-window-patterns",
+        "title": "SQL Patterns on the Model",
+        "icon": "🪟",
+        "built": true
+      },
+      {
+        "slug": "late-arriving-idempotent-loads",
+        "title": "Late Data & Idempotent Loads",
+        "icon": "🕰️",
+        "built": true
+      },
+      {
+        "slug": "lakehouse-table-formats",
+        "title": "Lakehouse Table Formats",
+        "icon": "🏞️",
+        "built": true
+      },
+      {
+        "slug": "data-contracts-quality",
+        "title": "Data Contracts & Quality",
+        "icon": "📝",
+        "built": true
+      }
+    ]
+  },
+  {
+    "n": "08",
+    "name": "Application Data Patterns",
+    "items": [
+      {
+        "slug": "ledger-money-modeling",
+        "title": "Money & Ledgers",
+        "icon": "💰",
+        "built": true
+      },
+      {
+        "slug": "multi-tenancy",
+        "title": "Multi-Tenancy",
+        "icon": "🏢",
+        "built": true
+      },
+      {
+        "slug": "id-generation",
+        "title": "ID Generation",
+        "icon": "🔢",
+        "built": true
+      },
+      {
+        "slug": "soft-delete-audit-gdpr",
+        "title": "Soft Delete, Audit & GDPR",
+        "icon": "🗑️",
+        "built": true
+      },
+      {
+        "slug": "polymorphic-eav-json",
+        "title": "Polymorphism, EAV & JSON",
+        "icon": "🧩",
+        "built": true
+      },
+      {
+        "slug": "permissions-rbac",
+        "title": "Permissions & RBAC",
+        "icon": "🛡️",
+        "built": true
+      },
+      {
+        "slug": "booking-inventory",
+        "title": "Bookings & Inventory",
+        "icon": "📅",
+        "built": true
+      },
+      {
+        "slug": "timezones-timestamps",
+        "title": "Time Zones & Timestamps",
+        "icon": "🌐",
+        "built": true
+      }
+    ]
+  },
+  {
+    "n": "09",
     "name": "Interactive Labs",
     "items": [
       {
@@ -549,7 +669,7 @@ export const CATALOG = [
     ]
   },
   {
-    "n": "08",
+    "n": "10",
     "name": "Mastery & Review",
     "items": [
       {
@@ -610,5 +730,5 @@ export const CATALOG = [
   }
 ];
 
-export const TOTAL = 93;
-export const BUILT_COUNT = 93;
+export const TOTAL = 111;
+export const BUILT_COUNT = 111;
