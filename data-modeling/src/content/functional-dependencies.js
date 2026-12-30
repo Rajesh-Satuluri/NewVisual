@@ -11,8 +11,8 @@ export const functionalDependenciesLesson = {
   id: 'functional-dependencies',
   title: 'Functional Dependencies',
   group: 'ER & Relational Design',
-  summary: 'A functional dependency X → Y means X determines Y: fix the value of X and the value of Y is settled. FDs are the theory normalization rests on, and a key is simply an attribute set that determines every other attribute.',
-  minutes: 9,
+  summary: 'A functional dependency X → Y means X determines Y: fix the value of X and the value of Y is settled. FDs are the theory normalization rests on: a key is an attribute set that determines every other attribute, attribute closure finds every candidate key, and a minimal cover strips an FD set to its essentials.',
+  minutes: 12,
   level: 'advanced',
   metrics: ['attributes', 'columns', 'constraints', 'relations'],
   legend: [],
@@ -21,8 +21,10 @@ export const functionalDependenciesLesson = {
     { text: 'A key is an attribute set that determines every attribute', step: 1 },
     { text: 'Partial and transitive dependencies are the villains of 2NF and 3NF', step: 2 },
     { text: 'Attribute closure finds the candidate keys', step: 3 },
-    { text: 'Every normal form is a rule about which FDs are allowed', step: 4 },
-    { text: 'FDs are the grammar the whole ladder is written in', step: 5 },
+    { text: 'Find every candidate key, then name the highest normal form', step: 4 },
+    { text: 'A minimal cover: split, strip extraneous attributes, drop implied FDs', step: 5 },
+    { text: 'Every normal form is a rule about which FDs are allowed', step: 6 },
+    { text: 'FDs are the grammar the whole ladder is written in', step: 7 },
   ],
 
   steps: [
@@ -98,7 +100,7 @@ export const functionalDependenciesLesson = {
       title: 'Closure and candidate keys',
       body: [
         `How do you actually <em>find</em> the keys of a table, given a set of FDs? You compute an <span class="term">attribute closure</span>. Start with the attributes you hold, then repeatedly apply any FD whose left side you already have, adding its right side — until nothing new appears. The result, written <code>{X}<sup>+</sup></code>, is everything <code>X</code> can determine.`,
-        `If <code>{X}<sup>+</sup></code> is the whole set of attributes, then <code>X</code> is a superkey; if no proper subset of <code>X</code> has that property, <code>X</code> is a <span class="term">candidate key</span>. Given <code>A → B</code>, <code>B → C</code>, <code>C → D</code>, the closure <code>{A}<sup>+</sup> = {A, B, C, D}</code> reaches every attribute, so <code>A</code> alone is a candidate key. Closure is the one mechanical procedure the whole theory runs on.`,
+        `If <code>{X}<sup>+</sup></code> is the whole set of attributes, then <code>X</code> is a superkey; if no proper subset of <code>X</code> has that property, <code>X</code> is a <span class="term">candidate key</span>. Given <code>A → B</code>, <code>B → C</code>, <code>C → D</code>, the closure <code>{A}<sup>+</sup> = {A, B, C, D}</code> reaches every attribute, so <code>A</code> alone is a candidate key. The same tool answers a second question: an FD <code>X → Y</code> follows from the ones you have exactly when <code>Y ⊆ {X}<sup>+</sup></code>. Closure is the one mechanical procedure the whole theory runs on.`,
       ],
       callout: { kind: 'tip', text: 'Closure algorithm: seed with X, keep applying FDs whose left side you already own. If you reach every attribute, X is a key.' },
       aside: [
@@ -116,7 +118,67 @@ export const functionalDependenciesLesson = {
       ],
       scene: { view: 'closure', note: 'Apply A→B, B→C, C→D in turn: {A}⁺ grows to cover everything, so A is a candidate key.' },
     },
-    { // 4 — WHY THEY MATTER
+    { // 4 — FIND EVERY KEY (worked exercise)
+      chapter: 'technique', short: 'Find all keys',
+      title: 'Worked exercise: every candidate key',
+      body: [
+        `The interview classic: <code>R(A, B, C, D, E)</code> with <code>F = { AB → C, C → D, D → B, D → E }</code>. Find every candidate key. Sort the attributes first. <code>A</code> appears on <b>no right side</b>, so nothing can derive it: it must be in <em>every</em> key. <code>E</code> appears <b>only on right sides</b>, so no key ever needs it. <code>B</code>, <code>C</code> and <code>D</code> sit on both sides: maybe.`,
+        `Now test <code>A</code> plus one maybe at a time. <code>{A}<sup>+</sup> = {A}</code>: not a key. <code>{A, B}<sup>+</sup></code>: <code>AB → C</code>, <code>C → D</code>, <code>D → E</code> gives all five. <code>{A, C}<sup>+</sup></code>: <code>C → D</code>, <code>D → B</code>, <code>D → E</code> gives all five. <code>{A, D}<sup>+</sup></code>: <code>D → B</code>, <code>D → E</code>, then <code>AB → C</code> gives all five. <code>{A, E}<sup>+</sup> = {A, E}</code>. Each winner is minimal, and any bigger set contains one of them, so the candidate keys are exactly <b>AB, AC and AD</b>.`,
+        `Then the highest normal form. The <span class="term">prime</span> attributes (in some candidate key) are A, B, C, D; only <code>E</code> is non-prime. <code>D → E</code> makes the non-prime <code>E</code> depend on <code>D</code>, a proper part of the key <code>AD</code>: a <b>partial dependency</b>. The relation fails 2NF, so it is only in <b>1NF</b>. Check bottom-up and stop at the first failure: 2NF (no partials), then 3NF (every <code>X → Y</code> has <code>X</code> a superkey or <code>Y</code> prime), then BCNF (<code>X</code> a superkey, no exceptions).`,
+      ],
+      callout: { kind: 'tip', text: 'On no right side → in every key. Only on right sides → in no key. Test the rest by closure, smallest sets first, and keep only the minimal winners.' },
+      aside: [
+        { kind: 'practice', text: `Write the answer as the interviewer wants it: the keys, the prime set, then the first FD that breaks each form. Here: keys AB, AC, AD; prime {A, B, C, D}; <code>D → E</code> is partial (fails 2NF). <code>C → D</code> alone would only fail BCNF, because <code>D</code> is prime.` },
+        { kind: 'gotcha', text: `Don't stop at the first key you find. "Prime" is defined by <em>all</em> candidate keys: miss <code>AD</code> and <code>D</code> looks non-prime, so <code>C → D</code> wrongly looks like a 3NF violation. Enumerate every key before you judge a single FD.` },
+      ],
+      changes: ['+ A in every key · E in none', '+ keys AB, AC, AD by closure', '! D → E partial: 1NF only'],
+      metrics: { attributes: 5, columns: 5, constraints: 4, relations: 1 },
+      beats: [
+        { say: 'R(A, B, C, D, E) with four FDs. The task: find every candidate key.', show: ['R(A, B, C, D, E)'], para: 0,
+          fx: [{ sweep: ['AB → C', 'C → D', 'D → B', 'D → E'] }] },
+        { say: 'A is on no right side, so it is in every key. E is only on right sides, so no key needs it.', show: ['A: on no right side', 'E: only on right sides'], para: 0,
+          fx: [{ pulse: 'A: on no right side', tone: 'good' }, { tag: ['A: on no right side', 'in every key'], tone: 'good' }, { tag: ['E: only on right sides', 'in no key'], tone: 'info', at: 700 }] },
+        { say: 'A on its own derives nothing: {A}⁺ is just {A}.', show: ['{A}⁺ = {A}'], para: 1,
+          fx: [{ pulse: '{A}⁺ = {A}', tone: 'bad' }, { tag: ['{A}⁺ = {A}', 'not a key'], tone: 'bad' }] },
+        { say: 'Add B, C or D and the closure reaches all five attributes every time.', show: ['{A,B}⁺ = ABCDE', '{A,C}⁺ = ABCDE', '{A,D}⁺ = ABCDE', 'apply'], para: 1,
+          fx: [{ fly: ['R(A, B, C, D, E)', '{A,B}⁺ = ABCDE'], kind: 'read', label: 'apply F' }, { sweep: ['{A,B}⁺ = ABCDE', '{A,C}⁺ = ABCDE', '{A,D}⁺ = ABCDE'], at: 700 }] },
+        { say: 'Each is minimal, so the candidate keys are AB, AC and AD. A, B, C and D are prime; E is not.', show: ['keys: AB · AC · AD'], para: 1,
+          fx: [{ pulse: 'keys: AB · AC · AD', tone: 'good' }, { tint: ['keys: AB · AC · AD', 'green'] }] },
+        { say: 'D → E hangs non-prime E on D, part of key AD. A partial dependency: the relation is only in 1NF.', show: ['D → E', 'D → E: partial, so 1NF only'], para: 2,
+          fx: [{ fly: ['D → E', 'D → E: partial, so 1NF only'], kind: 'bad', label: 'partial' }, { pulse: 'D → E: partial, so 1NF only', tone: 'bad', at: 900 }] },
+      ],
+      scene: { view: 'keys-exercise', note: 'R(A,B,C,D,E), F = {AB→C, C→D, D→B, D→E}: keys AB, AC, AD; D→E is partial, so only 1NF.' },
+    },
+    { // 5 — MINIMAL COVER
+      chapter: 'technique', short: 'Minimal cover',
+      title: 'Minimal (canonical) cover',
+      body: [
+        `Two FD sets can say exactly the same thing in different words. A <span class="term">minimal cover</span> (also called a canonical cover) is the leanest equivalent set: every right side is a single attribute, no left side carries an attribute it doesn't need, and no FD is implied by the others. It is the input to 3NF synthesis and a staple interview exercise.`,
+        `Take <code>F = { A → BC, B → C, AB → D }</code>. <b>1 · Split right sides:</b> <code>A → B</code>, <code>A → C</code>, <code>B → C</code>, <code>AB → D</code>. <b>2 · Remove extraneous left-side attributes:</b> in <code>AB → D</code>, is <code>B</code> needed? <code>{A}<sup>+</sup></code> under F is <code>{A, B, C, D}</code>, which already contains <code>D</code>, so <code>B</code> is extraneous and the FD becomes <code>A → D</code>.`,
+        `<b>3 · Remove redundant FDs:</b> drop each FD in turn and see whether the rest still imply it. Without <code>A → C</code>, <code>{A}<sup>+</sup></code> still reaches <code>C</code> through <code>A → B</code> and <code>B → C</code>, so <code>A → C</code> goes; nothing else can. The minimal cover is <code>{ A → B, B → C, A → D }</code>, often regrouped as <code>A → BD, B → C</code>. Do step 2 before step 3: shrinking a left side can make another FD redundant.`,
+      ],
+      callout: { kind: 'tip', text: 'Split right sides · strip extraneous left attributes · drop FDs the rest imply. In that order. What remains says the same thing with nothing spare.' },
+      aside: [
+        { kind: 'practice', text: `Every test here is one closure. <code>B</code> is extraneous in <code>AB → D</code> when <code>D ∈ {A}<sup>+</sup></code>; an FD <code>X → Y</code> is redundant in a set G when <code>Y ⊆ {X}<sup>+</sup></code> computed under G without it. Nothing beyond closure is needed.` },
+        { kind: 'gotcha', text: `A minimal cover isn't unique. With <code>{ A → B, B → A, A → C, B → C }</code> you can drop <code>A → C</code> or <code>B → C</code>, not both, giving two different minimal covers. Two candidates that disagree can both be right; check equivalence, not text.` },
+      ],
+      changes: ['~ split A → BC', '~ AB → D becomes A → D', '- A → C (implied)'],
+      metrics: { attributes: 4, columns: 4, constraints: 3, relations: 1 },
+      beats: [
+        { say: 'Start from F and split every right side: A → BC becomes A → B and A → C.', show: ['F = { A → BC', 'after splitting', '1 · split right sides'], para: 1,
+          fx: [{ fly: ['F = { A → BC', 'A → B'], kind: 'write', label: 'split' }, { sweep: ['A → B', 'A → C', 'B → C', 'AB → D'], at: 600 }, { pulse: '1 · split right sides', at: 1200 }] },
+        { say: 'Is B needed in AB → D? {A}⁺ already contains D, so B is extraneous.', show: ['AB → D', '{A}⁺ = {A, B, C, D}', '2 · extraneous left attributes'], para: 1,
+          fx: [{ pulse: '{A}⁺ = {A, B, C, D}' }, { fly: ['{A}⁺ = {A, B, C, D}', 'AB → D'], kind: 'read', label: 'D ∈ A⁺', at: 400 }, { tag: ['AB → D', 'B extraneous'], tone: 'warn', at: 1200 }] },
+        { say: 'So AB → D shrinks to A → D.', show: ['AB → D', '2 · extraneous left attributes'], para: 1,
+          fx: [{ relabel: ['AB → D', 'A → D'] }, { pulse: '2 · extraneous left attributes', tone: 'good' }] },
+        { say: 'Drop A → C and test: A → B then B → C still reach C. A → C is implied, so it goes.', show: ['A → C', 'A → B', 'B → C', '3 · redundant FDs'], para: 2,
+          fx: [{ sweep: ['A → B', 'B → C'] }, { cross: 'A → C', at: 800 }, { ghost: 'A → C', at: 1300 }, { pulse: '3 · redundant FDs', at: 1300 }] },
+        { say: 'Nothing else can go. The minimal cover is A → B, B → C, A → D.', show: ['minimal cover: A → B · B → C · A → D'], para: 2,
+          fx: [{ pulse: 'minimal cover: A → B · B → C · A → D', tone: 'good' }, { tint: ['minimal cover: A → B · B → C · A → D', 'green'] }] },
+      ],
+      scene: { view: 'min-cover', note: 'F = {A→BC, B→C, AB→D} → split → A→D (B extraneous) → drop A→C (implied): {A→B, B→C, A→D}.' },
+    },
+    { // 6 — WHY THEY MATTER
       chapter: 'tradeoff', short: 'Why they matter',
       title: 'Every normal form is an FD rule',
       body: [
@@ -137,11 +199,11 @@ export const functionalDependenciesLesson = {
       ],
       scene: { view: 'why', note: '2NF = no partial · 3NF = no transitive · BCNF = every determinant is a key.' },
     },
-    { // 5 — RECAP
+    { // 7 — RECAP
       chapter: 'recap', short: 'Summary',
       title: 'FDs are the grammar of normalization',
       body: [
-        `Four ideas carry the rest of the ladder. An FD <code>X → Y</code> is a rule that <code>X</code> determines <code>Y</code>. A <b>key</b> is an attribute set that determines the whole row. <b>Partial</b> and <b>transitive</b> dependencies are the two ways a fact ends up stored against the wrong thing. And <b>closure</b> is the procedure that tells you what determines what.`,
+        `Four ideas carry the rest of the ladder. An FD <code>X → Y</code> is a rule that <code>X</code> determines <code>Y</code>. A <b>key</b> is an attribute set that determines the whole row. <b>Partial</b> and <b>transitive</b> dependencies are the two ways a fact ends up stored against the wrong thing. And <b>closure</b> is the procedure that tells you what determines what: it finds every candidate key, tells you whether an FD is implied, and reduces an FD set to its <b>minimal cover</b>.`,
         `Keep this grammar in hand and 1NF, 2NF, 3NF and BCNF stop being a list to memorize and become a single question asked with rising strictness: <em>does every attribute depend on the key, the whole key, and nothing but the key?</em> Each lesson that follows answers one clause of it.`,
       ],
       callout: { kind: 'insight', text: 'Determines · key · partial · transitive · closure — learn the grammar once and every normal form reads as one short sentence in it.' },

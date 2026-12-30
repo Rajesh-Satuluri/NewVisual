@@ -37,11 +37,13 @@ for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.js') && f !== 'cata
   for (const L of Object.values(mod)) {
     if (!L || typeof L !== 'object' || !L.id || !Array.isArray(L.steps)) continue;
     if (only && !only.has(L.id)) continue;
-    const c = L.check;
-    if (!c) { if (require) problems.push(`${L.id}: no check`); }
-    else {
+    const qs = [];
+    if (L.check) qs.push([L.check, 'check']);
+    L.steps.forEach((st, i) => (st.quiz || []).forEach((q, k) => qs.push([q, `quiz ${i}.${k}`])));
+    if (!L.check && require) problems.push(`${L.id}: no check`);
+    for (const [c, label] of qs) {
       n++;
-      const P = m => problems.push(`${L.id}: check ${m}`);
+      const P = m => problems.push(`${L.id}: ${label} ${m}`);
       if (!strip(c.q) || strip(c.q).length < 25) P('question missing or too short');
       if (!Array.isArray(c.options) || c.options.length < 3 || c.options.length > 5) P('needs 3–5 options');
       else {

@@ -3,12 +3,14 @@
    aggregates and maintain them ON WRITE. Its scene lives on the NoSQL canvas: a
    partition full of raw events versus one maintained counter item, O(1) on read. */
 
+import { fmt } from '../db/learn-cards.js';
+
 export const materializedAggregatesLesson = {
   id: 'materialized-aggregates',
   title: 'Materialized Aggregates',
   group: 'NoSQL & Access-Pattern Modeling',
-  summary: 'NoSQL has no GROUP BY you can run over a whole partition at read time, so you pre-compute totals and keep them in a counter or summary item, updated on every write. The read becomes O(1) at the price of write-time work and the risk of drift.',
-  minutes: 7,
+  summary: 'NoSQL has no GROUP BY you can run over a whole partition at read time, so you pre-compute totals and keep them in a counter or summary item, updated on every write. The read becomes O(1) at the price of write-time work and the risk of drift; a viral counter needs sharding, and retries need idempotent increments.',
+  minutes: 10,
   level: 'intermediate',
   metrics: ['itemsRead', 'requests', 'writeAmp', 'staleness'],
   legend: [],
@@ -18,7 +20,9 @@ export const materializedAggregatesLesson = {
     { text: 'Pre-compute the aggregate and update it incrementally on every write', step: 2 },
     { text: 'The read is now a single O(1) lookup of the maintained counter', step: 3 },
     { text: 'The counter can drift from the truth — atomicity and reconciliation', step: 4 },
-    { text: 'Materialize the aggregate the reads need; pay the cost on write', step: 5 },
+    { text: 'A viral counter is a hot key: shard it N ways, sum the shards on read', step: 5 },
+    { text: 'Make increments idempotent: a conditional like item gates the +1', step: 6 },
+    { text: 'Materialize the aggregate the reads need; pay the cost on write', step: 7 },
   ],
 
   steps: [
@@ -100,12 +104,102 @@ export const materializedAggregatesLesson = {
       metrics: { itemsRead: 1, requests: 1, writeAmp: 2, staleness: 3 },
       scene: { view: 'drift', note: 'The counter says 7 but the raw items total 9 — drift from a lost update, healed by periodic reconciliation.' },
     },
-    { // 5 RECAP
+    { // 5 TRADEOFF (the counter is a hot key → sharded counters)
+      chapter: 'tradeoff', short: 'Sharded counters',
+      title: 'A viral counter is itself a hot key',
+      body: [
+        `Materializing the count fixed the read, but look at the write side of a viral post: <b>every</b> like now updates the same item, <code>POST#9 / META</code>. One item lives in one partition, and one partition has a fixed write ceiling — in <span class="term">DynamoDB</span> about <b>1,000 write units per second</b>. At 50,000 likes a second the counter is the hottest key in the system, and the extra writes are throttled.`,
+        `The fix is the one from <em>Hot Keys &amp; Write Sharding</em>, applied to a counter: a <span class="term">sharded counter</span>. Split the one counter into <b>N sub-counters</b> under different partition keys, <code>POST#9#0 … POST#9#N-1</code>. Each like adds 1 to a <b>random</b> shard, so the write load is divided by N. The read pays instead: it fetches all N shards (one <code>BatchGetItem</code>) and sums them.`,
+        `Choose N from the peak write rate, not by habit: just enough shards that each stays well under a partition's limit. Larger N only makes every read fetch more items. Many teams shard only the counters that are actually hot, or <b>coalesce</b> increments — buffer likes for a second and write <code>ADD likes_count :k</code> once.`,
+      ],
+      callout: { kind: 'warn', text: 'The aggregate you created to avoid a hot read is a hot write. Shard it N ways: writes ÷ N, reads × N.' },
+      aside: [
+        { kind: 'practice', text: `Write: <code>UpdateItem Key={PK:"POST#9#"+rand(N), SK:"COUNT"} UpdateExpression="ADD likes :one"</code>. Read: <code>BatchGetItem</code> on the N keys (up to 100 per call) and sum in the app. Cache the sum for a second or two and the read side stays cheap too.` },
+        { kind: 'gotcha', text: `The shards must differ in the <b>partition</b> key. <code>PK=POST#9, SK=COUNT#0…#N-1</code> keeps all shards in one item collection on the same partition, which spreads nothing. DynamoDB's adaptive capacity helps uneven load across partitions, but it cannot push a single item past one partition's throughput.` },
+      ],
+      changes: ['! one counter item = one partition = write ceiling', '+ N sub-counters POST#9#0 … #N-1, random shard per write', '~ read = fetch N shards and sum'],
+      metrics: { itemsRead: 4, requests: 1, writeAmp: 2, staleness: 0 },
+      calc: {
+        title: 'Sizing a sharded counter',
+        intro: `Assumes each <code>ADD</code> on a small item costs 1 write unit and one partition absorbs about <b>1,000</b> of them per second (DynamoDB's per-partition limit).`,
+        inputs: [
+          { id: 'rate', label: 'Likes per second at peak', min: 10, max: 200000, value: 50000, log: true, step: 1 },
+          { id: 'n', label: 'Shards N', min: 1, max: 200, value: 100, step: 1 },
+        ],
+        outputs: [
+          { label: 'Writes per shard', value: v => v.rate / v.n, fmt: n => `${fmt.int(n)} /s`, tone: n => n > 1000 ? 'bad' : n > 700 ? 'warn' : 'good', hint: 'must stay under ~1,000/s' },
+          { label: 'Fewest shards that fit', value: v => Math.max(1, Math.ceil(v.rate / 1000)), fmt: fmt.int, hint: 'ceil(rate ÷ 1,000)' },
+          { label: 'Items read per count', value: v => v.n, fmt: fmt.int, tone: n => n > 100 ? 'warn' : null, hint: 'BatchGetItem: up to 100 keys a call' },
+        ],
+        bars: {
+          title: 'Write load on the hottest partition',
+          log: true, fmt: n => `${fmt.int(n)} /s`,
+          items: v => [
+            { label: 'one counter, no shards', value: v.rate, tone: v.rate > 1000 ? 'bad' : 'good' },
+            { label: `each of ${fmt.int(v.n)} shards`, value: v.rate / v.n, tone: v.rate / v.n > 1000 ? 'bad' : 'good' },
+            { label: 'partition write limit', value: 1000, tone: 'warn' },
+          ],
+        },
+        note: v => {
+          const per = v.rate / v.n, need = Math.max(1, Math.ceil(v.rate / 1000));
+          return per > 1000
+            ? `At <b>${fmt.int(v.rate)}</b> likes/s, ${fmt.int(v.n)} shards still put <b>${fmt.int(per)}/s</b> on each: throttled. You need at least <b>${fmt.int(need)}</b>.`
+            : `<b>${fmt.int(v.n)}</b> shards carry <b>${fmt.int(per)}/s</b> each, within the limit (headroom matters: traffic is never perfectly even); every read of the count now fetches ${fmt.int(v.n)} items.`;
+        },
+      },
+      beats: [
+        { say: 'A viral post: 50,000 likes a second, all adding to one counter item.', show: ['viral post', 'POST#9 / META'], para: 0,
+          fx: [{ fly: ['viral post', '#one-row'], kind: 'write', label: '+1', side: 'down', stay: false }, { fly: ['viral post', '#one-row'], kind: 'write', label: '+1', side: 'down', at: 350, stay: false }, { fly: ['viral post', '#one-row'], kind: 'write', label: '+1', side: 'down', at: 700, stay: false }] },
+        { say: 'One item lives in one partition, capped near 1,000 writes a second. The counter is now the hot key.', show: ['POST#9 / META', 'one key = one partition'], para: 0,
+          fx: [{ pulse: '#one-row', tone: 'bad' }, { tag: ['POST#9 / META', 'throttled'], tone: 'bad', below: true, at: 500 }] },
+        { say: 'Split it into N sub-counters with different partition keys: POST#9#0 to POST#9#3.', show: ['POST#9 / META', 'POST#9#0', 'POST#9#1', 'POST#9#2', 'POST#9#3', 'split ×N'], para: 1,
+          fx: [{ split: 'POST#9 / META' }, { sweep: ['POST#9#0', 'POST#9#1', 'POST#9#2', 'POST#9#3'], each: 300, at: 500 }] },
+        { say: 'Each like adds 1 to a random shard, so the write load is divided by N.', show: ['viral post', 'POST#9#0', 'POST#9#1', 'POST#9#2', 'POST#9#3'], para: 1,
+          fx: [{ fly: ['viral post', '#sh-1'], kind: 'write', label: '+1', stay: false }, { fly: ['viral post', '#sh-2'], kind: 'write', label: '+1', side: 'down', at: 400, stay: false }, { fly: ['viral post', '#sh-3'], kind: 'write', label: '+1', side: 'down', at: 800, stay: false }] },
+        { say: 'The read pays instead: fetch all N shards and sum them. 3 + 2 + 2 + 2 = 9.', show: ['POST#9#0', 'POST#9#1', 'POST#9#2', 'POST#9#3', 'read: get all N'], para: 1,
+          fx: [{ sweep: ['#sh-0', '#sh-1', '#sh-2', '#sh-3'], each: 320 }, { pulse: 'read: get all N', tone: 'good', at: 1300 }] },
+        { say: 'Pick N from the peak write rate: enough to stay under the limit, no more, since every read fetches N.', show: [], para: 2,
+          fx: [{ tag: ['read: get all N', 'reads × N'], tone: 'warn', below: true }] },
+      ],
+      scene: { view: 'sharded', note: 'One hot counter item split into N sub-counters under different partition keys: writes go to a random shard, reads sum all N.' },
+    },
+    { // 6 TECHNIQUE (idempotent increments)
+      chapter: 'technique', short: 'Count once',
+      title: 'A retried like must not count twice',
+      body: [
+        `Networks time out. A client that sent a like and never heard back will <b>retry</b>, and if the first attempt actually succeeded, a bare <code>ADD likes_count :1</code> runs twice: the count is now wrong, and atomic increments do nothing to stop it. Increments are not <span class="term">idempotent</span>; the write path has to make them so.`,
+        `Use the raw like item as the <b>idempotency key</b>. Write it as <code>PK=POST#9, SK=LIKE#user#88</code> with <code>ConditionExpression attribute_not_exists(PK)</code>, and put the counter <code>ADD</code> in the <b>same</b> <code>TransactWriteItems</code>. A new like makes the condition pass and both writes apply. A retry finds the item already there, the condition fails, the whole transaction is cancelled, and the counter is untouched. Unlike is the mirror: delete the like item with <code>attribute_exists(PK)</code> and <code>ADD -1</code> together.`,
+        `The alternative is to stop incrementing on the request path at all: let the like items be the only truth and <b>recompute</b> the count asynchronously — a periodic job or stream consumer that re-counts the LIKE items and writes the total. That is naturally idempotent (a recount gives the same answer twice) at the price of a count that lags by seconds.`,
+      ],
+      callout: { kind: 'tip', text: 'Make the fact conditional and the increment ride on it: one transaction, the like item as the idempotency key. Or recount from the facts.' },
+      aside: [
+        { kind: 'practice', text: `<span class="term">DynamoDB</span>: <code>TransactWriteItems [ Put {PK:"POST#9", SK:"LIKE#user#88"} ConditionExpression="attribute_not_exists(PK)", Update {PK:"POST#9", SK:"META"} UpdateExpression="ADD likes_count :one" ]</code>. A duplicate fails with <code>TransactionCanceledException</code> (reason <code>ConditionalCheckFailed</code>); treat that as "already liked", not an error. With sharded counters the <code>Update</code> simply targets a random shard.` },
+        { kind: 'gotcha', text: `Streams don't remove the problem: a Lambda reading DynamoDB Streams retries a failed batch, so a stream-driven <code>+1</code> can be applied twice. Either make the stream consumer recount (idempotent) or keep the conditional like item as the gate. The transaction also costs 2× the write units of the two plain writes.` },
+      ],
+      changes: ['! a retried ADD :1 double-counts', '+ Put LIKE#user#88 if attribute_not_exists + ADD, one transaction', '~ or recount LIKE items asynchronously'],
+      metrics: { itemsRead: 1, requests: 1, writeAmp: 2, staleness: 0 },
+      beats: [
+        { say: 'User 88 likes the post. The like item and the +1 go together in one TransactWriteItems.', show: ['TransactWriteItems'], para: 1,
+          fx: [{ sweep: ['#tx-put', '#tx-if', '#tx-add'], each: 380 }] },
+        { say: 'No LIKE#user#88 exists yet, so the condition passes: the like item is written …', show: ['TransactWriteItems', 'PK = POST#9'], para: 1,
+          fx: [{ fly: ['#tx-put', '#lk-88'], kind: 'write', label: 'Put', stay: false }, { grow: '#lk-88', at: 900 }] },
+        { say: '… and in the same transaction the counter goes from 8 to 9.', show: ['TransactWriteItems', 'POST#9 / META'], para: 1,
+          fx: [{ fly: ['#tx-add', '#cnt'], kind: 'write', label: '+1', stay: false }, { relabel: ['#cnt', 'likes_count = 9'], at: 900 }] },
+        { say: 'The response is lost and the client retries the same like. A bare ADD would make it 10.', show: ['client retry', 'POST#9 / META'], para: 0,
+          fx: [{ pulse: 'client retry', tone: 'warn' }, { fly: ['client retry', '#lk-88'], kind: 'bad', label: 'like again', side: 'down', at: 400, stay: false }] },
+        { say: 'LIKE#user#88 already exists, so the condition fails and the whole transaction is cancelled. Still 9.', show: ['client retry', 'PK = POST#9', 'POST#9 / META'], para: 1,
+          fx: [{ cross: 'client retry' }, { pulse: '#lk-88', tone: 'bad' }, { tag: ['PK = POST#9', 'already liked'], tone: 'bad', below: true }, { tag: ['POST#9 / META', 'still 9'], tone: 'good', below: true, at: 600 }] },
+        { say: 'Or skip the +1 entirely: recount the LIKE items asynchronously. A recount is idempotent by nature.', show: ['or: recount', 'PK = POST#9'], para: 2,
+          fx: [{ sweep: ['#lk-11', '#lk-27', '#lk-88'], each: 300 }, { pulse: 'or: recount', tone: 'good', at: 1000 }] },
+      ],
+      scene: { view: 'idempotent', note: 'The like item, written only if it does not exist, gates the counter increment in one transaction: a retry changes nothing.' },
+    },
+    { // 7 RECAP
       chapter: 'recap', short: 'Materialize the total',
       title: 'Materialize the aggregate the reads need',
       body: [
         `When a hot read wants a total that would otherwise scan many items, don't compute it on the read — <b>materialize it</b>. Keep a counter or summary item beside the raw data and maintain it incrementally on every write: likes, running sums, rollups, "top N", cart totals. The read becomes a single O(1) lookup.`,
-        `The ledger is explicit. You pay <span class="term">write amplification</span> (each event updates both the fact and its aggregate) and you take on <span class="term">staleness</span> risk (the copy can drift), which you manage with atomic increments and background reconciliation. In NoSQL you precompute on write what SQL would GROUP BY on read — one more place where modeling means choosing where to pay.`,
+        `The ledger is explicit. You pay <span class="term">write amplification</span> (each event updates both the fact and its aggregate) and you take on <span class="term">staleness</span> risk (the copy can drift), which you manage with atomic increments and background reconciliation. Two production details finish the design: a counter on a viral item is itself a <b>hot key</b>, so shard it N ways and sum on read; and a retried event must not count twice, so gate the increment on a conditional write of the event item in one transaction. In NoSQL you precompute on write what SQL would GROUP BY on read — one more place where modeling means choosing where to pay.`,
       ],
       callout: { kind: 'insight', text: 'Precompute on write what SQL would aggregate on read. Pay in write amplification and reconciliation; collect in O(1) reads.' },
       aside: [

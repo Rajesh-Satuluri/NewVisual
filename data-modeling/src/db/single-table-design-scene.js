@@ -3,9 +3,10 @@
    a partition key, sorted by sort key, swept by one query in a single read.
 
    Input: a view-snapshot { view, note }.
-   Views: 'items', 'nojoin', 'collection', 'query', 'tradeoff', 'recap'. Unknown → recap. */
+   Views: 'items', 'nojoin', 'collection', 'query', 'adjacency', 'txwrite', 'tradeoff', 'recap'.
+   Unknown → recap. */
 
-import { itemRow, partition, kvStore, accessList, sweep, arrow, chip, tag, caption, assemble, VW } from '../engine/nosql2d.js';
+import { itemRow, partition, kvStore, docCard, accessList, sweep, arrow, chip, tag, caption, assemble, VW } from '../engine/nosql2d.js';
 
 /* the heterogeneous items of one table (items view) */
 const TABLE_ITEMS = [
@@ -52,6 +53,60 @@ export function renderSingleTableDesignScene(snap, opts = {}) {
     TABLE_ITEMS.forEach((it, i) => { body += keyed(itemRow(200, 150 + i * 52, { ...it, w: 640, delay: 0.3 + i * 0.12 }).svg, 'ns-drop', [IT_KEYS[i]]); });
     body += caption(VW / 2, 420, 'Users, orders and a product in one table — told apart only by overloaded PK and SK values.', { delay: 1.1 });
     return assemble({ slug: 'single-table-design', aria: 'One table holding heterogeneous item types', body, note: snap.note });
+  }
+
+  /* ── adjacency: many-to-many as edge items + an inverted GSI ───────────── */
+  if (view === 'adjacency') {
+    body += chip(250, 100, 'base table · PK / SK', { icon: 'database', iconVar: '--accent', w: 200, delay: 0.2 });
+    body += chip(790, 100, 'GSI1 · inverted: PK ↔ SK', { icon: 'layers', iconVar: '--violet', w: 236, delay: 0.5 });
+    const u42 = partition(60, 130, { label: 'PK = USER#42', sub: 'base · Ada', tone: 'accent', w: 380, delay: 0.3, items: [
+      { t: 'SK=PROFILE     · name=Ada', tone: 'accent' },
+      { t: 'SK=GROUP#db    · role=admin', tone: 'violet' },
+      { t: 'SK=GROUP#ml    · role=member', tone: 'violet' },
+    ] });
+    const u7 = partition(60, 290, { label: 'PK = USER#7', sub: 'base · Bob', tone: 'accent', w: 380, delay: 0.45, items: [
+      { t: 'SK=GROUP#db    · role=member', tone: 'violet' },
+    ] });
+    const gdb = partition(600, 130, { label: 'PK = GROUP#db', sub: 'GSI1 · members', tone: 'violet', w: 380, delay: 0.7, items: [
+      { t: 'SK=USER#42     · role=admin', tone: 'accent' },
+      { t: 'SK=USER#7      · role=member', tone: 'accent' },
+    ] });
+    const gml = partition(600, 262, { label: 'PK = GROUP#ml', sub: 'GSI1 · members', tone: 'violet', w: 380, delay: 0.85, items: [
+      { t: 'SK=USER#42     · role=member', tone: 'accent' },
+    ] });
+    body += keyed(u42.svg, 'ns-drop', ['a-prof', 'a-db', 'a-ml']) + keyed(u7.svg, 'ns-drop', ['b-db']);
+    body += keyed(gdb.svg, 'ns-drop', ['g-db-42', 'g-db-7']) + keyed(gml.svg, 'ns-drop', ['g-ml-42']);
+    body += arrow({ x: u42.right, y: u42.slotCy(1), side: 'right' }, { x: gdb.left, y: gdb.slotCy(0), side: 'left' }, { label: 'keys swapped', delay: 1.2 }).svg;
+    body += chip(250, 418, 'groups of USER#42 → base Query', { icon: 'search', iconVar: '--accent', w: 290, delay: 1.4 });
+    body += chip(790, 418, 'members of GROUP#db → GSI1 Query', { icon: 'search', iconVar: '--violet', w: 310, delay: 1.5 });
+    body += caption(VW / 2, 480, 'One item per membership edge; the inverted index serves the reverse direction. Many-to-many in two Queries, no join.', { delay: 1.7 });
+    return assemble({ slug: 'single-table-design', aria: 'A many-to-many adjacency list with an inverted global secondary index', body, note: snap.note });
+  }
+
+  /* ── txwrite: conditional puts, a transaction, an optimistic lock ──────── */
+  if (view === 'txwrite') {
+    body += chip(295, 92, 'all-or-nothing · ≤ 100 items · 2× WCU', { icon: 'lock', iconVar: '--accent', w: 330, delay: 0.2 });
+    const tx = docCard(60, 120, { name: 'TransactWriteItems', icon: 'wal', tone: 'accent', w: 470, delay: 0.3, lines: [
+      { k: 'Put', v: 'PK=USER#42 · SK=PROFILE' },
+      { k: 'if', v: 'attribute_not_exists(PK)', depth: 1 },
+      { k: 'Put', v: 'PK=EMAIL#ada@ex.com · SK=EMAIL' },
+      { k: 'if', v: 'attribute_not_exists(PK)', depth: 1 },
+      { v: '// every condition holds, or nothing is written' },
+    ] });
+    body += keyed(tx.svg, 'ns-unfold', ['tx-0', 'tx-1', 'tx-2', 'tx-3', 'tx-4']);
+    const em = partition(640, 130, { label: 'PK = EMAIL#ada@ex.com', sub: 'uniqueness item', tone: 'green', w: 340, delay: 0.7, items: [
+      { t: 'SK=EMAIL  · owner=USER#42', tone: 'green' },
+    ] });
+    body += keyed(em.svg, 'ns-drop', ['em-0']);
+    body += chip(810, 262, 'signup USER#77 · same email', { icon: 'alert', iconVar: '--red', w: 250, delay: 1.0 });
+    const lk = kvStore(60, 350, { title: 'optimistic lock · USER#42', icon: 'lock', tone: 'violet', w: 470, keyW: 150, delay: 0.9, rows: [
+      { k: 'version = 3', v: 'name=Ada · tier=gold' },
+      { k: 'update if', v: 'version = :expected (3)', hot: true },
+    ] });
+    body += keyed(lk.svg, 'ns-drop', ['lk-v', 'lk-c'], rowHit(lk, lk.rowCy, 28));
+    body += chip(810, 409, 'stale version → re-read, retry', { icon: 'alert', iconVar: '--amber', w: 270, delay: 1.3 });
+    body += caption(VW / 2, 522, 'Conditions make writes safe: create-once, unique email via a second item, and a version check against lost updates.', { delay: 1.6 });
+    return assemble({ slug: 'single-table-design', aria: 'Conditional writes, a transaction and an optimistic lock', body, note: snap.note });
   }
 
   /* ── collection / query / recap: the item collection in one partition ──── */

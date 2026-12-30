@@ -10,8 +10,8 @@ export const relationshipsCardinalityLesson = {
   id: 'relationships-cardinality',
   title: 'Relationships & Cardinality',
   group: 'Modeling Foundations',
-  summary: 'The shapes a relationship can take — one-to-one, one-to-many and many-to-many — plus participation (total/partial) and degree.',
-  minutes: 9,
+  summary: 'The shapes a relationship can take — one-to-one, one-to-many and many-to-many — plus participation (total/partial) and degree, why a ternary relationship is not three binaries, and the recursive many-to-many behind a bill of materials.',
+  minutes: 12,
   level: 'beginner',
   metrics: ['entities', 'relations', 'fks', 'cardinality'],
   legend: [],
@@ -21,7 +21,9 @@ export const relationshipsCardinalityLesson = {
     { text: 'One-to-many puts the foreign key on the many side', step: 2 },
     { text: 'Many-to-many resolves into a join entity', step: 3 },
     { text: 'Participation is total or partial; degree counts the entities', step: 4 },
-    { text: 'Every relationship is counted on both sides', step: 5 },
+    { text: 'A ternary is not three binaries: the connection trap', step: 5 },
+    { text: 'A recursive N:M (bill of materials) is a link table with two FKs to one table', step: 6 },
+    { text: 'Every relationship is counted on both sides', step: 7 },
   ],
 
   steps: [
@@ -166,11 +168,88 @@ export const relationshipsCardinalityLesson = {
       ],
       scene: { view: 'participation', note: 'Participation (total vs partial) and degree — a unary self-relationship.' },
     },
-    { // 5 — RECAP
+    { // 5 — MYTH: TERNARY = THREE BINARIES
+      chapter: 'myth', short: 'Ternary ≠ 3 binaries',
+      title: '“A ternary is just three binaries”',
+      myth: {
+        wrong: 'A three-way relationship can be stored as three two-way tables: supplier–part, part–project and supplier–project.',
+        right: 'The pairs lose which triples actually happened. Joining them back can produce facts that never occurred, so a true ternary needs one table holding all three keys.',
+        why: 'Each binary table records that two things are linked somewhere, not that all three were linked together. Reading a triple off a path of pairs is what Codd called the connection trap.',
+      },
+      body: [
+        `Take three true facts: Acme supplies bolts to Bridge, Acme supplies nuts to Tower, and Zenith supplies bolts to Tower. Now store them as three pairs instead: <code>SupplierPart</code>, <code>PartProject</code> and <code>SupplierProject</code>. Every pair in them is true.`,
+        `Ask who supplies bolts to Tower. Joining the three tables back returns four triples, not three: <code>(Acme, bolts, Tower)</code> passes every pair test (Acme supplies bolts, bolts go to Tower, Acme supplies Tower) yet it never happened. That spurious row is the <span class="term">connection trap</span>: reading a fact into a path of pairs that never recorded it.`,
+        `So a real ternary stays one table, <code>Supplies(supplier_id, part_id, project_id)</code>. It can be split into pairs without loss only when a business rule guarantees that the pairs imply the triple, a join dependency (the 4NF &amp; 5NF lesson); without that rule, the split loses information.`,
+      ],
+      callout: { kind: 'warn', text: 'Three binaries record three kinds of pair, not the triples. Join them back and you can get facts that never happened.' },
+      aside: [
+        { kind: 'practice', text: `Settle it with one question to the domain: "If Acme supplies bolts, Acme supplies Tower, and Tower uses bolts, must Acme be supplying bolts to Tower?" Only a firm yes makes the three-pair design safe; anything else means one three-key table.` },
+        { kind: 'gotcha', text: `The opposite mistake exists too: forcing two independent facts into one ternary table. If which supplier can supply a part has nothing to do with which project uses it, the ternary table repeats every combination. Check which facts are really three-way.` },
+      ],
+      changes: ['+ 3 facts stored as 3 pair tables', '! join back: 4 rows, 1 spurious', '~ keep one 3-key table'],
+      metrics: { entities: 3, relations: 1, fks: 3, cardinality: 'N:M:P' },
+      beats: [
+        { say: 'Three true facts, each linking a supplier, a part and a project.', show: ['Supplies'], para: 0,
+          fx: [{ sweep: ['Supplies.Acme · bolts · Bridge', 'Supplies.Acme · nuts · Tower', 'Supplies.Zenith · bolts · Tower'] }] },
+        { say: 'Store them as three pairs instead. Every pair is true.', show: ['Supplies', 'SupplierPart', 'PartProject', 'SupplierProject'], para: 0,
+          fx: [{ fly: ['Supplies', 'SupplierPart'], kind: 'write' }, { fly: ['Supplies', 'PartProject'], kind: 'write', at: 300 }, { fly: ['Supplies', 'SupplierProject'], kind: 'write', at: 600 }] },
+        { say: 'Join the pairs back: four triples come out, not three.', show: ['SupplierPart', 'PartProject', 'SupplierProject', 'Joined back'], para: 1,
+          fx: [{ fly: ['SupplierPart', 'Joined back'], kind: 'read' }, { fly: ['SupplierProject', 'Joined back'], kind: 'read', at: 300 }, { sweep: ['Joined back.Acme · bolts · Bridge', 'Acme · bolts · Tower', 'Joined back.Acme · nuts · Tower', 'Joined back.Zenith · bolts · Tower'], at: 900 }] },
+        { say: 'Acme, bolts, Tower passes every pair test: Acme supplies bolts, bolts go to Tower, Acme supplies Tower.', show: ['Acme · bolts', 'bolts · Tower', 'Acme · Tower', 'Acme · bolts · Tower'], para: 1,
+          fx: [{ sweep: ['Acme · bolts', 'bolts · Tower', 'Acme · Tower'] }, { pulse: 'Acme · bolts · Tower', tone: 'bad', at: 1000 }] },
+        { say: 'But it never happened. That is the connection trap.', show: ['Acme · bolts · Tower', 'spurious: never happened'], para: 1,
+          fx: [{ pulse: 'spurious: never happened', tone: 'bad' }, { tint: ['Joined back', 'rose'], at: 400 }] },
+        { say: 'A true ternary stays one table holding all three keys.', show: ['Supplies', 'keep it as one 3-key table'], para: 2,
+          fx: [{ pulse: 'keep it as one 3-key table', tone: 'good' }, { tint: ['Supplies', 'green'], at: 300 }] },
+      ],
+      scene: { view: 'ternary-trap', note: 'Three facts stored as pairs join back into four: (Acme, bolts, Tower) never happened.' },
+    },
+    { // 6 — RECURSIVE N:M (BILL OF MATERIALS)
+      chapter: 'technique', short: 'Recursive N:M',
+      title: 'Recursive many-to-many: a bill of materials',
+      body: [
+        `A <span class="term">recursive many-to-many</span> relationship links an entity type to itself with "many" at both ends. The classic case is the <b>bill of materials</b>: a part contains other parts, and a part can be used in many assemblies. A bike contains wheels and a frame, a wheel contains spokes, and the same wheel can go into several bike models.`,
+        `It resolves like any N:M, into an associative table, except that both foreign keys point at the <b>same</b> table: <code>PartComponent(assembly_id, component_id, quantity)</code>, each column referencing <code>Part.part_id</code> and named by its role. The pair is the primary key, and <code>quantity</code> belongs to the link: a bike needs 2 wheels, a wheel needs 32 spokes.`,
+        `Questions about the whole tree walk this table recursively and multiply quantities along the path: 2 wheels × 32 spokes = 64 spokes per bike. That is a <code>WITH RECURSIVE</code> query, the same tool the Hierarchies &amp; Trees lesson uses for parent pointers.`,
+      ],
+      callout: { kind: 'tip', text: 'Recursive N:M = an associative table with two FKs into the same table, named by role. Attributes of the link, like quantity, live on it.' },
+      aside: [
+        { kind: 'tryit', text: `<pre>WITH RECURSIVE bom AS (
+  SELECT component_id, quantity
+  FROM part_component
+  WHERE assembly_id = 1      -- Bike
+  UNION ALL
+  SELECT pc.component_id,
+         bom.quantity * pc.quantity
+  FROM bom
+  JOIN part_component pc
+    ON pc.assembly_id = bom.component_id
+)
+SELECT component_id, SUM(quantity)
+FROM bom GROUP BY component_id;</pre>` },
+        { kind: 'gotcha', text: `<code>CHECK (assembly_id &lt;&gt; component_id)</code> stops a part containing itself directly, not a longer cycle. A cycle makes the recursive query above run forever, so track the path (or cap the depth) and reject the edge that would close a loop.` },
+      ],
+      changes: ['+ PartComponent(assembly_id, component_id, quantity)', '+ two FKs → Part.part_id', '~ quantity lives on the link'],
+      metrics: { entities: 1, relations: 1, fks: 2, cardinality: 'N:M' },
+      beats: [
+        { say: 'A part contains other parts, and the same part can sit in many assemblies. Many on both ends, one entity.', show: ['Part'], para: 0,
+          fx: [{ pulse: 'Part' }, { tag: ['Part', 'contains · used in'], tone: 'info', at: 400 }] },
+        { say: 'Resolve it like any N:M: an associative table, PartComponent.', show: ['PartComponent'], para: 1,
+          fx: [{ grow: 'PartComponent' }, { pulse: 'PartComponent', tone: 'good' }] },
+        { say: 'Both foreign keys point at the same table, Part, each named by its role.', show: ['PartComponent', 'Part', 'assembly', 'component', 'two FKs, same table'], para: 1,
+          fx: [{ fly: ['PartComponent.assembly_id', 'Part.part_id'], kind: 'read', label: 'Bike', side: 'left' }, { fly: ['PartComponent.component_id', 'Part.part_id'], kind: 'read', label: 'Wheel', side: 'right', at: 500 }, { pulse: 'two FKs, same table', at: 1100 }] },
+        { say: 'quantity belongs to the link itself: a bike needs 2 wheels.', show: ['PartComponent.quantity'], para: 1,
+          fx: [{ pulse: 'PartComponent.quantity' }, { tag: ['PartComponent', 'quantity = 2'], tone: 'info', below: true }] },
+        { say: 'Walking the tree multiplies along the path: 2 wheels × 32 spokes = 64 spokes per bike.', show: ['Bike', '2 × Wheel', '32 × Spoke', '= 64 spokes per bike'], para: 2,
+          fx: [{ sweep: ['Bike', '2 × Wheel', '32 × Spoke'] }, { pulse: '= 64 spokes per bike', tone: 'good', at: 1000 }] },
+      ],
+      scene: { view: 'bom', note: 'Part contains Part: PartComponent(assembly_id, component_id, quantity), both FKs into Part.' },
+    },
+    { // 7 — RECAP
       chapter: 'recap', short: 'Summary',
       title: 'Count both sides',
       body: [
-        `Every relationship is pinned down by counting. Its <b>cardinality</b> is one of three shapes — <b>1:1</b> (FK + unique), <b>1:N</b> (FK on the many side), <b>N:M</b> (a join entity) — and that shape decides where keys go and whether a new table appears. Its <b>participation</b> adds the minimum: total or partial. Its <b>degree</b> counts the entities: unary, binary or ternary.`,
+        `Every relationship is pinned down by counting. Its <b>cardinality</b> is one of three shapes — <b>1:1</b> (FK + unique), <b>1:N</b> (FK on the many side), <b>N:M</b> (a join entity) — and that shape decides where keys go and whether a new table appears. Its <b>participation</b> adds the minimum: total or partial. Its <b>degree</b> counts the entities: unary, binary or ternary. A <b>ternary</b> stays one three-key table, because three binaries fall into the connection trap, and a <b>recursive N:M</b> such as a bill of materials is a link table with two foreign keys into the same table.`,
         `Together these answer the only questions a relationship really poses: how many on each side, must they take part, and how many entities are involved. Get the counting right and the foreign keys, constraints and join tables follow almost mechanically — which is why cardinality is the first thing to settle about any link.`,
       ],
       callout: { kind: 'insight', text: '1:1 · 1:N · N:M, total or partial, unary to ternary — count both sides and the keys, constraints and join tables fall out on their own.' },
@@ -188,8 +267,10 @@ export const relationshipsCardinalityLesson = {
           fx: [{ pulse: 'N:M' }, { tag: ['N:M', 'join entity'], tone: 'info' }] },
         { say: 'Participation adds the minimum: an order must have a customer, so its FK is NOT NULL.', show: ['Order.customer_id'], para: 0,
           fx: [{ lock: 'Order.customer_id', label: 'NOT NULL', tone: 'good' }] },
+        { say: 'Ternary stays one three-key table; recursive N:M is a link table with two FKs into one table.', show: ['ternary', 'recursive'], para: 0,
+          fx: [{ pulse: 'ternary' }, { pulse: 'recursive', at: 400 }] },
         { say: 'Count both sides and the foreign keys, constraints and join tables follow almost mechanically.', show: [], para: 1,
-          fx: [{ sweep: ['1:1', '1:N', 'N:M'] }] },
+          fx: [{ sweep: ['1:1', '1:N', 'N:M', 'ternary', 'recursive'] }] },
       ],
       scene: { view: 'recap', note: 'Customer 1:N Order — the three shapes, participation and degree in one glance.' },
     },

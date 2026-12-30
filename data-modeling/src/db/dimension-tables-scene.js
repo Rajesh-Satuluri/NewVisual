@@ -6,7 +6,8 @@
    Input: a view-snapshot { view, note }.
    Output: { svg, layer, rail, flows, note } (shell contract).
 
-   Views: 'anatomy', 'attributes', 'surrogate', 'hierarchy', 'slice', 'recap'.
+   Views: 'anatomy', 'attributes', 'surrogate', 'unknown', 'inferred',
+   'hierarchy', 'outrigger', 'slice', 'recap'.
    Any unknown view falls through to the 'recap' path. */
 
 import { tableCard, connector, chip, band, caption, assemble, VW } from '../engine/schema2d.js';
@@ -34,6 +35,10 @@ const DIM_DATE = [
   { name: 'month', type: 'text' },
   { name: 'quarter', type: 'text' },
   { name: 'year', type: 'int' },
+  { name: 'fiscal_quarter', type: 'text' },
+  { name: 'fiscal_year', type: 'int' },
+  { name: 'is_holiday', type: 'bool' },
+  { name: 'day_of_week', type: 'text' },
 ];
 const FACT_SALES = [
   { name: 'sale_id', type: 'bigint', key: true },
@@ -42,6 +47,15 @@ const FACT_SALES = [
   { name: 'quantity', type: 'int' },
   { name: 'net_amount', type: 'decimal' },
 ];
+
+/* give a card row a data-key so beats can address it as '#key' even after a
+   relabel changes the row's text */
+function keyRow(svg, rowText, key) {
+  const at = svg.indexOf(`>${rowText}</text>`);
+  if (at < 0) return svg;
+  const g = svg.lastIndexOf('<g class="sc-row"', at);
+  return g < 0 ? svg : `${svg.slice(0, g)}<g data-key="${key}" class="sc-row"${svg.slice(g + '<g class="sc-row"'.length)}`;
+}
 
 export function renderDimensionTablesScene(snap, opts = {}) {
   const view = snap.view || 'recap';
@@ -80,17 +94,105 @@ export function renderDimensionTablesScene(snap, opts = {}) {
     return assemble({ slug: 'dimension-tables', aria: 'A wide dimension table keyed by a surrogate', body, note: snap.note });
   }
 
-  /* ── hierarchy view: dim_date with a drill-up chain ──────────────────────── */
+  /* ── unknown: −1 / −2 member rows keep fact FKs NOT NULL ─────────────────── */
+  if (view === 'unknown') {
+    const fact = tableCard(80, 190, { name: 'fact_sales', icon: 'database', tone: 'accent', w: 300,
+      cols: [
+        { name: 'sale_id', type: 'bigint', key: true },
+        { name: 'customer_key', type: 'int NOT NULL', fk: true, hot: true },
+        { name: 'promo_key', type: 'int NOT NULL', fk: true },
+        { name: 'net_amount', type: 'decimal' },
+      ] });
+    const dim = tableCard(600, 170, { name: 'dim_customer', icon: 'folder', tone: 'green', w: 370, delay: 0.3,
+      cols: [
+        { name: 'customer_key = 101', type: 'Ada Lovelace' },
+        { name: 'customer_key = -1', type: 'Unknown', hot: true },
+        { name: 'customer_key = -2', type: 'Not applicable', hot: true },
+      ] });
+    body += fact.svg + dim.svg;
+    body += connector({ x: fact.right, y: fact.rowCy(1), side: 'right' }, { x: dim.left, y: dim.rowCy(1), side: 'left' }, { from: 'many', to: 'one', delay: 0.8 }).svg;
+    body += chip(fact.cx, fact.top - 30, 'every FK NOT NULL', { icon: 'check', iconVar: '--green', w: 196, delay: 0.6 });
+    body += chip(fact.cx, fact.bottom + 36, 'NULL key → row lost in JOIN', { icon: 'alert', iconVar: '--red', w: 250, delay: 0.9 });
+    body += caption(VW / 2, 500, 'A sale with no known customer points at −1 "Unknown", so it survives every join and totals reconcile.', { delay: 1.2 });
+    return assemble({ slug: 'dimension-tables', aria: 'Unknown and not-applicable dimension member rows', body, note: snap.note });
+  }
+
+  /* ── inferred: a late-arriving dimension gets a placeholder row ──────────── */
+  if (view === 'inferred') {
+    const stg = tableCard(60, 220, { name: 'stg_sale', icon: 'download', tone: 'amber', w: 260,
+      cols: [
+        { name: 'customer_id = C-981', type: 'text', hot: true },
+        { name: 'sale_date = 2024-07-05', type: 'date' },
+        { name: 'amount = 80.00', type: 'dec' },
+      ] });
+    const dim = tableCard(560, 160, { name: 'dim_customer', icon: 'folder', tone: 'amber', w: 390, delay: 0.3,
+      cols: [
+        { name: 'customer_key = 2001', type: 'int', key: true },
+        { name: 'customer_id = C-981', type: 'text' },
+        { name: 'full_name = (inferred)', type: 'text' },
+        { name: 'segment = (inferred)', type: 'text' },
+        { name: 'is_inferred = true', type: 'bool', hot: true },
+      ] });
+    let dsvg = keyRow(dim.svg, 'full_name = (inferred)', 'inf-name');
+    dsvg = keyRow(dsvg, 'segment = (inferred)', 'inf-seg');
+    dsvg = keyRow(dsvg, 'is_inferred = true', 'inf-flag');
+    body += stg.svg + dsvg;
+    body += connector({ x: stg.right, y: stg.rowCy(0), side: 'right' }, { x: dim.left, y: dim.rowCy(1), side: 'left' }, { label: 'insert inferred row', delay: 0.8 }).svg;
+    body += chip(stg.cx, stg.top - 30, 'not in dim_customer yet', { icon: 'alert', iconVar: '--amber', w: 230, delay: 0.5 });
+    body += chip(dim.cx, dim.bottom + 40, 'CRM record arrives later', { icon: 'clock', iconVar: '--accent', w: 230, delay: 1.0 });
+    body += caption(VW / 2, 520, 'Insert a placeholder keyed by the natural key, load the fact against it, overwrite it when the real row lands.', { delay: 1.3 });
+    return assemble({ slug: 'dimension-tables', aria: 'An inferred dimension member for a late-arriving dimension row', body, note: snap.note });
+  }
+
+  /* ── outrigger: dimension → dimension, plus a mini-dimension ─────────────── */
+  if (view === 'outrigger') {
+    const fact = tableCard(50, 230, { name: 'fact_sales', icon: 'database', tone: 'accent', w: 230,
+      cols: [
+        { name: 'customer_key', type: 'int', fk: true },
+        { name: 'profile_key', type: 'int', fk: true },
+        { name: 'net_amount', type: 'decimal' },
+      ] });
+    const cust = tableCard(400, 60, { name: 'dim_customer', icon: 'folder', tone: 'green', w: 310, delay: 0.2,
+      cols: [
+        { name: 'customer_key', type: 'int', key: true },
+        { name: 'customer_id', type: 'text' },
+        { name: 'full_name', type: 'text' },
+        { name: 'first_purchase_date_key', type: 'int', fk: true, hot: true },
+      ] });
+    const dd = tableCard(800, 90, { name: 'dim_date', icon: 'clock', tone: 'violet', w: 200, delay: 0.4,
+      cols: [
+        { name: 'date_key', type: 'int', key: true },
+        { name: 'full_date', type: 'date' },
+        { name: 'fiscal_year', type: 'int' },
+      ] });
+    const prof = tableCard(400, 320, { name: 'dim_profile', icon: 'layers', tone: 'amber', w: 310, delay: 0.5,
+      cols: [
+        { name: 'profile_key', type: 'int', key: true },
+        { name: 'age_band', type: '35-44' },
+        { name: 'income_band', type: '60-80k' },
+        { name: 'credit_tier', type: 'B' },
+      ] });
+    body += fact.svg + cust.svg + dd.svg + prof.svg;
+    body += connector({ x: fact.right, y: fact.rowCy(0), side: 'right' }, { x: cust.left, y: cust.rowCy(0), side: 'left' }, { from: 'many', to: 'one', delay: 0.7 }).svg;
+    body += connector({ x: fact.right, y: fact.rowCy(1), side: 'right' }, { x: prof.left, y: prof.rowCy(0), side: 'left' }, { from: 'many', to: 'one', delay: 0.8 }).svg;
+    body += connector({ x: cust.right, y: cust.rowCy(3), side: 'right' }, { x: dd.left, y: dd.rowCy(0), side: 'left' }, { from: 'many', to: 'one', delay: 0.9 }).svg;
+    body += chip(dd.cx, dd.bottom + 32, 'outrigger', { icon: 'merge', iconVar: '--violet', w: 120, delay: 1.0 });
+    body += chip(870, prof.rowCy(2), 'mini-dimension · ≤ 400 rows', { icon: 'layers', iconVar: '--amber', w: 246, delay: 1.1 });
+    body += caption(VW / 2, 550, 'dim_customer borrows dim_date through an outrigger key; volatile bands live in the small dim_profile.', { delay: 1.3 });
+    return assemble({ slug: 'dimension-tables', aria: 'An outrigger dimension and a mini-dimension', body, note: snap.note });
+  }
+
+  /* ── hierarchy view: dim_date with a drill-up chain + time-of-day dim ────── */
   if (view === 'hierarchy') {
-    const w = 260, x = 110, y = 170;
-    const card = tableCard(x, y, { name: 'dim_date', icon: 'clock', tone: 'violet', cols: DIM_DATE, w });
+    const w = 260, x = 90, y = 100;
+    const card = tableCard(x, y, { name: 'dim_date', icon: 'clock', tone: 'violet', cols: DIM_DATE.map((c, i) => ({ ...c, hot: i >= 5 && i <= 7 })), w });
     body += card.svg;
     const levels = ['full_date', 'month', 'quarter', 'year'];
-    const lx = 560, lgap = 92;
+    const lx = 490, lgap = 92;
     let prev = null;
     levels.forEach((lv, i) => {
-      const cy = y + 30 + i * lgap;
-      const c = chip(lx, cy, lv, { icon: 'chevron', iconVar: '--violet', w: 180, delay: 0.7 + i * 0.18 });
+      const cy = y + 40 + i * lgap;
+      const c = chip(lx, cy, lv, { icon: 'chevron', iconVar: '--violet', w: 170, delay: 0.7 + i * 0.18 });
       body += c;
       if (prev) {
         body += connector({ x: lx, y: prev + 13, side: 'right' }, { x: lx, y: cy - 13, side: 'right' }, { from: 'many', to: 'one', delay: 0.8 + i * 0.18, ghost: true }).svg;
@@ -99,10 +201,20 @@ export function renderDimensionTablesScene(snap, opts = {}) {
     });
     body += connector(
       { x: card.right, y: card.rowCy(1), side: 'right' },
-      { x: lx - 90, y: y + 30, side: 'left' },
+      { x: lx - 85, y: y + 40, side: 'left' },
       { delay: 1.0, ghost: true }).svg;
-    body += caption(VW / 2, 548, 'day rolls up to month, quarter, year — every level a column, so drill-down is a GROUP BY.', { delay: 1.5 });
-    return assemble({ slug: 'dimension-tables', aria: 'A date dimension with its hierarchy as columns', body, note: snap.note });
+    const tod = tableCard(700, 140, { name: 'dim_time_of_day', icon: 'clock', tone: 'slate', w: 280, delay: 0.6,
+      cols: [
+        { name: 'time_key', type: 'int', key: true },
+        { name: 'hour', type: '0-23' },
+        { name: 'minute', type: '0-59' },
+        { name: 'day_part', type: 'text' },
+      ] });
+    body += tod.svg;
+    body += chip(tod.cx, tod.top - 30, '1,440 rows · separate', { icon: 'layers', iconVar: '--ink-2', w: 200, delay: 1.0 });
+    body += chip(tod.cx, tod.bottom + 40, 'date keys in one declared time zone', { icon: 'globe', iconVar: '--accent', w: 290, delay: 1.2 });
+    body += caption(VW / 2, 560, 'Day rolls up to month, quarter, year as columns; fiscal and holiday columns ride along; time of day is its own dimension.', { delay: 1.5 });
+    return assemble({ slug: 'dimension-tables', aria: 'A date dimension with its hierarchy as columns, plus a time-of-day dimension', body, note: snap.note });
   }
 
   /* ── slice / recap: lean fact joined to a wide dimension ─────────────────── */

@@ -6,7 +6,8 @@
    Input: a view-snapshot { view, note }.
    Output: { svg, layer, rail, flows, note } (shell contract).
 
-   Views: 'change', 'history', 'overwrite-problem', 'spectrum', 'types', 'recap'.
+   Views: 'change', 'history', 'overwrite-problem', 'spectrum', 'types', 'type4',
+   'recap'.
    Any unknown view falls through to the 'recap' path. */
 
 import { tableCard, connector, chip, band, caption, assemble, VW } from '../engine/schema2d.js';
@@ -89,21 +90,70 @@ export function renderScdOverviewScene(snap, opts = {}) {
     return assemble({ slug: 'scd-overview', aria: 'The per-attribute overwrite-or-preserve choice', body, note: snap.note });
   }
 
-  /* ── types view: the spectrum of SCD types ─────────────────────────────── */
+  /* ── type4 view: Kimball's mini-dimension vs the "history table" usage ───── */
+  if (view === 'type4') {
+    body += band(30, 62, 500, 446, 'Kimball Type 4 — mini-dimension', { sub: 'fast-changing bands split out; the fact carries both keys', delay: 0 });
+    body += band(550, 62, 460, 446, 'History-table "Type 4"', { sub: 'current row in one table, old versions in another', delay: 0.2 });
+
+    const fact = tableCard(50, 220, { name: 'fact_sales', icon: 'database', tone: 'violet', w: 190, delay: 0.3,
+      cols: [
+        { name: 'customer_sk', type: 'int', fk: true },
+        { name: 'profile_key', type: 'int', fk: true },
+        { name: 'amount', type: 'dec' },
+      ] });
+    const cust = tableCard(300, 128, { name: 'dim_customer', icon: 'app', tone: 'accent', w: 210, delay: 0.4,
+      cols: [
+        { name: 'customer_sk', type: 'int', key: true },
+        { name: 'customer_id', type: 'int' },
+        { name: 'name', type: 'text' },
+      ] });
+    const prof = tableCard(300, 300, { name: 'dim_profile', icon: 'layers', tone: 'amber', w: 210, delay: 0.5,
+      cols: [
+        { name: 'profile_key', type: 'int', key: true },
+        { name: 'age_band', type: '35-44' },
+        { name: 'income_band', type: '60-80k' },
+        { name: 'credit_tier', type: 'B' },
+      ] });
+    body += fact.svg + cust.svg + prof.svg;
+    body += connector({ x: fact.right, y: fact.rowCy(0), side: 'right' }, { x: cust.left, y: cust.rowCy(0), side: 'left' }, { from: 'many', to: 'one', delay: 0.8 }).svg;
+    body += connector({ x: fact.right, y: fact.rowCy(1), side: 'right' }, { x: prof.left, y: prof.rowCy(0), side: 'left' }, { from: 'many', to: 'one', delay: 0.9 }).svg;
+
+    const cur = tableCard(620, 136, { name: 'customer_current', icon: 'app', tone: 'accent', w: 320, delay: 0.5,
+      cols: [
+        { name: 'customer_id', type: '42', key: true },
+        { name: 'region = West', type: 'text', hot: true },
+      ] });
+    const hist = tableCard(620, 296, { name: 'customer_history', icon: 'folder', tone: 'slate', w: 320, delay: 0.6,
+      cols: [
+        { name: 'customer_id', type: '42' },
+        { name: 'region = East', type: 'text', hot: true },
+        { name: 'valid_from', type: '2019-02-01' },
+        { name: 'valid_to', type: '2024-06-30' },
+      ] });
+    body += cur.svg + hist.svg;
+    body += connector({ x: cur.right, y: cur.rowCy(1), side: 'right' }, { x: hist.right, y: hist.rowCy(1), side: 'right' }, { bow: 46, delay: 1.0, ghost: true }).svg;
+
+    body += caption(VW / 2, 548, 'Same number, two designs: name the one you mean — facts reference a mini-dimension, not a history table.', { delay: 1.3 });
+    return assemble({ slug: 'scd-overview', aria: 'Two designs called SCD Type 4: a mini-dimension and a history table', body, note: snap.note });
+  }
+
+  /* ── types view: the spectrum of SCD types 0–7 ─────────────────────────── */
   const TYPES = [
     { nf: 'Type 0', label: 'retain original', sub: 'never changes — keep the first value forever', tone: 'slate', ic: 'check' },
     { nf: 'Type 1', label: 'overwrite', sub: 'no history — current value only (lossy)', tone: 'rose', ic: 'alert' },
     { nf: 'Type 2', label: 'new row per change', sub: 'full history — surrogate key + effective dates', tone: 'accent', ic: 'layers' },
     { nf: 'Type 3', label: 'previous-value column', sub: 'one step of history in an extra column', tone: 'slate', ic: 'merge' },
-    { nf: 'Type 4', label: 'history table', sub: 'move old versions to a separate table', tone: 'slate', ic: 'folder' },
-    { nf: 'Type 6', label: 'hybrid 1 + 2 + 3', sub: 'a Type-2 row plus current-value columns', tone: 'violet', ic: 'grid' },
+    { nf: 'Type 4', label: 'mini-dimension', sub: 'fast-changing attributes in their own small dimension', tone: 'slate', ic: 'folder' },
+    { nf: 'Type 5', label: 'mini-dim + current outrigger', sub: 'Type 4 plus a Type-1 key to the current mini-dim row', tone: 'violet', ic: 'merge' },
+    { nf: 'Type 6', label: 'hybrid 1 + 2 + 3', sub: 'a Type-2 row plus overwritten current-value columns', tone: 'violet', ic: 'grid' },
+    { nf: 'Type 7', label: 'dual keys', sub: 'surrogate key for as-was, durable key for as-is', tone: 'violet', ic: 'key' },
   ];
-  const top = 60, h = 72, gap = 14;
+  const top = 34, h = 60, gap = 8;
   TYPES.forEach((t, k) => {
     const y = top + k * (h + gap);
-    const d = k * 0.14;
+    const d = k * 0.12;
     body += band(90, y, VW - 320, h, `${t.nf} — ${t.label}`, { sub: t.sub, delay: d });
     body += chip(VW - 170, y + h / 2, t.nf, { icon: t.ic, iconVar: t.tone === 'rose' ? '--red' : t.tone === 'accent' ? '--accent' : t.tone === 'violet' ? '--violet' : '--green', w: 118, delay: d + 0.2 });
   });
-  return assemble({ slug: 'scd-overview', aria: 'The SCD types as a spectrum of history-keeping', body, note: snap.note });
+  return assemble({ slug: 'scd-overview', aria: 'The SCD types 0 to 7 as a spectrum of history-keeping', body, note: snap.note });
 }

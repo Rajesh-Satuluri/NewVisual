@@ -6,7 +6,7 @@
    Input: a view-snapshot { view, note }.
    Output: { svg, layer, rail, flows, note } (shell contract).
 
-   Views: 'star-dim', 'snowflake', 'chain', 'tradeoff', 'recap'.
+   Views: 'star-dim', 'snowflake', 'chain', 'tradeoff', 'outrigger', 'recap'.
    Any unknown view falls through to the 'recap' path. */
 
 import { tableCard, connector, chip, band, caption, assemble, VW, VH } from '../engine/schema2d.js';
@@ -78,6 +78,45 @@ export function renderSnowflakeSchemaScene(snap, opts = {}) {
     body += chip(770, 320, '3 joins', { icon: 'alert', iconVar: '--amber', w: 128, delay: 0.78 });
     body += caption(VW / 2, 512, 'Snowflake saves storage on tables that are already tiny, and costs join simplicity on every query.', { delay: 1.1 });
     return assemble({ slug: 'snowflake-schema', aria: 'Star versus snowflake tradeoff', body, note: snap.note });
+  }
+
+  /* ── outrigger: a large shared hierarchy snowflaked once, on purpose ───── */
+  if (view === 'outrigger') {
+    const fact = tableCard(40, 230, { name: 'fact_sales', icon: 'database', tone: 'accent', w: 210, delay: 0,
+      cols: [
+        { name: 'customer_key', type: 'int', fk: true },
+        { name: 'store_key', type: 'int', fk: true },
+        { name: 'revenue', type: 'numeric' },
+      ] });
+    const cust = tableCard(330, 100, { name: 'dim_customer', icon: 'app', tone: 'amber', w: 220, delay: 0.15,
+      cols: [
+        { name: 'customer_key', type: 'int', key: true },
+        { name: 'name', type: 'text' },
+        { name: 'geo_key', type: 'int', fk: true },
+      ] });
+    const store = tableCard(330, 330, { name: 'dim_store', icon: 'globe', tone: 'rose', w: 220, delay: 0.25,
+      cols: [
+        { name: 'store_key', type: 'int', key: true },
+        { name: 'store_name', type: 'text' },
+        { name: 'geo_key', type: 'int', fk: true },
+      ] });
+    const geo = tableCard(690, 190, { name: 'dim_geography', icon: 'grid', tone: 'green', w: 290, delay: 0.4,
+      cols: [
+        { name: 'geo_key', type: 'int', key: true },
+        { name: 'postcode', type: 'text' },
+        { name: 'region', type: 'text' },
+        { name: 'median_income', type: 'numeric' },
+        { name: 'census_year', type: 'int' },
+      ] });
+    body += fact.svg + cust.svg + store.svg + geo.svg;
+    body += connector({ x: fact.right, y: fact.rowCy(0), side: 'right' }, { x: cust.left, y: cust.rowCy(0), side: 'left' }, { from: 'many', to: 'one', delay: 0.7 }).svg;
+    body += connector({ x: fact.right, y: fact.rowCy(1), side: 'right' }, { x: store.left, y: store.rowCy(0), side: 'left' }, { from: 'many', to: 'one', delay: 0.8 }).svg;
+    body += connector({ x: cust.right, y: cust.rowCy(2), side: 'right' }, { x: geo.left, y: geo.rowCy(0), side: 'left' }, { from: 'many', to: 'one', delay: 0.95 }).svg;
+    body += connector({ x: store.right, y: store.rowCy(2), side: 'right' }, { x: geo.left, y: geo.rowCy(0), side: 'left' }, { from: 'many', to: 'one', delay: 1.05 }).svg;
+    body += chip(geo.cx, geo.top - 34, 'outrigger · shared · refreshed yearly', { icon: 'layers', iconVar: '--green', w: 330, delay: 1.2 });
+    body += chip(VW / 2, 510, 'product → category → department: keep flat', { icon: 'check', iconVar: '--accent', w: 390, delay: 1.35 });
+    body += caption(VW / 2, 560, 'Snowflake one large, shared, slowly refreshed branch; flatten the small stable hierarchies.', { delay: 1.5 });
+    return assemble({ slug: 'snowflake-schema', aria: 'A shared geography outrigger referenced by two dimensions', body, note: snap.note });
   }
 
   /* ── snowflake / chain / recap: the normalized chain ───────────────────── */

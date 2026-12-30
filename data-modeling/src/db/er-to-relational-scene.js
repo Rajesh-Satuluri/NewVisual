@@ -9,7 +9,8 @@
    Output: { svg, layer, rail, flows, note } (shell contract).
 
    Views: 'overview', 'entity-table', 'one-to-many', 'many-to-many',
-   'one-to-one', 'recap'. Any unknown view falls through to the 'recap' path. */
+   'one-to-one', 'weak-multi', 'ternary', 'recursive', 'recap'. Any unknown
+   view falls through to the 'recap' path. */
 
 import { tableCard, connector, chip, caption, assemble, VW } from '../engine/schema2d.js';
 
@@ -131,6 +132,87 @@ export function renderErToRelationalScene(snap, opts = {}) {
     return assemble({ slug: 'er-to-relational', aria: 'A one-to-one mapped by merge or unique foreign key', body, note: snap.note });
   }
 
+  /* ── weak-multi: a weak entity and a multivalued attribute ─────────────── */
+  if (view === 'weak-multi') {
+    const ord = tableCard(60, 64, { name: 'orders', icon: 'listOrdered', tone: 'violet', cols: ORDER_COLS, w: 240 });
+    const lines = tableCard(600, 54, { name: 'order_lines', icon: 'layers', tone: 'amber', w: 300, delay: 0.25, cols: [
+      { name: 'order_id', type: 'int · FK', key: true },
+      { name: 'line_no', type: 'int', key: true },
+      { name: 'product_id', type: 'int', fk: true },
+      { name: 'qty', type: 'int' },
+    ] });
+    const cust = tableCard(60, 300, { name: 'customers', icon: 'grid', tone: 'accent', w: 240, cols: [
+      { name: 'customer_id', type: 'int', key: true },
+      { name: 'name', type: 'text' },
+      { name: 'phones', type: 'multi', ghost: true },
+    ] });
+    const ph = tableCard(600, 310, { name: 'customer_phones', icon: 'file', tone: 'green', w: 300, delay: 0.35, cols: [
+      { name: 'customer_id', type: 'int · FK', key: true },
+      { name: 'phone', type: 'text', key: true },
+    ] });
+    body += ord.svg + lines.svg + cust.svg + ph.svg;
+    body += connector({ x: ord.right, y: ord.rowCy(0), side: 'right' }, { x: lines.left, y: lines.rowCy(0), side: 'left' },
+      { from: 'one', to: 'many', label: 'owns', delay: 0.6 }).svg;
+    body += connector({ x: cust.right, y: cust.rowCy(0), side: 'right' }, { x: ph.left, y: ph.rowCy(0), side: 'left' },
+      { from: 'one', to: 'many', label: 'has', delay: 0.8 }).svg;
+    body += chip(180, 236, 'ON DELETE CASCADE', { icon: 'alert', iconVar: '--amber', w: 200, delay: 1.0 });
+    body += chip(750, 256, 'PK = owner key + partial key', { icon: 'key', iconVar: '--amber', w: 290, delay: 1.1 });
+    body += chip(750, 450, 'multivalued → own table', { icon: 'layers', w: 250, delay: 1.2 });
+    body += caption(VW / 2, 548, 'order_lines is keyed (order_id, line_no) and dies with its order; phones leave customers for a table of their own.', { delay: 1.4 });
+    return assemble({ slug: 'er-to-relational', aria: 'A weak entity and a multivalued attribute mapped to tables', body, note: snap.note });
+  }
+
+  /* ── ternary: one table, three FKs, key from the cardinalities ─────────── */
+  if (view === 'ternary') {
+    const sup = tableCard(40, 70, { name: 'suppliers', icon: 'database', tone: 'accent', w: 210, cols: [
+      { name: 'supplier_id', type: 'int', key: true }, { name: 'name', type: 'text' }] });
+    const parts = tableCard(40, 290, { name: 'parts', icon: 'grid', tone: 'violet', w: 210, delay: 0.1, cols: [
+      { name: 'part_id', type: 'int', key: true }, { name: 'name', type: 'text' }] });
+    const proj = tableCard(790, 190, { name: 'projects', icon: 'target', tone: 'green', w: 210, delay: 0.2, cols: [
+      { name: 'project_id', type: 'int', key: true }, { name: 'name', type: 'text' }] });
+    const sp = tableCard(385, 160, { name: 'supplies', icon: 'merge', tone: 'amber', w: 270, delay: 0.35, cols: [
+      { name: 'supplier_id', type: 'int', fk: true },
+      { name: 'part_id', type: 'int', fk: true },
+      { name: 'project_id', type: 'int', fk: true },
+      { name: 'qty', type: 'int' },
+    ] });
+    body += sup.svg + parts.svg + proj.svg + sp.svg;
+    body += connector({ x: sup.right, y: sup.rowCy(0), side: 'right' }, { x: sp.left, y: sp.rowCy(0), side: 'left' }, { from: 'one', to: 'many', delay: 0.6 }).svg;
+    body += connector({ x: parts.right, y: parts.rowCy(0), side: 'right' }, { x: sp.left, y: sp.rowCy(1), side: 'left' }, { from: 'one', to: 'many', delay: 0.7 }).svg;
+    body += connector({ x: proj.left, y: proj.rowCy(0), side: 'left' }, { x: sp.right, y: sp.rowCy(2), side: 'right' }, { from: 'one', to: 'many', delay: 0.8 }).svg;
+    body += chip(sp.cx, sp.top - 30, 'one table, three FKs', { icon: 'merge', w: 220, delay: 0.9 });
+    body += chip(VW / 2, 420, 'all sides many → PK (supplier_id, part_id, project_id)', { icon: 'key', iconVar: '--amber', w: 470, delay: 1.1 });
+    body += chip(VW / 2, 466, 'one supplier per (part, project) → PK (part_id, project_id)', { icon: 'key', iconVar: '--amber', w: 490, delay: 1.25 });
+    body += caption(VW / 2, 548, 'A ternary fact keeps all three FKs together. A side the other two determine drops out of the key.', { delay: 1.4 });
+    return assemble({ slug: 'er-to-relational', aria: 'A ternary relationship mapped to one table with three foreign keys', body, note: snap.note });
+  }
+
+  /* ── recursive: a self-FK (1:N) and a two-FK link table (M:N) ──────────── */
+  if (view === 'recursive') {
+    const emp = tableCard(60, 150, { name: 'employees', icon: 'app', tone: 'accent', w: 290, cols: [
+      { name: 'employee_id', type: 'int', key: true },
+      { name: 'name', type: 'text' },
+      { name: 'manager_id', type: 'int · null', fk: true },
+    ] });
+    const crs = tableCard(640, 80, { name: 'courses', icon: 'book', tone: 'green', w: 250, delay: 0.2, cols: [
+      { name: 'course_id', type: 'int', key: true }, { name: 'title', type: 'text' }] });
+    const pre = tableCard(640, 300, { name: 'course_prereqs', icon: 'merge', tone: 'amber', w: 250, delay: 0.35, cols: [
+      { name: 'course_id', type: 'int · FK', key: true },
+      { name: 'prereq_id', type: 'int · FK', key: true },
+    ] });
+    body += emp.svg + crs.svg + pre.svg;
+    body += connector({ x: emp.right, y: emp.rowCy(2), side: 'right' }, { x: emp.right, y: emp.rowCy(0), side: 'right' },
+      { from: 'many', to: 'one', label: 'manages', bow: 100, delay: 0.6 }).svg;
+    body += connector({ x: crs.left, y: crs.rowCy(0), side: 'left' }, { x: pre.left, y: pre.rowCy(0), side: 'left' },
+      { from: 'one', to: 'many', label: 'course', bow: 80, delay: 0.8 }).svg;
+    body += connector({ x: crs.right, y: crs.rowCy(0), side: 'right' }, { x: pre.right, y: pre.rowCy(1), side: 'right' },
+      { from: 'one', to: 'many', label: 'requires', bow: 90, delay: 0.95 }).svg;
+    body += chip(205, 340, '1:N recursive → one self-FK', { icon: 'key', iconVar: '--amber', w: 270, delay: 1.1 });
+    body += chip(765, 450, 'M:N recursive → two FKs, one table', { icon: 'key', iconVar: '--amber', w: 330, delay: 1.2 });
+    body += caption(VW / 2, 548, 'manager_id points back into employees; course_prereqs holds two foreign keys into courses, named by role.', { delay: 1.4 });
+    return assemble({ slug: 'er-to-relational', aria: 'Recursive relationships mapped to a self foreign key and a link table', body, note: snap.note });
+  }
+
   /* ── recap: worked example + checked rules ─────────────────────────────── */
   const cust = tableCard(150, 150, { name: 'customers', icon: 'grid', tone: 'accent', cols: CUSTOMER_COLS, w: 250 });
   const order = tableCard(640, 178, { name: 'orders', icon: 'listOrdered', tone: 'violet', cols: ORDER_COLS, w: 250 });
@@ -139,9 +221,9 @@ export function renderErToRelationalScene(snap, opts = {}) {
     { x: cust.right, y: cust.rowCy(0), side: 'right' },
     { x: order.left, y: order.rowCy(1), side: 'left' },
     { from: 'one', to: 'many', label: '1 : N', delay: 0.6 }).svg;
-  const checks = ['entity→table', '1:N→FK', 'N:M→join'];
-  const gap = 262, startX = VW / 2 - (checks.length - 1) * gap / 2;
-  checks.forEach((t, i) => { body += chip(startX + i * gap, 548, t, { icon: 'check', w: 196, delay: 1.0 + i * 0.1 }); });
+  const checks = ['entity→table', '1:N→FK', 'N:M→join', '1:1→UNIQUE FK', 'weak · multi · n-ary'];
+  const gap = 200, startX = VW / 2 - (checks.length - 1) * gap / 2;
+  checks.forEach((t, i) => { body += chip(startX + i * gap, 548, t, { icon: 'check', w: 186, delay: 1.0 + i * 0.1 }); });
   body += caption(VW / 2, 500, 'Apply the entity rule to every box, the relationship rules to every line.', { delay: 1.4 });
   return assemble({ slug: 'er-to-relational', aria: 'The mapping rules checked against an example', body, note: snap.note });
 }
