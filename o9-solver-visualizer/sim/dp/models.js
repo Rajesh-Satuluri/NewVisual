@@ -12,6 +12,7 @@
 // Forecasts are left unrounded (rounding is a presentation choice); they are
 // floored at zero because demand cannot be negative.
 import { mean } from './util.js';
+import { causalModel, arima } from './regression.js';
 
 const nonNeg = a => a.map(v => (v == null ? v : Math.max(0, v)));
 
@@ -132,6 +133,8 @@ export const MODELS = {
   holt:           { label: 'Double exponential (Holt)', family: 'smoothing', params: { alpha: 0.3, beta: 0.1 }, minLength: 4, fn: holt },
   holtWinters:    { label: 'Triple exponential (Holt–Winters, additive)', family: 'smoothing', params: { alpha: 0.3, beta: 0.1, gamma: 0.2, m: 12, seasonal: 'additive' }, minLength: p => 2 * (p.m || 12) + 2, fn: holtWinters },
   holtWintersMult:{ label: 'Triple exponential (Holt–Winters, multiplicative)', family: 'smoothing', params: { alpha: 0.3, beta: 0.1, gamma: 0.2, m: 12, seasonal: 'multiplicative' }, minLength: p => 2 * (p.m || 12) + 2, fn: holtWinters },
+  arima:          { label: 'ARIMA(p, d, 0)', family: 'arima', params: { p: 1, d: 1 }, minLength: p => (p.d || 0) + (p.p || 1) + 4, fn: arima },
+  causal:         { label: 'Causal regression', family: 'causal', params: { drivers: {}, trend: true, seasonDummies: false, m: 12 }, minLength: 8, fn: causalModel },
   croston:        { label: 'Croston (intermittent)', family: 'intermittent', params: { alpha: 0.1 }, minLength: 6, fn: croston },
 };
 
