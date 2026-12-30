@@ -233,7 +233,7 @@ export const DP_PLAYGROUND = [
 ];
 export const DP_REFERENCE = [
   { id:'dp-master-map', label:'Master Map',  icon:'🗺️', phase:'Phase 7', desc:'The whole Demand Planning curriculum on one page.' },
-  { id:'dp-glossary',   label:'Glossary',    icon:'📖', phase:'Phase 7', desc:'About 80 demand-planning terms, each linked to its module.' },
+  { id:'dp-glossary',   label:'Glossary',    icon:'📖', phase:'Phase 7', desc:'92 demand-planning terms, searchable, each linked to the module that teaches it.' },
   { id:'dp-cheatsheet', label:'Cheat Sheet', icon:'📋', phase:'Phase 7', desc:'Formulas and rules of thumb: smoothing equations, accuracy metrics, mix %, FVA.' },
 ];
 export const DP_PRACTICE = [

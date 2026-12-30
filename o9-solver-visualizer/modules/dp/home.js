@@ -23,7 +23,9 @@ export function mount(container) {
         <div class="module-tag">o9 DP Mastery · Start Here</div>
         <h1 class="module-title">Master o9 Demand Planning</h1>
         <p class="module-subtitle">A beginner → interview-ready path through demand planning: framing the forecast, statistical and ML models, accuracy and best fit, hierarchy and consensus, the o9 ML forecasting engine, and how the forecast feeds the Supply solver.</p>
-        <div class="dp-status-banner">🏗️ <strong>Build in progress.</strong> All ${DP_MODULES.length} modules are built, each with a live canvas, interview Q&amp;A and a quiz. Playground pages: ${DP_PAGES.filter(p => DP_BUILT.has(p.id)).map(p => `<a href="#${p.id}">${p.label}</a>`).join(' · ') || 'coming next'}. The practice and review pages are next.</div>
+        ${DP_PAGES.every(p => DP_BUILT.has(p.id))
+          ? `<div class="dp-status-banner">✅ <strong>All built.</strong> ${DP_MODULES.length} modules, each with a live canvas, interview Q&amp;A and a quiz, plus ${DP_PAGES.length} pages: Forecast Lab, Forecast Replay, ML Lab, Demand → Supply, Master Map, Glossary, Cheat Sheet, Interview Q&amp;A, Mock Interview, Explain This Forecast, Dashboard and Review Center.</div>`
+          : `<div class="dp-status-banner">🏗️ <strong>Build in progress.</strong> All ${DP_MODULES.length} modules are built. Pages built so far: ${DP_PAGES.filter(p => DP_BUILT.has(p.id)).map(p => `<a href="#${p.id}">${p.label}</a>`).join(' · ') || 'none yet'}.</div>`}
       </div>
 
       <div class="scroll-content">

@@ -54,5 +54,14 @@ export const DP_BUILT = new Set([
   'dp-replay',
   'dp-ml-lab',
   'dp-bridge',
+  // Phase 7 practice, reference and review pages
+  'dp-master-map',
+  'dp-glossary',
+  'dp-cheatsheet',
+  'dp-interview',
+  'dp-mock-interview',
+  'dp-explain-forecast',
+  'dp-dashboard',
+  'dp-review',
 
 ]);
