@@ -73,3 +73,18 @@ payments — auth rate per network 2 Mar (risk-blocked not sent, per attempt, in
 day (fees/payout/dispute fee excluded). chat — messages per active user 3 Mar = 2.6 (system notice, dup opens) + median first response
 over 1:1 chats 12 min (LEAD trap, mean, group chat). ads — last click within 7 days (window, invalid clicks, post-conversion click,
 other advertiser, first vs last) + CTR/CPA for LA day via date(ts,'-7 hours') (impr×clicks join 15 rows; UTC date CTR 50%).
+
+### Agent E (sql-practice-metrics): NOT STARTED (stub untouched). hud plan: DM5-E block after /DM4-E with pmQuestion, pmAnswer, pmTrap;
+reuse activeUsers, cohortSize, retainedPct, funnelSteps, convRate, expUnits, expArms, grain, dupRows.
+Dataset through 2026-03-31: users u1–u3 signup 01-05, u4–u5 02-02, u6 02-16, u7–u8 03-02, u9 03-27 (immature); events ~28 rows (u7 event
+03-01 23:50 before signup; u4 exact dup 02-03 08:15; funnel view_template→create_doc→share_doc, u3 creates before viewing, u5 creates 12 days
+after viewing); orders 10 rows amounts 9,24,9,12,18,30,9,24,48,120; assignments (u8 in both variants; u2 logged twice in treatment →
+HAVING COUNT(*)>1 trap); dim_user SCD2 valid_to exclusive (u1 basic→pro 03-01; u3 basic→free 03-15; u5 basic→pro 03-15 with order 03-15).
+Expected (hand-computed, not yet run): 0 pre-signup u7 + dup u4×2; 1 DAU 03-02..08 = 1,2,0,1,1,0,1; 2 MAU Jan 3/4 user-days, Feb 5/5,
+Mar 7/13 → ~6.0%; 3 D1/D7 by daily cohort excl 03-27: 01-05 66.7/33.3, 02-02 50/50, 02-16 0/0, 03-02 50/100; 4 funnel 5→3→2;
+5 growth Jan 3/0/0/0, Feb 3/2/0/1, Mar 3/3/1/2; 6 A/B both-variants u8, control 1/3, treatment 2/3; 7 revenue by plan at purchase
+basic 39 pro 264 (current plan gives pro 285 free 18); 8 March ARPU 249/7=35.57, median 27 (mean 41.5); 9 by signup month Jan 3,3,219,73.0,87.7%
+Feb 3,1,36,12.0,66.7% Mar 3,1,48,16.0,100%; 10 recap sort trap→fix.
+Brief fix applied: week start is date(d,'-6 day','weekday 1').
+
+## All six agents paused cleanly at reading/planning stage — NO lesson/scene/hud files were edited. Engine + stubs are committed.

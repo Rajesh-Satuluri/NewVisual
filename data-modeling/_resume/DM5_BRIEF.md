@@ -21,7 +21,7 @@ or an array. The cards render below the scene. Kinds:
   the `solution`'s result: column NAMES ignored, values compared (numbers rounded to 4 dp), row order only if `ordered:true`.
   SQLite dialect rules for setup/solution (say "SQLite dialect" once in the lesson so learners aren't surprised):
   - dates as TEXT 'YYYY-MM-DD' / 'YYYY-MM-DD HH:MM:SS'; use date(), strftime('%Y-%m', d), julianday(a)-julianday(b),
-    date(d,'+7 day'), date(d,'weekday 1','-7 day') for week start. No DATE_TRUNC, no INTERVAL, no ::casts, no ILIKE.
+    date(d,'+7 day'), date(d,'-6 day','weekday 1') for the Monday week start (NOT date(d,'weekday 1','-7 day'), which is wrong when d is a Monday). No DATE_TRUNC, no INTERVAL, no ::casts, no ILIKE.
   - Window functions, CTEs (incl. recursive), FILTER (WHERE …) on aggregates, NULLS FIRST/LAST, UPSERT (ON CONFLICT) all work.
   - Integer division truncates: use 1.0*x/y or ROUND(100.0*x/y, 1).
   - No RIGHT/FULL JOIN worries: SQLite ≥3.39 supports them, but prefer LEFT JOIN.
