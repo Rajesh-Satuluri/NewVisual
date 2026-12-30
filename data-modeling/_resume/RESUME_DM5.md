@@ -29,3 +29,12 @@ backward-compatible changes. FIX: phase order should be Expand → Dual-write �
 between backfill and dual-write go stale) — reorder step 2 body + scene. end-to-end — sort conceptual/logical/physical (0), pick
 types/constraints (3), SQL anti-join orphan post_tags (4), new step: home-page query latest 3 published posts + author + TAG count
 (no comments table; add post.status so drafts can be newest — NULL published_at wouldn't catch a missing filter).
+
+### Agent D (sql-practice-windows): NOT STARTED (stub untouched, no hud block). Reuse grid/sqlCard/slidingFrame exported by
+src/db/sql-window-patterns-scene.js (existing theory lesson sql-window-patterns — practice lesson should link to it, not repeat it).
+Planned dataset: users u1–u5 (US/DE); events 23 rows (dupes 8/9 and 15/16; u2 gap exactly 30 min so > vs >= differ; u5 single
+event; day gaps); payments 13 rows, paid_at date, ties u1 20/20 & u2 50/50, two payments on Mar 1/2/3/8, none Mar 7, u5 none, total 405.
+Steps 0 intro + % of total SUM() OVER (); 1 latest per user ROW_NUMBER (tie → event_id); 2 top amounts DENSE_RANK (6 rows vs RANK 5
+vs ROW_NUMBER 4); 3 running total ROWS vs RANGE on Mar 1 tie; 4 7-day moving avg + date spine (say "round to 2 decimals");
+5 LAG days since previous active day; 6 sessionization gap > 30 min via strftime('%s'); 7 islands one row per streak;
+8 FIRST_VALUE/LAST_VALUE default-frame trap; 9 mixed: top spender per country + share, days between 1st and 2nd payment; 10 recap + sort.
