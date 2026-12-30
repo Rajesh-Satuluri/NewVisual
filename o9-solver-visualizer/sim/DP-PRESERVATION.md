@@ -31,7 +31,19 @@ list by name only.
 | Forecast versions, lag accuracy, FVA | **Implemented** | One version per cycle; lag = target − cycle + 1; FVA per step versus the step before (naïve → stat → sales → consensus). |
 | Time fence | **Implemented (simple)** | Frozen zone rejects changes; slushy zone caps them at ± tolerance. |
 | Pipeline and trace | **Implemented** (`sim/dp-engine.js`) | 15 event types; every backtest score, winner, share and FVA number re-derives from the building blocks in tests. |
-| ML forecasting (CML) | **Phase 2** | Drivers and features, trees, boosting with Tweedie, direct / recursive / hybrid, slicing, importance, SHAP and stepwise decomposition. |
+| ML panel | **Implemented** (`ml/panel.js`) | A second, larger illustrative dataset for ML: 2 regions × 3 stores × 5 items = 30 series, 48 months. Regional seasonality, promo calendars known for the horizon, item- and region-specific promo response, Christmas (with a lead month) and Easter, one growing item, one intermittent part. Seeded; no tenant data. |
+| Feature engineering | **Implemented** (`ml/features.js`) | o9-style names (`lag_1`, `window_3_lag_1_mean`, `month_of_year`). A step-h model only sees lags ≥ h. Lags from before a product existed are imputed with its known mean. |
+| Categorical driver encoding (flag / one-hot with lead-lag / triangular) | **Our interpretation** | The Guide names one-hot and triangular encoding as the "ML Driver Lead Lag Method" but gives no formula; the construction here is ours. |
+| Gradient-boosted trees | **Implemented** (`ml/tree.js`, `ml/gbm.js`) | Second-order trees (gain G²/(H+λ), leaf −G/(H+λ)), depth 3, min leaf 3, λ = 1, 80 rounds, learning rate 0.1. Objectives: Tweedie (ρ = 1.5, the Guide's default), Poisson, squared error. No column/row subsampling, no early stopping, no categorical splits. Not LightGBM — a small, readable teaching implementation. |
+| Global model with per-series scaling | **Simplified** | One pooled model across series, each scaled by its mean of non-zero months. A "relative" target (ratio to the recent level) is available but off by default. |
+| Direct / recursive / hybrid strategies | **Implemented** (`ml/strategy.js`) | Hybrid = direct up to a cutoff, then the step-cutoff model on direct predictions (the Guide's description). On the panel at the default origin direct beats recursive and hybrid matches direct with half the models; at other origins the order can change. |
+| Multi-level, multi-horizon | **Implemented** (`ml/horizons.js`) | Short (item × store, direct) / mid (item × region, hybrid) / long (item, recursive), split to stores by 12-month mix, stitched by horizon end; seam jumps measured. |
+| Slicing and Slice Recommender | **Implemented (simplified)** (`ml/slicing.js`) | The recommender ranks attributes by adjusted η² of seasonal shape and promo response, and flags slices that are too small; o9's statistics are not documented. Validation is a multi-origin backtest of global vs per-slice models; on a panel this small its verdict depends on the origins and the strategy. |
+| Driver and feature importance | **Implemented** (`ml/explain.js`) | Gain and split, at feature level and grouped into buckets like the Guide's Driver Importance. |
+| SHAP decomposition | **Implemented (exact, grouped)** | Exact Shapley values over driver groups against a background sample of training rows, in units. The Guide says o9's SHAP does not work with Tweedie; this teaching version does, because it explains predictions, not raw scores. |
+| Stepwise decomposition | **Implemented** | As the Guide describes: drivers off (no promo, no holiday, regular price) for a baseline, re-added in gain-importance order; baseline + deltas = forecast. |
+| Driver control tables | **Implemented** (`ml/drivers.js`) | Per-market availability and months-ahead; one iteration per market. |
+| ML run with trace | **Implemented** (`sim/dp-ml.js`) | 8 event types; about 1.6 s for the default direct run in Node. |
 | o9 capabilities named only in the Guide's contents (NPI v1/v2, deal, key-account, sell-out, EDI, exceptions, publishing…) | **Map level** | Taught as a capability map, not executed. |
 | o9's actual forecasting code, tenant data, Delta Lake integration, batch infrastructure | **Out of scope** | |
 
@@ -55,7 +67,12 @@ randomness is seeded `mulberry32`.
 
 ## Build status
 
-- **Phase 1 (this build):** steps 1.1–1.12 — dataset, outliers, segmentation,
+- **Phase 2 (this build):** steps 2.1–2.9 — features and encodings, regression
+  tree, gradient boosting (Tweedie / Poisson / squared error), ML panel and
+  direct / recursive / hybrid strategies, multi-level multi-horizon stitching,
+  slicing and the slice recommender, importance / SHAP / stepwise
+  decomposition, driver control tables, the ML run with its trace.
+- **Phase 1:** steps 1.1–1.12 — dataset, outliers, segmentation,
   baselines, smoothing, regression / ARIMA, accuracy, backtest and best fit,
   hierarchy, consensus / versions / FVA / time fence, pipeline with trace,
   this ledger.
