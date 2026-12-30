@@ -183,6 +183,18 @@ body:not([data-ws="python"]) #pyProgress { display: none !important; }
 .challenge-actions { display: flex; gap: 8px; margin-top: 10px; }
 .challenge-sol { margin-top: 10px; }
 
+/* ---- problem -> pattern explainer backlink ---- */
+.prob-pattern-link { margin: 10px 0 2px; }
+.ppl-btn { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; text-align: left;
+  background: var(--bg-2); border: 1px solid var(--border-soft); border-radius: 9px;
+  color: var(--text-2); font: inherit; font-size: 13px; line-height: 1.4; padding: 7px 12px; cursor: pointer;
+  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease), background var(--dur) var(--ease); }
+.ppl-btn:hover { border-color: var(--brand); color: var(--text); background: var(--bg-3); }
+.ppl-btn b { color: var(--text); font-weight: 700; }
+.ppl-ic { font-size: 14px; flex: 0 0 auto; }
+.ppl-tx { overflow: hidden; text-overflow: ellipsis; }
+.ppl-go { color: var(--brand-2); font-weight: 800; flex: 0 0 auto; }
+
 /* ---- visualizations ---- */
 .viz { margin: 14px 0 4px; background: var(--bg-2); border: 1px solid var(--border-soft); border-radius: var(--radius-sm); padding: 16px; }
 /* Embedded pattern-explainer viz: cap width so the 560-unit SVGs render near

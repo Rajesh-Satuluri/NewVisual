@@ -175,6 +175,14 @@
     for (var i = 0; i < gs.length; i++) if (gs[i].category === label) return gs[i].problems;
     return [];
   }
+  // Backlink: the 35-pattern explainer that teaches a given problem (or null).
+  function patternIntroForProblem(p) {
+    if (!p || !supportsPatterns35()) return null;
+    var label = (reg().PATTERNS35 || {})[p.lc != null ? p.lc : p.id];
+    if (!label) return null;
+    var rec = patternIntroRec(label);   // null when that pattern ships no theory
+    return rec ? { id: rec.id, label: label } : null;
+  }
 
   // ---- cross-link a practice problem back to the Learn concepts that teach it ----
   // Same stack key drives both workspaces (sql/spark/numpy/pandas), so we match the
@@ -934,6 +942,17 @@
         '<span class="ph-cat">' + esc(p.category) + "</span>" + linkHtml +
       "</div>" +
       '<h1 class="ph-title">' + esc(p.title) + "</h1>";
+
+    // Backlink to the pattern explainer that teaches this problem.
+    var pIntro = patternIntroForProblem(p);
+    if (pIntro) {
+      var plWrap = h("div", { class: "prob-pattern-link" });
+      var plBtn = h("button", { class: "ppl-btn", title: "Open the pattern explainer" },
+        '<span class="ppl-ic">📖</span><span class="ppl-tx">Learn the pattern · <b>' + esc(pIntro.label) + '</b></span><span class="ppl-go">→</span>');
+      plBtn.addEventListener("click", function () { window.BLIND75.goTo("practice", cur.stack, pIntro.id); });
+      plWrap.appendChild(plBtn);
+      header.appendChild(plWrap);
+    }
 
     var actions = h("div", { class: "ph-actions" });
     var grp = h("div", { class: "status-group" });
