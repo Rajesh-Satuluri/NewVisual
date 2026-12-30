@@ -864,13 +864,32 @@
     if (t.vizType && window.PYVIZ) {
       try { var v = window.PYVIZ.build({ type: t.vizType, data: t.vizData || {} }); if (v) { var vw = h("div", { class: "p35-viz" + (t.vizType === "joinExecLab" ? " wide" : "") }); vw.appendChild(v); sec("Visualization", vw); } } catch (e) {}
     }
-    if (t.template) sec("PySpark template", codeBlock(t.template, "python"));
+    if (t.template) {
+      var tw = h("div", {});
+      tw.appendChild(codeBlock(t.template, "python"));
+      if (t.templateNotes && t.templateNotes.length) {
+        var tn = h("div", { class: "p35-tnotes" });
+        t.templateNotes.forEach(function (n) {
+          tn.appendChild(h("div", { class: "p35-tnote" },
+            '<code class="p35-tn-code">' + esc(n.code) + '</code>' +
+            '<span class="p35-tn-note">' + esc(n.note) + '</span>'));
+        });
+        tw.appendChild(tn);
+      }
+      sec("PySpark template", tw);
+    }
     if (t.dataTrace && t.dataTrace.length) {
       var rows = t.dataTrace.map(function (d) { return [d.line, d.df, d.step, d.rows, d.note]; });
       var wrap = h("div", {});
       wrap.appendChild(p35Table(["Line", "DataFrame", "Step", "Rows", "What Spark does"], rows, true));
       if (t.returns) wrap.appendChild(h("div", { class: "p35-returns" }, "Returns " + esc(t.returns)));
       sec("Data trace", wrap);
+    }
+    if (t.workedExample && t.workedExample.cols && t.workedExample.rows) {
+      var we = h("div", {});
+      we.appendChild(p35Table(t.workedExample.cols, t.workedExample.rows, true));
+      if (t.workedExample.note) we.appendChild(h("div", { class: "p35-we-note" }, esc(t.workedExample.note)));
+      sec("Worked example — real values", we);
     }
     if (t.whyOptimal) sec("Why it's optimal", "<p>" + esc(t.whyOptimal) + "</p>");
     if (t.likelyFollowup) sec("Likely follow-up", "<p><b>" + esc(t.likelyFollowup.q) + "</b> " + esc(t.likelyFollowup.a) + "</p>");
@@ -880,6 +899,20 @@
       if (t.triggerSignals) { var c1 = h("div", { class: "p35-col" }); c1.appendChild(h("h3", { class: "p35-h3 sig" }, "Trigger signals")); c1.appendChild(p35Bullets(t.triggerSignals)); cols.appendChild(c1); }
       if (t.commonTraps) { var c2 = h("div", { class: "p35-col" }); c2.appendChild(h("h3", { class: "p35-h3 trap" }, "Common traps")); c2.appendChild(p35Bullets(t.commonTraps)); cols.appendChild(c2); }
       var s = h("div", { class: "p35-sec" }); s.appendChild(cols); main.appendChild(s);
+    }
+
+    if (t.pitfall && (t.pitfall.bad || t.pitfall.fix)) {
+      var pf = h("div", { class: "p35-pitfall" });
+      var bad = h("div", { class: "p35-pf bad" });
+      bad.appendChild(h("div", { class: "p35-pf-lbl" }, "✗ Common mistake"));
+      if (t.pitfall.bad) bad.appendChild(codeBlock(t.pitfall.bad, "python"));
+      if (t.pitfall.badNote) bad.appendChild(h("div", { class: "p35-pf-note" }, esc(t.pitfall.badNote)));
+      var good = h("div", { class: "p35-pf good" });
+      good.appendChild(h("div", { class: "p35-pf-lbl" }, "✓ Correct"));
+      if (t.pitfall.fix) good.appendChild(codeBlock(t.pitfall.fix, "python"));
+      if (t.pitfall.fixNote) good.appendChild(h("div", { class: "p35-pf-note" }, esc(t.pitfall.fixNote)));
+      pf.appendChild(bad); pf.appendChild(good);
+      sec("Watch out — wrong vs right", pf);
     }
 
     main.appendChild(h("div", { class: "p35-hood-divider" }, "<span>Under the hood</span>"));
