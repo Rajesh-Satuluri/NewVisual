@@ -21,6 +21,17 @@ export const schemaVersioningLesson = {
     { text: 'A registry turns the compatibility rules into an automatic gate everyone shares', step: 5 },
   ],
 
+  check: {
+    q: `A subject in plain BACKWARD mode has accepted v1 → v2 → v3, each checked against the version before. A new consumer on v3 must replay the topic from the beginning, which still holds v1 records. Is that guaranteed to work?`,
+    answer: 3,
+    options: [
+      { text: `Yes: every version passed the gate, so the whole chain is compatible.`, why: `Each link was checked, but only against the version just before it. v2 vs v1 and v3 vs v2 passing does not prove that v3 can read v1.` },
+      { text: `Yes: registering a new version re-checks it against all earlier ones.`, why: `That is what the _TRANSITIVE modes do. The default modes check only against the latest version.` },
+      { text: `No: consumers can only read records written with the latest schema.`, why: `Every record carries its schema ID, and the registry keeps old versions, so old records can be resolved. The question is whether v3 is compatible with v1.` },
+      { text: `No: v3 was never checked against v1; that needs BACKWARD_TRANSITIVE.`, why: `Right. Non-transitive modes guarantee only adjacent pairs. A _TRANSITIVE mode checks each new version against the whole chain.` },
+    ],
+  },
+
   steps: [
     { // 0 PROBLEM
       chapter: 'problem', short: 'Everyone guesses',

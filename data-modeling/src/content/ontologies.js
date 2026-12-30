@@ -21,6 +21,17 @@ export const ontologiesLesson = {
     { text: 'State classes, properties and rules once; let inference do the rest', step: 5 },
   ],
 
+  check: {
+    q: `Your OWL ontology says <code>:drives</code> has domain <code>:Driver</code>. A data load asserts <code>:truck42 :drives :car7</code>, where <code>:truck42</code> is only known to be a <code>:Vehicle</code>. What does the reasoner do?`,
+    answer: 0,
+    options: [
+      { text: `It infers that <code>:truck42</code> is a <code>:Driver</code> and keeps the triple.`, why: `Right. In OWL, <code>rdfs:domain</code> is an inference rule, not a validation check. To reject data like this you need SHACL shapes.` },
+      { text: `It rejects the triple, because the subject is not a <code>:Driver</code>.`, why: `That is SQL-style constraint thinking. OWL domains never reject data; they add the class membership the axiom implies.` },
+      { text: `It treats the triple as false, since nothing says <code>:truck42</code> is a <code>:Driver</code>.`, why: `OWL is open-world: a missing fact is not false. The reasoner adds the missing membership instead of discarding the statement.` },
+      { text: `It reports an inconsistency, because a <code>:Vehicle</code> cannot also be a <code>:Driver</code>.`, why: `That only happens if the ontology declares the two classes disjoint with <code>owl:disjointWith</code>. Nothing here does, so one resource can be in both classes.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP — taxonomy
       chapter: 'setup', short: 'The is-a tree',

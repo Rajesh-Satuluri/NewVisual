@@ -25,6 +25,17 @@ export const busMatrixLesson = {
     { text: 'Plan the bus first; conformed dimensions guarantee integration', step: 5 },
   ],
 
+  check: {
+    q: `Sales is live on a conformed <code>dim_product</code>. To ship faster, the Returns team builds its own <code>dim_product</code> with slightly different category names. The bus matrix still shows an X under Product for both processes. What happens?`,
+    answer: 0,
+    options: [
+      { text: `Returns-vs-sales by category quietly mismatches, though the matrix looks fine.`, why: `Right. A mark records intent; conformance has to be real. Two near-identical dimensions make the drill-across drop or mismatch categories with no error.` },
+      { text: `Nothing, because the bus matrix forces both marts to share one dimension.`, why: `The matrix is a planning artifact. It ships no SQL and enforces nothing; the private copy goes unnoticed.` },
+      { text: `The Returns load fails, because conformed dimensions are checked by foreign keys.`, why: `Nothing fails. Silos fail quietly, which is why they survive; no load or constraint rejects the private copy.` },
+      { text: `Comparisons still work, as long as the two tables’ product keys happen to match.`, why: `Matching keys aren’t enough. Divergent attribute values such as category names break any <code>GROUP BY</code> across the two marts.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: 'Processes',

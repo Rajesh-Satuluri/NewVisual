@@ -23,6 +23,17 @@ export const keyValueModelingLesson = {
     { text: 'Design the key to the access pattern, serialize the aggregate as the value', step: 7 },
   ],
 
+  check: {
+    q: `Two checkout servers both <code>GET stock:A1</code> from Redis and see 5, subtract one, and <code>SET</code> it to 4. One sale has vanished. What fixes it?`,
+    answer: 3,
+    options: [
+      { text: `Give <code>stock:A1</code> a TTL so stale values expire before the next read.`, why: `A TTL deletes a key after a time. It does nothing about two clients overwriting each other’s update.` },
+      { text: `Store stock inside a larger JSON value with the product, read and written whole.`, why: `Serializing the aggregate doesn’t help: a read-then-write of a bigger value races in exactly the same way.` },
+      { text: `Move to an ordered key-value store, so writes to the key are applied in key order.`, why: `Ordered stores sort keys to support range scans. They don’t serialize concurrent writes to one key.` },
+      { text: `Make the write conditional, e.g. <code>WATCH</code> … <code>MULTI</code> … <code>EXEC</code>, so the loser retries.`, why: `Right. A compare-and-set applies only if the key is unchanged since it was read. The losing client re-reads 4 and writes 3.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP — the dictionary
       chapter: 'setup', short: 'A dictionary',
@@ -82,7 +93,7 @@ export const keyValueModelingLesson = {
       callout: { kind: 'insight', text: 'Hash KV: exact key, O(1), neighbours scattered. Ordered KV: sorted keys, so a key prefix is a range query. Design keys for whichever you have.' },
       aside: [
         { kind: 'practice', text: `Range reads by store: <code>etcdctl get order:42: --prefix</code>; FoundationDB <code>getRange</code>; a RocksDB iterator <code>Seek("order:42:")</code>; an HBase/Bigtable scan with start and stop row. In a hash store you get ordering only <em>inside</em> one key: a Redis sorted set (<code>ZADD orders:42 &lt;ts&gt; o1001</code>, then <code>ZRANGE orders:42 … BYSCORE</code>) or a DynamoDB sort key within one partition.` },
-        { kind: 'gotcha', text: `Lexicographic order is byte order: <code>order:42:</code> also prefixes <code>order:420:</code>. End the prefix with a delimiter <em>after</em> a fixed-width id (<code>order:00042:</code>) so one user's range never runs into another's.` },
+        { kind: 'gotcha', text: `Lexicographic order is byte order: a scan for the prefix <code>order:42</code> (no trailing delimiter) also returns <code>order:420:…</code> and <code>order:4217:…</code>. Always end the prefix with the delimiter (<code>order:42:</code>), and use fixed-width ids (<code>order:00042:</code>) if you also want users to sort numerically.` },
       ],
       changes: ['~ hash KV: exact key only, neighbours scattered', '+ ordered KV: prefix order:42: = one range scan', '! zero-pad numbers, ISO dates; no leading timestamp'],
       metrics: { latency: 1, requests: 1, hitRate: 100, accessPatterns: 5 },

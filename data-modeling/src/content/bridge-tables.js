@@ -26,6 +26,17 @@ export const bridgeTablesLesson = {
     { text: 'Bridges resolve multi-valued dimensions without double-counting', step: 7 },
   ],
 
+  check: {
+    q: `A $1,000 joint account has two equal owners, linked through <code>bridge_account_owner</code>. The bank wants balances per customer that add up to its true total. Which query gives that?`,
+    answer: 1,
+    options: [
+      { text: `<code>SUM(balance)</code> through the bridge, grouped by customer.`, why: `That is the unweighted impact view: each owner is credited the full $1,000, so the bank’s total doubles to $2,000.` },
+      { text: `<code>SUM(balance * weight)</code> through the bridge, with a weight of 0.5 per owner.`, why: `Right. The weighting factor splits the measure, with each account’s weights summing to 1.0: $500 per owner, $1,000 in total.` },
+      { text: `<code>COUNT(DISTINCT account_key)</code> per customer, since distinct counts survive fan-out.`, why: `Distinct counts do survive the fan-out, but they count accounts, not money. The question asks for balances.` },
+      { text: `Store both owners as <code>'42,43'</code> in one column on the account and parse it.`, why: `A packed list breaks 1NF and can’t be joined or grouped without parsing. It does nothing about the double count.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: 'The star assumes 1:N',

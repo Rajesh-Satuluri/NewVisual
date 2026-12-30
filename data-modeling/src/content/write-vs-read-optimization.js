@@ -21,6 +21,17 @@ export const writeVsReadOptimizationLesson = {
     { text: 'Choose the cheap side for the dominant operation; hybrids for the tail', step: 5 },
   ],
 
+  check: {
+    q: `A timeline fans out on write. One account has ten million followers, and each of its posts floods the write path and lags everyone’s feed. What does the lesson recommend?`,
+    answer: 0,
+    options: [
+      { text: `Fan out on write for most users; pull this account’s posts in at read time.`, why: `Right. The hybrid pays write cost where fan-out is bounded and read cost where it isn’t, merging celebrity posts into the precomputed feed.` },
+      { text: `Switch every user to fan-out-on-read, since writes are now the bottleneck.`, why: `That slows every timeline read to fix one account. Feeds are read far more than written, so fan-out-on-write stays the default.` },
+      { text: `Add write capacity so the ten million copies finish faster.`, why: `Each post is still ten million writes. Extra capacity buys time, but the burst grows with the follower count and keeps lagging.` },
+      { text: `Store full post bodies in each feed so readers never fetch posts separately.`, why: `That makes every fanned-out copy bigger and the write storm worse, without reducing the number of writes.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP
       chapter: 'setup', short: 'The read/write dial',

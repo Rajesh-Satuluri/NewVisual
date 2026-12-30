@@ -24,6 +24,17 @@ export const secondNormalFormLesson = {
     { text: 'No partial dependencies is the 2NF rule', step: 5 },
   ],
 
+  check: {
+    q: `<code>order_lines(order_id, product_id, qty, product_name)</code> gets a new surrogate primary key <code>line_id</code>. A teammate says it is now in 2NF automatically, since the key has only one column. Do you agree?`,
+    answer: 2,
+    options: [
+      { text: `Yes: a one-column key has no parts, so no partial dependency is possible.`, why: `That holds for the declared key, but normal forms are judged against every candidate key, and (order_id, product_id) is still one.` },
+      { text: `Yes, as long as product_name is also declared NOT NULL on every line.`, why: `NOT NULL has nothing to do with which attributes a column depends on. The partial dependency is still there either way.` },
+      { text: `Not really: (order_id, product_id) is still a key, and product_name depends on part of it.`, why: `Right. product_id → product_name is a partial dependency against the natural key. The surrogate hides it rather than removing it, so the update anomaly remains.` },
+      { text: `No: a surrogate key itself breaks 2NF, because it carries no meaning.`, why: `Surrogates are fine in normalized designs. The problem is the product fact that still rides on every line.` },
+    ],
+  },
+
   steps: [
     { // 0 — COMPOSITE KEY
       chapter: 'setup', short: 'Composite key',

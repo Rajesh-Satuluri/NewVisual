@@ -27,6 +27,17 @@ export const bcnfLesson = {
     { text: 'Every determinant is a key; the last anomaly is gone', step: 7 },
   ],
 
+  check: {
+    q: `<code>teaching(student, course, instructor)</code>, where instructor → course. Someone splits it into <code>takes(student, course)</code> and <code>taught_by(student, instructor)</code>. What happens when you join them back on student?`,
+    answer: 0,
+    options: [
+      { text: `Extra rows appear: student is a key of neither piece, so the split is lossy.`, why: `Right. The shared column must determine one side. Ana’s two courses pair with both of her instructors, giving four rows where two were real.` },
+      { text: `Some original rows go missing, which is what “lossy” means.`, why: `A lossy join never drops rows; it invents them. That is still information loss, because you cannot tell who taught Ana what.` },
+      { text: `Exactly the original rows return, since student belongs to every candidate key.`, why: `Being in every key is not enough. The lossless test needs the shared columns to determine all of one piece, and student alone does not.` },
+      { text: `The original rows return, but (student, course) → instructor can no longer be enforced.`, why: `That is the dependency-preservation cost of the correct split on instructor. This split fails the more basic test: it is not lossless.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: '3NF can still hurt',

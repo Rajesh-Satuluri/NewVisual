@@ -21,6 +21,17 @@ export const partitionClusteringKeysLesson = {
     { text: 'Choose keys from the access patterns and the load you want spread', step: 5 },
   ],
 
+  check: {
+    q: `A Cassandra orders table uses <code>PRIMARY KEY ((status), order_ts)</code>. Nearly every order is <code>'open'</code> or <code>'shipped'</code>. What goes wrong as traffic grows?`,
+    answer: 2,
+    options: [
+      { text: `Nothing: status appears in every query, so it is the natural partition key.`, why: `Being in every query isn’t enough. A partition key must also be high-cardinality so it spreads load across nodes.` },
+      { text: `Range reads on <code>order_ts</code> slow down, because the clustering order can’t be DESC.`, why: `Direction is chosen with <code>CLUSTERING ORDER BY</code>. Read order isn’t the problem with this key.` },
+      { text: `A couple of partitions take nearly all the writes and grow without bound.`, why: `Right. A low-cardinality key hashes most rows to a handful of partitions: those nodes saturate while others idle, and keep accreting rows past healthy size.` },
+      { text: `Queries for a single status scatter across every node in the ring.`, why: `Equality on the partition key goes to one partition. The trouble is that this partition is enormous and hot, not scattered.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP
       chapter: 'setup', short: 'The two-part key',

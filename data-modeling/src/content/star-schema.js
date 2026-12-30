@@ -29,6 +29,17 @@ export const starSchemaLesson = {
     { text: 'One fact at a grain, dimensions around it — the star', step: 8 },
   ],
 
+  check: {
+    q: `On a cloud warehouse, <code>dim_customer</code> declares <code>PRIMARY KEY (customer_key)</code> and <code>fact_sales</code> a foreign key to it. A buggy load writes two rows for customer_key 42. What happens to “revenue by customer”?`,
+    answer: 0,
+    options: [
+      { text: `The load succeeds and each sale for 42 joins twice, doubling its revenue.`, why: `Right. Warehouse keys are informational, so the duplicate is accepted and fans every matching sale into two. Uniqueness has to be tested in the pipeline on every load.` },
+      { text: `The load fails on the duplicate key, just as it would in Postgres.`, why: `That is the assumption the lesson corrects: on a cloud warehouse the declared key documents intent but does not reject rows.` },
+      { text: `The load succeeds, but the join quietly picks one row, so totals stay right.`, why: `A join matches every row with the key. Both dimension rows match each sale, so each sale is counted twice.` },
+      { text: `Customer 42’s sales vanish from inner joins, since the key is ambiguous.`, why: `Vanishing is what happens to an orphan sale with no matching dimension row. A duplicate does the opposite and double-counts.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP / the fact table
       chapter: 'setup', short: 'The fact table',

@@ -1,0 +1,331 @@
+/* content/polymorphic-eav-json.js — the "Polymorphism, EAV & JSON" lesson, as
+   DATA. Two recurring shapes that do not fit one fixed table: a comment that
+   can belong to a post OR a photo, and products whose attributes differ by
+   kind. Polymorphic type + id columns, an exclusive arc, a shared supertype,
+   entity-attribute-value rows and what they cost, a JSONB column with a GIN
+   index, and generated columns that pull hot keys back into the schema.
+   Drawn by db/polymorphic-eav-json-scene.js. */
+
+import { fmt } from '../db/learn-cards.js';
+
+/* measured: Postgres 16, 2,000,000 rows of (bigint, int, short text) →
+   104,357,888 heap bytes ≈ 52.2 B per row (24 B tuple header + 4 B line
+   pointer + data and alignment). */
+const EAV_ROW_B = 52;
+const mb = (b) => b >= 1e9 ? `${fmt.dec(b / 1e9, 2)} GB` : `${fmt.dec(b / 1e6, 0)} MB`;
+
+export const polymorphicEavJsonLesson = {
+  id: 'polymorphic-eav-json',
+  title: 'Polymorphism, EAV & JSON',
+  group: 'Application Data Patterns',
+  summary: 'Some data refuses one fixed shape: a comment can belong to a post or a photo, and a T-shirt and a laptop have different attributes. A polymorphic type + id pair is easy but has no foreign key; an exclusive arc or a shared supertype keeps real ones. Entity-attribute-value rows take any attribute but cost a join per attribute and lose types; a JSONB column with a GIN index does better, and generated columns pull the keys you query most back into typed, indexed columns.',
+  minutes: 14,
+  level: 'intermediate',
+  metrics: ['fks', 'joins', 'typeSafety', 'rows'],
+  legend: [],
+  goals: [
+    { text: 'The polymorphic association: a type column plus an id column', step: 0 },
+    { text: 'Why it cannot have a foreign key, and what slips in', step: 1 },
+    { text: 'Exclusive arc: one FK per target and a num_nonnulls CHECK', step: 2 },
+    { text: 'Shared supertype: one table every target registers in', step: 3 },
+    { text: 'EAV: attributes as rows, and why queries pay for it', step: 4 },
+    { text: 'The pivot cost of EAV in rows, bytes and joins', step: 5 },
+    { text: 'JSONB with a GIN index: jsonb_ops vs jsonb_path_ops', step: 6 },
+    { text: 'JSONB is not schemaless: generated columns and CHECKs', step: 7 },
+  ],
+
+  check: {
+    q: `Product search runs <code>WHERE (attrs->>'price_cents')::int &lt; 5000</code> on 50 million rows. <code>attrs</code> is <code>jsonb</code> with a <code>USING gin (attrs jsonb_path_ops)</code> index, yet Postgres scans the whole table. What is the best fix?`,
+    answer: 1,
+    options: [
+      { text: 'Rebuild the GIN index with the default <code>jsonb_ops</code> class', why: 'jsonb_ops adds the key-existence operators (?, ?|, ?&), but neither GIN class can answer a range comparison on a value pulled out with ->>.' },
+      { text: 'Add <code>price_cents</code> as a STORED generated column with a B-tree index', why: 'Right. The hot key becomes a typed int column that the planner has statistics for, and a B-tree index answers the &lt; 5000 range directly.' },
+      { text: 'Move price into the EAV table and index its <code>value</code> column', why: 'EAV values are text, so the index sorts them as strings (\'900\' comes after \'5000\'), and every search gains a self-join.' },
+      { text: 'Rewrite the filter as <code>attrs @&gt; \'{"price_cents": 5000}\'</code>', why: 'Containment tests equality, so it would find only products priced exactly 5000 cents. It uses the GIN index, but answers a different question.' },
+    ],
+  },
+
+  steps: [
+    { // 0 — SETUP / polymorphic association
+      chapter: 'setup', short: 'Comments',
+      title: 'A comment can belong to anything',
+      body: [
+        `Users comment on <b>posts</b> and on <b>photos</b>. Rather than build <code>post_comments</code> and <code>photo_comments</code>, one <code>comments</code> table gets two columns: <code>commentable_type</code> (<code>'Post'</code> or <code>'Photo'</code>) and <code>commentable_id</code>. Comment <code>1</code> is on post <code>12</code>; comments <code>2</code> and <code>3</code> are on photos <code>77</code> and <code>80</code>.`,
+        `This is the <span class="term">polymorphic association</span>. Frameworks generate it for you: Rails' <code>belongs_to :commentable, polymorphic: true</code>, Laravel's <code>morphTo</code>, Django's <code>GenericForeignKey</code>. Adding a third commentable type later — videos — needs no migration at all.`,
+        `The type column decides which table the id belongs to. To show a comment with its target, the application reads the type and then looks in that table.`,
+      ],
+      callout: { kind: 'insight', text: 'A polymorphic association points with two columns: a type naming the table and an id naming the row. One table serves every type.' },
+      aside: [
+        { kind: 'practice', text: `Shared features attached to many entities are where this shows up: comments, likes, tags, attachments, audit entries, notifications. Count the target types before you choose: two or three stable types suit the designs in the next steps; dozens of plugin-defined types is where the polymorphic pair is tempting.` },
+      ],
+      changes: ['+ comments.commentable_type text', '+ comments.commentable_id bigint'],
+      metrics: { fks: 0, joins: 2, typeSafety: 'app code', rows: 3 },
+      beats: [
+        { say: 'One comments table, with a type column and an id column instead of a foreign key.', show: ['comments'], para: 0,
+          fx: [{ pulse: 'comments.commentable_type' }, { pulse: 'comments.commentable_id', at: 300 }] },
+        { say: "Comment 1 says 'Post' and 12, so it belongs to post 12.", show: ['comment rows', 'posts'], para: 0,
+          fx: [{ fly: ['comment rows.1 · Post · 12', 'posts.12'], kind: 'read', label: 'Post 12' }] },
+        { say: "Comments 2 and 3 say 'Photo', so their ids are looked up in photos.", show: ['comment rows', 'photos'], para: 0,
+          fx: [{ fly: ['comment rows.2 · Photo · 77', 'photos.77'], kind: 'read', label: 'Photo 77' }, { fly: ['comment rows.3 · Photo · 80', 'photos.80'], kind: 'read', label: 'Photo 80', at: 500 }] },
+        { say: 'Frameworks generate this pattern; a new commentable type needs no migration.', show: ['belongs_to :commentable, polymorphic: true', 'one comments table for every type'], para: 1,
+          fx: [{ pulse: 'belongs_to :commentable, polymorphic: true' }, { pulse: 'one comments table for every type', tone: 'good', at: 500 }] },
+        { say: 'The application reads the type first, then chooses the table to look in.', show: ['type picks the table', 'comment rows'], para: 2,
+          fx: [{ pulse: 'type picks the table', tone: 'warn' }, { sweep: ['comment rows.1 · Post · 12', 'comment rows.2 · Photo · 77', 'comment rows.3 · Photo · 80'], each: 300, at: 400 }] },
+      ],
+      scene: { view: 'poly', note: 'comments 1, 2, 3 point at post 12 and photos 77 and 80 through commentable_type + commentable_id.' },
+    },
+    { // 1 — PROBLEM / no foreign key
+      chapter: 'problem', short: 'No FK',
+      title: 'A foreign key can only reference one table',
+      body: [
+        `A <code>FOREIGN KEY</code> names exactly one target table. <code>commentable_id</code> points at posts on some rows and photos on others, so the database cannot check it at all. Every guarantee you would get for free is now application code — and every other writer (a script, a backfill, a second service) can skip it.`,
+        `So bad rows get in. Photo <code>99</code> is deleted, and comment <code>4</code> still points at it: an <span class="term">orphan</span>, because no <code>ON DELETE</code> rule exists. Comment <code>5</code> has <code>commentable_type = 'Phto'</code>, which matches no table. Nothing rejected either insert.`,
+        `Queries get awkward too. A feed that shows each comment with its target must <code>LEFT JOIN</code> every possible table and pick one with <code>CASE commentable_type</code>, or run one query per type. The planner sees no relationship to use.`,
+      ],
+      callout: { kind: 'warn', text: 'No foreign key means no protection from orphans or bad type names, and no cascade on delete. Integrity becomes a habit, not a rule.' },
+      aside: [
+        { kind: 'gotcha', text: `Rails stores the class name in <code>commentable_type</code>. Rename the <code>Photo</code> model to <code>Image</code> and every existing row still says <code>'Photo'</code> — the association breaks until you run a data migration over the comments table.` },
+        { kind: 'interview', text: `If a candidate proposes <code>commentable_type</code> + <code>commentable_id</code>, interviewers ask "what stops an orphan?" A strong answer admits the answer is "nothing in the database", then offers an exclusive arc or a shared supertype, or explains why the trade is acceptable here (for example, comments are cleaned up by the same service that deletes photos).` },
+      ],
+      changes: ['- no FOREIGN KEY possible on commentable_id', '+ orphan: comment 4 → deleted photo 99', "+ typo: commentable_type = 'Phto'"],
+      metrics: { fks: 0, joins: 2, typeSafety: 'none', rows: 5 },
+      beats: [
+        { say: 'A foreign key names one table, and commentable_id points at two.', show: ['no FOREIGN KEY: the target table varies', 'comment rows'], para: 0,
+          fx: [{ pulse: 'no FOREIGN KEY: the target table varies', tone: 'bad' }] },
+        { say: 'Photo 99 is deleted, and comment 4 still points at it: an orphan.', show: ['photos', 'comment rows', 'DELETE photo 99 → comment 4 orphaned'], para: 1,
+          fx: [{ ghost: 'photos.99' }, { tag: ['comment rows.4 · Photo · 99', 'orphan'], tone: 'bad', at: 400 }, { pulse: 'DELETE photo 99 → comment 4 orphaned', tone: 'bad', at: 700 }] },
+        { say: "Comment 5 says 'Phto'. No table has that name, and nothing objected.", show: ['comment rows', "'Phto' is just a string"], para: 1,
+          fx: [{ cross: 'comment rows.5 · Phto · 77' }, { pulse: "'Phto' is just a string", tone: 'warn', at: 400 }] },
+        { say: 'A feed has to LEFT JOIN every target table and pick one with CASE.', show: ['feed query: LEFT JOIN posts … LEFT JOIN photos … CASE type', 'posts', 'photos'], para: 2,
+          fx: [{ pulse: 'feed query: LEFT JOIN posts … LEFT JOIN photos … CASE type' }, { sweep: ['posts', 'photos'], each: 400, at: 400 }] },
+      ],
+      scene: { view: 'nofk', note: 'comment 4 points at deleted photo 99; comment 5 names a type that does not exist.' },
+    },
+    { // 2 — SOLUTION / exclusive arc
+      chapter: 'solution', short: 'Excl. arc',
+      title: 'Exclusive arc: one real foreign key per target',
+      body: [
+        `Give <code>comments</code> one nullable foreign key per target type: <code>post_id REFERENCES posts</code> and <code>photo_id REFERENCES photos</code>. Each column has a real constraint, so photo <code>99</code> cannot be referenced after it is deleted, and <code>ON DELETE CASCADE</code> works per column.`,
+        `Then say "exactly one" with a <code>CHECK</code>. In Postgres: <code>CHECK (num_nonnulls(post_id, photo_id) = 1)</code>. A comment with both set, or neither, is rejected. In MySQL 8.0.16+, which enforces CHECK: <code>CHECK ((post_id IS NOT NULL) + (photo_id IS NOT NULL) = 1)</code>.`,
+        `The name comes from ER diagrams, where an arc across two relationship lines means "one or the other, not both". The cost is width: each new target type adds a column, a foreign key, an index, and a change to the CHECK.`,
+      ],
+      callout: { kind: 'tip', text: 'Exclusive arc = nullable FK per target + CHECK (num_nonnulls(...) = 1). Real integrity, at the price of a column per type.' },
+      aside: [
+        { kind: 'practice', text: `Index each arc column on its own: <code>CREATE INDEX ON comments (post_id) WHERE post_id IS NOT NULL</code>. Partial indexes skip the NULLs, so each one holds only its own type's comments, and "comments on post 12" is a direct index lookup.` },
+        { kind: 'tryit', text: `In Postgres, <code>INSERT INTO comments (id, post_id, photo_id) VALUES (4, NULL, NULL)</code> fails with <code>violates check constraint</code>; <code>VALUES (4, NULL, 99)</code> fails with <code>violates foreign key constraint</code> when photo 99 does not exist.` },
+      ],
+      changes: ['- commentable_type, commentable_id', '+ post_id bigint NULL REFERENCES posts', '+ photo_id bigint NULL REFERENCES photos', '+ CHECK (num_nonnulls(post_id, photo_id) = 1)'],
+      metrics: { fks: 2, joins: 2, typeSafety: 'FK + CHECK', rows: 3 },
+      beats: [
+        { say: 'Replace the pair with one nullable foreign key per target table.', show: ['comments', 'posts', 'photos'], para: 0,
+          fx: [{ draw: ['comments.post_id', 'posts.12'] }, { draw: ['comments.photo_id', 'photos.77'], at: 400 }] },
+        { say: 'Each row sets exactly one of them; the other is NULL.', show: ['comment rows'], para: 0,
+          fx: [{ sweep: ['comment rows.1 · post_id 12', 'comment rows.2 · photo_id 77', 'comment rows.3 · photo_id 80'], each: 350 }] },
+        { say: 'A CHECK says exactly one: num_nonnulls(post_id, photo_id) = 1.', show: ['CHECK (num_nonnulls(post_id, photo_id) = 1)', 'comments'], para: 1,
+          fx: [{ pulse: 'CHECK (num_nonnulls(post_id, photo_id) = 1)', tone: 'good' }] },
+        { say: 'A comment on nothing fails the CHECK; a comment on photo 99 fails the foreign key.', show: ['INSERT (4, NULL, NULL) → CHECK fails', 'INSERT photo_id 99 → FK fails'], para: 1,
+          fx: [{ cross: 'INSERT (4, NULL, NULL) → CHECK fails' }, { cross: 'INSERT photo_id 99 → FK fails', at: 500 }] },
+        { say: 'The price: every new target type adds a column, a foreign key and a CHECK change.', show: ['new type = new column', 'comments'], para: 2,
+          fx: [{ pulse: 'new type = new column', tone: 'warn' }] },
+      ],
+      scene: { view: 'arc', note: 'comments.post_id → posts and comments.photo_id → photos, with CHECK (num_nonnulls(post_id, photo_id) = 1).' },
+    },
+    { // 3 — SOLUTION / shared supertype
+      chapter: 'solution', short: 'Supertype',
+      title: 'A shared supertype: one table to point at',
+      body: [
+        `Turn it around: make every commentable thing register in one table first. <code>commentables (id, kind)</code> owns the ids; <code>posts.id</code> and <code>photos.id</code> are each a primary key <em>and</em> a foreign key to <code>commentables(id)</code>. Post <code>12</code>, photos <code>77</code> and <code>80</code> each have a <code>commentables</code> row.`,
+        `Now <code>comments.commentable_id REFERENCES commentables(id)</code> is one ordinary foreign key, whatever the type. A new type — videos — adds a table that references <code>commentables</code>; <code>comments</code> does not change. Likes, tags and attachments can point at the same supertype.`,
+        `This is the class-table mapping from the <b>Supertype / Subtype</b> lesson, which also shows how to make the subtypes exclusive. The costs are an extra insert per object (supertype row first, in the same transaction) and a join when you need the target's details.`,
+      ],
+      callout: { kind: 'insight', text: 'A shared supertype gives every target one id space, so the reference is a single real foreign key — and new types need no change to comments.' },
+      aside: [
+        { kind: 'practice', text: `Create both rows in one statement: <code>WITH c AS (INSERT INTO commentables (kind) VALUES ('photo') RETURNING id) INSERT INTO photos (id, url) SELECT id, 'team.jpg' FROM c</code>. The subtype never mints its own id.` },
+      ],
+      changes: ['+ commentables (id PK, kind)', '~ posts.id, photos.id → also FK to commentables(id)', '~ comments.commentable_id REFERENCES commentables(id)'],
+      metrics: { fks: 3, joins: 1, typeSafety: 'FK', rows: 3 },
+      beats: [
+        { say: 'Every commentable thing first gets a row in commentables.', show: ['commentables'], para: 0,
+          fx: [{ sweep: ['commentables.12', 'commentables.77', 'commentables.80'], each: 300 }] },
+        { say: 'posts.id and photos.id are primary keys and foreign keys to that table.', show: ['posts', 'photos', 'commentables', 'id PK = FK to commentables'], para: 0,
+          fx: [{ fly: ['posts.12', 'commentables.12'], kind: 'read', label: 'FK' }, { fly: ['photos.77', 'commentables.77'], kind: 'read', label: 'FK', at: 400 }, { pulse: 'id PK = FK to commentables', at: 900 }] },
+        { say: 'comments reference commentables with one ordinary foreign key.', show: ['comments', 'commentables', 'one FK, any number of types'], para: 1,
+          fx: [{ fly: ['comments.2 → 77', 'commentables.77'], kind: 'read', label: '77' }, { pulse: 'one FK, any number of types', tone: 'good', at: 700 }] },
+        { say: 'A new type registers in commentables; the comments table does not change.', show: ['commentables', 'comments'], para: 1,
+          fx: [{ tag: ['commentables', '+ videos later'], tone: 'info' }, { lock: 'comments', label: 'unchanged', tone: 'good', at: 400 }] },
+        { say: 'This is the class-table mapping from the Supertype / Subtype lesson.', show: ['more: Supertype / Subtype lesson'], para: 2,
+          fx: [{ pulse: 'more: Supertype / Subtype lesson' }] },
+      ],
+      scene: { view: 'super', note: 'commentables holds ids 12, 77, 80; posts and photos reference it, and comments reference it with one FK.' },
+    },
+    { // 4 — PROBLEM / EAV
+      chapter: 'problem', short: 'EAV',
+      title: 'Entity-attribute-value: columns become rows',
+      body: [
+        `Products bring the second shape problem. T-shirt <code>501</code> has a <code>color</code> and a <code>size</code>; laptop <code>502</code> has <code>ram_gb</code> and <code>cpu</code>. A column per attribute across every category would be hundreds of mostly-NULL columns and a migration for each new one.`,
+        `<span class="term">Entity-attribute-value</span> (EAV) stores each attribute as a row: <code>product_attrs (entity_id, attribute, value)</code>. <code>(501, 'color', 'red')</code>, <code>(501, 'size', 'M')</code>, <code>(502, 'ram_gb', '16')</code>. Any attribute fits with no schema change — which is why clinical record systems and Magento's catalogue use it.`,
+        `But the database now knows almost nothing. <code>value</code> is <code>text</code>, so <code>'16'</code> and <code>'sixteen'</code> are equally valid; there is no <code>NOT NULL</code>, no foreign key and no range check per attribute. And to see one product as a row, or find red shirts in size M, you must join <code>product_attrs</code> once per attribute.`,
+      ],
+      callout: { kind: 'warn', text: 'EAV accepts any attribute without a migration, and in exchange gives up types, per-attribute constraints and simple queries.' },
+      aside: [
+        { kind: 'gotcha', text: `Typed value columns (<code>value_text</code>, <code>value_int</code>, <code>value_date</code>) or Magento-style tables per type (<code>…_entity_int</code>, <code>…_entity_varchar</code>) win back the types, but every query must know which column or table each attribute lives in.` },
+      ],
+      changes: ['+ product_attrs (entity_id, attribute, value text)', '~ attributes stored as rows, not columns'],
+      metrics: { fks: 1, joins: 2, typeSafety: 'text only', rows: 4 },
+      beats: [
+        { say: 'A T-shirt and a laptop share almost no attributes.', show: ['products'], para: 0,
+          fx: [{ pulse: 'products.501' }, { pulse: 'products.502', at: 300 }] },
+        { say: 'EAV writes each attribute as its own row: entity, attribute name, value.', show: ['products', 'product_attrs'], para: 1,
+          fx: [{ sweep: ['product_attrs.501 · color', 'product_attrs.501 · size', 'product_attrs.502 · ram_gb', 'product_attrs.502 · cpu'], each: 300 }] },
+        { say: "value is text, so '16' and 'sixteen' are both accepted.", show: ['product_attrs', "value is text: '16' or 'sixteen'"], para: 2,
+          fx: [{ tag: ['product_attrs.502 · ram_gb', 'text'], tone: 'warn' }, { pulse: "value is text: '16' or 'sixteen'", tone: 'bad', at: 400 }] },
+        { say: 'No attribute can be NOT NULL or reference another table.', show: ['no NOT NULL or FK per attribute'], para: 2,
+          fx: [{ pulse: 'no NOT NULL or FK per attribute', tone: 'warn' }] },
+        { say: 'To get a product back as one row, the rows must be pivoted back into columns.', show: ['pivoted back', 'product_attrs', 'red AND size M → 2 joins'], para: 2,
+          fx: [{ fly: ['product_attrs.501 · color', 'pivoted back.501 · T-shirt'], kind: 'read', label: 'red' }, { fly: ['product_attrs.501 · size', 'pivoted back.501 · T-shirt'], kind: 'read', label: 'M', at: 400 }, { pulse: 'red AND size M → 2 joins', at: 900 }] },
+      ],
+      scene: { view: 'eav', note: 'product_attrs holds (501, color, red), (501, size, M), (502, ram_gb, 16), (502, cpu, M3).' },
+    },
+    { // 5 — NUMBERS / pivot cost
+      chapter: 'numbers', short: 'EAV cost',
+      title: 'What EAV costs in rows, bytes and joins',
+      body: [
+        `Take a catalogue of <b>1,000,000</b> products with <b>20</b> attributes each. In EAV that is <b>20,000,000</b> rows. In Postgres each row also carries a 24-byte tuple header and a 4-byte line pointer; measured with short values, a <code>(bigint, int, text)</code> row takes about <b>52 bytes</b>, so the heap is about <b>1.04 GB</b> before any index. The same products as <code>jsonb</code> are 1,000,000 rows.`,
+        `Queries scale with the attributes they touch. "Red T-shirts in size M" needs two copies of <code>product_attrs</code>, one per condition; each extra filter adds another self-join. Showing a product as a row is a pivot — <code>max(value) FILTER (WHERE attribute = 'color')</code> per column, <code>GROUP BY entity_id</code> — that reads all 20 of its rows.`,
+        `Move the sliders: rows and bytes grow with products × attributes, joins grow with the attributes in the query, and a JSONB column stays at one row per product.`,
+      ],
+      callout: { kind: 'tip', text: 'EAV rows = products × attributes, each with ~28 bytes of row overhead in Postgres; a k-attribute filter is k self-joins.' },
+      aside: [
+        { kind: 'practice', text: `If you inherit EAV, index it for the way it is searched: <code>CREATE INDEX ON product_attrs (attribute, value, entity_id)</code> turns each condition into an index range scan, and the self-joins intersect entity ids. It helps, but every condition is still a join.` },
+      ],
+      calc: {
+        title: 'EAV vs one row per product',
+        intro: 'Rows, heap size and joins for an attribute catalogue stored as EAV rows. Postgres, about 52 bytes per EAV row with short values.',
+        inputs: [
+          { id: 'p', label: 'Products', min: 1000, max: 100000000, value: 1000000, log: true, fmt: fmt.big },
+          { id: 'a', label: 'Attributes per product', min: 5, max: 60, step: 1, value: 20 },
+          { id: 'k', label: 'Attributes in the search', min: 1, max: 6, step: 1, value: 2 },
+        ],
+        outputs: [
+          { label: 'EAV rows', value: v => v.p * v.a, fmt: fmt.big, hint: 'products × attributes' },
+          { label: 'EAV heap (≈52 B / row)', value: v => v.p * v.a * EAV_ROW_B, fmt: mb, tone: v => v.p * v.a * EAV_ROW_B > 1e10 ? 'bad' : v.p * v.a * EAV_ROW_B > 1e9 ? 'warn' : null },
+          { label: 'Copies of product_attrs in the search', value: v => v.k, fmt: n => String(n), tone: v => v.k >= 4 ? 'bad' : v.k >= 2 ? 'warn' : 'good', hint: 'one self-join per condition' },
+          { label: 'Rows read to show one product', value: v => v.a, fmt: n => `${n} (JSONB: 1)` },
+        ],
+        bars: {
+          title: 'Rows stored',
+          log: true,
+          fmt: fmt.big,
+          items: v => [
+            { label: 'one row per product (JSONB)', value: v.p, tone: 'good' },
+            { label: 'EAV', value: v.p * v.a, tone: 'bad' },
+          ],
+        },
+        note: v => `<b>${fmt.big(v.p)}</b> products × <b>${v.a}</b> attributes = <b>${fmt.big(v.p * v.a)}</b> EAV rows (≈ <b>${mb(v.p * v.a * EAV_ROW_B)}</b> of heap), and a search on <b>${v.k}</b> attribute${v.k > 1 ? 's' : ''} joins <code>product_attrs</code> ${v.k} time${v.k > 1 ? 's' : ''}.`,
+      },
+      metrics: { fks: 1, joins: 2, typeSafety: 'text only', rows: 20000000 },
+      beats: [
+        { say: 'One million products with 20 attributes each is 20 million EAV rows.', show: ['1,000,000 products × 20 attributes', '= 20,000,000 EAV rows'], para: 0,
+          fx: [{ fly: ['1,000,000 products × 20 attributes', '= 20,000,000 EAV rows'], kind: 'write', label: '× 20' }] },
+        { say: 'At about 52 bytes a row, that is roughly 1.04 GB of heap before any index.', show: ['≈ 52 B per row → ≈ 1.04 GB heap'], para: 0,
+          fx: [{ pulse: '≈ 52 B per row → ≈ 1.04 GB heap', tone: 'bad' }] },
+        { say: 'Red T-shirts in size M: one copy of product_attrs per condition.', show: ['red T-shirts in size M', 'k attributes → k copies of product_attrs'], para: 1,
+          fx: [{ sweep: ['red T-shirts in size M.JOIN product_attrs c', 'red T-shirts in size M.JOIN product_attrs s'], each: 400 }, { pulse: 'k attributes → k copies of product_attrs', tone: 'warn', at: 900 }] },
+        { say: 'Showing a product as a row is a pivot that reads all 20 of its rows.', show: ['pivot: one row per product'], para: 1,
+          fx: [{ sweep: ['pivot: one row per product.color', 'pivot: one row per product.size', 'pivot: one row per product.GROUP BY entity_id'], each: 350 }] },
+        { say: 'As JSONB the same catalogue is one row per product and one @> test.', show: ['JSONB: 1,000,000 rows, one @> test'], para: 2,
+          fx: [{ pulse: 'JSONB: 1,000,000 rows, one @> test', tone: 'good' }] },
+      ],
+      scene: { view: 'pivot', note: '1,000,000 products × 20 attributes = 20,000,000 EAV rows ≈ 1.04 GB; a 2-attribute search is 2 self-joins.' },
+    },
+    { // 6 — TECHNIQUE / JSONB + GIN
+      chapter: 'technique', short: 'JSONB',
+      title: 'JSONB with a GIN index',
+      body: [
+        `Put the variable part in one <code>jsonb</code> column: <code>attrs = '{"color": "red", "size": "M"}'</code> for 501, <code>'{"ram_gb": 16, "cpu": "M3"}'</code> for 502. One row per product, no joins, and JSON keeps its own types: <code>16</code> is a number, <code>"M3"</code> a string. Postgres stores <code>jsonb</code> parsed into a binary form, so reading a key does not re-parse text.`,
+        `Search it with a <span class="term">GIN</span> index. <code>WHERE attrs @&gt; '{"color": "red", "size": "M"}'</code> asks "does the document contain this?" and both GIN operator classes answer it. The default <code>jsonb_ops</code> also supports the key-exists operators <code>?</code>, <code>?|</code>, <code>?&amp;</code>; <code>jsonb_path_ops</code> supports only <code>@&gt;</code>, <code>@?</code> and <code>@@</code>, but its index is usually smaller and faster for containment.`,
+        `Neither helps <code>attrs-&gt;&gt;'brand' = 'Acme'</code> or a range like <code>(attrs-&gt;&gt;'price_cents')::int &lt; 5000</code>. GIN indexes keys and values for containment, not extracted values for ordering. Those need a B-tree on the expression — or a real column, which is the next step.`,
+      ],
+      callout: { kind: 'tip', text: 'jsonb + GIN: write searches as containment (@>). Pick jsonb_path_ops unless you need the ? key-exists operators.' },
+      aside: [
+        { kind: 'gotcha', text: `The operator decides whether the index is used. <code>attrs @&gt; '{"color": "red"}'</code> uses the GIN index; <code>attrs-&gt;&gt;'color' = 'red'</code> means the same thing to you but not to the planner, and scans the table. Check with <code>EXPLAIN</code>.` },
+        { kind: 'practice', text: `Other engines: MySQL's <code>JSON</code> type cannot be indexed directly — index a generated column or a functional index, or a multi-valued index for arrays (8.0.17+). Snowflake keeps <code>VARIANT</code> paths in columnar form, and BigQuery has a native <code>JSON</code> type.` },
+      ],
+      changes: ['- product_attrs (EAV)', "+ products.attrs jsonb", '+ GIN index USING gin (attrs jsonb_path_ops)'],
+      metrics: { fks: 0, joins: 0, typeSafety: 'JSON types', rows: 2 },
+      beats: [
+        { say: 'Each product keeps its own attributes in one jsonb column, with JSON types.', show: ['products', 'one row per product, no joins, JSON types'], para: 0,
+          fx: [{ pulse: 'products.501 · T-shirt' }, { pulse: 'products.502 · Laptop', at: 300 }, { pulse: 'one row per product, no joins, JSON types', tone: 'good', at: 600 }] },
+        { say: 'A GIN index over attrs makes containment searches fast.', show: ['CREATE INDEX ON products USING gin (attrs jsonb_path_ops)', 'products'], para: 1,
+          fx: [{ pulse: 'CREATE INDEX ON products USING gin (attrs jsonb_path_ops)', tone: 'good' }] },
+        { say: 'Red T-shirts in size M is one @> test, with no joins.', show: ['products', `WHERE attrs @> '{"color": "red", "size": "M"}'`], para: 1,
+          fx: [{ fly: [`WHERE attrs @> '{"color": "red", "size": "M"}'`, 'products.501 · T-shirt'], kind: 'read', label: '@>' }, { tag: ['products.501 · T-shirt', 'match'], tone: 'good', at: 900 }] },
+        { say: 'jsonb_ops also answers the key-exists operators; jsonb_path_ops is smaller but answers only @>, @? and @@.', show: ['GIN operator classes', "attrs ? 'color' needs jsonb_ops"], para: 1,
+          fx: [{ sweep: ['GIN operator classes.jsonb_ops (default)', 'GIN operator classes.jsonb_path_ops'], each: 450 }, { pulse: "attrs ? 'color' needs jsonb_ops", tone: 'warn', at: 900 }] },
+        { say: 'Equality or ranges on an extracted value need a B-tree, not GIN.', show: ['no GIN: B-tree on the expression'], para: 2,
+          fx: [{ pulse: 'no GIN: B-tree on the expression', tone: 'bad' }] },
+      ],
+      scene: { view: 'jsonb', note: 'products.attrs holds each product’s attributes; a jsonb_path_ops GIN index answers @> searches.' },
+    },
+    { // 7 — MYTH / schemaless + generated columns
+      chapter: 'myth', short: 'Schemaless?',
+      title: 'JSONB is not schemaless: the schema moves into code',
+      body: [
+        `The search page, the API and the BI job all expect <code>attrs</code> to hold <code>ram_gb</code> as a number. That expectation <em>is</em> a schema — it just lives in every reader instead of in the table. When app v2 starts writing <code>{"ramGb": "16GB"}</code>, nothing fails at write time; the old readers quietly find no <code>ram_gb</code>.`,
+        `So move the parts you depend on back into the database. A <span class="term">generated column</span> promotes a hot key into a typed column: <code>ram_gb int GENERATED ALWAYS AS ((attrs-&gt;&gt;'ram_gb')::int) STORED</code> (Postgres 12+). It is computed on every write, can carry a B-tree index, and gets real planner statistics, which the planner does not keep for keys inside a document.`,
+        `The cast is also a guard: inserting <code>{"ram_gb": "sixteen"}</code> now fails with <code>invalid input syntax for type integer</code>. For keys you do not promote, a <code>CHECK</code> such as <code>jsonb_typeof(attrs-&gt;'ram_gb') = 'number'</code> rejects the wrong JSON type. The rest of <code>attrs</code> stays as flexible as before.`,
+      ],
+      callout: { kind: 'insight', text: 'Schemaless storage still has a schema — in the code that reads it. Promote the keys you filter, sort or join on into typed columns.' },
+      myth: {
+        wrong: 'A JSONB column is schemaless, so the shape of the data can change freely without migrations.',
+        right: 'The schema still exists, in every reader that expects certain keys and types. JSONB only removes the database\'s ability to enforce it.',
+        why: 'A renamed key or a number written as a string passes every write and breaks readers later, often silently. Generated columns and CHECK constraints put the important parts of the shape back where the database can enforce them.',
+      },
+      aside: [
+        { kind: 'interview', text: `"Would you use JSON columns?" is a common design question. A strong answer: yes for the truly variable part (per-category specs, user settings, webhook payloads); keep anything you join, filter, sort or aggregate on in typed columns; promote hot keys with generated columns; and guard the rest with CHECKs or schema validation in one place.` },
+        { kind: 'practice', text: `Promote with care on big tables: <code>ALTER TABLE … ADD COLUMN … GENERATED ALWAYS AS (…) STORED</code> rewrites the whole table under an <code>ACCESS EXCLUSIVE</code> lock in Postgres. On a large table, add a plain column, backfill in batches, and keep it in sync until you can switch.` },
+      ],
+      changes: ["+ size text GENERATED ALWAYS AS (attrs->>'size') STORED", "+ ram_gb int GENERATED ALWAYS AS ((attrs->>'ram_gb')::int) STORED", '+ B-tree index on ram_gb', "+ CHECK (jsonb_typeof(attrs->'ram_gb') = 'number')"],
+      metrics: { fks: 0, joins: 0, typeSafety: 'typed columns', rows: 2 },
+      beats: [
+        { say: 'v1 writes ram_gb as a number; v2 writes ramGb as a string. Both writes succeed.', show: ['v1 app writes {"ram_gb": 16}', 'v2 app writes {"ramGb": "16GB"}'], para: 0,
+          fx: [{ pulse: 'v1 app writes {"ram_gb": 16}' }, { pulse: 'v2 app writes {"ramGb": "16GB"}', tone: 'warn', at: 500 }] },
+        { say: 'Every reader has to guess which shape it got: the schema now lives in code.', show: ['every reader guesses the shape'], para: 0,
+          fx: [{ pulse: 'every reader guesses the shape', tone: 'bad' }] },
+        { say: 'Generated columns pull hot keys out of attrs into typed columns.', show: ['products'], para: 1,
+          fx: [{ fly: ['products.attrs', 'products.size text'], kind: 'write', label: 'size' }, { fly: ['products.attrs', 'products.ram_gb int'], kind: 'write', label: '::int', at: 500 }] },
+        { say: 'A typed column takes an ordinary B-tree index and has planner statistics.', show: ['CREATE INDEX ON products (ram_gb)', 'products'], para: 1,
+          fx: [{ pulse: 'CREATE INDEX ON products (ram_gb)', tone: 'good' }, { tag: ['products.ram_gb int', 'indexed'], tone: 'good', at: 400 }] },
+        { say: "The cast is a guard: 'sixteen' is rejected at write time.", show: ['INSERT {"ram_gb": "sixteen"} → ERROR', 'products'], para: 2,
+          fx: [{ fly: ['INSERT {"ram_gb": "sixteen"} → ERROR', 'products.ram_gb int'], kind: 'bad', label: 'sixteen' }, { cross: 'INSERT {"ram_gb": "sixteen"} → ERROR', at: 900 }] },
+        { say: 'A CHECK on the JSON type guards the keys you do not promote.', show: ['CHECK (jsonb_typeof('], para: 2,
+          fx: [{ pulse: 'CHECK (jsonb_typeof(', tone: 'good' }] },
+      ],
+      scene: { view: 'generated', note: 'size and ram_gb are generated from attrs; ram_gb is an int with a B-tree index.' },
+    },
+    { // 8 — RECAP
+      chapter: 'recap', short: 'Recap',
+      title: 'Keep integrity where you can; flex only what varies',
+      body: [
+        `For a reference that can point at several tables, the <b>polymorphic pair</b> is easiest and checks nothing. An <b>exclusive arc</b> keeps real foreign keys with a CHECK, at a column per type; a <b>shared supertype</b> gives one foreign key for any number of types, at one extra table.`,
+        `For attributes that vary by kind, <b>EAV</b> takes anything but turns each attribute into a row: more storage, a join per condition and text values. <b>JSONB</b> keeps one row per entity and real JSON types, searched through a GIN index with <code>@&gt;</code>. Then promote the keys you filter, sort or join on into <b>generated columns</b>, and guard the rest with CHECKs.`,
+      ],
+      callout: { kind: 'insight', text: 'Ask what the database can still enforce. Choose the design that keeps the most of it for the flexibility you actually need.' },
+      aside: [
+        { kind: 'interview', text: `A good closing line in a design interview: "Core, queried fields are columns with constraints; references use real foreign keys (arc or supertype); the long tail of per-type attributes is jsonb with a GIN index; and when a JSON key gets hot, it is promoted to a generated column."` },
+      ],
+      metrics: { fks: 3, joins: 0, typeSafety: 'typed columns', rows: 2 },
+      beats: [
+        { say: 'Polymorphic type + id: simplest, with no foreign key at all.', show: ['one thing, many shapes'], para: 0,
+          fx: [{ pulse: 'one thing, many shapes.polymorphic type + id', tone: 'warn' }] },
+        { say: 'Exclusive arc and shared supertype both keep real foreign keys.', show: ['one thing, many shapes'], para: 0,
+          fx: [{ sweep: ['one thing, many shapes.exclusive arc', 'one thing, many shapes.shared supertype'], each: 400 }] },
+        { say: 'EAV accepts any attribute, at the cost of joins and text values.', show: ['one thing, many shapes'], para: 1,
+          fx: [{ pulse: 'one thing, many shapes.EAV', tone: 'bad' }] },
+        { say: 'JSONB keeps one row per product; generated columns make hot keys typed and indexed.', show: ['one thing, many shapes'], para: 1,
+          fx: [{ sweep: ['one thing, many shapes.JSONB + GIN', 'one thing, many shapes.generated columns'], each: 400 }, { tag: ['one thing, many shapes.generated columns', 'best of both'], tone: 'good', at: 900 }] },
+      ],
+      scene: { view: 'recap', note: 'Polymorphic pair, exclusive arc, shared supertype, EAV, JSONB + GIN and generated columns, side by side.' },
+    },
+  ],
+};

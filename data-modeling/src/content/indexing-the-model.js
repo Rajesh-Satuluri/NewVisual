@@ -23,6 +23,17 @@ export const indexingTheModelLesson = {
     { text: 'Index for the queries you actually run', step: 5 },
   ],
 
+  check: {
+    q: `<code>orders</code> has a single index, on <code>(status, created_at)</code>. Which query is it least able to help?`,
+    answer: 1,
+    options: [
+      { text: `<code>WHERE status IN ('open', 'paid')</code>`, why: `This constrains status, the leading column, so the engine can look up each listed status directly in the index.` },
+      { text: `<code>WHERE created_at > now() - interval '1 day'</code>`, why: `Right. The index is sorted by status first, so created_at alone is not a leftmost prefix and the engine cannot jump to the matching range.` },
+      { text: `<code>WHERE status = 'open' AND created_at > ?</code>`, why: `This constrains the leading column and then the second, the textbook case for a composite index.` },
+      { text: `<code>WHERE status = 'open' ORDER BY created_at</code>`, why: `Within one status the index is already in created_at order, so it serves the filter and can skip the sort.` },
+    ],
+  },
+
   steps: [
     { // 0 — THE SCAN
       chapter: 'setup', short: 'The scan',

@@ -21,6 +21,17 @@ export const bitemporalModelingLesson = {
     { text: 'Two periods per fact, never updated in place: perfect, reproducible audit', step: 5 },
   ],
 
+  check: {
+    q: `A customer was really gold from March, but the clerk only recorded it in June; before that, the database said silver. An auditor asks what your April 30 report said about March. You run a query with a valid-time predicate for March but no <code>FOR SYSTEM_TIME</code> clause. What do you get?`,
+    answer: 0,
+    options: [
+      { text: `Gold: today’s corrected belief, not what the April report showed.`, why: `Right. Without a transaction-time clause the engine uses current rows, which means transaction time = now. To reproduce the April report you must pin the transaction axis to April 30.` },
+      { text: `Silver, because the valid-time predicate pins the whole query to March.`, why: `Valid time picks the real-world moment, but it does not pick which belief to use. With transaction time left at now, you get the corrected value.` },
+      { text: `Two rows, silver and gold, because both of them describe March.`, why: `The silver row’s transaction period was closed in June. A query at the current transaction time returns only the belief that is still open.` },
+      { text: `An error, because a bitemporal query must name both axes.`, why: `The engine does not insist. It silently defaults transaction time to now, which is exactly why the gap is easy to miss.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP — single-axis recap
       chapter: 'setup', short: 'One axis is not enough',

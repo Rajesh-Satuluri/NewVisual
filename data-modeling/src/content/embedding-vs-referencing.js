@@ -23,6 +23,17 @@ export const embeddingVsReferencingLesson = {
     { text: 'Pick embed or reference per relationship from ownership and access', step: 7 },
   ],
 
+  check: {
+    q: `Every order document embeds the customer’s name, email and ship-to address. Ada changes her email, and her old orders still show <code>ada@old.io</code>. Following the lesson, what is the better shape?`,
+    answer: 1,
+    options: [
+      { text: `Keep everything embedded and run <code>updateMany</code> on every email change.`, why: `That makes you own a fan-out update that isn’t atomic across documents unless wrapped in a transaction; a failure halfway leaves some orders old and some new.` },
+      { text: `Embed the id plus fields frozen at order time; read the email via the id.`, why: `Right. This is the extended reference: snapshot only what should not change (name and ship-to at the time of the order) and read live fields like the current email via the reference.` },
+      { text: `Reference everything, ship-to address included, so no field can ever go stale.`, why: `The ship-to address on an order is meant to keep its old value; it records where that order went. Referencing it would rewrite history.` },
+      { text: `Move the orders into the customer document so the email is stored once.`, why: `A customer’s orders grow with usage, so embedding them is unbounded. You swap a stale copy for a document marching toward 16 MB.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP — the choice
       chapter: 'setup', short: 'One choice',

@@ -32,6 +32,17 @@ export const factTableTypesLesson = {
     { text: 'Pick the grain from the question the business is asking', step: 8 },
   ],
 
+  check: {
+    q: `A sale made on 2024-06-20 by customer 42 is loaded on 2024-07-05. On 1 July the customer moved: <code>dim_customer</code> has v1 (East, to 2024-06-30) and v2 (West, current). The load looks up “the current row for customer 42”. What happens?`,
+    answer: 0,
+    options: [
+      { text: `The June sale is booked to the West, a region the customer was not in yet.`, why: `Right. An <code>is_current</code> lookup stamps the sale with v2. A late fact must join the version effective on the event date (<code>sale_date BETWEEN effective_from AND effective_to</code>), which gives v1, East.` },
+      { text: `The load fails, because the sale date is outside the current row’s effective dates.`, why: `A plain <code>is_current</code> lookup never compares dates. It succeeds silently, which is exactly why the misattribution goes unnoticed.` },
+      { text: `The sale is booked to the East, because the fact keeps its own sale date.`, why: `The sale date lives in <code>date_key</code>, but the region comes from whichever customer version the fact’s key points at, and the lookup chose v2.` },
+      { text: `The sale is mapped to the −1 Unknown member until June is reprocessed.`, why: `Unknown is for facts whose customer can’t be found. Customer 42 exists, so the lookup does find a row: the wrong version.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP · transaction
       chapter: 'setup', short: 'One row per event',

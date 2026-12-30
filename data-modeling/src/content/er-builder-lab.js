@@ -28,6 +28,17 @@ export const erBuilderLesson = {
     { text: 'Read back the finished three-entity model — every link is now 1:N', step: 5 },
   ],
 
+  check: {
+    q: `A colleague suggests dropping <code>loan_id</code> and making <code>(member_id, book_id)</code> the primary key of <code>Loan</code>. What would break?`,
+    answer: 2,
+    options: [
+      { text: `Nothing: the pair identifies each loan, so <code>loan_id</code> is redundant.`, why: `The pair identifies a member and a book, not a loan. Across the library’s lifetime the same pair can occur in many loans.` },
+      { text: `The key columns could no longer be foreign keys to <code>Member</code> and <code>Book</code>.`, why: `A column can be both part of a composite key and a foreign key. Junction tables often do exactly that.` },
+      { text: `The same member could not borrow the same book twice, since the pair would repeat.`, why: `Right. That is why the lab gives <code>Loan</code> its own key: each checkout is a separate event, even for the same member and book.` },
+      { text: `Each book could only ever be loaned once, because <code>book_id</code> alone would have to be unique.`, why: `In a composite key only the pair must be unique. The same book could still be loaned to different members; it is the repeat by the same member that breaks.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: 'Requirements',

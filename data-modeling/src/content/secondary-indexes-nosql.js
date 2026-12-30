@@ -21,6 +21,17 @@ export const secondaryIndexesNosqlLesson = {
     { text: 'Add an index per access pattern the base key cannot serve, and pay the write cost', step: 5 },
   ],
 
+  check: {
+    q: `Code writes an order with <code>status = 'shipped'</code>, then immediately queries the status GSI to confirm it, and sometimes the order isn’t there. What is going on, and what should the code do?`,
+    answer: 3,
+    options: [
+      { text: `The index is the wrong kind; use an LSI on status, which reads strongly consistent.`, why: `An LSI keeps the base partition key, so it can’t serve “all shipped orders” across users, and it can only be created with the table.` },
+      { text: `Pass <code>ConsistentRead = true</code> on the GSI query to get the latest data.`, why: `GSIs don’t support strongly consistent reads at any price; the index is maintained asynchronously.` },
+      { text: `The write was throttled; retry the <code>PutItem</code> until the GSI shows the order.`, why: `The base write succeeded. Retrying it only adds writes; the index still lags behind.` },
+      { text: `The GSI is updated asynchronously; confirm against the base table instead.`, why: `Right. GSI reads are always eventually consistent, so “write, then read the GSI” is a classic bug. Confirm with the base table and use the GSI for its query pattern.` },
+    ],
+  },
+
   steps: [
     { // 0 PROBLEM / a pattern the PK can't serve
       chapter: 'problem', short: 'A pattern the PK can’t serve',

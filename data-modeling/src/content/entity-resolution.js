@@ -21,6 +21,17 @@ export const entityResolutionLesson = {
     { text: 'Resolve to one node so relationships converge and counts are true', step: 5 },
   ],
 
+  check: {
+    q: `Your pipeline blocks on exact ZIP code, then scores pairs against a 0.9 threshold. A known duplicate is missed because one copy has a mistyped ZIP. You lower the threshold to 0.7. What happens to that pair?`,
+    answer: 1,
+    options: [
+      { text: `It is now merged, because a lower threshold accepts weaker matches.`, why: `The threshold only applies to pairs that are scored. These two records sit in different blocks, so they are never compared at all.` },
+      { text: `It is still missed: blocking kept the two records apart before scoring.`, why: `Right. Blocking sets the ceiling on recall. The fix is a looser or additional blocking rule (for example on surname), not a different threshold.` },
+      { text: `It lands in the review band between the two thresholds.`, why: `Only pairs that are scored can land in the review band. The pair never reaches the scorer because blocking separated it.` },
+      { text: `It is still missed, because fuzzy scoring cannot tolerate a typo in the ZIP.`, why: `Scoring compares fields fuzzily and could handle a small typo. The pair is lost earlier, at the blocking step, which uses the exact ZIP.` },
+    ],
+  },
+
   steps: [
     { // 0 PROBLEM — duplicates
       chapter: 'problem', short: 'Many records, one person',

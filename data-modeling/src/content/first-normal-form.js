@@ -24,6 +24,17 @@ export const firstNormalFormLesson = {
     { text: 'Atomic cells and a key per row are the floor', step: 5 },
   ],
 
+  check: {
+    q: `To fix a comma-separated <code>phones</code> column, a developer replaces it with <code>phone1</code>, <code>phone2</code> and <code>phone3</code>. Is the table now in 1NF?`,
+    answer: 1,
+    options: [
+      { text: `Yes: each cell now holds one atomic value, which is all that 1NF asks for.`, why: `Atomic cells are only half of 1NF. It also forbids repeating groups, and numbered columns are one.` },
+      { text: `No: the cells are atomic, but phone1–3 is a repeating group; phones belong in a child table.`, why: `Right. A repeating group is a list turned sideways. One row per phone, keyed back to the customer, removes the cap and lets you query “any phone” directly.` },
+      { text: `No: 1NF also forbids redundancy, and three phone columns are still redundant.`, why: `1NF says nothing about redundancy; a 1NF table can still repeat facts badly. Removing redundancy is the job of 2NF and 3NF.` },
+      { text: `Yes, provided each of the three phone columns gets its own index.`, why: `Indexes are a physical choice and do not change a table’s normal form. The repeating group is still there.` },
+    ],
+  },
+
   steps: [
     { // 0 — UNF
       chapter: 'setup', short: 'Un-normalized',

@@ -21,6 +21,17 @@ export const nodesEdgesPropertiesLesson = {
     { text: 'Nodes, labels, properties, typed edges — the whole annotated element', step: 5 },
   ],
 
+  check: {
+    q: `You store both friendships and work ties as <code>:KNOWS {kind: 'friend'}</code> or <code>:KNOWS {kind: 'colleague'}</code>. The hottest query walks only friendships, two to three hops deep. What does the lesson recommend?`,
+    answer: 0,
+    options: [
+      { text: `Use separate relationship types, <code>:FRIEND</code> and <code>:COLLEAGUE</code>, and walk <code>-[:FRIEND]-&gt;</code>.`, why: `Right. Traversals filter on relationship type quickly and on properties more slowly. Model the real distinction as the type, and keep properties for genuine attributes of the relationship.` },
+      { text: `Keep the <code>kind</code> property, and add an index on it so the friendship filter is fast.`, why: `The lesson warns against overloading one type with a <code>kind</code> property. The distinction belongs in the relationship type, which the walk can filter on directly.` },
+      { text: `Store each friendship as two directed edges so the walk can follow either way.`, why: `Direction does not trap a traversal: one stored edge can be walked either way. Two edges per friendship double the edge count and invite the two copies to disagree.` },
+      { text: `Add a <code>:Friend</code> label to people who have friends and match on that label.`, why: `Friendship belongs to a pair of people, not to one person. Someone can be a friend of one person and a colleague of another, so a node label cannot hold it.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP — a bare node
       chapter: 'setup', short: 'A node is an entity',

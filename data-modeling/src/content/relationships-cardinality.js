@@ -26,6 +26,17 @@ export const relationshipsCardinalityLesson = {
     { text: 'Every relationship is counted on both sides', step: 7 },
   ],
 
+  check: {
+    q: `“Supplier supplies part to project” is stored as three pair tables: SupplierPart, PartProject and SupplierProject. Acme supplies bolts (to Bridge), Acme supplies Tower (with nuts), and Tower uses bolts (from Zenith). Joining the pairs back, what about (Acme, bolts, Tower)?`,
+    answer: 0,
+    options: [
+      { text: `It appears although it never happened: the connection trap. Keep one three-key table.`, why: `Right. Every pair in it is true, so the join produces it, but no one recorded that triple. Without a business rule that pairs imply the triple, the ternary must stay one table.` },
+      { text: `It is correctly left out, because the join only combines pairs from the same original fact.`, why: `The pair tables have no memory of which fact each pair came from. The join matches on shared values, so any combination whose pairs are all true comes back.` },
+      { text: `It appears, and that is fine: if every pair in it is true, the triple must be true as well.`, why: `That is exactly the faulty reasoning the lesson calls the connection trap. Acme never supplied bolts to Tower, even though each pair test passes.` },
+      { text: `It cannot be answered at all, because three-way questions need a WITH RECURSIVE query.`, why: `WITH RECURSIVE walks hierarchies such as a bill of materials. A plain join of the three pair tables answers the question, and answers it wrongly.` },
+    ],
+  },
+
   steps: [
     { // 0 — A RELATIONSHIP HAS A SHAPE
       chapter: 'setup', short: 'A relationship',

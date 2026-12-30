@@ -21,6 +21,17 @@ export const semanticLayerLesson = {
     { text: 'Define the metric once so it means the same thing everywhere', step: 5 },
   ],
 
+  check: {
+    q: `The semantic layer defines <code>active_users = COUNT(DISTINCT user_id)</code> per day. A dashboard shows monthly active users by adding up the 30 daily values. What is wrong with the number?`,
+    answer: 3,
+    options: [
+      { text: `Nothing: the metric is defined once in the layer, so every tool gets the same value.`, why: `A shared definition makes tools agree, but it does not make re-aggregation correct. Adding daily distinct counts gives the wrong monthly figure everywhere.` },
+      { text: `It undercounts, because users who were active on only some days are left out.`, why: `Each daily count includes everyone active that day. Adding them counts people more than once, so the total is too high, not too low.` },
+      { text: `It is metric drift: the dashboard must have bypassed the layer and written its own SQL.`, why: `Drift is when tools use different definitions. Here the definition is the shared one; the error comes from summing a metric that is not additive.` },
+      { text: `It overcounts: a user active on several days is counted once for each of those days.`, why: `Right. A SUM can be re-aggregated across any dimension, but a distinct count cannot. The layer has to know the metric is non-additive and compute the monthly value directly.` },
+    ],
+  },
+
   steps: [
     { // 0 PROBLEM — chaos
       chapter: 'problem', short: 'Metric drift',

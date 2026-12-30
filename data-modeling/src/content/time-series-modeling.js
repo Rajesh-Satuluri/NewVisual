@@ -21,6 +21,17 @@ export const timeSeriesModelingLesson = {
     { text: 'Bucket + sort + expire + roll up — the whole time-series recipe', step: 5 },
   ],
 
+  check: {
+    q: `A very busy sensor’s key changes from <code>PK = sensor_42</code> to <code>PK = sensor_42#2024-01</code>. Partitions are now bounded, but the sensor’s writes are still throttled. Why?`,
+    answer: 2,
+    options: [
+      { text: `Month buckets are too coarse; day buckets would spread the writes out.`, why: `Any bucket size still sends every new point to the current bucket. Finer buckets bound size further but don’t spread concurrent writes.` },
+      { text: `The clustering order should be <code>ts ASC</code> so new points append at the end.`, why: `Clustering order sets the read order inside a partition. It doesn’t change which partition takes the writes.` },
+      { text: `New points all still hit the current bucket; add a small shard suffix.`, why: `Right. Bucketing bounds size but doesn’t spread writes. <code>sensor_42#2024-01#&lt;shard&gt;</code> spreads the current window over a few partitions, at the cost of a small read fan-out.` },
+      { text: `Tombstones left by expired points are slowing the writes down.`, why: `Tombstones slow reads over big partitions until compaction. They don’t explain throttled writes to the current bucket.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP
       chapter: 'setup', short: 'The workload',

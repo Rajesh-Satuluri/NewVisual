@@ -24,6 +24,17 @@ export const weakStrongEntitiesLesson = {
     { text: 'Weak entities depend on an owner for their identity', step: 5 },
   ],
 
+  check: {
+    q: `OrderLine was keyed <code>(order_id, line_no)</code>. Because shipments now reference lines, the team switches to a surrogate <code>order_line_id</code> primary key. What must they add to keep the old guarantee?`,
+    answer: 3,
+    options: [
+      { text: `Nothing: the surrogate primary key already makes every line unique.`, why: `It makes every row unique by an invented number. Two rows can both say “line 2 of order 5003” and still get different ids.` },
+      { text: `ON DELETE CASCADE on shipments, because surrogate keys do not cascade.`, why: `Cascades work the same with any key. The guarantee that disappeared is about duplicate line numbers, not deletes.` },
+      { text: `A NOT NULL on line_no, which is enough on its own to stop duplicates.`, why: `NOT NULL forbids a missing line number, not a repeated one. Two rows can both hold line_no 2 for the same order.` },
+      { text: `UNIQUE (order_id, line_no), or two “line 2” rows can exist on one order.`, why: `Right. The weak entity’s composite key enforced the rule for free. A surrogate only hides identity, so the business rule has to be added back explicitly.` },
+    ],
+  },
+
   steps: [
     { // 0 — STRONG ENTITY
       chapter: 'setup', short: 'Strong entity',

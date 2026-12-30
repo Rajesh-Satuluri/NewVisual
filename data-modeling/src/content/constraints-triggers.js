@@ -24,6 +24,17 @@ export const constraintsTriggersLesson = {
     { text: 'Declarative first, triggers for the rest', step: 5 },
   ],
 
+  check: {
+    q: `The signup service runs a SELECT to check an email is not taken, then INSERTs. Two requests for the same email arrive at once and both succeed. What is the fix the lesson recommends?`,
+    answer: 2,
+    options: [
+      { text: `Move the check into a BEFORE INSERT trigger, which makes it free of races.`, why: `A trigger that reads other rows can still miss a concurrent, uncommitted insert, so both transactions can pass the check.` },
+      { text: `Keep the app-level check; duplicates are rare enough to clean up later.`, why: `Then the rule holds only when timing is kind, and every other writer can skip it too. An invariant belongs in the schema.` },
+      { text: `Declare email UNIQUE, so the engine serializes the test at write time.`, why: `Right. Only a database UNIQUE closes the window both requests slipped through. The app check can stay as a friendly early error.` },
+      { text: `Add a CHECK constraint that compares the new email with existing rows.`, why: `A CHECK tests a boolean on one row; it cannot look at other rows. Uniqueness across rows is what UNIQUE is for.` },
+    ],
+  },
+
   steps: [
     { // 0 — RULES IN THE SCHEMA
       chapter: 'setup', short: 'In the schema',

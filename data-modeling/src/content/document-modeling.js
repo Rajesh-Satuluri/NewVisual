@@ -21,6 +21,17 @@ export const documentModelingLesson = {
     { text: 'Model the document around what you read together', step: 5 },
   ],
 
+  check: {
+    q: `A <code>users</code> collection embeds each user’s orders as an array. A new rule says orders must be kept for seven years for tax, even after the user deletes their account. What is the problem with this model?`,
+    answer: 0,
+    options: [
+      { text: `Deleting the user deletes the orders, since they share its lifecycle.`, why: `Right. Embedding ties lifecycles together. A child that must outlive its parent belongs in its own document, referencing the user.` },
+      { text: `Seven years of orders will push the array past the 16 MB document limit.`, why: `Unbounded growth is a real embedding risk, but the new rule is about keeping orders after deletion, which document size doesn’t address.` },
+      { text: `Embedded arrays can’t be indexed, so old orders become impossible to find.`, why: `Arrays are indexable in place with a multikey index such as <code>orders.sku</code>. Finding them is not the problem.` },
+      { text: `Schema-flexible documents can’t guarantee every order keeps the same fields.`, why: `Shape can be enforced with a JSON-schema validator, and it has nothing to do with orders vanishing along with the user.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP
       chapter: 'setup', short: 'A self-contained tree',

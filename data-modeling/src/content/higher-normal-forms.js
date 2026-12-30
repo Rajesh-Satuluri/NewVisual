@@ -27,6 +27,17 @@ export const higherNormalFormsLesson = {
     { text: '4NF and 5NF are the forms for independent M:N facts', step: 5 },
   ],
 
+  check: {
+    q: `<code>person_skills_languages</code> lists, for each person, every skill paired with every language. Mia has 3 skills and speaks 3 languages; now she learns a fourth language. What does that take, and what is the fix?`,
+    answer: 1,
+    options: [
+      { text: `One row, because the table already stores languages independently of skills.`, why: `In one flat table, each language has to be paired with every skill. A single row would imply the other skills do not apply.` },
+      { text: `Three rows, one per skill: a multivalued dependency. Split skills and languages apart.`, why: `Right. person ↠ skill and person ↠ language are independent, so the table holds their product. person_skills and person_languages make it one row.` },
+      { text: `Four rows; add a surrogate key so that each row becomes unique.`, why: `One new row is needed per existing skill, so three. A surrogate key would not remove the cartesian product either.` },
+      { text: `Three rows; it breaks BCNF, fixed by making person a candidate key.`, why: `Person cannot be a key: it repeats across rows by design. This is a 4NF problem about multivalued dependencies, which BCNF cannot even see.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: 'Independent multi-values',

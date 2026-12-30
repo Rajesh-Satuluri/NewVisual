@@ -26,6 +26,17 @@ export const singleTableLesson = {
     { text: 'Model to the queries, overload the keys, and trade flexibility for one read', step: 5 },
   ],
 
+  check: {
+    q: `The single table uses <code>PK=USER#id</code> and <code>SK=ORDER#id</code>. A new feature needs “all orders with status = new, across every user”. How does the design meet it?`,
+    answer: 3,
+    options: [
+      { text: `A Query with <code>begins_with(SK, 'ORDER#')</code> returns every order.`, why: `A Query works inside one partition key. <code>begins_with</code> narrows the sort-key range for one user; it cannot reach across users.` },
+      { text: `Join the order items to their user items on the shared <code>USER#</code> key.`, why: `The store has no join operator. That is why the keys were designed around the reads in the first place.` },
+      { text: `Run a Query with a filter on <code>status</code>, and the store sweeps every partition.`, why: `A Query needs a partition key value. Reading every partition is a full table scan, which is exactly what the design was meant to avoid.` },
+      { text: `It cannot as designed: it needs a secondary index or a key migration.`, why: `Right. Single-table design answers only the access patterns its keys planned for. A new pattern means a new index or a migration, not an ad-hoc query.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: 'Many tables',

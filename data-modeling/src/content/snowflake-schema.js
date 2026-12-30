@@ -27,6 +27,17 @@ export const snowflakeSchemaLesson = {
     { text: 'Most Kimball practitioners keep the star', step: 6 },
   ],
 
+  check: {
+    q: `<code>dim_customer</code> is a Type 2 dimension that also carries 40 census columns per postcode (<code>median_income</code> and so on), refreshed once a year. Why does the lesson suggest moving just this branch into a <code>dim_geography</code> outrigger?`,
+    answer: 1,
+    options: [
+      { text: `Because the census strings repeat on every customer row and waste warehouse storage.`, why: `Storage is the weak argument: on a columnar warehouse repeated strings are dictionary-encoded, and dimensions are tiny next to the fact. Something else makes this branch worth splitting.` },
+      { text: `Because each yearly refresh would otherwise create a new version of every customer.`, why: `Right. With the census columns inside a Type 2 <code>dim_customer</code>, a refresh changes every row and versions every customer. In an outrigger the census changes in one table, and customers only version on real customer changes.` },
+      { text: `Because the foreign keys will then guarantee every postcode resolves to a real region.`, why: `Warehouses like Redshift and BigQuery usually declare foreign keys without enforcing them, so integrity still rests on the ETL. That is not the decisive reason here.` },
+      { text: `Because a snowflaked branch turns “revenue by region” into a one-hop query.`, why: `Backwards: snowflaking adds hops, and the flat star is the one-hop design. The outrigger costs an extra join, which is why hot attributes like region are often copied back into <code>dim_customer</code>.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP / the star dimension
       chapter: 'setup', short: 'A wide dimension',

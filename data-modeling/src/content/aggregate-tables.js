@@ -29,6 +29,17 @@ export const aggregateTablesLesson = {
     { text: 'Trade storage and maintenance for a huge read speedup', step: 8 },
   ],
 
+  check: {
+    q: `An aggregate stores daily active users (DAU) as one number per day. A PM adds up 30 days of DAU to report monthly active users (MAU). What is wrong, and what should the aggregate store?`,
+    answer: 1,
+    options: [
+      { text: `Nothing: counts are additive, so daily counts roll up to monthly ones like sums do.`, why: `<code>COUNT(*)</code> is additive, but <code>COUNT(DISTINCT user)</code> is not: a user active on several days is counted once per day.` },
+      { text: `It overcounts repeat users; store mergeable data such as daily HLL sketches.`, why: `Right. The sum is too large by the average active days per user. Distinct counts aggregate only through user-days, a per-user activity record, or sketches that merge.` },
+      { text: `It undercounts slightly; storing <code>APPROX_COUNT_DISTINCT</code> per day fixes it.`, why: `The error is an overcount, and <code>APPROX_COUNT_DISTINCT</code> returns a plain number, which is no more mergeable than an exact count.` },
+      { text: `It is fine on average; use average DAU × 30 to smooth out weekends.`, why: `Average DAU × 30 is the same sum. It still counts a loyal user once for every day they were active.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: 'Base grain',

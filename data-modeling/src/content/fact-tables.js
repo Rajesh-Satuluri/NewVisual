@@ -26,6 +26,17 @@ export const factTablesLesson = {
     { text: 'Measures + FKs at one grain — the fact table', step: 5 },
   ],
 
+  check: {
+    q: `<code>fact_sales</code> stores <code>margin_pct</code> on every line. A dashboard shows a region’s margin as <code>AVG(margin_pct)</code>: a $10 line at 50% and a $1,000 line at 10% give 30%. What should the tile show?`,
+    answer: 3,
+    options: [
+      { text: `60%, because the region total should be <code>SUM(margin_pct)</code> over its lines.`, why: `<code>margin_pct</code> is non-additive. Adding percentages produces a number with no meaning at all.` },
+      { text: `30%, because averaging is the safe way to aggregate a percentage.`, why: `<code>AVG</code> weights every row equally regardless of size, so the $10 line counts as much as the $1,000 line. Averaging a ratio is the silent dashboard bug the lesson warns about.` },
+      { text: `10%, because the largest line’s margin stands for the whole region.`, why: `The big line pulls the true figure close to 10%, but discarding the other lines is not a rule. Re-derive the ratio from its additive parts instead.` },
+      { text: `About 10.4%: <code>SUM(margin) / SUM(revenue)</code> = $105 / $1,010.`, why: `Right. Ratios are non-additive, so you re-derive them from additive components: sum the margin amounts, sum the revenue, then divide.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP / anatomy
       chapter: 'setup', short: 'Anatomy',

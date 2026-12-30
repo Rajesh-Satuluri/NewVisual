@@ -26,6 +26,17 @@ export const erToRelationalLesson = {
     { text: 'The rules compose into a complete, repeatable mapping', step: 8 },
   ],
 
+  check: {
+    q: `User–Profile is 1:1. Every profile must belong to a user, but many users have no profile, and the team keeps them as two tables. Where does the foreign key go?`,
+    answer: 1,
+    options: [
+      { text: `On users, as a UNIQUE profile_id, because users is the table everyone reads.`, why: `Then profile_id is NULL for every user without a profile. Put the key on the side whose participation is total.` },
+      { text: `On profiles, as user_id NOT NULL UNIQUE, so no column ever holds a NULL.`, why: `Right. Participation decides: profiles have total participation, so the foreign key lives there. UNIQUE keeps it 1:1, and NOT NULL is always satisfied.` },
+      { text: `In a join table user_profiles(user_id, profile_id), as for any two-entity link.`, why: `A join table is the mapping for N:M. A 1:1 is either merged or carried by one unique foreign key.` },
+      { text: `On profiles, as a plain user_id with no UNIQUE; the app keeps it one-to-one.`, why: `Without UNIQUE the schema allows several profiles per user, so the relationship drifts into 1:N. The UNIQUE is what holds it to one.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: 'Diagram to tables',

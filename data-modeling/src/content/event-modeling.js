@@ -20,6 +20,17 @@ export const eventModelingLesson = {
     { text: 'The log is the source of truth; every view is a derivable projection', step: 5 },
   ],
 
+  check: {
+    q: `In an event-sourced order system, event 1042 (<code>AddressChanged</code>) was written with the wrong postcode, and the order-status projection now shows it. How should you fix it?`,
+    answer: 2,
+    options: [
+      { text: `Edit event 1042 in place, then rebuild every projection from the log.`, why: `Past events are immutable. Editing one breaks the audit trail and makes every earlier replay disagree with the log as it is now.` },
+      { text: `Correct the address directly in the order-status projection table.`, why: `The projection is derived from the log. The next rebuild folds event 1042 again and brings the wrong postcode back.` },
+      { text: `Append an <code>AddressCorrected</code> event and let the projections fold it in.`, why: `Right. A mistake is fixed by appending a compensating event. The history stays complete, and every replay produces the corrected state.` },
+      { text: `Delete event 1042 and append a correct <code>AddressChanged</code> at the tail.`, why: `Deleting an event is still a mutation of the log. It erases what the system once recorded, and the history is no longer complete.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP — the mutable row
       chapter: 'setup', short: 'A row loses its past',

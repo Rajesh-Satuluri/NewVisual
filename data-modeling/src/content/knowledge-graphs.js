@@ -22,6 +22,17 @@ export const knowledgeGraphsLesson = {
     { text: 'Model the world as entities + relationships, then query by walking', step: 5 },
   ],
 
+  check: {
+    q: `A GraphRAG chatbot states that Ada works at Acme and cites the <code>:WORKS_AT</code> edge it used. In fact the edge came from a different person whose record was wrongly merged with Ada’s. What does the lesson say about this?`,
+    answer: 3,
+    options: [
+      { text: `It cannot happen: retrieving facts from a graph removes hallucinations.`, why: `Retrieval grounds the model in what the graph says, not in what is true. If the graph is wrong, the answer is wrong too.` },
+      { text: `The model’s training data overrode the retrieved context, so the prompt needs fixing.`, why: `The model repeated exactly what the graph gave it. The error is in the graph, and no prompt change would fix it.` },
+      { text: `The ontology should have rejected the edge, because <code>:WORKS_AT</code> must go from a Person to an Org.`, why: `The edge does go from a Person to an Org, so the types are valid. Ontology types cannot detect that two people were merged by mistake.` },
+      { text: `GraphRAG moves the risk into graph quality: a bad merge becomes a cited, confident answer.`, why: `Right. A graph grounds an LLM only as well as it is maintained. Entity resolution and upkeep are where this risk has to be managed.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP — the web
       chapter: 'setup', short: 'One connected web',

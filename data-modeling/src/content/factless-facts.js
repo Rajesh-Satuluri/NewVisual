@@ -24,6 +24,17 @@ export const factlessFactsLesson = {
     { text: 'No measures, just keys — count rows, or count the gap', step: 5 },
   ],
 
+  check: {
+    q: `You have <code>fact_sales</code> and <code>fct_promo_coverage</code> (one row per promoted product per store per week). How do you find the promoted products that sold nothing in a store this week?`,
+    answer: 3,
+    options: [
+      { text: `Filter that week’s <code>fact_sales</code> rows for products where quantity = 0.`, why: `A product that sold nothing has no row in <code>fact_sales</code> at all, so there is nothing to filter.` },
+      { text: `<code>COUNT(*)</code> on <code>fct_promo_coverage</code> for the week, grouped by product.`, why: `That counts eligibility, how many store-weeks each product was on promotion, and says nothing about sales.` },
+      { text: `Add an <code>amount = 0</code> measure to the coverage fact and sum it.`, why: `A fake measure on a factless fact changes nothing. The answer lies in the gap between eligibility and events.` },
+      { text: `<code>LEFT JOIN</code> coverage to <code>fact_sales</code>, keeping rows with no matching sale.`, why: `Right. Coverage minus events is what did not happen: the coverage fact gives each non-event a row to be missing from.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: 'No measures',

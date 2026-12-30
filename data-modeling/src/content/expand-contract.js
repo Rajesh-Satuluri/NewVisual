@@ -22,6 +22,17 @@ export const expandContractLesson = {
     { text: 'Expand/contract generalizes to add, rename, split and retype, not just columns', step: 5 },
   ],
 
+  check: {
+    q: `Release N adds the code that reads <code>full_name</code>. The backfill has finished, so the team also puts <code>DROP COLUMN name</code> into release N, which rolls out pod by pod. Is that safe?`,
+    answer: 1,
+    options: [
+      { text: `Yes: the backfill has copied every value, so dropping <code>name</code> loses no data.`, why: `The data is safe, but the code is not. During the rollout, pods still on release N−1 read and write <code>name</code> and fail once it is gone.` },
+      { text: `No: old pods still use <code>name</code> mid-rollout; drop it in a later release.`, why: `Right. Never contract in the deploy that starts using the new shape. The drop ships alone, later, once nothing reads or writes the old column.` },
+      { text: `No, but only because <code>DROP COLUMN</code> rewrites a large table under a long lock.`, why: `Dropping a column is fast. The danger is code that still uses the column, which applies whatever the table’s size.` },
+      { text: `Yes, as long as a trigger copies <code>name</code> into <code>full_name</code> during the rollout.`, why: `A trigger keeps the new column in sync while both exist. It cannot help old code that reads <code>name</code> after the column has been dropped.` },
+    ],
+  },
+
   steps: [
     { // 0 PROBLEM
       chapter: 'problem', short: 'One destructive deploy',

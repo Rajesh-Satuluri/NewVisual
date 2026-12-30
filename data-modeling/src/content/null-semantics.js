@@ -22,6 +22,17 @@ export const nullSemanticsLesson = {
     { text: 'Decide per column whether NULL is allowed and what it means', step: 5 },
   ],
 
+  check: {
+    q: `<code>SELECT * FROM orders WHERE customer_id NOT IN (SELECT customer_id FROM blocked)</code>, and <code>blocked</code> contains one row whose <code>customer_id</code> is NULL. What comes back?`,
+    answer: 1,
+    options: [
+      { text: `Every order except the blocked customers’, because NULLs are simply ignored.`, why: `Aggregates skip NULLs, but comparisons do not. The NULL in the list makes every “not equal” test UNKNOWN.` },
+      { text: `No rows at all, because x &lt;&gt; NULL is UNKNOWN; NOT EXISTS avoids the trap.`, why: `Right. NOT IN needs every comparison to be TRUE, and the NULL one never is, so WHERE keeps nothing. NOT EXISTS is NULL-safe.` },
+      { text: `Only the orders whose own customer_id is NULL, since NULL matches NULL.`, why: `NULL = NULL is UNKNOWN, not TRUE. Those rows are dropped too, like every other row.` },
+      { text: `An error, because a NULL is not allowed inside an IN or NOT IN list.`, why: `SQL accepts the query without complaint. That is what makes it dangerous: it quietly returns an empty result.` },
+    ],
+  },
+
   steps: [
     { // 0 — WHAT NULL IS
       chapter: 'setup', short: 'What NULL is',

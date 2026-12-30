@@ -26,6 +26,17 @@ export const normalizationLabLesson = {
     { text: 'Each fact lives in exactly one place — anomalies gone', step: 5 },
   ],
 
+  check: {
+    q: `After the 2NF split, <code>orders</code> is <code>(order_id, customer_id, customer_name, customer_email)</code>. A customer with ten orders changes their email. What problem is left, and how does the lab fix it?`,
+    answer: 0,
+    options: [
+      { text: `A transitive dependency (<code>order_id → customer_id → email</code>); move it to <code>customers</code>.`, why: `Right. The email depends on a non-key column, so it is copied onto every order. 3NF moves it to a table keyed by <code>customer_id</code>, where it is stored once.` },
+      { text: `A partial dependency on part of the key; split <code>orders</code> again by key part.`, why: `<code>orders</code> has a single-column key, so no column can depend on only part of it. The remaining chain runs through a non-key column.` },
+      { text: `A 1NF violation, because the email repeats; make the column atomic.`, why: `1NF is about one value per cell and no repeating groups within a row. The email is atomic; it is just copied across rows.` },
+      { text: `None: after 2NF, every fact is already stored exactly once in the schema.`, why: `2NF removes partial dependencies only. The customer’s name and email still appear on each of their orders, so updating them means touching every row.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: 'One wide table',

@@ -21,6 +21,17 @@ export const relationshipsFirstClassLesson = {
     { text: 'Make the relationship first-class; reify it when it outgrows an edge', step: 5 },
   ],
 
+  check: {
+    q: `You record purchases as a <code>:BOUGHT</code> edge from a customer to a product. Now each purchase must also link to the store it happened in, and you need to ask “all purchases at store X”. Which model does the lesson point to?`,
+    answer: 1,
+    options: [
+      { text: `Keep the <code>:BOUGHT</code> edge and add a <code>store_id</code> property to it.`, why: `An edge property describes only that one binary link. The store is a thing you want to walk to, and an edge cannot point at a third node.` },
+      { text: `Make each purchase a <code>:Purchase</code> node linked to its customer, product and store.`, why: `Right. A purchase is an n-ary relationship, so you reify it as a node that links all its participants and can carry its own properties, such as the time.` },
+      { text: `Add three edges: customer–product, customer–store and product–store.`, why: `The three edges no longer say which product was bought in which store. A purchase is one fact with several parties, and splitting it into pairs loses that.` },
+      { text: `Reify every relationship in the graph as a node, so the whole model stays uniform.`, why: `Reifying costs a hop on every query. The lesson says to promote a relationship only when it has more than two parties or its own identity.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP / PROBLEM — the buried join
       chapter: 'setup', short: 'A buried join',

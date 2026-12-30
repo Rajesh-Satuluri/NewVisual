@@ -21,6 +21,17 @@ export const queryFirstDesignLesson = {
     { text: 'List the queries first, then design the data to satisfy every one of them', step: 5 },
   ],
 
+  check: {
+    q: `A DynamoDB table was designed for GetUser and ListOrdersByUser (<code>PK = USER#id</code>). Months later the product needs “all orders containing SKU A1”, a pattern nobody listed. What does serving it efficiently take?`,
+    answer: 2,
+    options: [
+      { text: `A join between orders and a product table, written in the query.`, why: `DynamoDB has no join operator. That relational fallback is exactly what the query-first model gave up.` },
+      { text: `A Scan with a FilterExpression on SKU, which reads only matching items.`, why: `A Scan reads every item and filters afterwards. You pay for every item read, which is why it’s the operation to avoid at scale.` },
+      { text: `A new access path, such as a GSI or a second copy keyed by SKU.`, why: `Right. An unplanned pattern has no table shaped for it. You add an index or a copy and pay in writes and storage, or migrate the keys.` },
+      { text: `Nothing new: a <code>begins_with</code> on each user’s sort key finds them.`, why: `That needs a query per user partition, a scatter across every user, not the single read the model promises.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP — entity-first (relational)
       chapter: 'setup', short: 'Entity-first',

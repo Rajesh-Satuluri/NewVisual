@@ -24,6 +24,17 @@ export const entitiesAttributesLesson = {
     { text: 'Every entity is one type plus a set of typed attributes', step: 5 },
   ],
 
+  check: {
+    q: `<code>orders</code> stores <code>order_total</code>, written once by the app at checkout. Later, support edits a line item’s quantity directly in SQL. What does the lesson say about this design?`,
+    answer: 3,
+    options: [
+      { text: `order_total is a composite attribute, so it should be split into subtotal and tax columns.`, why: `A composite attribute has named sub-parts, like an address. The issue here is that the total is computed from other attributes, not how it is divided.` },
+      { text: `order_total is multivalued, so it should move into a child table of its own.`, why: `An order has exactly one total at any moment, so it is single-valued. Multivalued attributes, like several phones, are the ones that become child tables.` },
+      { text: `Nothing goes wrong: once it is stored, a derived value becomes an independent fact.`, why: `Storing a derived value does not make it independent. It still has a formula, and the stored copy is wrong as soon as an input changes.` },
+      { text: `order_total is derived; the stored copy goes stale unless something keeps it in sync.`, why: `Right. A hand-stored derived value is an optimization with an upkeep cost. A generated column, a trigger or an app invariant must own keeping it true, and a direct SQL edit bypasses the app.` },
+    ],
+  },
+
   steps: [
     { // 0 — TYPE vs INSTANCE
       chapter: 'setup', short: 'Type vs instance',

@@ -21,6 +21,17 @@ export const rdfTriplesLesson = {
     { text: 'SPARQL answers by matching triple patterns against the store', step: 5 },
   ],
 
+  check: {
+    q: `You merge two RDF files. Both mention <code>:Ada</code> by the same IRI, and each one describes Ada’s home address as a blank node <code>_:b0</code> with the same street value. What does the merged graph contain?`,
+    answer: 3,
+    options: [
+      { text: `One Ada and one shared address, because the IRI and the street values both match.`, why: `Shared IRIs merge automatically, but matching literal values do not. Blank nodes are scoped to one document, so the two addresses are not fused.` },
+      { text: `Two Adas and two addresses, because nothing merges without <code>owl:sameAs</code>.`, why: `<code>owl:sameAs</code> is needed when two different IRIs name the same thing. Here both files use the same IRI, so the Ada statements fuse on their own.` },
+      { text: `Nothing: the merge fails because both files use the blank node ID <code>_:b0</code>.`, why: `Blank node IDs are local to their document, so they cannot clash. The store simply treats the two <code>_:b0</code> nodes as different resources.` },
+      { text: `One Ada with two separate addresses, since blank nodes do not merge across files.`, why: `Right. Statements about the shared IRI <code>:Ada</code> fuse into one node, but blank nodes are scoped to one document, so each file’s address stays its own resource.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP — the triple
       chapter: 'setup', short: 'Everything is a triple',

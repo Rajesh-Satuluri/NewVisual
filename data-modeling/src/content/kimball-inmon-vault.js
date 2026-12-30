@@ -27,6 +27,17 @@ export const kimballInmonVaultLesson = {
     { text: 'Pick by what you must protect: time-to-value, consistency, or audit', step: 5 },
   ],
 
+  check: {
+    q: `A bank’s source systems change often, and regulators require it to show exactly what any source said on any past date. Analysts also want fast dashboards. Which architecture fits the lesson’s guidance?`,
+    answer: 0,
+    options: [
+      { text: `A Data Vault core (hubs, links, satellites) with Kimball marts on top.`, why: `Right. Insert-only satellites make the core auditable, and new sources attach by adding nodes. The many narrow tables then need a dimensional serving layer for fast reads.` },
+      { text: `Kimball conformed stars only, since they ship fastest and read fastest.`, why: `Kimball protects speed and query-friendliness, but its denormalized marts aren’t designed to keep every past state of every source.` },
+      { text: `An Inmon 3NF core only, with analysts querying it directly.`, why: `Inmon protects consistency rather than a full audit trail of source changes, and a normalized core is join-heavy for dashboards.` },
+      { text: `A Data Vault on its own, with analysts querying hubs and satellites directly.`, why: `The Vault meets the audit need, but its many narrow tables and joins make a poor serving layer. Marts are usually layered on top.` },
+    ],
+  },
+
   steps: [
     { // 0 — SETUP
       chapter: 'setup', short: 'The question',

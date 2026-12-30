@@ -23,6 +23,17 @@ export const surrogateNaturalKeysLesson = {
     { text: 'The choice is stability versus meaning', step: 5 },
   ],
 
+  check: {
+    q: `Orders are created on many app nodes, and the team chooses a random UUIDv4 primary key on InnoDB. What does the lesson say about this choice?`,
+    answer: 3,
+    options: [
+      { text: `Ideal: random UUIDs need no coordination and always insert at the right edge.`, why: `No coordination, yes, but a random v4 lands anywhere in the index, not at the right edge.` },
+      { text: `Use one auto-increment sequence instead; it is both distributed and local.`, why: `A sequence is index-local but needs a central allocator, the very thing many writer nodes want to avoid.` },
+      { text: `Use the customer’s email as the key: it is unique and needs no generator.`, why: `An order is not identified by an email, and an email changes. Every change would cascade through every foreign key.` },
+      { text: `v4 scatters inserts and splits pages; a time-ordered ULID or snowflake keeps locality.`, why: `Right. In InnoDB the primary key is the clustered index, so random keys scatter inserts. A timestamp prefix gives distributed generation and index locality together.` },
+    ],
+  },
+
   steps: [
     { // 0 — TWO CHOICES
       chapter: 'setup', short: 'Two choices',

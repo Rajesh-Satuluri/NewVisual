@@ -20,6 +20,17 @@ export const temporalTablesLesson = {
     { text: 'Model time as a period on the row; keep every version; query as-of', step: 5 },
   ],
 
+  check: {
+    q: `A report joins <code>orders</code> to the temporal <code>customer</code> table on <code>customer_id</code> alone, to show revenue by current tier. The total comes out several times larger than the orders table’s own sum. Why?`,
+    answer: 1,
+    options: [
+      { text: `Two periods for a customer overlap, because there is no exclusion constraint.`, why: `Overlaps could add a stray row, but this join has no time predicate at all. It would multiply rows even if the periods tiled perfectly.` },
+      { text: `Each order matches every version of its customer, not just the current one.`, why: `Right. The table holds one row per version. A join against the current state must carry <code>valid_to IS NULL</code>, for example through a <code>customer_current</code> view.` },
+      { text: `<code>BETWEEN</code> on the period columns counts the boundary instant twice.`, why: `That one-tick overlap only matters in an as-of query. This join has no time predicate, so every version matches.` },
+      { text: `System-versioning copied old rows into a history table, and the join reads both.`, why: `A plain query without <code>FOR SYSTEM_TIME</code> does not read the history table. The extra rows are the valid-time versions in the table itself.` },
+    ],
+  },
+
   steps: [
     { // 0 SETUP
       chapter: 'setup', short: 'Update loses the past',
