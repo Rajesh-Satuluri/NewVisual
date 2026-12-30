@@ -9,6 +9,7 @@ import { createFlowSystem } from './engine/flows.js';
 import { createBeatPlayer, autoBeats } from './engine/beats.js';
 import { fitScene, contentBox } from './engine/layout.js';
 import { renderCalc, renderMyth, renderCheck, renderQuiz, loadChecks } from './db/learn-cards.js';
+import { renderTasks } from './db/lab-tasks.js';
 import { renderDataModelBasicsScene } from './db/data-model-basics-scene.js';
 import { renderConceptualLogicalPhysicalScene } from './db/conceptual-logical-physical-scene.js';
 import { renderEntitiesAttributesScene } from './db/entities-attributes-scene.js';
@@ -90,6 +91,9 @@ import { renderNormalizationLabScene } from './db/normalization-lab-scene.js';
 import { renderScdLabScene } from './db/scd-lab-scene.js';
 import { renderSingleTableLabScene } from './db/single-table-lab-scene.js';
 import { renderStarSchemaQueryLabScene } from './db/star-schema-query-lab-scene.js';
+import { renderSqlPracticeJoinsScene } from './db/sql-practice-joins-scene.js';
+import { renderSqlPracticeWindowsScene } from './db/sql-practice-windows-scene.js';
+import { renderSqlPracticeMetricsScene } from './db/sql-practice-metrics-scene.js';
 import { renderErBuilderLabScene } from './db/er-builder-lab-scene.js';
 import { renderEndToEndModelSimulatorScene } from './db/end-to-end-model-simulator-scene.js';
 import { renderSchemaEvolutionLabScene } from './db/schema-evolution-lab-scene.js';
@@ -211,6 +215,9 @@ import { normalizationLabLesson } from './content/normalization-lab.js';
 import { scdLabLesson } from './content/scd-lab.js';
 import { singleTableLesson } from './content/single-table-lab.js';
 import { starSchemaQueryLesson } from './content/star-schema-query-lab.js';
+import { sqlPracticeJoinsLesson } from './content/sql-practice-joins.js';
+import { sqlPracticeWindowsLesson } from './content/sql-practice-windows.js';
+import { sqlPracticeMetricsLesson } from './content/sql-practice-metrics.js';
 import { erBuilderLesson } from './content/er-builder-lab.js';
 import { endToEndModelLesson } from './content/end-to-end-model-simulator.js';
 import { schemaEvolutionLesson } from './content/schema-evolution-lab.js';
@@ -333,6 +340,9 @@ const LESSONS = {
   'scd-lab': scdLabLesson,
   'single-table-lab': singleTableLesson,
   'star-schema-query-lab': starSchemaQueryLesson,
+  'sql-practice-joins': sqlPracticeJoinsLesson,
+  'sql-practice-windows': sqlPracticeWindowsLesson,
+  'sql-practice-metrics': sqlPracticeMetricsLesson,
   'er-builder-lab': erBuilderLesson,
   'end-to-end-model-simulator': endToEndModelLesson,
   'schema-evolution-lab': schemaEvolutionLesson,
@@ -455,6 +465,9 @@ const SCENES = {
   'scd-lab': renderScdLabScene,
   'single-table-lab': renderSingleTableLabScene,
   'star-schema-query-lab': renderStarSchemaQueryLabScene,
+  'sql-practice-joins': renderSqlPracticeJoinsScene,
+  'sql-practice-windows': renderSqlPracticeWindowsScene,
+  'sql-practice-metrics': renderSqlPracticeMetricsScene,
   'er-builder-lab': renderErBuilderLabScene,
   'end-to-end-model-simulator': renderEndToEndModelSimulatorScene,
   'schema-evolution-lab': renderSchemaEvolutionLabScene,
@@ -881,6 +894,7 @@ function renderBuilt(L, step) {
     legendEl || h('div'),
     st.calc && st.chapter !== 'numbers' ? renderCalc(st.calc) : null,
     st.quiz ? renderQuiz(L, step, st.quiz) : null,
+    st.task ? renderTasks(L, step, st.task) : null,
     (step === L.steps.length - 1 && L.check) ? renderCheck(L, () => renderSidebar(L.id)) : null,
     renderStepRail(L, step),
   ]));
