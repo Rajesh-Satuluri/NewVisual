@@ -16,9 +16,9 @@ import { itemRow, kvStore, partition, accessList, sweep, arrow, chip, tag, band,
 
 /* the heterogeneous items of the single table (table view) */
 const TABLE_ITEMS = [
-  { pk: 'USER#42', sk: 'PROFILE', type: 'User', tone: 'accent', cells: ['name=Ada', 'tier=gold'] },
   { pk: 'USER#42', sk: 'ORDER#1001', type: 'Order', tone: 'violet', cells: ['total=$80', 'status=shipped'] },
   { pk: 'USER#42', sk: 'ORDER#1002', type: 'Order', tone: 'violet', cells: ['total=$20', 'status=new'] },
+  { pk: 'USER#42', sk: 'PROFILE', type: 'User', tone: 'accent', cells: ['name=Ada', 'tier=gold'] },
   { pk: 'PROD#A1', sk: 'PROFILE', type: 'Product', tone: 'green', cells: ['name=Widget', 'price=$40'] },
 ];
 
@@ -72,9 +72,9 @@ export function renderSingleTableLabScene(snap, opts = {}) {
     const part = partition(360, 120, {
       label: 'PK = USER#42', sub: 'item collection', tone: 'accent', w: 320, delay: 0.3,
       items: [
-        { t: 'SK=PROFILE      · Ada, gold', tone: 'accent' },
         { t: 'SK=ORDER#1001   · $80 shipped', tone: 'violet' },
         { t: 'SK=ORDER#1002   · $20 new', tone: 'violet' },
+        { t: 'SK=PROFILE      · Ada, gold', tone: 'accent' },
       ],
     });
     body += part.svg;

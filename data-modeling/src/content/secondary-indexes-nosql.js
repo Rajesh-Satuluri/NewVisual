@@ -91,16 +91,16 @@ export const secondaryIndexesNosqlLesson = {
       title: 'Every base write fans out',
       body: [
         `Indexes are not free reads — they are <b>paid writes</b>. Every write to the base table must also update each index that projects the changed item, so the physical write <b>fans out</b>: one logical write becomes one base write plus one write per index. Three indexes turn a single <code>PutItem</code> into four writes — <span class="term">write amplification</span> of 4×.`,
-        `This flips the usual tradeoff. Indexes make reads cheap by making writes expensive and by <em>duplicating</em> data — each index is another full copy to store and keep current. On a write-heavy table, a pile of indexes can cost more than the scans they replace. Index deliberately: one index per access pattern you truly need, and no more.`,
+        `This flips the usual tradeoff. Indexes make reads cheap by making writes expensive and by <em>duplicating</em> data — each index is another copy — full or partial, depending on its projection — to store and keep current. On a write-heavy table, a pile of indexes can cost more than the scans they replace. Index deliberately: one index per access pattern you truly need, and no more.`,
       ],
       callout: { kind: 'warn', text: 'Each index is another copy and another write on every change — N indexes mean (N+1)× write amplification. Reads get cheap by making writes and storage expensive.' },
       aside: [
         { kind: 'practice', text: `The cost is literal in <span class="term">DynamoDB</span> billing: a write that updates an item also consumes write capacity on every GSI whose projected attributes changed. One logical <code>PutItem</code> with three indexes is metered as four writes — you pay the amplification in both capacity and dollars, not just abstractly.` },
-        { kind: 'gotcha', text: `A high-cardinality index key can create a hidden hot GSI partition: indexing by <code>status</code> where almost every row is <code>status = "active"</code> funnels nearly all writes into one GSI partition, which throttles — and because its backlog can throttle the base table, one badly-chosen index key degrades the <em>whole</em> table's writes.` },
+        { kind: 'gotcha', text: `A low-cardinality index key can create a hidden hot GSI partition: indexing by <code>status</code> where almost every row is <code>status = "active"</code> funnels nearly all writes into one GSI partition, which throttles — and because its backlog can throttle the base table, one badly-chosen index key degrades the <em>whole</em> table's writes.` },
       ],
       changes: ['! one write → base + one per index', '! each index duplicates the data'],
       metrics: { indexes: 3, accessPatterns: 4, copies: 4, writeAmp: 4 },
-      scene: { view: 'writecost', note: 'One base write fanning out to three indexes — 4× write amplification, each index a full copy.' },
+      scene: { view: 'writecost', note: 'One base write fanning out to three indexes — 4× write amplification, each index another copy.' },
     },
     { // 5 RECAP
       chapter: 'recap', short: 'Index per pattern',

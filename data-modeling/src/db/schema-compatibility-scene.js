@@ -66,16 +66,16 @@ export function renderSchemaCompatibilityScene(snap, opts = {}) {
   /* ── rules: safe vs breaking changes ───────────────────────────────────── */
   if (view === 'rules') {
     body += band(80, 150, 400, 320, 'Safe', { sub: 'stays compatible both directions', delay: 0.3 });
-    body += band(560, 150, 400, 320, 'Breaking', { sub: 'one side expects a missing shape', delay: 0.5 });
+    body += band(560, 150, 400, 320, 'Breaking', { sub: 'breaks at least one direction', delay: 0.5 });
     body += chip(280, 230, 'add optional field', { icon: 'check', iconVar: '--green', w: 240, delay: 0.9 });
     body += chip(280, 290, 'add field with default', { icon: 'check', iconVar: '--green', w: 260, delay: 1.0 });
     body += chip(280, 350, 'add enum value carefully', { icon: 'check', iconVar: '--green', w: 280, delay: 1.1 });
     body += chip(280, 410, 'widen a type that still fits', { icon: 'check', iconVar: '--green', w: 290, delay: 1.2 });
-    body += chip(760, 230, 'drop a required field', { icon: 'alert', iconVar: '--red', w: 250, delay: 1.0 });
-    body += chip(760, 290, 'rename a field', { icon: 'alert', iconVar: '--red', w: 220, delay: 1.1 });
+    body += chip(760, 230, 'drop a field old readers need', { icon: 'alert', iconVar: '--red', w: 320, delay: 1.0 });
+    body += chip(760, 290, 'rename (JSON, Avro w/o alias)', { icon: 'alert', iconVar: '--red', w: 320, delay: 1.1 });
     body += chip(760, 350, 'change a field type', { icon: 'alert', iconVar: '--red', w: 240, delay: 1.2 });
     body += chip(760, 410, 'make a field newly required', { icon: 'alert', iconVar: '--red', w: 290, delay: 1.3 });
-    body += caption(VW / 2, 520, 'Safe changes only add optional, defaulted shape; breaking changes remove or reshape something one side still expects. A rename is a drop plus an add, so it breaks both directions.', { delay: 1.7 });
+    body += caption(VW / 2, 520, 'Safe changes only add optional, defaulted shape; breaking changes remove or reshape something one side still expects. Renames are format-specific: safe by tag in Protobuf or with an Avro alias, a drop plus an add in plain JSON.', { delay: 1.7 });
     return assemble({ slug: 'schema-compatibility', aria: 'Safe versus breaking schema changes', body, note: snap.note });
   }
 

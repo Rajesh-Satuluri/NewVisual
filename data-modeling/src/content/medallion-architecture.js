@@ -105,7 +105,7 @@ export const medallionArchitectureLesson = {
       ],
       callout: { kind: 'insight', text: 'Bronze preserves, silver cleans, gold serves. Three durable layers, each reproducible from the last — refine forward, never mutate the raw archive.' },
       aside: [
-        { kind: 'tryit', text: `Delta Lake's <span class="term">time travel</span> makes reproducibility concrete: run <code>SELECT * FROM bronze VERSION AS OF 42</code> (or <code>TIMESTAMP AS OF '2024-05-01'</code>) to read the raw table exactly as it was before a bad load, then re-derive silver and gold from that snapshot. The archive isn't just immutable — every past version is addressable.` },
+        { kind: 'tryit', text: `Delta Lake's <span class="term">time travel</span> makes reproducibility concrete: run <code>SELECT * FROM bronze VERSION AS OF 42</code> (or <code>TIMESTAMP AS OF '2024-05-01'</code>) to read the raw table exactly as it was before a bad load, then re-derive silver and gold from that snapshot. The archive isn't just immutable — past versions stay addressable until <code>VACUUM</code> removes their files after the retention window (7 days by default), so set retention to match how far back you may need to replay.` },
         { kind: 'gotcha', text: `"Reproducible from the last layer" holds only if the transforms are <em>deterministic</em>. A silver step that stamps <code>current_timestamp()</code> or reads a mutable lookup gives a different result on every rebuild. Pin the as-of inputs (and store them) so a rerun from bronze reconstructs the same gold number, not a plausible new one.` },
       ],
       metrics: { tiers: 3, freshness: 900000, rows: 42000 },

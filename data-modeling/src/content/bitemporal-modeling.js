@@ -32,7 +32,7 @@ export const bitemporalModelingLesson = {
       callout: { kind: 'insight', text: 'A valid-time table tracks when a fact was true. It does not track when you learned it — so a correction silently erases what the database used to say.' },
       aside: [
         { kind: 'practice', text: `<span class="term">SQL:2011</span> standardized two separate flavours: <em>application-time</em> period tables (<code>PERIOD FOR</code>) for valid time, and <em>system-versioned</em> tables (<code>FOR SYSTEM_TIME</code>) for transaction time. A single-axis history declares only one of the two.` },
-        { kind: 'gotcha', text: `System-versioned temporal tables in Postgres and SQL Server populate <b>transaction time automatically</b>, but valid time is yours to model and fill — the engine can't infer <em>when a fact was true in the world</em>, only when a row existed in the database.` },
+        { kind: 'gotcha', text: `System-versioned temporal tables (SQL Server, MariaDB, DB2, and Oracle via Flashback; Postgres only through extensions or triggers) populate <b>transaction time automatically</b>, but valid time is yours to model and fill — the engine can't infer <em>when a fact was true in the world</em>, only when a row existed in the database.` },
       ],
       metrics: { timeAxes: 1, history: 2, asOf: 'May → silver' },
       scene: { view: 'recap-temporal', note: 'The single valid-time axis from the last lesson: version bars answer "what was true", but carry no record of when each was written.' },
@@ -61,7 +61,7 @@ export const bitemporalModelingLesson = {
       ],
       callout: { kind: 'tip', text: 'Backdating: valid_from is in the past, tx_from is now. The superseded belief is closed in transaction time, never deleted — so the correction is auditable.' },
       aside: [
-        { kind: 'tryit', text: `Backdated gold tier as two rows. Old: <code>valid=[Mar,∞) tx=[Mar,Jun)</code> — closed at June. New: <code>valid=[Mar,∞) tx=[Jun,∞)</code>. Same <code>valid_from</code>, later <code>tx_from</code>&nbsp;— that disagreement <em>is</em> the backdating.` },
+        { kind: 'tryit', text: `Backdated gold tier as two rows. Old (the earlier tier): <code>valid=[Mar,∞) tx=[Mar,Jun)</code> — closed at June. New (gold): <code>valid=[Mar,∞) tx=[Jun,∞)</code>. Same <code>valid_from</code>, later <code>tx_from</code>&nbsp;— that disagreement <em>is</em> the backdating.` },
         { kind: 'gotcha', text: `Never <code>UPDATE</code> the superseded row's value — only close its <code>tx_to</code>. Overwrite it and you destroy the "what we believed until June" slice, collapsing the model straight back to single-axis valid-time history.` },
       ],
       metrics: { timeAxes: 2, history: 3, asOf: 'valid=Mar · tx=Jun' },
@@ -77,7 +77,7 @@ export const bitemporalModelingLesson = {
       callout: { kind: 'insight', text: 'Facts live in a valid × transaction plane. A horizontal cut is a past snapshot of belief; a vertical cut is the belief history of one real-world instant.' },
       aside: [
         { kind: 'practice', text: `<code>FOR SYSTEM_TIME AS OF &lt;ts&gt;</code> fixes the transaction axis (a horizontal slice), while a <code>WHERE valid_from &lt;= :d AND valid_to &gt; :d</code> predicate fixes the valid axis. Combine the two to select exactly one cell of the plane.` },
-        { kind: 'gotcha', text: `The grid develops gaps and overlaps unless you enforce them — a Postgres <code>EXCLUDE USING gist</code> constraint on the period plus key stops two rows from claiming the same <code>(valid, tx)</code> point, which otherwise makes an as-of query return two "truths".` },
+        { kind: 'gotcha', text: `The grid develops gaps and overlaps unless you enforce them — a Postgres <code>EXCLUDE USING gist</code> constraint on the key plus <em>both</em> periods (<code>id WITH =, valid WITH &amp;&amp;, tx WITH &amp;&amp;</code>) stops two rows from claiming the same <code>(valid, tx)</code> point, which otherwise makes an as-of query return two "truths".` },
       ],
       metrics: { timeAxes: 2, history: 3, asOf: 'a region' },
       scene: { view: 'grid', note: 'The bitemporal grid: valid time on x, transaction time on y. Each fact is a rectangular cell; the correction sits early-x, high-y.' },
@@ -106,7 +106,7 @@ export const bitemporalModelingLesson = {
       ],
       callout: { kind: 'insight', text: 'Two periods per fact, both append-only. Fix transaction time to replay a past report; fix valid time to audit a changing belief. Nothing is ever overwritten.' },
       aside: [
-        { kind: 'practice', text: `Some stores are bitemporal-native — <span class="term">XTDB</span> (formerly Crux) and MarkLogic treat both axes as first-class and take two as-of points per query. On Postgres or SQL Server you assemble the same thing from system-versioning plus your own valid-time columns.` },
+        { kind: 'practice', text: `Some stores are bitemporal-native — <span class="term">XTDB</span> (formerly Crux) and MarkLogic treat both axes as first-class and take two as-of points per query. On SQL Server (or MariaDB, DB2) you assemble the same thing from system-versioning plus your own valid-time columns; on Postgres both axes are hand-built, with triggers or an extension maintaining the transaction period.` },
         { kind: 'gotcha', text: `Bitemporal is powerful but costly, and it earns its keep in finance, insurance, and regulatory reporting — not a simple CRUD app. Reach for plain <em>valid-time</em> history first, and add the transaction axis only when "what did we believe, and when" is a real requirement.` },
       ],
       metrics: { timeAxes: 2, history: 3, asOf: 'any (valid, tx)' },

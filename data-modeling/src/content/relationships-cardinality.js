@@ -148,7 +148,7 @@ export const relationshipsCardinalityLesson = {
       callout: { kind: 'warn', text: 'Cardinality is the max, participation the min. Forgetting participation is how optional relationships end up wrongly mandatory — or vice versa.' },
       aside: [
         { kind: 'practice', text: `Unary self-relationships model every hierarchy — <code>manager_id</code> for an org chart, <code>parent_id</code> for a category tree. Postgres walks them with a <code>WITH RECURSIVE</code> CTE; the trees &amp; hierarchies lesson covers why that one self-FK has such deep consequences.` },
-        { kind: 'gotcha', text: `A ternary relationship is rarely a true three-way link — most "supplier supplies part to project" cases decompose into binary relationships plus a junction. Genuine ternaries (where the fact only makes sense with all three) exist, but double-check before modeling one.` },
+        { kind: 'gotcha', text: `Check whether a three-way link is really three-way. Often it is just two or three independent binary relationships. But a genuine ternary like "supplier supplies part to project" only splits into binary tables without loss under a special cyclic business rule (see 4NF &amp; 5NF); without that rule it must stay one three-key junction table.` },
       ],
       changes: ['~ total vs partial participation', '+ unary self-relationship Employee.manager_id'],
       metrics: { entities: 2, relations: 2, fks: 2, cardinality: 'total/partial' },

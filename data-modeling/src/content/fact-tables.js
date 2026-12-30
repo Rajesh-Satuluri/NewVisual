@@ -18,7 +18,7 @@ export const factTablesLesson = {
   metrics: ['facts', 'dimensions', 'grain', 'rows'],
   legend: [],
   goals: [
-    { text: 'A fact table holds measures plus foreign keys, nothing else', step: 0 },
+    { text: 'A fact table holds measures plus foreign keys, nothing descriptive', step: 0 },
     { text: 'The grain is the one thing a fact row represents', step: 1 },
     { text: 'Measures are numeric facts you aggregate', step: 2 },
     { text: 'Additivity governs which dimensions a measure may sum over', step: 3 },
@@ -29,25 +29,25 @@ export const factTablesLesson = {
   steps: [
     { // 0 — SETUP / anatomy
       chapter: 'setup', short: 'Anatomy',
-      title: 'Two kinds of column, and no others',
+      title: 'Two main kinds of column, nothing descriptive',
       body: [
-        `A fact table has a strict anatomy. Every column is either a <b>foreign key</b> to a dimension — <code>date_key</code>, <code>product_key</code>, <code>store_key</code> — or a numeric <b>measure</b> — <code>quantity</code>, <code>revenue</code>, <code>discount</code>. There is deliberately no third kind. No product name, no customer city, no status text; all description lives in the dimensions the foreign keys point to.`,
+        `A fact table has a strict anatomy. Every column is either a <b>foreign key</b> to a dimension — <code>date_key</code>, <code>product_key</code>, <code>store_key</code> — or a numeric <b>measure</b> — <code>quantity</code>, <code>revenue</code>, <code>discount</code>. The only sanctioned extras are a <span class="term">degenerate dimension</span> — an identifier like <code>order_number</code> with no dimension table of its own — and audit/lineage columns such as <code>load_batch_id</code>. No product name, no customer city, no status text; all description lives in the dimensions the foreign keys point to.`,
         `This discipline is what keeps a fact table lean enough to hold billions of rows. The foreign keys say <em>which</em> dimension members an event involved; the measures say <em>how much</em>. Together they turn one real-world event — a sale, a shipment, a click — into one tight numeric row.`,
       ],
-      callout: { kind: 'insight', text: 'Fact columns come in exactly two flavors: foreign keys (context) and measures (quantity). Anything descriptive belongs in a dimension, never in the fact.' },
+      callout: { kind: 'insight', text: 'Fact columns are essentially foreign keys (context) and measures (quantity), plus the odd degenerate dimension like order_number and audit columns. Anything descriptive belongs in a dimension, never in the fact.' },
       aside: [
         { kind: 'practice', text: `The discipline is checkable: <code>fact_sales</code> holds <code>date_key</code>, <code>product_key</code>, <code>store_key</code> (FKs) and <code>quantity</code>, <code>revenue</code> (measures) — no <code>product_name</code>, no <code>store_city</code>. Description lives in the dimension the key points at, stored once, not repeated across billions of fact rows.` },
         { kind: 'gotcha', text: `The tempting violation is "just add the product name to skip a join." On a 2B-row fact that's 2B copies of a string that lives once in <code>dim_product</code> — bloating the table you scan in bulk to avoid one indexed join you'd barely notice. Keep text in the dimension.` },
       ],
       metrics: { facts: 1, dimensions: 3, grain: 'sale line', rows: 2000000000 },
       beats: [
-        { say: 'Every column in fact_sales is one of exactly two kinds.', show: ['fact_sales'], para: 0,
+        { say: 'Almost every column in fact_sales is one of two kinds.', show: ['fact_sales'], para: 0,
           fx: [{ pulse: 'fact_sales' }] },
         { say: 'Foreign keys: date_key, product_key, store_key. They say which dimension members the event involved.', show: ['fact_sales', 'foreign keys'], para: 0,
           fx: [{ sweep: ['fact_sales.date_key', 'fact_sales.product_key', 'fact_sales.store_key'] }, { pulse: 'foreign keys', at: 900 }] },
         { say: 'Measures: quantity, revenue, discount, cost. They say how much.', show: ['fact_sales', 'measures'], para: 0,
           fx: [{ sweep: ['fact_sales.quantity', 'fact_sales.revenue', 'fact_sales.discount_amount', 'fact_sales.cost'] }, { pulse: 'measures', at: 1100 }] },
-        { say: 'There is no third kind: no product name, no customer city, no status text. Description lives in the dimensions.', show: ['fact_sales', 'nothing descriptive'], para: 0,
+        { say: 'Beyond a degenerate key like order_number and audit columns, there is nothing else: no product name, no customer city, no status text. Description lives in the dimensions.', show: ['fact_sales', 'nothing descriptive'], para: 0,
           fx: [{ tag: ['fact_sales', 'no text columns'], tone: 'bad' }] },
         { say: 'That discipline turns one real-world sale into one tight numeric row, lean enough for billions of them.', show: ['fact_sales'], para: 1,
           fx: [{ sweep: ['fact_sales.date_key', 'fact_sales.product_key', 'fact_sales.store_key', 'fact_sales.quantity', 'fact_sales.revenue', 'fact_sales.discount_amount', 'fact_sales.cost'] }, { tag: ['fact_sales', 'one sale → one row'], tone: 'good', at: 1300 }] },
@@ -140,19 +140,19 @@ export const factTablesLesson = {
       chapter: 'tradeoff', short: 'Tall & narrow',
       title: 'Facts are tall and narrow; dimensions short and wide',
       body: [
-        `The two table types have opposite shapes, and it is not an accident. A <b>fact table is tall and narrow</b>: a handful of key and measure columns, but one row per event — billions of them. A <b>dimension is short and wide</b>: thousands of rows at most, but dozens of descriptive columns. The fact is where the volume lives; the dimension is where the vocabulary lives.`,
-        `This shape drives the physics of the warehouse. Facts are partitioned by date and scanned in bulk, so they stay skinny to keep each scanned row cheap. Dimensions are small enough to sit in memory, so they can afford to be wide and redundant. Knowing which table you are looking at from its silhouette alone is a sign you have internalized the model.`,
+        `The two table types have opposite shapes, and it is not an accident. A <b>fact table is tall and narrow</b>: a handful of key and measure columns, but one row per event — billions of them. A <b>dimension is short and wide</b>: usually far fewer rows than the fact — often thousands, though a customer dimension can reach millions — but dozens of descriptive columns. The fact is where the volume lives; the dimension is where the vocabulary lives.`,
+        `This shape drives the physics of the warehouse. Facts are partitioned by date and scanned in bulk, so they stay skinny to keep each scanned row cheap. Dimensions are usually small enough to cache in memory, so they can afford to be wide and redundant. Knowing which table you are looking at from its silhouette alone is a sign you have internalized the model.`,
       ],
       callout: { kind: 'tip', text: 'If a table is growing to billions of rows it is a fact; if it is wide with descriptive text and stays small, it is a dimension. The shapes are diagnostic.' },
       aside: [
-        { kind: 'practice', text: `The silhouette is diagnostic: a fact is tall and narrow (a few key + measure columns, billions of rows), a dimension short and wide (dozens of descriptive columns, thousands of rows). Warehouses partition facts by date and scan them in bulk, so skinny rows keep each scan cheap.` },
+        { kind: 'practice', text: `The silhouette is diagnostic: a fact is tall and narrow (a few key + measure columns, billions of rows), a dimension short and wide (dozens of descriptive columns, usually thousands of rows — at most millions for something like customers). Warehouses partition facts by date and scan them in bulk, so skinny rows keep each scan cheap.` },
         { kind: 'gotcha', text: `Widening a fact "for convenience" fights its physics: every extra column is multiplied by billions of rows and scanned on every query. Dimensions are small enough to sit in memory, so width is cheap there and expensive in the fact — put the columns where the rows are few.` },
       ],
       metrics: { facts: 1, dimensions: 3, grain: 'sale line', rows: 2000000000 },
       beats: [
         { say: 'The fact table is tall and narrow: a handful of key and measure columns, one row per event.', show: ['fact_sales', 'tall · narrow'], para: 0,
           fx: [{ sweep: ['fact_sales.date_key', 'fact_sales.product_key', 'fact_sales.store_key', 'fact_sales.quantity', 'fact_sales.revenue', 'fact_sales.discount_amount', 'fact_sales.cost'] }, { pulse: 'tall · narrow', at: 1300 }] },
-        { say: 'A dimension is short and wide: thousands of rows at most, dozens of descriptive columns.', show: ['dim_product', 'short · wide'], para: 0,
+        { say: 'A dimension is short and wide: far fewer rows than the fact, dozens of descriptive columns.', show: ['dim_product', 'short · wide'], para: 0,
           fx: [{ sweep: ['dim_product.product_key', 'dim_product.name · category · brand', 'dim_product.department · supplier · size'] }, { pulse: 'short · wide', at: 800 }] },
         { say: 'The fact holds the volume and points at the dimension, which holds the vocabulary.', show: ['fact_sales', 'dim_product'], para: 0,
           fx: [{ fly: ['fact_sales.product_key', 'dim_product.product_key'], kind: 'read', label: 'N : 1', stay: false }] },
@@ -173,7 +173,7 @@ export const factTablesLesson = {
       callout: { kind: 'insight', text: 'A fact table: measures + foreign keys, one grain, nothing descriptive, tall and narrow. Everything else about it follows from that.' },
       aside: [
         { kind: 'practice', text: `The whole discipline in one row: measures + one FK per dimension, at a grain fixed in a sentence, nothing descriptive, tall and narrow. Everything else — additivity rules, partitioning, which joins are cheap — follows from those choices, which is why grain comes first.` },
-        { kind: 'gotcha', text: `A fact table that's acquired descriptive text columns or mixed grains has stopped being a clean fact — <code>SUM</code>s get untrustworthy and scans get expensive. The two-column-kinds rule (FKs and measures only) is what keeps the star queryable at billions of rows.` },
+        { kind: 'gotcha', text: `A fact table that's acquired descriptive text columns or mixed grains has stopped being a clean fact — <code>SUM</code>s get untrustworthy and scans get expensive. The two-column-kinds rule (FKs and measures, plus degenerate keys and audit columns) is what keeps the star queryable at billions of rows.` },
       ],
       metrics: { facts: 1, dimensions: 3, grain: 'sale line', rows: 2000000000 },
       beats: [

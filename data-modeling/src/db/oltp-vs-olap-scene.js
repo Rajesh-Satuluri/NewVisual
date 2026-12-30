@@ -116,9 +116,9 @@ export function renderOltpVsOlapScene(snap, opts = {}) {
   if (view === 'workload') {
     body = oltpCluster(body);
     body += chip(770, 180, 'analytical SCAN', { icon: 'alert', iconVar: '--red', w: 190, delay: 0.95 });
-    body += chip(770, 250, 'holds locks', { icon: 'alert', iconVar: '--red', w: 160, delay: 1.05 });
+    body += chip(770, 250, 'CPU + cache pressure', { icon: 'alert', iconVar: '--red', w: 226, delay: 1.05 });
     body += chip(770, 320, 'I/O starved', { icon: 'alert', iconVar: '--red', w: 158, delay: 1.15 });
-    body += caption(VW / 2, 545, 'A report scanning millions of rows locks the tables and floods the cache the live writes depend on.', { delay: 1.4 });
+    body += caption(VW / 2, 545, 'A report scanning millions of rows burns CPU and I/O and floods the cache the live writes depend on.', { delay: 1.4 });
     return assemble({ slug: 'oltp-vs-olap', aria: 'An analytical scan contending with writes on the OLTP store', body, note: snap.note });
   }
 

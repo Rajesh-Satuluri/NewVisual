@@ -58,14 +58,14 @@ export const hotKeyHandlingLesson = {
       title: 'Three ways a key turns hot',
       body: [
         `Hot keys are not random — they come from predictable key-design mistakes. <b>Celebrity / popularity skew</b>: a value that is genuinely more popular than the rest (a trending product, a viral user, one huge tenant) concentrates reads and writes on its partition. <b>Low cardinality</b>: a key like <code>status</code> or <code>country=US</code> has only a handful of distinct values, so only a handful of partitions ever get used — most of the keyspace is dead.`,
-        `<b>Monotonic / sequential keys</b> are the subtlest: an auto-increment id or a <code>timestamp</code> partition key always sorts to the <em>end</em>, so every new write targets the <b>newest partition</b> while older ones go cold. The write frontier is always a single hot partition that moves over time. All three share one root cause: the key does not <b>spread</b> traffic.`,
+        `<b>Monotonic / sequential keys</b> are the subtlest. In a <b>range-partitioned</b> store (HBase, Bigtable, Spanner, range-sharded SQL) an auto-increment id or <code>timestamp</code> key always sorts to the <em>end</em>, so every new write targets the <b>newest partition</b> while older ones go cold — the write frontier is a single hot partition that moves over time. A <b>hash-partitioned</b> store (DynamoDB, Cassandra) scatters consecutive ids across partitions, but hits the same wall when many writes share one coarse key such as <em>today's date</em>. All three share one root cause: the key does not <b>spread</b> traffic.`,
       ],
-      callout: { kind: 'tip', text: 'Monotonic keys are the trap: a sequential id or raw timestamp always writes to the newest partition, so the hot spot follows the write frontier.' },
+      callout: { kind: 'tip', text: 'Monotonic keys are the trap in range-partitioned stores: a sequential id or raw timestamp always writes to the newest partition, so the hot spot follows the write frontier. In hash-partitioned stores the same trap is a coarse time key like today\'s date.' },
       aside: [
-        { kind: 'practice', text: `All three are key-design smells: a celebrity value (one viral user), a low-cardinality key (<code>country=US</code> uses a handful of partitions), and a monotonic key (an auto-increment id or raw <code>timestamp</code> that always sorts to the newest partition). Cassandra and DynamoDB both suffer each.` },
-        { kind: 'gotcha', text: `The monotonic case is the sneaky one — a <code>timestamp</code> or sequence partition key keeps the hot spot <em>moving</em> to whatever partition is newest, so it looks fine in a short test and only melts down under sustained write load.` },
+        { kind: 'practice', text: `All three are key-design smells: a celebrity value (one viral user), a low-cardinality key (<code>country=US</code> uses a handful of partitions), and a monotonic key (an auto-increment id or raw <code>timestamp</code> that, in a range-partitioned store like HBase or Bigtable, always sorts to the newest partition). Hash-partitioned DynamoDB and Cassandra suffer the first two directly, and the third only when many writes share one coarse time key such as <code>date=2024-06-01</code>.` },
+        { kind: 'gotcha', text: `The monotonic case is the sneaky one — in a range-partitioned store a <code>timestamp</code> or sequence row key keeps the hot spot <em>moving</em> to whatever partition is newest, so it looks fine in a short test and only melts down under sustained write load.` },
       ],
-      changes: ['! celebrity value → popularity skew', '! low-cardinality flag → few partitions used', '! monotonic key → writes chase the newest partition'],
+      changes: ['! celebrity value → popularity skew', '! low-cardinality flag → few partitions used', '! monotonic key → writes chase the newest range partition'],
       metrics: { skew: 8.0, partitions: 4, throughput: 1200, requests: 4000 },
       scene: { view: 'causes', note: 'The three classic causes of a hot key: a celebrity value, a low-cardinality flag and a monotonic/sequential partition key.' },
     },
@@ -74,7 +74,7 @@ export const hotKeyHandlingLesson = {
       title: 'Write sharding splits one key into N',
       body: [
         `The fix is <span class="term">write sharding</span>, also called key salting: take the one logical key and append a <b>shard suffix</b> so it becomes N physical keys. <code>PROD#A1</code> becomes <code>PROD#A1#0</code>, <code>PROD#A1#1</code> … <code>PROD#A1#N</code>. Each write picks a suffix (round-robin, random, or <code>hash(itemId) % N</code>), so the hash now scatters what used to be one hot key across <b>N different partitions</b>.`,
-        `The skew flattens: with N shards the hot key's load is divided by N, and each physical partition carries its fair share again. For a monotonic key the same idea appears as <b>hashing or reversing</b> the key — a reversed sequential id (<code>1001 → 1001reversed</code>) no longer clusters at the write frontier. You have deliberately traded one tidy key for N spread ones.`,
+        `The skew flattens: with N shards the hot key's load is divided by N, and each physical partition carries its fair share again. For a monotonic key in a range-partitioned store the same idea appears as <b>hashing or reversing</b> the key — a reversed sequential id (<code>1234 → 4321</code>, <code>1235 → 5321</code>) no longer clusters at the write frontier. You have deliberately traded one tidy key for N spread ones.`,
       ],
       callout: { kind: 'insight', text: 'Salting divides a hot key\'s load by N: PROD#A1#0..N-1 hash to N partitions, so one celebrity key now rides N nodes instead of one.' },
       aside: [
@@ -94,7 +94,7 @@ export const hotKeyHandlingLesson = {
       ],
       callout: { kind: 'warn', text: 'Spreading writes scatters reads: reading the whole key means querying all N shards and merging. Shard only the hot keys, and size N deliberately.' },
       aside: [
-        { kind: 'practice', text: `Reading the whole logical key now means N queries — <code>PROD#A1#0 … #N-1</code> — merged in the app: the <span class="term">scatter-gather</span>. For a monotonic key the cheaper alternative is to <b>hash or reverse</b> the key instead, which spreads writes without an N-way read.` },
+        { kind: 'practice', text: `Reading the whole logical key now means N queries — <code>PROD#A1#0 … #N-1</code> — merged in the app: the <span class="term">scatter-gather</span>. For a monotonic key in a range-partitioned store the cheaper alternative is to <b>hash or reverse</b> the key instead, which spreads writes without an N-way read.` },
         { kind: 'tryit', text: `Size N to the hottest key, not the table: pick the smallest N where one shard's share of peak load fits under a single partition's ~1,000 write units. Larger N only inflates every scatter-gather read.` },
       ],
       changes: ['! read the logical key → query all N shards + merge', '~ N is a tradeoff: write spread vs read fan-out'],
@@ -105,7 +105,7 @@ export const hotKeyHandlingLesson = {
       chapter: 'recap', short: 'Spread the load',
       title: 'Choose keys that spread by design',
       body: [
-        `Hot partitions are a key-design problem, not a capacity problem — adding nodes never helps when the hash sends everything to one. Start by choosing a <b>high-cardinality, non-monotonic</b> partition key so traffic spreads naturally; never partition on a boolean flag, a low-cardinality enum, or a raw sequential id or timestamp.`,
+        `Hot partitions are a key-design problem, not a capacity problem — adding nodes never helps when the hash sends everything to one. Start by choosing a <b>high-cardinality, non-monotonic</b> partition key so traffic spreads naturally; never partition on a boolean flag, a low-cardinality enum, a raw sequential id or timestamp in a range-partitioned store, or a coarse time bucket like today's date.`,
         `When a key is unavoidably hot, apply <span class="term">write sharding</span>: salt it into N shards to divide the load, hash or reverse monotonic keys so writes stop chasing the newest partition, and accept the scatter-gather on reads of the whole key. The goal never changes — keep every partition's bar level so the cluster's capacity is the sum of its nodes, not the ceiling of one.`,
       ],
       callout: { kind: 'insight', text: 'High-cardinality, non-monotonic keys spread load for free; salt the few that stay hot and pay the read fan-out. Level bars = full capacity.' },

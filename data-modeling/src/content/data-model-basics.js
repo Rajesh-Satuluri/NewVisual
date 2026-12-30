@@ -83,8 +83,8 @@ export const dataModelBasicsLesson = {
       ],
       callout: { kind: 'insight', text: 'A primary key is a uniqueness promise: one value names one instance, for as long as that instance exists.' },
       aside: [
-        { kind: 'practice', text: `Every SQL engine builds a unique index to enforce a primary key, so the uniqueness promise is also your fastest lookup path. In InnoDB the PK is the <em>clustered</em> index — the table is physically ordered by it — so the key choice shapes storage, not just identity.` },
-        { kind: 'gotcha', text: `NULL in a key breaks the promise: SQL treats <code>NULL != NULL</code>, so a merely-UNIQUE column can hold many NULL rows. That's why a primary key is unique <em>and</em> not null — a plain UNIQUE constraint alone still admits the NULL gap.` },
+        { kind: 'practice', text: `Mainstream transactional engines (Postgres, MySQL, Oracle, SQL Server) build a unique index to enforce a primary key, so the uniqueness promise is also your fastest lookup path. In InnoDB the PK is the <em>clustered</em> index — the table is physically ordered by it — so the key choice shapes storage, not just identity.` },
+        { kind: 'gotcha', text: `NULL in a key breaks the promise: two NULLs never compare equal (<code>NULL = NULL</code> is UNKNOWN), so in standard SQL and Postgres a merely-UNIQUE column can hold many NULL rows. That's why a primary key is unique <em>and</em> not null — a plain UNIQUE constraint alone still admits the NULL gap.` },
       ],
       changes: ['+ PRIMARY KEY (customer_id)', '~ unique · not null'],
       metrics: { entities: 1, attributes: 4, relations: 0, fks: 0 },
@@ -139,7 +139,7 @@ export const dataModelBasicsLesson = {
       ],
       callout: { kind: 'warn', text: 'Jumping straight to physical tables is the classic mistake. Choices made for one engine are expensive to unwind — settle the concepts first.' },
       aside: [
-        { kind: 'practice', text: `These three levels are the 1975 ANSI/SPARC three-schema architecture, still the backbone of tools like ERwin and dbt's layered models. Conceptual→logical→physical is also why system-design interviews ask for a logical model before anyone names Postgres vs Mongo.` },
+        { kind: 'practice', text: `These three levels are a modelling convention baked into tools like ERwin — not to be confused with the 1975 ANSI/SPARC three-schema architecture, whose external/conceptual/internal levels describe how a running DBMS separates views from storage. Conceptual→logical→physical is also why system-design interviews ask for a logical model before anyone names Postgres vs Mongo.` },
         { kind: 'gotcha', text: `The expensive lock-in is physical: once you've partitioned by <code>customer_id</code> or chosen a document shape, changing it means a data migration, not an <code>ALTER</code>. That's the concrete reason to settle conceptual and logical structure before binding to an engine.` },
       ],
       changes: ['+ conceptual · logical · physical lenses', '~ same entities, increasing detail'],

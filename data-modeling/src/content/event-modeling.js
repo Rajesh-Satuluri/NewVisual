@@ -56,7 +56,7 @@ export const eventModelingLesson = {
       title: 'A change appends a new event — nothing is touched',
       body: [
         `When the order ships, you do not UPDATE anything. You <b>append</b> a new <code>Shipped</code> event at the next offset. The <code>OrderPlaced</code>, <code>ItemAdded</code> and <code>Paid</code> events sitting above it are not read, not locked for write, not touched — they are already immutable facts. The log simply grows by one.`,
-        `This is the defining property. Writes are <em>append-only</em>, so they never contend with or overwrite prior state; concurrent writers coordinate only on the single "next offset" tail. And because every past event is preserved, you have a built-in, tamper-evident audit trail for free — the history is not a side effect, it <b>is</b> the data.`,
+        `This is the defining property. Writes are <em>append-only</em>, so they never contend with or overwrite prior state; concurrent writers coordinate only on the single "next offset" tail. And because every past event is preserved, you have a built-in, complete audit trail for free — the history is not a side effect, it <b>is</b> the data.`,
       ],
       callout: { kind: 'tip', text: 'Every change is a new event at the tail. Prior events are immutable facts, so appends never overwrite — the log grows, it never rewrites.' },
       aside: [

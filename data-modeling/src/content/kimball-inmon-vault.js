@@ -44,7 +44,7 @@ export const kimballInmonVaultLesson = {
       title: 'Kimball: conformed stars',
       body: [
         `<span class="term">Kimball</span> is dimensional-first and bottom-up. You build a <b>star schema</b> per business process — a central <code>fact</code> table of measures surrounded by <code>dimension</code> tables — and ship it fast. The warehouse is not a monolith you design up front; it is the <em>union</em> of these marts.`,
-        `What keeps the marts from drifting into silos is the <span class="term">bus matrix</span>: a shared set of <b>conformed dimensions</b> — one agreed definition of <code>customer</code>, <code>date</code>, <code>product</code> — reused by every fact. A report can join across marts because they all speak the same dimensional language. Denormalized on purpose, it is built for fast, query-friendly reads.`,
+        `What keeps the marts from drifting into silos is the <span class="term">bus architecture</span>, planned on a bus matrix: a shared set of <b>conformed dimensions</b> — one agreed definition of <code>customer</code>, <code>date</code>, <code>product</code> — reused by every fact. A report can join across marts because they all speak the same dimensional language. Denormalized on purpose, it is built for fast, query-friendly reads.`,
       ],
       callout: { kind: 'tip', text: 'Kimball optimises time-to-value: ship a star per process, keep them aligned with conformed dimensions, and let the warehouse emerge as their union.' },
       changes: ['+ fact_sales (measures) + dim_customer / dim_date / dim_product', '~ dimensions conformed — one definition, reused everywhere', '! denormalized by design — redundancy traded for read speed'],

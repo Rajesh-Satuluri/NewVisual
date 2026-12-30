@@ -105,9 +105,9 @@ export const propertyGraphsLesson = {
       title: 'A query is a pattern you walk',
       body: [
         `Asking “which courses are Ada’s friends enrolled in?” is, in a graph, a <span class="term">traversal</span>: start at <code>Ada</code>, walk the <code>:KNOWS</code> edge to <code>Lin</code>, then walk Lin’s <code>:ENROLLED_IN</code> edge to the course. You follow relationships hop by hop — the query language (Cypher) literally draws the pattern: <code>(ada)-[:KNOWS]->()-[:ENROLLED_IN]->(c)</code>.`,
-        `Each hop is a <b>pointer dereference</b>, not a search: the node holds direct references to its edges, so stepping to a neighbour is O(1) regardless of how big the graph is. The relational equivalent re-scans and re-joins tables at every hop — the cost the next lesson contrasts head-on.`,
+        `Each hop is a <b>pointer dereference</b>, not a search: the node holds direct references to its edges, so stepping to a neighbour is O(1) regardless of how big the graph is. The relational equivalent probes an index and re-joins tables at every hop — the cost the next lesson contrasts head-on.`,
       ],
-      callout: { kind: 'tip', text: 'Traversal walks the graph by following edges — each hop is a constant-time pointer step, not a table scan.' },
+      callout: { kind: 'tip', text: 'Traversal walks the graph by following edges — each hop is a constant-time pointer step, not an index probe and a join.' },
       aside: [
         { kind: 'practice', text: `The whole two-hop question is one Cypher statement: <code>MATCH (ada:Person {name:'Ada'})-[:KNOWS]->()-[:ENROLLED_IN]->(c) RETURN c</code>. The ASCII-art pattern <em>is</em> the query — no join conditions to spell out.` },
         { kind: 'gotcha', text: `The O(1)-per-hop claim rests on <b>index-free adjacency</b> — a node physically pointing at its edges. It holds for native stores like Neo4j, but a graph layered over a relational engine re-looks-up each hop, so the constant-time promise quietly doesn't transfer.` },

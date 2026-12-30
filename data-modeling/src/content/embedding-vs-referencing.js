@@ -95,7 +95,7 @@ export const embeddingVsReferencingLesson = {
       callout: { kind: 'warn', text: 'The hybrid duplicates a small, stable summary on purpose. It is wrong only if you snapshot volatile fields and let them drift from the source of truth.' },
       aside: [
         { kind: 'practice', text: `The hybrid embeds a frozen snapshot plus a live pointer: <code>{ product_id, product_name, price_at_purchase, ... }</code>. The snapshot renders the receipt in one read; the <code>product_id</code> fetches live stock or reviews when needed. This is MongoDB's <span class="term">extended reference</span> pattern.` },
-        { kind: 'gotcha', text: `Snapshot only stable or deliberately-frozen fields. <code>price_at_purchase</code> <em>should</em> stay fixed — but embed a mutable <code>product_name</code> and it silently drifts from the source of truth, giving you the worst of both choices.` },
+        { kind: 'gotcha', text: `Snapshot only stable or deliberately-frozen fields. <code>price_at_purchase</code> and the <code>product_name</code> printed on the receipt <em>should</em> stay fixed — but embed a field you expect to stay live (current price, stock, rating) and it silently drifts from the source of truth, giving you the worst of both choices.` },
       ],
       changes: ['+ embed a stable summary (name, price_at_purchase)', '+ reference the full product by id', '! snapshot only stable or frozen fields'],
       metrics: { requests: 1, duplication: 1, collections: 2, nesting: 2 },

@@ -91,7 +91,7 @@ export const cdcModelingLesson = {
       callout: { kind: 'warn', text: 'A change stream is only as good as its contracts: per-key ordering, explicit delete tombstones, and a compatible evolving event schema.' },
       aside: [
         { kind: 'practice', text: `Partition Kafka topics by primary key so all events for one row stay ordered on one partition. Debezium emits a null-value <span class="term">tombstone</span> on delete, which Kafka <em>log compaction</em> then uses to drop that key from the topic entirely.` },
-        { kind: 'gotcha', text: `Schema drift is the silent killer — wire up <span class="term">Confluent Schema Registry</span> with <code>BACKWARD</code> compatibility so a new column can't break old consumers. An unregistered breaking change corrupts sinks one event at a time, with no error at the source.` },
+        { kind: 'gotcha', text: `Schema drift is the silent killer — wire up <span class="term">Confluent Schema Registry</span> with <code>FULL</code> compatibility — <code>FORWARD</code> is what stops a new column breaking old consumers, <code>BACKWARD</code> what lets new consumers replay old events. An unregistered breaking change corrupts sinks one event at a time, with no error at the source.` },
       ],
       metrics: { events: 6, lag: 50, offset: 6 },
       scene: { view: 'concerns', note: 'The three things a CDC model must get right: per-key ordering, deletes as tombstones, and an evolving event schema.' },

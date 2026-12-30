@@ -85,7 +85,7 @@ export const partitioningForScaleLesson = {
       chapter: 'tradeoff', short: 'Instant retention',
       title: 'Dropping an old partition is O(1) retention',
       body: [
-        `Range partitioning gives a second win: <b>retention becomes instant</b>. Expiring January's data is not a <code>DELETE ... WHERE</code> that scans and rewrites millions of rows, holding locks and generating churn — it is a single <b>DROP PARTITION</b> that unlinks the whole physical slice in constant time.`,
+        `Range partitioning gives a second win: <b>retention becomes instant</b>. Expiring January's data is not a <code>DELETE ... WHERE</code> that scans and rewrites millions of rows, holding locks and generating churn — it is a single <b>DROP PARTITION</b> (in Postgres, <code>DROP TABLE</code> on the child partition) that unlinks the whole physical slice in constant time.`,
         `This is where partitioning earns its keep operationally. The main caution is choosing the key well: partition on the axis you query and retain by, keep partitions neither too few (no pruning benefit) nor too many (planner overhead), and remember this is still <em>one node</em> — spreading across machines is <b>sharding</b>, the next step up in scale.`,
       ],
       callout: { kind: 'insight', text: 'Dropping an old range partition reclaims a whole slice in O(1) — no scan, no mass delete, no lock storm. Retention becomes a metadata operation.' },

@@ -8,6 +8,7 @@ import { onRoute, go, parseHash } from './engine/router.js';
 import { createFlowSystem } from './engine/flows.js';
 import { createBeatPlayer, autoBeats } from './engine/beats.js';
 import { fitScene, contentBox } from './engine/layout.js';
+import { renderCalc, renderMyth, renderCheck, loadChecks } from './db/learn-cards.js';
 import { renderDataModelBasicsScene } from './db/data-model-basics-scene.js';
 import { renderConceptualLogicalPhysicalScene } from './db/conceptual-logical-physical-scene.js';
 import { renderEntitiesAttributesScene } from './db/entities-attributes-scene.js';
@@ -395,7 +396,7 @@ const SECTION_ICON_COLORS = ['#c98a3e', '#2f8a43', '#6b4fbb', '#2a7a6b', '#c0392
 const CALLOUT_ICON = { warn: 'alert', insight: 'gauge', tip: 'check' };
 const ASIDE_ICON = { practice: 'server', gotcha: 'alert', tryit: 'bolt' };
 const ASIDE_LABEL = { practice: 'In practice', gotcha: 'Watch out', tryit: 'Try it' };
-const CHAPTER_LABEL = { setup: 'Setup', problem: 'Problem', solution: 'Solution', technique: 'How it works', tradeoff: 'Trade-off', recap: 'Recap', insight: 'Insight' };
+const CHAPTER_LABEL = { setup: 'Setup', problem: 'Problem', solution: 'Solution', technique: 'How it works', tradeoff: 'Trade-off', recap: 'Recap', insight: 'Insight', numbers: 'In numbers', myth: 'Misconception' };
 
 // section index that contains a given slug (for auto-expand)
 function sectionOf(slug) {
@@ -637,6 +638,8 @@ function render() {
 function renderSidebar(activeSlug) {
   const host = document.getElementById('sidebar');
   const { expanded } = store.get();
+  const checks = loadChecks();
+  const passed = Object.values(checks).filter(c => c && c.ok).length;
   mount(host, h('div.course', [
     h('div.course__head', [h('span', { html: icon('layers') }), h('b', 'Course'), h('span.course__count', `${TOTAL} concepts`)]),
     h('div.sections', CATALOG.map((sec, i) => {
@@ -651,9 +654,9 @@ function renderSidebar(activeSlug) {
           h('span.section__count', { text: `${builtN}/${sec.items.length}` }),
         ]),
         open ? h('div.items', sec.items.map(it =>
-          h('button.item' + (it.slug === activeSlug ? '.is-active' : '') + (it.built ? '.is-built' : ''),
-            { onClick: () => go({ lesson: it.slug, step: 0 }) }, [
-            h('span.item__icon', { text: it.built ? '●' : '○' }),
+          h('button.item' + (it.slug === activeSlug ? '.is-active' : '') + (it.built ? '.is-built' : '') + (checks[it.slug] && checks[it.slug].ok ? '.is-passed' : ''),
+            { onClick: () => go({ lesson: it.slug, step: 0 }), title: checks[it.slug] && checks[it.slug].ok ? 'Check passed' : '' }, [
+            h('span.item__icon', { text: checks[it.slug] && checks[it.slug].ok ? '✓' : it.built ? '●' : '○' }),
             h('span.item__title', { text: it.title }),
             it.built ? h('span.item__badge', 'live') : null,
           ])) ) : null,
@@ -661,7 +664,7 @@ function renderSidebar(activeSlug) {
     })),
     h('div.progress', [
       h('div.progress__bar', [h('div.progress__fill', { style: { width: (BUILT_COUNT / TOTAL * 100).toFixed(1) + '%' } })]),
-      h('div.progress__txt', `${BUILT_COUNT} / ${TOTAL} built`),
+      h('div.progress__txt', `${BUILT_COUNT} / ${TOTAL} built` + (passed ? `  ·  ${passed} checks passed` : '')),
     ]),
   ]));
 }
@@ -769,8 +772,11 @@ function renderBuilt(L, step) {
   mount(ws, h('div', [
     header,
     st.metrics ? h('div.hud-row', [renderHud(st.metrics, L.metrics, step > 0 ? L.steps[step - 1].metrics : null)]) : h('div'),
+    st.calc && st.chapter === 'numbers' ? renderCalc(st.calc) : null,
     h('div.scene-wrap', [isLab ? null : renderTransport(), sceneBox]),
     legendEl || h('div'),
+    st.calc && st.chapter !== 'numbers' ? renderCalc(st.calc) : null,
+    (step === L.steps.length - 1 && L.check) ? renderCheck(L, () => renderSidebar(L.id)) : null,
     renderStepRail(L, step),
   ]));
 
@@ -803,6 +809,7 @@ function renderNarrative(L, step) {
         h('span.rail__chaptag.chap--' + st.chapter, { text: (CHAPTER_LABEL[st.chapter] || st.chapter).toUpperCase() }),
       ]),
       h('h2.rail__title', { text: st.title }),
+      st.myth ? renderMyth(st.myth) : null,
       h('div.rail__body', st.body.map(p => h('p', { html: p }))),
       st.changes ? h('ul.changes', st.changes.map(c => {
         const t = c[0] === '+' ? 'add' : c[0] === '-' ? 'del' : 'mod'; return h('li.change--' + t, { html: c });

@@ -59,7 +59,7 @@ export const nullSemanticsLesson = {
       title: 'NULL in keys',
       body: [
         `Keys and NULL have a strict relationship. A primary key can <b>never</b> be NULL — this is <span class="term">entity integrity</span>: an identifier that might be unknown could not reliably name a row, so <code>customer_id</code> must always be present. The primary key is the one place absence is forbidden outright.`,
-        `A foreign key is the opposite — it <em>may</em> be NULL, and when it is, it means "no relationship". An <code>order.customer_id</code> of NULL is an order not yet attached to any customer, a draft in the cart. The modeler decides per foreign key whether that is meaningful: make it <code>NOT NULL</code> to demand a link, leave it nullable to allow an orphan.`,
+        `A foreign key is the opposite — it <em>may</em> be NULL, and when it is, it means "no relationship". An <code>order.customer_id</code> of NULL is an order not yet attached to any customer, a draft in the cart. The modeler decides per foreign key whether that is meaningful: make it <code>NOT NULL</code> to demand a link, leave it nullable to model an <em>optional</em> relationship. (That is not an orphan: an orphan is a non-NULL foreign key pointing at a parent that does not exist — exactly what the FK constraint prevents.)`,
       ],
       callout: { kind: 'insight', text: 'Entity integrity: a primary key is never NULL. A nullable foreign key is a deliberate "optional relationship" — a NULL there means "related to nothing, on purpose".' },
       aside: [

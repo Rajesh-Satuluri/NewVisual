@@ -17,7 +17,7 @@ export const ontologiesLesson = {
     { text: 'Classes are the types; instances are the individuals that belong to them', step: 1 },
     { text: 'Properties declared on a class are inherited by every subclass below it', step: 2 },
     { text: 'An ontology adds typed relationships with a domain and a range', step: 3 },
-    { text: 'A reasoner infers new edges — is-a is transitive up the hierarchy', step: 4 },
+    { text: 'A reasoner infers new edges — membership climbs the transitive is-a hierarchy', step: 4 },
     { text: 'State classes, properties and rules once; let inference do the rest', step: 5 },
   ],
 
@@ -41,16 +41,16 @@ export const ontologiesLesson = {
       chapter: 'technique', short: 'Classes vs instances',
       title: 'Classes are types; instances are individuals',
       body: [
-        `The hierarchy is made of <b>classes</b> — the <em>types</em> <code>Vehicle</code>, <code>Car</code>, <code>Sports Car</code>. An <span class="term">instance</span> is an actual individual that belongs to a class: <code>myCar</code>, a real object in the world, <code>is-a</code> <code>Car</code>. The same <code>:is_a</code> edge expresses both subclass (class→class) and membership (instance→class).`,
+        `The hierarchy is made of <b>classes</b> — the <em>types</em> <code>Vehicle</code>, <code>Car</code>, <code>Sports Car</code>. An <span class="term">instance</span> is an actual individual that belongs to a class: <code>myCar</code>, a real object in the world, is an instance of <code>Car</code>. These are two <b>distinct</b> relationships: <b>subclass-of</b> links class→class (<code>rdfs:subClassOf</code>, the diagram's <code>:is_a</code>), while <b>membership</b> or instance-of links instance→class (<code>rdf:type</code>, the diagram's <code>:type</code>).`,
         `Keeping the two levels distinct is the whole point: you model the <b>classes and their rules once</b>, then pour in as many instances as you like. The taxonomy is the schema of meaning; the instances are the data that conforms to it.`,
       ],
-      callout: { kind: 'tip', text: 'Class = a type in the hierarchy. Instance = an individual member of a class. One is-a edge covers subclass and membership.' },
+      callout: { kind: 'tip', text: 'Class = a type in the hierarchy. Instance = an individual member of a class. Subclass-of (class→class) and instance-of (instance→class) are two different edges.' },
       aside: [
-        { kind: 'practice', text: `In <span class="term">OWL</span>/RDFS these are two different predicates: membership is <code>:myCar rdf:type :Car</code>, subclass is <code>:Car rdfs:subClassOf :Vehicle</code>. The lesson's single is-a edge is really <code>rdf:type</code> at the instance level and <code>rdfs:subClassOf</code> between classes.` },
+        { kind: 'practice', text: `In <span class="term">OWL</span>/RDFS these are two different predicates: membership is <code>:myCar rdf:type :Car</code>, subclass is <code>:Car rdfs:subClassOf :Vehicle</code>. Only <code>rdfs:subClassOf</code> is transitive; <code>rdf:type</code> is not — but a member of a class is entailed to be a member of every superclass.` },
         { kind: 'gotcha', text: `OWL&nbsp;2 allows <em>punning</em>: the same IRI can be used as a class <b>and</b> an individual (<code>:Car</code> as a type, and as a member of <code>:VehicleCategory</code>). It's legal and useful, but blur the two levels carelessly and your model says things you didn't mean.` },
       ],
       metrics: { classes: 3, vertices: 5, edges: 4, depth: 2 },
-      scene: { view: 'classes-instances', note: 'Classes form the tree; instances (myCar, bolt) hang off the class they belong to via is-a.' },
+      scene: { view: 'classes-instances', note: 'Classes form the tree; instances (myCar, bolt) hang off the class they belong to via instance-of (:type).' },
     },
     { // 2 — inheritance
       chapter: 'technique', short: 'Inheritance',
@@ -61,7 +61,7 @@ export const ontologiesLesson = {
       ],
       callout: { kind: 'insight', text: 'A property declared on a class belongs to every subclass and instance beneath it. State it once at the top; it holds all the way down.' },
       aside: [
-        { kind: 'practice', text: `RDFS makes this inheritance an <em>entailment</em>: give a property <code>rdfs:domain :Vehicle</code> and anything using it is inferred to be a <code>:Vehicle</code>; combine with <code>rdfs:subClassOf</code> and the fact flows to every subclass and instance without being restated.` },
+        { kind: 'practice', text: `RDFS has no "declare a property on a class" — the nearest is <code>rdfs:domain :Vehicle</code>, which says anything using the property is a <code>:Vehicle</code>. Because every <code>Car</code> and <code>Sports Car</code> instance is also entailed to be a <code>:Vehicle</code> via <code>rdfs:subClassOf</code>, the property applies to them without being restated.` },
         { kind: 'gotcha', text: `This is <b>not</b> OOP inheritance — RDFS reasoning is monotonic, so a subclass can only <em>add</em>, never override or remove, an inherited property. There's no "<code>Penguin</code> overrides <code>canFly</code>"; model exceptions by restructuring the classes, not by overriding.` },
       ],
       metrics: { classes: 3, vertices: 5, edges: 4, depth: 2 },
@@ -86,16 +86,16 @@ export const ontologiesLesson = {
       chapter: 'solution', short: 'Inference',
       title: 'A reasoner derives new facts',
       body: [
-        `Because <code>is-a</code> is <b>transitive</b>, a reasoner can walk the hierarchy and <span class="term">infer</span> edges you never wrote. You stated <code>myCar is-a Car</code> and <code>Car is-a Vehicle</code>; the reasoner derives <code>myCar is-a Vehicle</code> — drawn here as the <b>dashed</b> edge that appears when the traversal climbs <code>myCar → Car → Vehicle</code>.`,
+        `Because subclass-of is <b>transitive</b> and an instance of a class is an instance of every superclass, a reasoner can walk the hierarchy and <span class="term">infer</span> edges you never wrote. You stated <code>myCar :type Car</code> and <code>Car :is_a Vehicle</code>; the reasoner derives <code>myCar :type Vehicle</code> — drawn here as the <b>dashed</b> edge that appears when the traversal climbs <code>myCar → Car → Vehicle</code>.`,
         `This is the real power of modelling meaning formally. Classification, property inheritance, and relationship rules combine so the machine <b>completes the graph</b>: ask "is myCar a Vehicle?" and the answer follows from the model even though no one asserted it. You curate a small set of truths; inference multiplies them.`,
       ],
-      callout: { kind: 'insight', text: 'Inference: myCar is-a Car, Car is-a Vehicle ⟹ myCar is-a Vehicle. The derived (dashed) edge is computed, not stored.' },
+      callout: { kind: 'insight', text: 'Inference: myCar :type Car, Car :is_a Vehicle ⟹ myCar :type Vehicle. The derived (dashed) edge is computed, not stored.' },
       aside: [
         { kind: 'practice', text: `Dedicated reasoners do this: <code>HermiT</code>, <code>Pellet</code> and <code>ELK</code> (packaged with Apache Jena or Protégé) compute the full inferred class hierarchy and materialise derived edges like <code>myCar rdf:type :Vehicle</code> so you can query them.` },
         { kind: 'gotcha', text: `OWL reasoning is <b>open-world</b> and makes <em>no unique-name assumption</em>: a missing fact isn't false, and two different IRIs may denote the same thing unless you say <code>owl:differentFrom</code>. That's the opposite of SQL's closed world, and "<code>NOT EXISTS</code> ⟹ false" habits quietly break here.` },
       ],
       metrics: { classes: 3, vertices: 5, edges: 5, depth: 3 },
-      scene: { view: 'inference', note: 'Walking myCar → Car → Vehicle, the reasoner derives the dashed edge myCar :is_a Vehicle — a fact no one wrote.' },
+      scene: { view: 'inference', note: 'Walking myCar → Car → Vehicle, the reasoner derives the dashed edge myCar :type Vehicle — a fact no one wrote.' },
     },
     { // 5 RECAP
       chapter: 'recap', short: 'Model the meaning',

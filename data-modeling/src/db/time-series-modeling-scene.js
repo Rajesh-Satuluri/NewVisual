@@ -76,7 +76,7 @@ export function renderTimeSeriesModelingScene(snap, opts = {}) {
     });
     body += chip(VW / 2, 110, 'PK = entity # time-window', { icon: 'grid', iconVar: '--accent', w: 280, delay: 1.1 });
     body += tag(BX[0] + 130, 140, 'current bucket', { tone: 'accent', delay: 1.3 });
-    body += caption(VW / 2, 420, 'Each month is a bounded partition; the write target moves to a fresh bucket every window, spreading load over time.', { delay: 1.5 });
+    body += caption(VW / 2, 420, 'Each month is a bounded partition; the write target moves to a fresh bucket each window — but all current writes still hit one.', { delay: 1.5 });
     return assemble({ slug: 'time-series-modeling', aria: 'Sensor readings split into bounded monthly buckets', body, note: snap.note });
   }
 

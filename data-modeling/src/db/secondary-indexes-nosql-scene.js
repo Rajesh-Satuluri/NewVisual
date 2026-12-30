@@ -94,7 +94,7 @@ export function renderSecondaryIndexesNosqlScene(snap, opts = {}) {
     body += arrow({ x: 225, y: 313, side: 'right' }, { x: l1.left, y: l1.rowCy(0), side: 'left' }, { delay: 1.5 }).svg;
     body += chip(820, 300, '1 write → 4 writes', { icon: 'alert', iconVar: '--red', w: 210, delay: 1.7 });
     body += tag(820, 345, 'writeAmp 4×', { tone: 'rose', delay: 1.8 });
-    body += caption(VW / 2, 540, 'Every base write fans out to each index — three indexes turn one write into four, and each index is a full copy to store.', { delay: 2.0 });
+    body += caption(VW / 2, 540, 'Every base write fans out to each index — three indexes turn one write into four, and each index is another copy to store.', { delay: 2.0 });
     return assemble({ slug: 'secondary-indexes-nosql', aria: 'One base write fanning out to three indexes', body, note: snap.note });
   }
 

@@ -38,7 +38,7 @@ export function renderAggregateTablesScene(snap, opts = {}) {
     body += chip(card.cx, card.top - 30, 'grain: product × store × day', { icon: 'grid', iconVar: '--accent', w: 280, delay: 0.5 });
     body += chip(card.right + 140, card.cy, '≈ 1.8B rows', { icon: 'layers', iconVar: '--amber', w: 170, delay: 0.8 });
     body += caption(card.cx, card.bottom + 44, 'The base fact is at the finest grain — flexible enough to answer anything, and correctly enormous.', { delay: 1.1 });
-    return assemble({ slug: 'aggregate-tables', aria: 'The base fact table at the atomic grain', body, note: snap.note });
+    return assemble({ slug: 'aggregate-tables', aria: 'The base fact table at its finest stored grain', body, note: snap.note });
   }
 
   /* ── problem: full scan of the base for a coarse query ─────────────────── */
@@ -52,7 +52,7 @@ export function renderAggregateTablesScene(snap, opts = {}) {
       { x: q.left, y: q.rowCy(0), side: 'left' },
       { from: 'many', to: 'one', label: 'scan 1.8B', delay: 0.8 }).svg;
     body += chip(card.cx, card.top - 30, 'FULL SCAN', { icon: 'alert', iconVar: '--red', w: 150, delay: 1.2 });
-    body += caption(VW / 2, 540, 'A coarse question scans all 1.8B atomic rows to return a few hundred totals — on every refresh.', { delay: 1.3 });
+    body += caption(VW / 2, 540, 'A coarse question scans all 1.8B base rows to return a few hundred totals — on every refresh.', { delay: 1.3 });
     return assemble({ slug: 'aggregate-tables', aria: 'A coarse query scanning the entire base fact', body, note: snap.note });
   }
 

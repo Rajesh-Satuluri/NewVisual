@@ -81,7 +81,7 @@ export const modelSmellsLesson = {
       callout: { kind: 'warn', text: 'No primary key means duplicate, unaddressable rows and no anchor for relationships. Give every table a key — surrogate if nothing natural fits.' },
       aside: [
         { kind: 'practice', text: `Every table deserves a key: a natural one if a column is truly unique, else a surrogate — Postgres <code>GENERATED ALWAYS AS IDENTITY</code> (SQL-standard) or <code>bigserial</code>. Without one, updating or deleting a single duplicate row is impossible to target.` },
-        { kind: 'gotcha', text: `Postgres will happily store duplicate rows with no PK, and a <code>DELETE</code> matching them removes <em>both</em> — there's no way to say "just one". The internal <code>ctid</code> can target a physical row but shifts on <code>VACUUM</code>, so it's no substitute for a real key.` },
+        { kind: 'gotcha', text: `Postgres will happily store duplicate rows with no PK, and a <code>DELETE</code> matching them removes <em>both</em> — there's no way to say "just one". The internal <code>ctid</code> can target a physical row but changes whenever the row is updated or the table is rewritten (e.g. <code>VACUUM FULL</code>), so it's no substitute for a real key.` },
       ],
       changes: ['! no PRIMARY KEY declared', '! duplicate rows cannot be told apart', '→ add a key: natural, or a surrogate id'],
       metrics: { redundancy: 60, duplication: 12, normalForm: 0, entities: 1 },

@@ -50,7 +50,7 @@ export const weakStrongEntitiesLesson = {
       callout: { kind: 'warn', text: 'A weak entity has no key of its own and cannot exist without its owner. Spotting one is the signal that identity must be borrowed.' },
       aside: [
         { kind: 'practice', text: `In the physical schema a weak entity is just a child table whose primary key <em>includes</em> the parent's key — there is no special SQL keyword for "weak". The weakness lives in the ER model; the DDL only shows a composite PK that starts with the owner's column.` },
-        { kind: 'gotcha', text: `Model the dependence or lose it: a weak entity's foreign key should be <code>NOT NULL</code> and wired with <code>ON DELETE CASCADE</code>. Leave that FK nullable and you've allowed an orphan line with no order — exactly the state the model says cannot exist.` },
+        { kind: 'gotcha', text: `Model the dependence or lose it: a weak entity's foreign key should be <code>NOT NULL</code> and wired with <code>ON DELETE CASCADE</code>. Leave that FK nullable and you've allowed a parentless line that belongs to no order — exactly the state the model says cannot exist.` },
       ],
       changes: ['+ OrderLine entity', '~ no standalone primary key', '~ existence depends on Order'],
       metrics: { entities: 2, attributes: 7, relations: 0, fks: 0 },

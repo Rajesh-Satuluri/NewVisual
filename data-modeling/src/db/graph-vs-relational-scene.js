@@ -53,7 +53,7 @@ export function renderGraphVsRelationalScene(snap, opts = {}) {
     });
     body += chip(760, 220, 'depth 3 → 3-way self-join', { icon: 'alert', iconVar: '--red', w: 280, delay: 1.2 });
     body += chip(760, 300, 'intermediate sets explode', { icon: 'alert', iconVar: '--amber', w: 280, delay: 1.4 });
-    body += caption(VW / 2, 540, 'Each hop adds a self-join over the whole table; the intermediate result sets balloon ring after ring.', { delay: 1.6 });
+    body += caption(VW / 2, 540, 'Each hop adds a self-join, probing the table for every frontier row; the intermediate sets balloon ring after ring.', { delay: 1.6 });
     return assemble({ slug: 'graph-vs-relational', aria: 'Self-joins stacking with depth', body, note: snap.note });
   }
 
@@ -64,15 +64,15 @@ export function renderGraphVsRelationalScene(snap, opts = {}) {
     body += `<line x1="${ox}" y1="${oy}" x2="${ox}" y2="${oy - h}" stroke="var(--line-2)" stroke-width="1.5"/>`;
     body += caption(ox + w / 2, oy + 36, 'traversal depth →', { delay: 0.3 });
     body += `<text class="gr-cap" x="${ox - 14}" y="${oy - h / 2}" text-anchor="middle" transform="rotate(-90 ${ox - 14} ${oy - h / 2})">cost →</text>`;
-    // traversal line: linear
-    let dl = `M${ox} ${oy - 20}`; for (let i = 1; i <= 5; i++) dl += ` L${ox + i * 130} ${oy - 20 - i * 26}`;
+    // traversal line: grows with the frontier, cheap per step
+    let dl = `M${ox} ${oy - 20}`; for (let i = 1; i <= 5; i++) dl += ` L${ox + i * 130} ${oy - 20 - i * i * 3.6}`;
     body += `<path class="gr-drawn" d="${dl}" fill="none" stroke="var(--green)" stroke-width="3" style="animation-delay:.5s"/>`;
-    body += chip(ox + 640, oy - 150, 'traversal — linear', { icon: 'target', iconVar: '--green', w: 220, delay: 1.3 });
-    // self-join curve: super-linear
+    body += chip(ox + 640, oy - 150, 'traversal — pointer/edge', { icon: 'target', iconVar: '--green', w: 240, delay: 1.3 });
+    // self-join curve: same frontier, index probe + join work per row
     let dj = `M${ox} ${oy - 20}`; for (let i = 1; i <= 5; i++) dj += ` L${ox + i * 130} ${oy - 20 - i * i * 11}`;
     body += `<path class="gr-drawn" d="${dj}" fill="none" stroke="var(--red)" stroke-width="3" style="animation-delay:.8s"/>`;
-    body += chip(ox + 540, oy - 285, 'self-join — explodes', { icon: 'alert', iconVar: '--red', w: 230, delay: 1.5 });
-    body += caption(VW / 2, 560, 'One or two hops: a tie. At depth the self-join curve bends up while the traversal curve stays a straight line.', { delay: 1.8 });
+    body += chip(ox + 540, oy - 285, 'self-join — probe/row', { icon: 'alert', iconVar: '--red', w: 230, delay: 1.5 });
+    body += caption(VW / 2, 560, 'One or two hops: a tie. Both grow with the frontier, but the join pays more per row, so its curve climbs far faster.', { delay: 1.8 });
     return assemble({ slug: 'graph-vs-relational', aria: 'Cost versus depth for joins and traversal', body, note: snap.note });
   }
 
@@ -98,10 +98,10 @@ export function renderGraphVsRelationalScene(snap, opts = {}) {
   }
   body += graphNodes(3, hot);
   if (view === 'recap') {
-    body += chip(VW / 2, 90, 'traversal adds · joins compound', { icon: 'target', iconVar: '--accent', w: 320, delay: 1.4 });
-    body += caption(VW / 2, 555, 'The same question, linear vs exploding cost — decided by how deep the relationships go.', { delay: 1.6 });
+    body += chip(VW / 2, 90, 'pointer step vs index probe', { icon: 'target', iconVar: '--accent', w: 320, delay: 1.4 });
+    body += caption(VW / 2, 555, 'The same question; the per-hop cost gap compounds — decided by how deep the relationships go.', { delay: 1.6 });
   } else {
-    body += caption(VW / 2, 555, 'Ada → ring 1 → ring 2 → ring 3: each hop a constant-time step, touching only the reachable nodes.', { delay: 1.6 });
+    body += caption(VW / 2, 555, 'Ada → ring 1 → ring 2 → ring 3: each edge a pointer step, touching only the reachable nodes.', { delay: 1.6 });
   }
   return assemble({ slug: 'graph-vs-relational', aria: 'A three-ring traversal of a friendship graph', body, note: snap.note });
 }

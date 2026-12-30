@@ -29,25 +29,25 @@ export const aggregateTablesLesson = {
       chapter: 'setup', short: 'Base grain',
       title: 'The base fact is at the finest grain',
       body: [
-        `A dimensional model’s <span class="term">base fact table</span> is declared at the finest grain the business measures. Here <code>fct_sales</code> is one row per <b>product, per store, per day</b> — the atomic grain. That is exactly what you want for flexibility: any question can be answered by rolling these atoms up.`,
+        `A dimensional model’s <span class="term">base fact table</span> is declared at the finest grain the business measures. The truly <span class="term">atomic grain</span> is the individual sales line item; here <code>fct_sales</code> is kept one level up, at one row per <b>product, per store, per day</b> — already a daily summary of those lines, but the finest grain this warehouse stores. Fine grain is exactly what you want for flexibility: any coarser question can be answered by rolling these rows up.`,
         `The price of that flexibility is size. A chain with 50,000 products across 1,000 stores over three years is already measured in the <b>billions</b> of rows. The base fact is the source of truth, and it is correctly enormous.`,
       ],
-      callout: { kind: 'insight', text: 'The base fact is at the atomic grain on purpose — it can answer anything, but it is billions of rows wide.' },
+      callout: { kind: 'insight', text: 'The base fact is kept at the finest grain on purpose — it can answer any coarser question, but it is billions of rows tall.' },
       aside: [
         { kind: 'practice', text: `Columnar warehouses — BigQuery, Snowflake, Redshift — are built to hold exactly this: a fact at atomic grain, partitioned by date and clustered by a high-cardinality key so a single-day query prunes to one partition. The atomic grain stays affordable to store; it is the full-width <em>rollup</em> that hurts.` },
-        { kind: 'gotcha', text: `Partitioning speeds up queries that filter on the partition key, but a rollup like "all-time sales by category" spans every partition and still reads the whole table. Partitioning is not a substitute for an aggregate — it narrows <em>which</em> atoms you scan, not how many a broad rollup must sum.` },
+        { kind: 'gotcha', text: `Partitioning speeds up queries that filter on the partition key, but a rollup like "all-time sales by category" spans every partition and still reads the whole table. Partitioning is not a substitute for an aggregate — it narrows <em>which</em> rows you scan, not how many a broad rollup must sum.` },
       ],
       metrics: { facts: 1, grain: 'day', scanRows: '1.8B', rows: '1.8B' },
-      scene: { view: 'base', note: 'fct_sales — one row per product, per store, per day. The atomic grain, and billions of rows.' },
+      scene: { view: 'base', note: 'fct_sales — one row per product, per store, per day. The finest grain stored, and billions of rows.' },
     },
     { // 1 — PROBLEM
       chapter: 'problem', short: 'Full scan',
-      title: 'Coarse questions still scan every atom',
+      title: 'Coarse questions still scan every base row',
       body: [
         `Most dashboards don’t ask atomic questions. “Monthly sales by category” is coarse — it wants a few hundred numbers. But with only the base fact available, the engine must scan all <b>1.8 billion</b> daily, per-product, per-store rows and sum them down to those few hundred totals.`,
         `Every refresh of that dashboard pays the full-scan cost again. The answer is tiny; the work to produce it is vast; and the same rollup is recomputed over and over because the shape of the question never changes.`,
       ],
-      callout: { kind: 'warn', text: 'Scanning billions of atomic rows to return a few hundred monthly totals — the same expensive rollup, recomputed on every query.' },
+      callout: { kind: 'warn', text: 'Scanning billions of fine-grained rows to return a few hundred monthly totals — the same expensive rollup, recomputed on every query.' },
       aside: [
         { kind: 'practice', text: `On usage-priced engines this is money, not just time: BigQuery bills by <b>bytes scanned</b>, so a dashboard that full-scans the fact table charges for the whole scan on every refresh. Pre-aggregating the dominant rollup cuts the bytes read — and therefore the bill — by orders of magnitude.` },
         { kind: 'gotcha', text: `A columnar store softens this but doesn't remove it: it reads only the few columns the query touches, so the scan is cheaper than a row store's — but still grows with the number of rows. Fewer columns, same billions of rows; the rollup work is still linear in the fact's size.` },
@@ -61,9 +61,9 @@ export const aggregateTablesLesson = {
       title: 'Build a coarser-grained aggregate',
       body: [
         `Pre-compute the rollup once and store it. <code>agg_sales_month</code> is a second fact table at a <b>coarser grain</b> — one row per <b>category, per month</b> — holding the summed measures. The same facts, pre-aggregated: daily becomes monthly, product becomes category.`,
-        `The size collapse is the whole point. Those 1.8 billion atomic rows reduce to perhaps <b>40,000</b> category-month rows — tens of thousands instead of billions. The aggregate sits <em>alongside</em> the base fact, not instead of it; the atoms remain the source of truth for anything finer.`,
+        `The size collapse is the whole point. Those 1.8 billion base rows reduce to perhaps <b>40,000</b> category-month rows — tens of thousands instead of billions. The aggregate sits <em>alongside</em> the base fact, not instead of it; the base rows remain the source of truth for anything finer.`,
       ],
-      callout: { kind: 'tip', text: 'An aggregate is the same facts summed to a coarser grain — billions of atomic rows become tens of thousands.' },
+      callout: { kind: 'tip', text: 'An aggregate is the same facts summed to a coarser grain — billions of fine-grained rows become tens of thousands.' },
       aside: [
         { kind: 'practice', text: `Build it as an incremental <code>dbt</code> model, or a database materialized view: <code>CREATE MATERIALIZED VIEW agg_sales_month AS SELECT category_key, month_key, SUM(amount) AS amount, SUM(qty) AS qty FROM fct_sales JOIN … GROUP BY 1, 2;</code>. The grain is whatever columns you <code>GROUP BY</code>.` },
         { kind: 'gotcha', text: `Only <b>additive</b> measures pre-aggregate safely. <code>SUM</code> and <code>COUNT</code> roll up; an <em>average</em> does not — store <code>SUM</code> and <code>COUNT</code> and divide at read time instead. <code>COUNT(DISTINCT customer)</code> is worse: it cannot be summed across months at all without a sketch like HyperLogLog, or you'll overcount shared members.` },
@@ -107,7 +107,7 @@ export const aggregateTablesLesson = {
       chapter: 'recap', short: 'Summary',
       title: 'Pre-summarized, consistent, invisible',
       body: [
-        `An aggregate table is a pre-summarized fact table at a coarser grain, stored beside the base fact. Queries that match the coarse grain hit the tiny aggregate instead of scanning billions of atoms — routed automatically by aggregate navigation, and kept consistent by a refresh pipeline.`,
+        `An aggregate table is a pre-summarized fact table at a coarser grain, stored beside the base fact. Queries that match the coarse grain hit the tiny aggregate instead of scanning billions of base rows — routed automatically by aggregate navigation, and kept consistent by a refresh pipeline.`,
         `The trade is explicit: a little storage and real maintenance discipline bought in exchange for order-of-magnitude faster reads on the query shapes that matter. Build a few, navigate to them transparently, and keep them fresh — and the whole warehouse feels fast without anyone changing a single query.`,
       ],
       callout: { kind: 'insight', text: 'Pre-summarize the dominant rollups, route to them invisibly, refresh them faithfully — billions scanned become thousands.' },

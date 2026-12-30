@@ -47,7 +47,7 @@ export const schemaMigrationLesson = {
       callout: { kind: 'warn', text: 'Drop-and-add in one step assumes app and database switch at the same instant. They never do — the laggard reads or writes a column that is not there.' },
       aside: [
         { kind: 'practice', text: `Deploys are rolling by design — Kubernetes replaces pods a few at a time, blue/green runs both versions briefly — precisely so there is no all-at-once flip to roll back from. That overlap window is a feature for availability and exactly what makes a one-step <code>DROP … ; ADD …</code> unsafe: old and new app code provably run against the same database at once.` },
-        { kind: 'gotcha', text: `The hazard isn't only reads. A new <code>DROP COLUMN name</code> on a large table takes a lock that can block writes, and in some engines <em>rewrites the whole table</em>; meanwhile the still-running old code's <code>INSERT</code>s reference the dropped column and error out. One "quick" destructive migration can stall traffic and corrupt the in-flight writes at the same time.` },
+        { kind: 'gotcha', text: `The hazard isn't only reads. A new <code>DROP COLUMN name</code> on a large table takes a lock that can block writes, and in some engines <em>rewrites the whole table</em>; meanwhile the still-running old code's <code>INSERT</code>s reference the dropped column and error out. One "quick" destructive migration can stall traffic and fail the in-flight writes at the same time.` },
       ],
       metrics: { schemaVer: 'v1→v2?', columns: 4, breaking: 2, downtime: 'outage' },
       scene: { view: 'naive', note: 'Dropping name and adding full_name at once — whichever of app/database deploys second reads or writes a missing column.' },

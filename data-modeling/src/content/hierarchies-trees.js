@@ -43,16 +43,16 @@ export const hierarchiesTreesLesson = {
       title: 'Relational: parent_id and recursive CTEs',
       body: [
         `The standard relational model is the <span class="term">adjacency list</span>: a self-referencing foreign key, <code>node(id, parent_id)</code>. It is wonderfully simple to store and to insert — one column points each row at its parent. The trouble starts when you <b>query reach</b>.`,
-        `"All descendants of the CEO" cannot be written as a fixed join, because you don't know the depth. You need a <b>recursive common table expression</b> (<code>WITH RECURSIVE</code>) that re-queries the table level by level until it stops finding children. It works, but it is verbose, and each level is <em>another pass over the table</em> — slow for deep trees or large subtrees.`,
+        `"All descendants of the CEO" cannot be written as a fixed join, because you don't know the depth. You need a <b>recursive common table expression</b> (<code>WITH RECURSIVE</code>) that re-queries the table level by level until it stops finding children. It works, but it is verbose, and each level is <em>another join back to the table</em> (an index probe per row if <code>parent_id</code> is indexed, a scan if not) — slow for deep trees or large subtrees.`,
       ],
-      callout: { kind: 'warn', text: 'Adjacency list (parent_id self-FK) is trivial to write but needs a recursive CTE to read a subtree — a table pass per level.' },
+      callout: { kind: 'warn', text: 'Adjacency list (parent_id self-FK) is trivial to write but needs a recursive CTE to read a subtree — another join per level.' },
       aside: [
         { kind: 'tryit', text: `The adjacency list's read tool is <code>WITH RECURSIVE</code>:&nbsp;<code>WITH RECURSIVE sub AS (SELECT id, parent_id FROM node WHERE id = :ceo UNION ALL SELECT n.id, n.parent_id FROM node n JOIN sub ON n.parent_id = sub.id) SELECT * FROM sub;</code> One anchor row, then repeatedly join children until none remain.` },
         { kind: 'gotcha', text: `Recursive CTEs are standard SQL but not uniform — MySQL only gained <code>WITH RECURSIVE</code> in 8.0, Oracle long used its own <code>CONNECT BY</code> syntax instead, and a missing termination condition can loop forever on cyclic data. The "simple" adjacency list pushes all its complexity into the read query.` },
       ],
       changes: ['~ node(id, parent_id) — one self-FK', '! subtree query needs WITH RECURSIVE'],
       metrics: { depth: 3, vertices: 7, edges: 6, paths: 4 },
-      scene: { view: 'adjacency', note: 'Adjacency list: a parent_id self-FK; "all descendants" needs a recursive CTE that re-passes the table per level.' },
+      scene: { view: 'adjacency', note: 'Adjacency list: a parent_id self-FK; "all descendants" needs a recursive CTE that re-joins the table per level.' },
     },
     { // 2 TECHNIQUE — closure table
       chapter: 'technique', short: 'Closure table',
@@ -75,7 +75,7 @@ export const hierarchiesTreesLesson = {
       title: 'In a graph, a tree is native',
       body: [
         `A tree <em>is</em> a graph, so a graph store needs no workaround. Model <code>:PARENT_OF</code> edges and the hierarchy is stored directly. "All descendants of the CEO" is a <span class="term">variable-length traversal</span> downward: <code>(ceo)-[:PARENT_OF*]->(d)</code> — follow child edges as far as they go, touching only the subtree.`,
-        `Ancestors are the same walk <b>upward</b>; the path to a node is the trail of the traversal. Cost is <code>O(subtree)</code> — proportional to the answer, with no recursion gymnastics, no closure table to maintain, and no table re-scan per level. The structure you store is the structure you query.`,
+        `Ancestors are the same walk <b>upward</b>; the path to a node is the trail of the traversal. Cost is <code>O(subtree)</code> — proportional to the answer, with no recursion gymnastics, no closure table to maintain, and no join per level. The structure you store is the structure you query.`,
       ],
       callout: { kind: 'insight', text: 'A tree is a graph: descendants = traverse down, ancestors = traverse up, path = the trail. O(subtree), no recursion, no closure table.' },
       aside: [
@@ -91,21 +91,21 @@ export const hierarchiesTreesLesson = {
       title: 'Beyond trees: DAGs and multiple parents',
       body: [
         `Real hierarchies often <b>break the one-parent rule</b>. A product category can sit under two parents (<code>Gaming Laptops</code> under both <code>Laptops</code> and <code>Gaming</code>); a part is shared by two assemblies; a permission is inherited from several roles. That is no longer a tree — it is a <span class="term">DAG</span> (directed acyclic graph).`,
-        `A strict tree model <b>cannot represent this</b> — one <code>parent_id</code> holds a single parent — so relational designs bolt on a junction table and lose the clean recursion. In a graph it is a non-event: just add a second <code>:PARENT_OF</code> edge. The same downward traversal still finds every descendant; nothing about the query changes.`,
+        `A strict tree model <b>cannot represent this</b> — one <code>parent_id</code> column holds a single parent. Relationally the fix is to move parentage into an <b>edge table</b> <code>node_parent(parent_id, child_id)</code> (or a closure table): a recursive CTE over the edge table walks a DAG just as well, as long as you de-duplicate nodes reached by several paths. In a graph it is a non-event: just add a second <code>:PARENT_OF</code> edge. The same downward traversal still finds every descendant; nothing about the query changes.`,
       ],
-      callout: { kind: 'warn', text: 'Trees allow one parent; reality often needs several (a DAG). A single parent_id can\'t — a graph just adds another edge.' },
+      callout: { kind: 'warn', text: 'Trees allow one parent; reality often needs several (a DAG). A single parent_id can\'t — an edge or closure table can, and a graph just adds another edge.' },
       aside: [
         { kind: 'practice', text: `A <span class="term">DAG</span> (directed acyclic graph) is a hierarchy where a node may have several parents but no cycles — bills-of-materials and dependency graphs are the classic cases. Relationally a <b>closure table</b> actually handles a DAG (it's just ancestor–descendant pairs), but <code>nested sets</code> and <code>hierarchyid</code> cannot: their single-path encoding assumes exactly one parent.` },
         { kind: 'gotcha', text: `A DAG breaks subtree <em>counting</em>, not just storage: with multiple parents a descendant is reachable by several paths, so a naive "count all parts under this assembly" double-counts shared parts. Graph traversals must <code>RETURN DISTINCT</code> the nodes, and closure tables can hold duplicate ancestor paths you have to collapse.` },
       ],
       metrics: { depth: 3, vertices: 7, edges: 7, paths: 4 },
-      scene: { view: 'dag', note: 'A node with two parents turns the tree into a DAG — a single parent_id can\'t model it; a graph adds one more edge.' },
+      scene: { view: 'dag', note: 'A node with two parents turns the tree into a DAG — a single parent_id can\'t model it; an edge table can, and a graph adds one more edge.' },
     },
     { // 5 RECAP
       chapter: 'recap', short: 'Model the edges',
       title: 'Store the hierarchy as edges, then walk',
       body: [
-        `Hierarchies are everywhere, and relationally they force a choice of pain: the simple <b>adjacency list</b> needs recursive CTEs and re-scans per level; <b>closure tables</b> (and materialized paths, nested sets) buy fast reads with heavy, cascading writes. Every option is working around the fact that the relational table has no native notion of a path.`,
+        `Hierarchies are everywhere, and relationally they force a choice of pain: the simple <b>adjacency list</b> needs recursive CTEs that re-join per level; <b>closure tables</b> (and materialized paths, nested sets) buy fast reads with heavy, cascading writes. Every option is working around the fact that the relational table has no native notion of a path.`,
         `A graph has one. Store <code>:PARENT_OF</code> edges; walk <b>down</b> for descendants, <b>up</b> for ancestors, and read the <b>path</b> straight off the traversal — <code>O(subtree)</code>, cheap writes, and <b>multiple parents</b> (DAGs) for free. When your data is a hierarchy and your questions are about reach, model it as edges and traverse.`,
       ],
       callout: { kind: 'insight', text: 'Relational trees trade write cost for read cost; a graph stores the hierarchy as edges and walks it — descendants down, ancestors up.' },

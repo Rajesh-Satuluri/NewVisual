@@ -56,16 +56,16 @@ export const dataVaultLesson = {
       chapter: 'technique', short: 'The link = a relationship',
       title: 'A link records a relationship between hubs',
       body: [
-        `Relationships are not foreign keys buried in a table — they are their own node type: the <span class="term">link</span>. A link is an <b>insert-only association</b> between two or more hubs, holding just their hash keys plus a <code>load_date</code> and <code>record_source</code>. <code>Link_Order</code> joins <code>Hub_Customer</code> and <code>Hub_Product</code> to record "this customer ordered this product".`,
-        `Modeling relationships as standalone nodes is what makes the vault <b>flexible</b>. A many-to-many, a relationship that changes over time, a brand-new association discovered later — all are just <b>another link inserted</b>, with no change to the hubs it connects. The grain of the model lives in its links, and new grains are additive.`,
+        `Relationships are not foreign keys buried in a table — they are their own node type: the <span class="term">link</span>. A link is an <b>insert-only association</b> between two or more hubs, holding just their hash keys plus a <code>load_date</code> and <code>record_source</code>. <code>Link_Cust_Order</code> joins <code>Hub_Customer</code> and <code>Hub_Order</code> to record "this customer placed this order"; the order's lines are a second link, <code>Link_Order_Line</code>, joining <code>Hub_Order</code> and <code>Hub_Product</code>.`,
+        `Modeling relationships as standalone nodes is what makes the vault <b>flexible</b>. A many-to-many or a brand-new association discovered later is just <b>another link</b> (or new link rows), with no change to the hubs it connects. A relationship that changes or ends is never updated or deleted either: links are insert-only, so its start and end are recorded in an <em>effectivity satellite</em> on the link. The grain of the model lives in its links, and new grains are additive.`,
       ],
-      callout: { kind: 'tip', text: 'A link is a relationship as a first-class, insert-only node — just the hubs it connects. New or changing associations are new link rows, not altered tables.' },
+      callout: { kind: 'tip', text: 'A link is a relationship as a first-class, insert-only node — just the hubs it connects. New associations are new link rows; one that ends is closed in an effectivity satellite, not by altering or deleting rows.' },
       aside: [
         { kind: 'practice', text: `A link is keyed by the hash of its member business keys and is <b>always many-to-many</b> — you never bake cardinality into the link itself. A relationship that ends is recorded by an <em>effectivity satellite</em>, not by deleting the link row.` },
-        { kind: 'gotcha', text: `Because links are insert-only, a "changed" relationship is a new link row plus <em>driving-key</em> logic to close the old one. Getting that effectivity tracking wrong is among the most common Data Vault modeling errors — the vault silently double-counts.` },
+        { kind: 'gotcha', text: `Because links are insert-only, a "changed" relationship is a new link row plus <em>driving-key</em> logic to end-date the old one in its effectivity satellite. Getting that effectivity tracking wrong is among the most common Data Vault modeling errors — the vault silently double-counts.` },
       ],
       metrics: { hubs: 2, linksV: 1, satellites: 0 },
-      scene: { view: 'link', note: 'Two hubs joined by a Link node: Link_Order associates Hub_Customer and Hub_Product, holding only their keys plus load metadata.' },
+      scene: { view: 'link', note: 'Two hubs joined by a Link node: Link_Cust_Order associates Hub_Customer and Hub_Order, holding only their keys plus load metadata.' },
     },
     { // 3 TECHNIQUE — satellite
       chapter: 'technique', short: 'The satellite = context',

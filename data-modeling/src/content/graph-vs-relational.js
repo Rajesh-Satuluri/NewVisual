@@ -1,21 +1,21 @@
 /* content/graph-vs-relational.js — "Graph vs Relational Traversal", as DATA. The
    hero contrast of the module: the same deep-relationship question answered by
-   self-joins (cost explodes with depth) vs a graph traversal (constant per hop). */
+   self-joins (an index probe per row per hop) vs a graph traversal (a pointer step per edge). */
 
 export const graphVsRelationalLesson = {
   id: 'graph-vs-relational',
   title: 'Graph vs Relational Traversal',
   group: 'Graph & Semantic Models',
-  summary: 'The same relationship question is a pile of self-joins in a relational store and a hop-by-hop walk in a graph. As depth grows, joins explode while traversal stays linear — because of index-free adjacency.',
+  summary: 'The same relationship question is a pile of self-joins in a relational store and a hop-by-hop walk in a graph. Both touch the same growing frontier, but each relational hop pays an index probe and join machinery per row where the graph follows a stored pointer — index-free adjacency — so the gap compounds with depth.',
   minutes: 8,
   level: 'intermediate',
   metrics: ['depth', 'joins', 'hops', 'latency'],
   legend: [],
   goals: [
     { text: 'Deep relationship questions stress the model’s traversal cost', step: 0 },
-    { text: 'Relational: each hop is another self-join over the whole table', step: 1 },
-    { text: 'Graph: each hop is a constant-time step to a neighbour', step: 2 },
-    { text: 'As depth grows, joins explode while traversal stays linear', step: 3 },
+    { text: 'Relational: each hop is another self-join, an index probe per frontier row', step: 1 },
+    { text: 'Graph: each hop follows stored pointers — cost per edge touched', step: 2 },
+    { text: 'Both grow with the frontier; the per-hop cost gap compounds with depth', step: 3 },
     { text: 'Index-free adjacency is why: nodes point straight at their edges', step: 4 },
     { text: 'Match the model to the query depth, not just the data', step: 5 },
   ],
@@ -41,28 +41,28 @@ export const graphVsRelationalLesson = {
       title: 'Relational: one self-join per hop',
       body: [
         `In a relational store, friendship lives in a <code>friends(a_id, b_id)</code> table. Each hop outward is <b>another self-join</b> of that table onto itself: friends ⋈ friends gives friends-of-friends, a third join gives the next ring. Three hops is a three-way self-join, and the query grows a new <code>JOIN</code> clause for every level of depth.`,
-        `Worse, each join is a <b>set operation over the whole table</b>, matched through an index. The intermediate result sets balloon — thousands of friends-of-friends, then millions at the next ring — and the planner must hash or sort-merge them. The work scales with the <em>size of the table</em> at each hop, not with the handful of answers you actually want.`,
+        `Worse, each hop finds its rows by <b>probing an index</b> on <code>a_id</code> — an O(log n) lookup for every row in the current frontier (or a scan of the whole table if there is no index). The intermediate result sets balloon — thousands of friends-of-friends, then millions at the next ring — and the planner must materialize, hash or sort-merge, and de-duplicate them. The frontier grows just as it would in any traversal; what hurts is that <em>every row of it</em> pays a lookup into the full table plus the join machinery.`,
       ],
-      callout: { kind: 'warn', text: 'Every extra hop is another self-join over the entire friends table. Depth-N relationships mean an N-way join and exploding intermediate sets.' },
+      callout: { kind: 'warn', text: 'Every extra hop is another self-join, and every row of the growing frontier pays an index probe into the friends table. Depth-N relationships mean an N-way join over exploding intermediate sets.' },
       aside: [
-        { kind: 'practice', text: `For unbounded depth you can't even write a fixed N-way join — you need a <span class="term">recursive CTE</span>:&nbsp;<code>WITH RECURSIVE reach AS (SELECT b_id FROM friends WHERE a_id = :ada UNION SELECT f.b_id FROM friends f JOIN reach r ON f.a_id = r.b_id) SELECT * FROM reach;</code> It works, but each iteration re-scans and the working set grows per level.` },
-        { kind: 'gotcha', text: `The real killer isn't the join count, it's <b>intermediate-set explosion</b>: with roughly 150 friends each (about Dunbar's number), depth 3 fans out to on the order of 150³ ≈ 3.4&nbsp;million candidate rows before de-duplication, most thrown away. The planner must materialize and hash those rows whether or not the final answer is small.` },
+        { kind: 'practice', text: `For unbounded depth you can't even write a fixed N-way join — you need a <span class="term">recursive CTE</span>:&nbsp;<code>WITH RECURSIVE reach AS (SELECT b_id FROM friends WHERE a_id = :ada UNION SELECT f.b_id FROM friends f JOIN reach r ON f.a_id = r.b_id) SELECT * FROM reach;</code> It works, but each iteration joins the new frontier back to <code>friends</code> and the working set grows per level.` },
+        { kind: 'gotcha', text: `The real killer isn't the join count, it's <b>intermediate-set explosion</b>: with roughly 150 friends each (about Dunbar's number), depth 3 fans out to on the order of 150³ ≈ 3.4&nbsp;million candidate rows before de-duplication, most thrown away. The planner must materialize and hash those rows whether or not the final answer is small. A graph walk faces the same fan-out — it just steps through it pointer by pointer instead of building join sets.` },
       ],
       changes: ['~ friends ⋈ friends ⋈ friends ⋈ friends', '! intermediate sets explode with depth'],
       metrics: { depth: 3, joins: 3, hops: 0, latency: 420 },
-      scene: { view: 'joins', note: 'Each hop adds a self-join over the whole friends table; intermediate result sets balloon with depth.' },
+      scene: { view: 'joins', note: 'Each hop adds another self-join on the friends table, probed per frontier row; intermediate result sets balloon with depth.' },
     },
     { // 2 — graph: traversal
       chapter: 'solution', short: 'A hop is a step',
       title: 'Graph: each hop is a pointer step',
       body: [
         `In a graph, Ada is a node that holds <b>direct references to her friendship edges</b>. Finding her friends is reading that list; finding <em>their</em> friends is following each of those nodes’ edge lists in turn. A traversal walks outward ring by ring, touching only the nodes actually reachable — never the whole table.`,
-        `Each hop is a <b>constant-time pointer dereference</b>, independent of how many people are in the database. The three-hop walk costs roughly three times a one-hop walk, scaled by how many neighbours it fans into — it is proportional to the <em>result</em>, not to the data set. Depth stops being scary.`,
+        `Each step along an edge is a <b>pointer dereference</b> with no index lookup, so its cost does not depend on how many people are in the database. The walk still fans out — with ~150 friends each, three hops reach millions of paths — so total cost grows with the <em>neighbourhood touched</em> (roughly branching factor to the power of depth), not with the size of the data set. That is the same frontier the joins touch; what is cheaper is every single step.`,
       ],
       callout: { kind: 'tip', text: 'A traversal follows references from node to node. Cost scales with the neighbourhood you touch, not with the table you ignore.' },
       aside: [
         { kind: 'tryit', text: `The same reach in Cypher is a <span class="term">variable-length pattern</span>:&nbsp;<code>MATCH (ada:Person {name:'Ada'})-[:FRIEND*1..3]-(fof) RETURN DISTINCT fof</code>. The <code>*1..3</code> walks one to three hops out from Ada's own edge list, touching only reachable nodes — no table scan, no growing join set.` },
-        { kind: 'gotcha', text: `A variable-length pattern with no upper bound (<code>[:FRIEND*]</code>) over a cyclic, densely connected component can still visit an enormous neighbourhood — traversal is cheap <em>per hop</em>, not per query. Bound the depth (<code>*1..4</code>) and name the relationship types, or "linear" is linear in a very large number.` },
+        { kind: 'gotcha', text: `A variable-length pattern with no upper bound (<code>[:FRIEND*]</code>) over a cyclic, densely connected component can still visit an enormous neighbourhood — traversal is cheap <em>per hop</em>, not per query. Bound the depth (<code>*1..4</code>) and name the relationship types, or "cheap per hop" multiplies into a very large number.` },
       ],
       changes: ['+ walk edges ring by ring', '~ cost ∝ nodes reached, not table size'],
       metrics: { depth: 3, joins: 0, hops: 3, latency: 12 },
@@ -70,24 +70,24 @@ export const graphVsRelationalLesson = {
     },
     { // 3 — the crossover
       chapter: 'tradeoff', short: 'The crossover',
-      title: 'Joins explode, traversal stays linear',
+      title: 'Both fan out; the per-hop gap compounds',
       body: [
-        `Plot cost against depth and the two curves diverge. The relational self-join cost climbs <b>super-linearly</b> — each hop multiplies the intermediate set, and by four or five hops the query is effectively intractable on a large table. The graph traversal climbs <b>linearly</b> with depth: each ring is just more pointer-following.`,
-        `For one or two hops the difference is small, and a well-indexed relational database is perfectly fine. The gap opens at depth. If your questions routinely go three, four, five hops — social reach, dependency chains, fraud rings, access inheritance — the graph is not a little faster, it is a different complexity class.`,
+        `Plot cost against depth and the two curves diverge. <b>Both</b> climb with the frontier — roughly branching factor to the power of depth — because both must touch every reachable friend. But the relational curve carries a heavier price per row at every hop: an O(log n) index probe plus materializing, hashing and de-duplicating intermediate sets. Multiply that by a frontier that grows a hundredfold per ring and by four or five hops the query is impractical on a large table, while the traversal, paying only a pointer step per edge, is still answering.`,
+        `For one or two hops the difference is small, and a well-indexed relational database is perfectly fine. The gap opens at depth. If your questions routinely go three, four, five hops — social reach, dependency chains, fraud rings, access inheritance — the graph is not a different complexity class, but its cheaper hop compounds into a large practical margin — and its query language expresses a variable-depth walk that SQL needs a recursive CTE for.`,
       ],
-      callout: { kind: 'insight', text: 'One hop: a tie. Deep hops: the relational curve bends up and the traversal curve stays a straight line.' },
+      callout: { kind: 'insight', text: 'One hop: a tie. Deep hops: both curves rise with the frontier, but the join pays an index probe and set machinery per row, so its curve rises far faster.' },
       aside: [
-        { kind: 'practice', text: `Neo4j's widely-cited benchmark (from the O'Reilly book <em>Graph Databases</em>, Robinson/Webber/Eifrem) ran friends-of-friends on about a million people: relational time stayed usable at depth 2–3 but grew to effectively intractable by depth 5, while the graph answered depth 5 in a fraction of a second. The curves don't just separate — they cross into different usability.` },
+        { kind: 'practice', text: `Neo4j's widely-cited benchmark (from the O'Reilly book <em>Graph Databases</em>, Robinson/Webber/Eifrem) ran friends-of-friends on about a million people: relational time stayed usable at depth 2–3 but grew to effectively intractable by depth 5, while the graph still answered depth 5 in about two seconds. The curves don't just separate — they cross into different usability.` },
         { kind: 'gotcha', text: `The crossover means "which is faster" has no single answer — at depth 1–2 a well-indexed relational store often <em>beats</em> a graph, since a hash join over a cached table is extremely fast. Benchmarks that only test deep queries flatter graphs; ones that only test shallow queries flatter relational. Match the test to your real depth.` },
       ],
       metrics: { depth: 5, joins: 5, hops: 5, latency: 18 },
-      scene: { view: 'crossover', note: 'Cost vs depth: the self-join curve bends sharply upward; the traversal curve stays linear.' },
+      scene: { view: 'crossover', note: 'Cost vs depth: both curves rise with the frontier, but the self-join curve — an index probe per row per hop — rises far faster.' },
     },
     { // 4 — index-free adjacency
       chapter: 'technique', short: 'Index-free adjacency',
       title: 'Why: index-free adjacency',
       body: [
-        `The mechanism behind the linear curve has a name: <span class="term">index-free adjacency</span>. In a graph store, every node holds <b>direct, physical pointers to its edges and neighbours</b> — no global index lookup is needed to find them. Stepping to a neighbour is dereferencing a pointer, which is O(1) no matter how large the graph.`,
+        `The mechanism behind the cheaper hop has a name: <span class="term">index-free adjacency</span>. In a graph store, every node holds <b>direct, physical pointers to its edges and neighbours</b> — no global index lookup is needed to find them. Stepping to a neighbour is dereferencing a pointer, which is O(1) no matter how large the graph.`,
         `A relational store has no such adjacency: a “neighbour” is found by <em>looking up a value in an index</em>, an O(log n) probe that must be repeated for every row at every hop. Index-free adjacency trades that per-hop index cost for a one-time cost of storing the connections physically — which is exactly the bet a graph model makes.`,
       ],
       callout: { kind: 'tip', text: 'Index-free adjacency: a node stores pointers straight to its edges, so a hop is a dereference — not an index probe repeated per row.' },
@@ -102,16 +102,16 @@ export const graphVsRelationalLesson = {
       chapter: 'recap', short: 'Match the depth',
       title: 'Match the model to the query depth',
       body: [
-        `The same relationship, modelled two ways, answers at two very different costs. Relational joins are set operations over whole tables, so each hop compounds; graph traversal is pointer-following over the reachable neighbourhood, so each hop just adds. The crossover is <b>depth</b>: shallow questions favour neither, deep ones favour the graph decisively.`,
+        `The same relationship, modelled two ways, answers at two very different costs. Both walk the same growing neighbourhood, but a relational hop pays an index probe and join machinery for every row in it, while a graph hop follows a stored pointer — so the per-hop gap compounds with depth. The crossover is <b>depth</b>: shallow questions favour neither, deep ones favour the graph decisively.`,
         `So the choice is not “graphs are faster” — it is <b>match the model to the shape of the query</b>. Keep set-oriented, aggregate, shallow work relational; move deep, variable-length, relationship-walking work to a graph. The remaining lessons build the graph side out: RDF triples, ontologies, entity resolution and knowledge graphs.`,
       ],
-      callout: { kind: 'insight', text: 'Joins compound with depth; traversal adds. Choose the model by how deep your relationship questions go.' },
+      callout: { kind: 'insight', text: 'Both fan out with depth; the join pays more per hop, and that gap compounds. Choose the model by how deep your relationship questions go.' },
       aside: [
         { kind: 'practice', text: `In practice teams go <span class="term">polyglot</span>: keep the system of record relational (<code>Postgres</code>) for transactions and aggregates, and sync the relationship-heavy slice into a graph (<code>Neo4j</code>) for deep queries. The graph is often a derived read model, not the only store — each engine matched to the query shape it wins.` },
         { kind: 'gotcha', text: `"Deep traversal" is the deciding factor, but it's narrower than it sounds — many apps never query past one or two hops, so adopting a graph for them adds an engine without the payoff. Reach for a graph when variable-depth, relationship-walking questions are <em>central and frequent</em>, not because the data merely has foreign keys.` },
       ],
       metrics: { depth: 3, joins: 0, hops: 3, latency: 12 },
-      scene: { view: 'recap', note: 'Traversal vs join: the same question, linear vs exploding cost — decided by the depth of the relationships.' },
+      scene: { view: 'recap', note: 'Traversal vs join: the same question, a pointer step vs an index probe per hop — a gap decided by the depth of the relationships.' },
     },
   ],
 };

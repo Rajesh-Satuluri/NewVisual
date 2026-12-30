@@ -84,7 +84,7 @@ export function renderSchemaEvolutionLabScene(snap, opts = {}) {
     });
     const newApp = box(90, 338, {
       title: 'app v2', sub: 'dual-write all', icon: 'app', tone: 'accent', w: 212, delay: 0.7,
-      rows: [{ k: 'read', v: 'first/last' }, { k: 'write', v: 'all three' }],
+      rows: [{ k: 'read', v: 'name (for now)' }, { k: 'write', v: 'all three' }],
     });
     const tbl = box(638, 232, {
       title: 'users', sub: 'carries both shapes', icon: 'database', tone: 'green', w: 300, badge: 'v1+', badgeTone: 'green', delay: 0.9,
@@ -97,7 +97,7 @@ export function renderSchemaEvolutionLabScene(snap, opts = {}) {
     body += oldApp.svg + newApp.svg + tbl.svg;
     body += connector({ x: oldApp.right, y: oldApp.cy, side: 'right' }, { x: tbl.left, y: tbl.rowCy(0), side: 'left' }, { label: 'name', tone: 'slate', delay: 1.3 }).svg;
     body += connector({ x: newApp.right, y: newApp.cy, side: 'right' }, { x: tbl.left, y: tbl.rowCy(2), side: 'left' }, { label: 'dual-write', tone: 'accent', hot: true, delay: 1.5 }).svg;
-    body += caption(VW / 2, 540, 'Old and new instances run side by side. Dual-write keeps name and the split columns in sync and a backfill fills old rows — both app generations stay correct, so nothing goes down.', { delay: 1.9 });
+    body += caption(VW / 2, 540, 'Old and new instances run side by side, both still reading name. Dual-write and a backfill fill the split columns, so reads can move only once no old instance writes name alone.', { delay: 1.9 });
     return assemble({ slug: 'schema-evolution-lab', aria: 'The dual-write transition window where both shapes coexist', body, note: snap.note });
   }
 

@@ -81,7 +81,7 @@ export const partitionClusteringKeysLesson = {
       chapter: 'technique', short: 'Clustering sorts',
       title: 'The clustering key sorts within',
       body: [
-        `Inside a partition, rows are stored physically <b>sorted</b> by the clustering key. For <code>(user_id, ts)</code> the user's rows sit newest-to-oldest on disk, so "this user's last 20 events" is a contiguous slice, read in order with no sort step. The clustering key turns a partition into an <b>ordered sequence</b> you can seek into and range-scan.`,
+        `Inside a partition, rows are stored physically <b>sorted</b> by the clustering key. For <code>(user_id, ts)</code> the user's rows sit in <code>ts</code> order on disk (newest-first if you declare it <code>DESC</code>), so "this user's last 20 events" is a contiguous slice, read in order with no sort step. The clustering key turns a partition into an <b>ordered sequence</b> you can seek into and range-scan.`,
         `You can stack several clustering columns — <code>(user_id, ts, event_id)</code> — to sort by one then the next, and choose each column's direction up front. Whatever ordering your range reads need, you bake it into the clustering key, because the disk order is decided once at design time and cannot be changed by a query.`,
       ],
       callout: { kind: 'insight', text: 'Clustering columns are the on-disk sort order. Design them to match the range and ordering your reads ask for — the query cannot re-sort a partition.' },
@@ -135,7 +135,7 @@ export const partitionClusteringKeysLesson = {
       chapter: 'tradeoff', short: 'Skew',
       title: 'A bad partition key skews the load',
       body: [
-        `The partition key must have <b>high cardinality</b> and spread work evenly. Choose a low-cardinality key — <code>country</code>, <code>status</code>, a boolean, a single hot customer id — and the hash sends a huge share of rows and traffic to <em>one</em> partition. That node becomes a <span class="term">hot partition</span>: it saturates while its peers idle, and the cluster's throughput collapses to what one machine can do.`,
+        `The partition key must have <b>high cardinality</b> and spread work evenly. Choose a low-cardinality key — <code>country</code>, <code>status</code>, a boolean — or one where a single hot customer dominates, and the hash sends a huge share of rows and traffic to <em>one</em> partition. That node becomes a <span class="term">hot partition</span>: it saturates while its peers idle, and the cluster's throughput collapses to what one machine can do.`,
         `Worse, the partition is also the unbounded-growth unit. A key like <code>country = US</code> keeps accreting rows forever into a single partition that eventually exceeds its size limit. The fix is to pick a naturally even, high-cardinality key — or to <em>synthesize</em> one (add a bucket suffix, <code>country#shard</code>) to split the load. The next lesson, hot keys, is this failure in full.`,
       ],
       callout: { kind: 'warn', text: 'Low-cardinality or uneven partition keys concentrate load on one node — a hot partition that caps the whole cluster. Need high cardinality and even spread, or synthesize a shard suffix.' },

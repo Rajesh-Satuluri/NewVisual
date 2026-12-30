@@ -14,7 +14,7 @@ export const wideColumnModelingLesson = {
   goals: [
     { text: 'A wide-column row is a map of maps, not a fixed relational table', step: 0 },
     { text: 'One row can hold thousands of columns, created per write', step: 1 },
-    { text: 'Columns are dynamic: each write names its own columns, no schema change', step: 2 },
+    { text: 'Columns are dynamic: each write names its own column keys, no DDL per new cell', step: 2 },
     { text: 'Columns are stored sorted, so a column-range read is contiguous', step: 3 },
     { text: 'Absent columns are free — sparse rows beat a grid of relational nulls', step: 4 },
     { text: 'Model the row as a partition whose columns are the query you run', step: 5 },
@@ -56,15 +56,15 @@ export const wideColumnModelingLesson = {
       chapter: 'technique', short: 'Dynamic columns',
       title: 'Each write names its own columns',
       body: [
-        `Columns are <span class="term">dynamic</span>: a write supplies the column keys it wants, and they spring into existence for that row only. There is no <code>ALTER TABLE</code>, no central schema to coordinate. Write <code>ts#0931 = "login"</code> and that column now exists on <code>user#42</code>; it never exists on any row that did not write it.`,
+        `Columns are <span class="term">dynamic</span>: a write supplies the column keys it wants, and they spring into existence for that row only. In <span class="term">HBase</span> and <span class="term">Bigtable</span> column qualifiers are free-form — no <code>ALTER TABLE</code>, no central list to coordinate (only column families are declared). <span class="term">Cassandra</span> CQL does declare its columns (<code>ALTER TABLE</code> adds one), but there the <em>clustering value</em> plays the same role: each new timestamp is a new cell, no DDL needed. Write <code>ts#0931 = "login"</code> and that column now exists on <code>user#42</code>; it never exists on any row that did not write it.`,
         `This is why the model is called "schema-flexible at the row level". The partition key is fixed and planned, but the inner column keys are <b>data you choose per write</b> — often an encoded value like a timestamp or an event id. The column name carries meaning, exactly the inversion single-table design does with sort keys.`,
       ],
-      callout: { kind: 'tip', text: 'A column is created by writing it, not by declaring it. The column key itself is modeled data — a timestamp, an event id — so the write defines the shape.' },
+      callout: { kind: 'tip', text: 'A new cell is created by writing it, not by declaring it — a free-form qualifier in HBase/Bigtable, a new clustering value in Cassandra. The column key itself is modeled data — a timestamp, an event id — so the write defines the shape.' },
       aside: [
         { kind: 'practice', text: `In <span class="term">Cassandra</span> CQL this is the <code>CREATE TABLE … WITH CLUSTERING ORDER</code> wide-row pattern, or explicitly a <code>map&lt;&gt;</code> / dynamic-column design where the clustering column <em>is</em> the event timestamp. In <span class="term">HBase</span>/<span class="term">Bigtable</span> you just <code>Put</code> a new column qualifier and it exists — no DDL, no coordination.` },
         { kind: 'gotcha', text: `Dynamic columns put the burden on <em>you</em> to keep column keys consistent and bounded: a unique qualifier per write (a raw UUID per event) with no grouping can explode a row's cell count and metadata. Encode meaningful, ordered keys (a timestamp, <code>event#00042</code>) so the columns both mean something and sort usefully.` },
       ],
-      changes: ['+ write ts#0931 = "login" → column appears', '~ no ALTER TABLE, no shared schema'],
+      changes: ['+ write ts#0931 = "login" → column appears', '~ no DDL per new cell (HBase/Bigtable: free qualifiers)'],
       metrics: { columns: 3, partitions: 1, items: 1, scanRows: 0 },
       scene: { view: 'dynamic', note: 'Two writes add two differently-named columns to the same partition — columns created per write.' },
     },
@@ -88,7 +88,7 @@ export const wideColumnModelingLesson = {
       chapter: 'tradeoff', short: 'Sparse vs nulls',
       title: 'Absent columns cost nothing',
       body: [
-        `A wide-column row is <span class="term">sparse</span>: a column that a row never wrote simply is not stored, and it costs zero bytes. Contrast the relational way to model heterogeneous attributes — one wide table where every row carries every column and fills the ones it lacks with <code>NULL</code>. Those nulls are stored, indexed, and scanned; the grid is mostly empty but fully materialized.`,
+        `A wide-column row is <span class="term">sparse</span>: a column that a row never wrote simply is not stored, and it costs zero bytes. Contrast the relational way to model heterogeneous attributes — one wide table where every row carries every column and fills the ones it lacks with <code>NULL</code>. Every row carries every declared column (a null flag at minimum) and every query must reason about them; the grid is mostly empty but fully declared.`,
         `The tradeoff is real on both sides. Sparse columns make heterogeneous, evolving entities cheap and let a row hold what it actually has — but you lose the fixed shape that makes ad-hoc queries, cross-row aggregation and joins easy. Wide-column wins when rows differ and you read by partition; the relational grid wins when the shape is uniform and the questions keep changing.`,
       ],
       callout: { kind: 'warn', text: 'Sparse rows beat a null-filled grid for storage and heterogeneity, but you give up the uniform shape that ad-hoc queries and cross-row aggregation rely on.' },

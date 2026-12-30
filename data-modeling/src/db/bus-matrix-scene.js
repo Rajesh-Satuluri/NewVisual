@@ -103,7 +103,7 @@ export function renderBusMatrixScene(snap, opts = {}) {
       body += card.svg;
       body += chip(card.cx, y - 26, `${p} process`, { icon: 'bolt', iconVar: '--amber', w: 170, delay: 0.4 + i * 0.12 });
     });
-    body += caption(VW / 2, 548, 'Each business process becomes one fact table at its own grain — the rows of the matrix.', { delay: 0.9 });
+    body += caption(VW / 2, 548, 'Each business process becomes at least one fact table at its own grain — the rows of the matrix.', { delay: 0.9 });
     return assemble({ slug: 'bus-matrix', aria: 'Four business processes as fact tables', body, note: snap.note });
   }
 

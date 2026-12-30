@@ -77,10 +77,10 @@ export const grainLesson = {
       chapter: 'technique', short: 'Grain → dims',
       title: 'The grain decides which dimensions fit',
       body: [
-        `Read the grain sentence and the dimensions fall out of it. “One row per <b>product</b> per <b>store</b> per <b>day</b>” names exactly three dimensions — <code>dim_product</code>, <code>dim_store</code>, <code>dim_date</code> — and their keys become the fact’s composite identity. A dimension can attach <b>only if it is consistent with the grain</b>.`,
+        `Read the grain sentence and the dimensions fall out of it. “One row per <b>product</b> per <b>store</b> per <b>day</b>” implies three <b>primary</b> dimensions — <code>dim_product</code>, <code>dim_store</code>, <code>dim_date</code> — and their keys become the fact’s composite identity. Further dimensions can be added as long as each takes <b>a single value per row at that grain</b> — say a <code>dim_promotion</code>, if a product runs at most one promotion in a store on a given day. A dimension can attach <b>only if it is consistent with the grain</b>.`,
         `This is the test that catches mistakes early. Could you add a <code>dim_customer</code> to a per-product-per-store-per-day table? No — a day’s sales of one product in one store involve <em>many</em> customers, so customer is below the grain and cannot be a dimension here. The grain draws a sharp line between the dimensions that are possible and the ones that are not.`,
       ],
-      callout: { kind: 'insight', text: 'Each noun in the grain sentence is a dimension. Anything finer than the grain simply cannot attach — the grain is the floor of detail.' },
+      callout: { kind: 'insight', text: 'Each noun in the grain sentence is a primary dimension; any other dimension that is single-valued at that grain may join them. Anything finer than the grain simply cannot attach — the grain is the floor of detail.' },
       aside: [
         { kind: 'tryit', text: `Verify the grain with the aggregate that defines it: <code>SELECT product_key, store_key, date_key, COUNT(*) FROM fact_daily_sales GROUP&nbsp;BY 1,2,3 HAVING COUNT(*) > 1</code>. If that returns any rows, two facts share the declared grain and the sentence is a lie.` },
         { kind: 'gotcha', text: `You cannot bolt <code>dim_customer</code> onto a per-product-per-store-per-day fact: one day's sales of a product in a store involve <em>many</em> customers, so customer sits below the grain. The fix is a finer grain (per transaction), not a smuggled-in dimension.` },
@@ -89,7 +89,7 @@ export const grainLesson = {
       beats: [
         { say: 'Read the grain sentence: product, store, day. Three nouns.', show: ['fact_daily_sales'], para: 0,
           fx: [{ sweep: ['fact_daily_sales.product_key', 'fact_daily_sales.store_key', 'fact_daily_sales.date_key'] }] },
-        { say: 'Each noun becomes one dimension: dim_product, dim_store, dim_date.', show: ['fact_daily_sales', 'dim_product', 'dim_store', 'dim_date'], para: 0,
+        { say: 'Each noun becomes a primary dimension: dim_product, dim_store, dim_date. Others, like a promotion, can join only if single-valued per row.', show: ['fact_daily_sales', 'dim_product', 'dim_store', 'dim_date'], para: 0,
           fx: [{ draw: ['fact_daily_sales.product_key', 'dim_product'] }, { draw: ['fact_daily_sales.store_key', 'dim_store'], at: 350 }, { draw: ['fact_daily_sales.date_key', 'dim_date'], at: 700 }] },
         { say: 'Together their three keys are the fact\'s composite identity.', show: ['fact_daily_sales'], para: 0,
           fx: [{ pulse: ['fact_daily_sales.product_key', 'fact_daily_sales.store_key', 'fact_daily_sales.date_key'] }, { tag: ['fact_daily_sales', 'key = 3 dims'], tone: 'info', at: 400 }] },
@@ -109,7 +109,7 @@ export const grainLesson = {
       ],
       callout: { kind: 'tip', text: 'You can always roll a fine grain up; you can never split a coarse grain back down. When unsure, model finer.' },
       aside: [
-        { kind: 'practice', text: `Columnar warehouses — <span class="term">BigQuery</span>, <span class="term">Snowflake</span>, <span class="term">Redshift</span> — make the fine-grain fear overblown: a 90M-row atomic fact compresses hard and prunes by partition, so you store the detail and build rollups for <em>latency</em>, not because the rows won't fit.` },
+        { kind: 'practice', text: `Columnar warehouses — <span class="term">BigQuery</span>, <span class="term">Snowflake</span>, <span class="term">Redshift</span> — make the fine-grain fear overblown: a 120M-row line-level fact compresses hard and prunes by partition, so you store the detail and build rollups for <em>latency</em>, not because the rows won't fit.` },
         { kind: 'gotcha', text: `Coarsening is a one-way door. A <code>fact_store_month</code> that pre-sums away <code>product_key</code> can never answer "which SKU drove the spike" — the detail wasn't stored, so no query recovers it. Starting coarse to "save space" forecloses the questions you can't yet name.` },
       ],
       metrics: { grain: 'fine vs coarse', facts: 2, dimensions: 3, rows: '90M' },
@@ -159,19 +159,19 @@ export const grainLesson = {
       chapter: 'recap', short: 'Summary',
       title: 'One sentence, and the design follows',
       body: [
-        `Declaring the grain is the single most consequential act in dimensional design. Say in plain words what <b>one row</b> means — “one row per product per store per day” — and the valid dimensions (one per noun), the composite key, and the meaning of every measure all follow. Model at the <b>finest</b> grain the process allows, so future questions stay answerable.`,
+        `Declaring the grain is the single most consequential act in dimensional design. Say in plain words what <b>one row</b> means — “one row per product per store per day” — and the primary dimensions (one per noun), the composite key, and the meaning of every measure all follow. Model at the <b>finest</b> grain the process allows, so future questions stay answerable.`,
         `Keep every row at that <b>one uniform grain</b>; if you need another level, build another table. With the grain nailed down, the next step is making those dimensions <b>conformed</b> — shared across fact tables so you can compare one process against another.`,
       ],
       callout: { kind: 'insight', text: 'Declare the grain first, model it fine, keep it uniform. One sentence about one row decides the whole table.' },
       aside: [
         { kind: 'tryit', text: `Make the grain self-documenting: put the sentence as a one-line comment atop the dbt model — <code>-- grain: one row per product per store per day</code> — and a <code>unique_combination_of_columns</code> test below naming <em>those same</em> columns. If the comment and the test disagree, one of them is wrong.` },
-        { kind: 'practice', text: `A uniform, atomic grain is the precondition for <span class="term">conformed dimensions</span> — the next step. Two fact tables can only be compared when each sits at a clean, declared grain and shares the same <code>dim_date</code> and <code>dim_product</code> keys.` },
+        { kind: 'practice', text: `A uniform, declared grain is the precondition for <span class="term">conformed dimensions</span> — the next step. Two fact tables can only be compared when each sits at a clean, declared grain and shares the same <code>dim_date</code> and <code>dim_product</code> keys.` },
       ],
       metrics: { grain: 'product·store·day', facts: 2, dimensions: 3, rows: '90M' },
       beats: [
         { say: 'Say what one row means: one row per product per store per day.', show: ['fact_daily_sales'], para: 0,
           fx: [{ pulse: 'fact_daily_sales' }, { sweep: ['fact_daily_sales.product_key', 'fact_daily_sales.store_key', 'fact_daily_sales.date_key'], at: 300 }] },
-        { say: 'The dimensions follow, one per noun, and their keys form the composite key.', show: ['fact_daily_sales', 'dim_product', 'dim_store', 'dim_date'], para: 0,
+        { say: 'The primary dimensions follow, one per noun, and their keys form the composite key.', show: ['fact_daily_sales', 'dim_product', 'dim_store', 'dim_date'], para: 0,
           fx: [{ draw: ['fact_daily_sales.product_key', 'dim_product'] }, { draw: ['fact_daily_sales.store_key', 'dim_store'], at: 300 }, { draw: ['fact_daily_sales.date_key', 'dim_date'], at: 600 }] },
         { say: 'Declared first, at the finest grain the process allows, and uniform in every row.', show: ['declared first', 'fine', 'uniform'], para: 1,
           fx: [{ sweep: ['declared first', 'fine', 'uniform'], each: 450 }] },

@@ -65,7 +65,7 @@ export const erToRelationalLesson = {
       callout: { kind: 'tip', text: 'The foreign key goes on the many side. orders.customer_id → customers.customer_id carries the whole 1:N.' },
       aside: [
         { kind: 'practice', text: `In DDL this is one clause on <code>orders</code>: <code>FOREIGN KEY (customer_id) REFERENCES customers(customer_id)</code>. Add <code>NOT NULL</code> to it to make the "one" side mandatory — every order must name a customer — versus leaving it nullable for an optional relationship.` },
-        { kind: 'gotcha', text: `Put the FK on the wrong side and you've silently modelled a 1:1: a single <code>order_id</code> column on <code>customers</code> lets each customer reference only one order. The crow's-foot side always holds the FK — getting it backwards changes the cardinality.` },
+        { kind: 'gotcha', text: `Put the FK on the wrong side and you've silently modelled the wrong cardinality: a single <code>order_id</code> column on <code>customers</code> lets each customer reference only one order. The crow's-foot side always holds the FK — getting it backwards changes the cardinality.` },
       ],
       changes: ['+ orders table', '+ FK orders.customer_id → customers.customer_id', '~ crow\'s-foot marks the many side'],
       metrics: { entities: 2, relations: 1, tables: 2, fks: 1 },

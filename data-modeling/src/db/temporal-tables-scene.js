@@ -80,7 +80,7 @@ export function renderTemporalTablesScene(snap, opts = {}) {
       title: 'result', sub: 'one version matches', icon: 'search', tone: 'accent', w: 230, delay: 1.5,
       rows: [{ k: 'tier', v: 'silver' }, { k: 'period', v: '[Mar, Aug)' }],
     }).svg;
-    body += caption(VW / 2, 540, 'FOR SYSTEM_TIME AS OF ’2024-05-10’: the cursor lands inside the silver bar, so exactly one version matches — silver.', { delay: 1.9 });
+    body += caption(VW / 2, 540, 'Valid-time as-of — valid_from ≤ ’2024-05-10’ < valid_to: the cursor lands inside the silver bar, so exactly one version matches — silver.', { delay: 1.9 });
     return assemble({ slug: 'temporal-tables', aria: 'An as-of query resolving to the silver version', body, note: snap.note });
   }
 

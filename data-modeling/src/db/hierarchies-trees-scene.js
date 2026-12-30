@@ -47,8 +47,8 @@ export function renderHierarchiesTreesScene(snap, opts = {}) {
     body += treeNodes();
     body += propBox(60, 120, { title: 'node (adjacency list)', tone: 'accent', w: 180, delay: 1.1, rows: [{ k: 'CEO', v: 'parent: ∅' }, { k: 'VP Eng', v: 'parent: CEO' }, { k: 'Mgr A', v: 'parent: VP Eng' }] }).svg;
     body += chip(850, 150, 'WITH RECURSIVE …', { icon: 'listOrdered', iconVar: '--amber', w: 230, delay: 1.3 });
-    body += chip(850, 210, 'one table pass per level', { icon: 'alert', iconVar: '--red', w: 240, delay: 1.5 });
-    body += caption(VW / 2, 555, 'Adjacency list is trivial to store (one parent_id), but "all descendants" needs a recursive CTE — a pass per level.', { delay: 1.7 });
+    body += chip(850, 210, 'one more join per level', { icon: 'alert', iconVar: '--red', w: 240, delay: 1.5 });
+    body += caption(VW / 2, 555, 'Adjacency list is trivial to store (one parent_id), but "all descendants" needs a recursive CTE — a join per level.', { delay: 1.7 });
     return assemble({ slug: 'hierarchies-trees', aria: 'Adjacency list and recursive CTE', body, note: snap.note });
   }
 
@@ -76,7 +76,7 @@ export function renderHierarchiesTreesScene(snap, opts = {}) {
     body += chip(VW / 2, 90, 'two parents → a DAG, not a tree', { icon: 'merge', iconVar: '--amber', w: 320, delay: 1.0 });
     body += chip(840, 360, 'parent_id can hold only one', { icon: 'alert', iconVar: '--red', w: 280, delay: 1.3 });
     body += chip(840, 420, 'graph: just add an edge', { icon: 'check', iconVar: '--green', w: 280, delay: 1.5 });
-    body += caption(VW / 2, 555, 'Multiple parents make a DAG — a single parent_id cannot model it; a graph adds a second :PARENT_OF edge, nothing else changes.', { delay: 1.7 });
+    body += caption(VW / 2, 555, 'Two parents make a DAG: one parent_id can\'t hold them; a SQL edge or closure table can — a graph just adds an edge.', { delay: 1.7 });
     return assemble({ slug: 'hierarchies-trees', aria: 'A DAG with a node under two parents', body, note: snap.note });
   }
 
