@@ -1,5 +1,6 @@
 // Command palette (Cmd/Ctrl-K) — fuzzy search over every module and page.
 import { MODULES } from './nav.js';
+import { DP_MODULES, DP_PAGES } from './dp-curriculum.js';
 
 function fuzzyScore(query, text) {
   query = query.toLowerCase(); text = text.toLowerCase();
@@ -31,7 +32,11 @@ const EXTRA = [
 ];
 
 export function initCommandPalette() {
-  const ITEMS = [...MODULES, ...EXTRA];
+  // Demand Planning entries are labelled so both sides stay distinguishable.
+  const DP_ITEMS = [{ id: 'dp-home', label: 'Demand Planning Home', icon: '📈', group: 'Demand' },
+    ...DP_MODULES.map(m => ({ ...m, group: `Demand · ${m.group}` })),
+    ...DP_PAGES.map(m => ({ ...m, group: 'Demand' }))];
+  const ITEMS = [...MODULES, ...EXTRA, ...DP_ITEMS];
 
   const overlay = document.createElement('div');
   overlay.className = 'cmdk-overlay';

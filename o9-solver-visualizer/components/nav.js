@@ -3,6 +3,8 @@
 //
 // Curriculum = a curated, beginner→mastery learning path grounded in the o9
 // SCS wiki (consolidated where 1:1 pages would over-fragment the flow).
+import { DP_MODULES, DP_GROUP_ORDER, DP_PLAYGROUND, DP_REFERENCE, DP_PRACTICE, DP_REVIEW, domainOf } from './dp-curriculum.js';
+
 export const MODULES = [
   // ── Foundations — the mental model ──────────────────────────────────────────
   { id:'why-planning',     label:'Why Planning Is Hard',     icon:'🧱', group:'Foundations', level:'Beginner', prereq:'Nothing — start here.', desc:'Start here — the three walls (lead time, finite capacity, priority) that force a plan and make a solver necessary' },
@@ -93,13 +95,24 @@ function saveCollapsed(set) {
   try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify([...set])); } catch (e) {}
 }
 
+// The curriculum shown for each side of the Supply | Demand switch.
+export const modulesFor = domain => domain === 'dp' ? DP_MODULES : MODULES;
+export const ALL_MODULES = [...MODULES, ...DP_MODULES];
+const SIDES = {
+  scs: { groups: GROUP_ORDER, playground: PLAYGROUND, reference: REFERENCE, practice: PRACTICE, review: REVIEW },
+  dp:  { groups: DP_GROUP_ORDER, playground: DP_PLAYGROUND, reference: DP_REFERENCE, practice: DP_PRACTICE, review: DP_REVIEW },
+};
+
 export function renderNav(activeId, done) {
   const nav = document.getElementById('nav-list');
   if (!nav) return;
 
+  const domain = domainOf(activeId || location.hash.slice(1));
+  const side = SIDES[domain];
+  const list = modulesFor(domain);
   const collapsed = loadCollapsed();
   const groups = {};
-  MODULES.forEach(m => { (groups[m.group] = groups[m.group] || []).push(m); });
+  list.forEach(m => { (groups[m.group] = groups[m.group] || []).push(m); });
 
   const section = (name, items, extra) => {
     const isCol = collapsed.has(name);
@@ -126,11 +139,11 @@ export function renderNav(activeId, done) {
       <input class="nav-filter" type="text" placeholder="Filter modules…" aria-label="Filter modules" />
       <button class="icon-btn nav-collapse-all" title="Collapse / expand all" aria-label="Collapse or expand all sections">⇕</button>
     </div>
-    ${GROUP_ORDER.map(g => section(g, groups[g] || [])).join('')}
-    ${section('Playground', PLAYGROUND)}
-    ${section('Reference', REFERENCE)}
-    ${section('Practice', PRACTICE)}
-    ${section('Review', REVIEW)}
+    ${side.groups.map(g => section(g, groups[g] || [])).join('')}
+    ${section(domain === 'dp' ? 'DP Playground' : 'Playground', side.playground)}
+    ${section(domain === 'dp' ? 'DP Reference' : 'Reference', side.reference)}
+    ${section(domain === 'dp' ? 'DP Practice' : 'Practice', side.practice)}
+    ${section(domain === 'dp' ? 'DP Review' : 'Review', side.review)}
   `;
 
   nav.querySelectorAll('.nav-group-label').forEach(btn => {
@@ -183,10 +196,11 @@ export function renderNav(activeId, done) {
   });
 }
 
-export function updateProgress(done) {
+export function updateProgress(done, domain = domainOf(location.hash.slice(1))) {
   const fill = document.getElementById('progress-fill');
   const count = document.getElementById('progress-count');
-  const real = [...done].filter(id => MODULES.some(m => m.id === id)).length;
-  if (fill) fill.style.width = `${(real / MODULES.length) * 100}%`;
-  if (count) count.textContent = `${real} / ${MODULES.length}`;
+  const list = modulesFor(domain);
+  const real = [...done].filter(id => list.some(m => m.id === id)).length;
+  if (fill) fill.style.width = `${(real / list.length) * 100}%`;
+  if (count) count.textContent = `${real} / ${list.length}`;
 }

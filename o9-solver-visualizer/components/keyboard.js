@@ -1,7 +1,8 @@
 // Global keyboard shortcuts. Works across every module without per-module
 // wiring: module navigation via arrows, and animation transport (play the
 // primary control, reset) by targeting the active module's .canvas-controls.
-import { MODULES } from './nav.js';
+import { modulesFor } from './nav.js';
+import { domainOf } from './dp-curriculum.js';
 import { toast } from './toast.js';
 
 function isTyping(e) {
@@ -47,6 +48,7 @@ export function initKeyboard() {
     if (document.body.classList.contains('nav-open')) return;          // mobile drawer open
 
     const hash = location.hash.slice(1);
+    const MODULES = modulesFor(domainOf(hash));
     const idx = MODULES.findIndex(m => m.id === hash);
     const atBody = document.activeElement === document.body;
 

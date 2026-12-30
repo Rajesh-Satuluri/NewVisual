@@ -1,4 +1,5 @@
-import { MODULES, renderNav, updateProgress } from './components/nav.js';
+import { MODULES, ALL_MODULES, modulesFor, renderNav, updateProgress } from './components/nav.js';
+import { DP_PAGES, domainOf, DOMAIN_HOME } from './components/dp-curriculum.js';
 import { initTabs, initIQ } from './components/module-shell.js';
 import { initCommandPalette } from './components/command-palette.js';
 import { initKeyboard } from './components/keyboard.js';
@@ -37,7 +38,13 @@ const PAGES = {
   dashboard: `Review &rsaquo; <strong>📊 Dashboard</strong>`,
   review: `Review &rsaquo; <strong>🔁 Review Center</strong>`,
   study: `Review &rsaquo; <strong>📚 Study Hub</strong>`,
+  // Demand Planning side (all routes prefixed dp-).
+  'dp-home': `Demand Planning &rsaquo; <strong>📈 Home</strong>`,
 };
+const DP_SECTION = id => ['Playground','Reference','Practice','Review'].find((s, i) =>
+  [['dp-forecast-lab','dp-replay','dp-ml-lab','dp-bridge'],['dp-master-map','dp-glossary','dp-cheatsheet'],
+   ['dp-mock-interview','dp-explain-forecast','dp-interview'],['dp-dashboard','dp-review']][i].includes(id));
+DP_PAGES.forEach(p => { PAGES[p.id] = `Demand Planning &rsaquo; ${DP_SECTION(p.id)} &rsaquo; <strong>${p.icon} ${p.label}</strong>`; });
 
 // ── State ──────────────────────────────────────────────────────────────────
 const done = new Set(JSON.parse(localStorage.getItem('o9scs-done') || '[]'));
@@ -102,7 +109,11 @@ const LOADERS = {
   'dashboard': () => import('./modules/dashboard.js'),
   'review': () => import('./modules/review.js'),
   'study': () => import('./modules/study.js'),
+  'dp-home': () => import('./modules/dp/home.js'),
 };
+// Demand Planning modules and pages without their own screen yet render as an
+// outline (what it will teach, planned canvas, sources) for structure review.
+const DP_PLANNED = () => import('./modules/dp/planned.js');
 
 function comingSoon(mod, id) {
   const canvas = document.getElementById('module-canvas');
@@ -117,31 +128,33 @@ function comingSoon(mod, id) {
 
 // ── Navigate ───────────────────────────────────────────────────────────────
 async function navigate(id) {
-  let mod = MODULES.find(m => m.id === id);
+  let mod = ALL_MODULES.find(m => m.id === id);
   if (!mod && !PAGES[id]) { id = 'home'; }
 
   if (currentId === id) return;
   if (cleanupFn) { cleanupFn(); cleanupFn = null; }
 
   currentId = id;
+  applyDomain(domainOf(id));
   renderNav(id, done);
 
   const breadcrumb = document.getElementById('breadcrumb');
   if (breadcrumb) {
-    breadcrumb.innerHTML = PAGES[id] || (mod ? `${mod.group} &rsaquo; <strong>${mod.label}</strong>` : '');
+    breadcrumb.innerHTML = PAGES[id] || (mod ? `${domainOf(id) === 'dp' ? 'Demand Planning &rsaquo; ' : ''}${mod.group} &rsaquo; <strong>${mod.label}</strong>` : '');
   }
 
   const canvas = document.getElementById('module-canvas');
   canvas.scrollTop = 0;
 
-  const loader = LOADERS[id];
+  const dpItem = domainOf(id) === 'dp' && !LOADERS[id] ? (mod || DP_PAGES.find(p => p.id === id)) : null;
+  const loader = LOADERS[id] || (dpItem ? DP_PLANNED : null);
   if (!loader) { comingSoon(mod, id); return; }
 
   canvas.innerHTML = '<div class="coming-soon"><div class="coming-soon-icon">⏳</div><h3>Loading…</h3></div>';
   try {
     const m = await loader();
     canvas.innerHTML = '';
-    cleanupFn = m.mount(canvas) || null;
+    cleanupFn = (dpItem ? m.mount(canvas, dpItem) : m.mount(canvas)) || null;
     initTabs(canvas); initIQ(canvas);
     if (mod) {
       enhanceModule(id);
@@ -161,7 +174,7 @@ async function navigate(id) {
 function renderLadder(id) {
   const canvas = document.getElementById('module-canvas');
   const hero = canvas.querySelector('.module-hero');
-  const mod = MODULES.find(m => m.id === id);
+  const mod = ALL_MODULES.find(m => m.id === id);
   if (!hero || !mod || !mod.level) return;
   if (hero.querySelector('.module-ladder')) return;
   const lv = mod.level;
@@ -217,10 +230,11 @@ function markDone(id) {
   updateProgress(done);
   renderNav(currentId, done);
   if (isNew) {
-    const mod = MODULES.find(m => m.id === id);
+    const mod = ALL_MODULES.find(m => m.id === id);
     if (mod) toast(`Module mastered — ${mod.label}`, { icon: '✅' });
-    const real = [...done].filter(x => MODULES.some(m => m.id === x)).length;
-    if (real === MODULES.length) toast(`All ${MODULES.length} modules mastered!`, { icon: '🏆', duration: 4200 });
+    const list = modulesFor(domainOf(id));
+    const real = [...done].filter(x => list.some(m => m.id === x)).length;
+    if (real === list.length) toast(`All ${list.length} modules mastered!`, { icon: '🏆', duration: 4200 });
   }
 }
 
@@ -232,21 +246,57 @@ window.addEventListener('o9scs:quiz-graded', e => {
   const bestScore = Number.isFinite(best) ? best : score;
   const passed = bestScore / total >= QUIZ_PASS_RATIO;
   try { record('quiz', id, { score, total, best: bestScore, passed }); } catch (err) {}
-  if (passed && MODULES.some(m => m.id === id)) markDone(id);
+  if (passed && ALL_MODULES.some(m => m.id === id)) markDone(id);
 });
 
 // ── Router ─────────────────────────────────────────────────────────────────
 function getHash() {
   const h = location.hash.slice(1).split('?')[0];
   if (PAGES[h]) return h;
-  return MODULES.find(m => m.id === h) ? h : 'home';
+  return ALL_MODULES.find(m => m.id === h) ? h : 'home';
 }
+
+// ── Supply | Demand switch ───────────────────────────────────────────────────
+// Each side remembers the last page you had open on it.
+const LAST_KEY = d => `o9-last-${d}`;
+const BRAND = {
+  scs: { icon: '🧭', title: 'o9 SCS Mastery', sub: 'Supply Chain Solver' },
+  dp:  { icon: '📈', title: 'o9 DP Mastery',  sub: 'Demand Planning' },
+};
+function applyDomain(domain) {
+  document.body.dataset.domain = domain;
+  const b = BRAND[domain];
+  const q = sel => document.querySelector(sel);
+  if (q('.brand-icon')) q('.brand-icon').textContent = b.icon;
+  if (q('.brand-title')) q('.brand-title').textContent = b.title;
+  if (q('.brand-sub')) q('.brand-sub').textContent = b.sub;
+  document.querySelectorAll('.domain-switch [data-domain]').forEach(btn => {
+    const on = btn.dataset.domain === domain;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
+  if (currentId) { try { localStorage.setItem(LAST_KEY(domain), currentId); } catch (e) {} }
+  updateProgress(done, domain);
+}
+document.querySelectorAll('.domain-switch [data-domain]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.domain;
+    if (target === domainOf(currentId)) return;
+    let dest = DOMAIN_HOME[target];
+    try {
+      const last = localStorage.getItem(LAST_KEY(target));
+      if (last && domainOf(last) === target && (PAGES[last] || ALL_MODULES.some(m => m.id === last))) dest = last;
+    } catch (e) {}
+    location.hash = dest;
+  });
+});
 
 window.addEventListener('hashchange', () => navigate(getHash()));
 
 const brandEl = document.querySelector('.brand');
-brandEl?.addEventListener('click', () => { location.hash = 'home'; });
-brandEl?.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); location.hash = 'home'; } });
+const goHome = () => { location.hash = DOMAIN_HOME[domainOf(currentId)]; };
+brandEl?.addEventListener('click', goHome);
+brandEl?.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goHome(); } });
 
 document.getElementById('nav-list').addEventListener('click', e => {
   const item = e.target.closest('.nav-item[data-id]');
@@ -315,10 +365,11 @@ export const tooltip = {
     if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
     const el = document.elementFromPoint(t.clientX, t.clientY);
     if (el && el.closest('table, .compare-table, pre, .code-block, .quiz-opts, .canvas-wrap, [data-no-swipe]')) return;
-    const idx = MODULES.findIndex(m => m.id === currentId);
+    const list = modulesFor(domainOf(currentId));
+    const idx = list.findIndex(m => m.id === currentId);
     if (idx === -1) return;
-    if (dx < 0 && idx < MODULES.length - 1) window.location.hash = MODULES[idx + 1].id;
-    else if (dx > 0 && idx > 0) window.location.hash = MODULES[idx - 1].id;
+    if (dx < 0 && idx < list.length - 1) window.location.hash = list[idx + 1].id;
+    else if (dx > 0 && idx > 0) window.location.hash = list[idx - 1].id;
   }, { passive: true });
 })();
 
