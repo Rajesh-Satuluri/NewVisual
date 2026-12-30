@@ -110,7 +110,7 @@ export function renderCaseRideSharingScene(snap) {
       ['ap-near', 'R · idle drivers near a point', '--accent'],
       ['ap-metric', 'B · city-day metrics, driver-days', '--violet'],
     ];
-    AP.forEach(([k, t, tone], i) => { body += cell(680, 100 + i * 52, 330, 40, t, { left: true, tone, pct: 12, key: k, delay: 0.5 + i * 0.07 }); });
+    AP.forEach(([k, t, tone], i) => { body += cell(680, 100 + i * 70, 330, 40, t, { left: true, tone, pct: 12, key: k, delay: 0.5 + i * 0.07 }); });
     body += caption(VW / 2, 572, 'A trip belongs to one rider always and to one driver only once accepted; the city carries the clock.', { delay: 1.3 });
     return done('Entities riders, drivers, trips and cities with cardinality, and the access patterns');
   }

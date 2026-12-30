@@ -223,7 +223,7 @@ export const modelingRoadmapLesson = {
       chapter: 'solution', short: 'Interview prep',
       title: 'Interview track — review in three passes',
       body: [
-        `Preparing for a product-company modeling round is a second walk through the same map, in a different order. Start at the <b>Interview Center</b>, which lists what interviews test by area and the signal behind each question. Then review in three passes.`,
+        `Preparing for a product-company modeling round is a second walk through the same map, in a different order. Start at the <b>Interview Center</b>, which works one answer framework (clarify, entities and grain, OLTP, the star, the metric SQL, scale and change) on one prompt and shows how answers are scored. Then review in three passes.`,
         `<b>Model core</b>: Declaring the Grain, Surrogate vs Natural Keys, 3NF and BCNF, SCD Types 0–7, and the three fact-table types. <b>Metric SQL</b>: SQL Patterns on the Model, Sessionization, DAU / MAU &amp; Cumulative Tables, Retention &amp; Cohorts, Funnel Analysis. <b>App invariants</b>: Money &amp; Ledgers, Multi-Tenancy, Bookings &amp; Inventory, ID Generation, Time Zones &amp; Timestamps.`,
       ],
       callout: { kind: 'tip', text: 'Review by question type, not by section: what the model is (core), what you compute on it (metric SQL), what it must never allow (invariants).' },
@@ -235,7 +235,7 @@ export const modelingRoadmapLesson = {
       beats: [
         { say: 'With the eight phases done, a second track begins: interview prep.', show: ['Interview Center', 'Lessons', 'Case studies', 'Mock interview', 'Quiz'], para: 0,
           fx: [{ sweep: ['Interview Center', 'Lessons', 'Case studies', 'Mock interview', 'Quiz'] }] },
-        { say: 'Start at the Interview Center: what is tested, and why.', show: ['Interview Center'], para: 0,
+        { say: 'Start at the Interview Center: one framework, and how answers are scored.', show: ['Interview Center'], para: 0,
           fx: [{ pulse: 'Interview Center' }] },
         { say: 'Pass one: the model core, grain, keys, normal forms, SCD, fact types.', show: ['Lessons', 'Model core'], para: 1,
           fx: [{ fly: ['Lessons', 'Model core'], kind: 'read', label: 'pass 1' }] },
@@ -251,7 +251,7 @@ export const modelingRoadmapLesson = {
       title: 'Interview track — cases, mock, quiz',
       body: [
         `Then the eight <b>case studies</b>, in a suggested order. <b>E-commerce Orders</b> first, the most classic prompt; then the event-heavy products, <b>Music Streaming Plays</b>, <b>Social Feed &amp; Likes</b> and <b>Ad Clicks &amp; Attribution</b>; then the transactional ones, <b>Home-Rental Marketplace</b>, <b>Ride-Sharing Trips</b>, <b>Chat &amp; Messaging</b> and <b>Payments Platform</b>.`,
-        `Finish with the <b>Mock Modeling Interview</b>, a whiteboard round modelling an online bookstore out loud, and the <b>Quiz</b>, six self-checks across the course. Whatever the mock or the quiz shows you are weak on, go back to that lesson and loop.`,
+        `Finish with the <b>Mock Modeling Interview</b>, four rounds on one food-delivery app worked out loud, and the <b>Modeling Quiz</b>, 57 scenario questions in eight scored sets across the course. Whatever the mock or the quiz shows you are weak on, go back to that lesson and loop.`,
       ],
       callout: { kind: 'insight', text: 'Order matters less than doing each case before reading its answer. Attempt the design yourself first, then compare.' },
       aside: [

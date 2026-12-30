@@ -25,7 +25,7 @@ export const conceptMapLesson = {
     { text: 'NoSQL & graph: access patterns, conditional writes, nodes and edges', step: 3 },
     { text: 'Product analytics: one event table and what is built on it', step: 4 },
     { text: 'Application patterns: earlier constraints and keys applied to new jobs', step: 5 },
-    { text: 'Case studies: which clusters to review before each one', step: 6 },
+    { text: 'Case studies: which clusters each one leans on', step: 6 },
     { text: 'Cross-links tie it together: write vs read, events as facts', step: 7 },
   ],
 
@@ -208,7 +208,7 @@ export const conceptMapLesson = {
       title: 'Case studies: where the clusters meet',
       body: [
         `Section 09 turns the map into interview practice: eight case studies, each a product prompt in the style of a product-company modeling round. <b>Social Feed &amp; Likes</b>, <b>Ride-Sharing Trips</b>, <b>Home-Rental Marketplace</b>, <b>Music Streaming Plays</b>, <b>E-commerce Orders</b>, <b>Chat &amp; Messaging</b>, <b>Payments Platform</b> and <b>Ad Clicks &amp; Attribution</b>.`,
-        `No case lives in one cluster. The grid suggests what to review before each one: a payments platform starts from the ledger and the relational constraints behind it; music plays and ad clicks are event data first; a rental marketplace is a booking problem before it is anything else. Treat the dots as preparation, then let each case show you which edges it actually crosses.`,
+        `No case lives in one cluster. Each row marks the clusters a case leans on beyond keys and the grain: a payments platform rests on relational guards, two facts at different grains and a ledger; music plays and ad clicks are event data first, with retention, top-N and attribution windows on top; a rental marketplace is a booking problem before it is anything else; a celebrity feed, a hot city and a 100,000-member group are where NoSQL partitioning earns its place. Review the marked clusters before a case, then let it show you which edges it actually crosses.`,
       ],
       callout: { kind: 'tip', text: 'Before a case, review the clusters it touches. After it, come back to this map and trace the edges the case used.' },
       aside: [
@@ -218,16 +218,18 @@ export const conceptMapLesson = {
       beats: [
         { say: 'Eight case studies, one per row.', show: ['#r-feed', '#r-ride', '#r-rent', '#r-music', '#r-shop', '#r-chat', '#r-pay', '#r-ads'], para: 0,
           fx: [{ sweep: ['#r-feed', '#r-ride', '#r-rent', '#r-music', '#r-shop', '#r-chat', '#r-pay', '#r-ads'] }] },
-        { say: 'Columns are the clusters; a dot is a suggested review before the case.', show: ['#c-rel', '#c-dim', '#c-nos', '#c-evo', '#c-ana', '#c-app'], para: 1,
+        { say: 'Columns are the clusters; a dot marks one the case leans on, beyond keys and grain.', show: ['#c-rel', '#c-dim', '#c-nos', '#c-evo', '#c-ana', '#c-app'], para: 1,
           fx: [{ sweep: ['#c-rel', '#c-dim', '#c-nos', '#c-evo', '#c-ana', '#c-app'] }] },
-        { say: 'Payments: relational constraints, evolution and the ledger from app patterns.', show: ['#r-pay', '#r-pay-0', '#r-pay-3', '#r-pay-5', '#c-rel', '#c-evo', '#c-app'], para: 1,
-          fx: [{ sweep: ['#r-pay-0', '#r-pay-3', '#r-pay-5'] }, { tint: ['#r-pay', 'amber'], at: 700 }] },
-        { say: 'Music plays and ad clicks are event data first: analytics plus dimensional.', show: ['#r-music', '#r-ads', '#r-music-1', '#r-music-4', '#r-ads-1', '#r-ads-2', '#r-ads-4', '#c-ana', '#c-dim'], para: 1,
+        { say: 'Payments: relational status guards, attempt and money facts, and the ledger.', show: ['#r-pay', '#r-pay-0', '#r-pay-1', '#r-pay-5', '#c-rel', '#c-dim', '#c-app'], para: 1,
+          fx: [{ sweep: ['#r-pay-0', '#r-pay-1', '#r-pay-5'] }, { tint: ['#r-pay', 'amber'], at: 700 }] },
+        { say: 'Music plays and ad clicks are event data first: analytics plus dimensional.', show: ['#r-music', '#r-ads', '#r-music-1', '#r-music-4', '#r-ads-1', '#r-ads-4', '#c-ana', '#c-dim'], para: 1,
           fx: [{ pulse: ['#r-music-4', '#r-ads-4'] }, { pulse: ['#r-music-1', '#r-ads-1'], at: 500 }] },
-        { say: 'The rental marketplace is a booking problem first.', show: ['#r-rent', '#r-rent-0', '#r-rent-1', '#r-rent-5', '#c-app'], para: 1,
+        { say: 'The rental marketplace is a booking problem first.', show: ['#r-rent', '#r-rent-1', '#r-rent-4', '#r-rent-5', '#c-app'], para: 1,
           fx: [{ pulse: '#r-rent-5' }, { tint: ['#r-rent', 'amber'], at: 300 }] },
+        { say: 'NoSQL partitioning earns its place at the hot spots: feed fan-out, a busy city, a huge group.', show: ['#r-feed', '#r-ride', '#r-chat', '#r-feed-2', '#r-ride-2', '#r-chat-2', '#c-nos'], para: 1,
+          fx: [{ sweep: ['#r-feed-2', '#r-ride-2', '#r-chat-2'] }] },
       ],
-      scene: { view: 'cases', note: 'The eight interview case studies as rows, the clusters as columns; a dot marks a suggested review before attempting the case.' },
+      scene: { view: 'cases', note: 'The eight interview case studies as rows, the clusters as columns; a dot marks a cluster the case leans on beyond keys and the grain.' },
     },
     { // 7 — LINKS (cross-cluster)
       chapter: 'technique', short: 'Cross-links',

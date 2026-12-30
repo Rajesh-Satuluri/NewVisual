@@ -238,8 +238,9 @@ export function renderModelingCheatSheetScene(snap, opts = {}) {
         { x: a.right, y: a.rowCy(0), side: 'right' },
         { x: b.left, y: b.rowCy(0), side: 'left' },
         { from: d.from, to: d.to, delay: 0.7 + i * 0.12 }).svg;
-      body += chip(760, d.y + 37, d.label, { icon: 'merge', iconVar: d.iv, w: 100, delay: 0.9 + i * 0.12 });
-      body += chip(900, d.y + 37, d.sub, { icon: 'chevron', iconVar: '--ink-2', w: 0, delay: 1.0 + i * 0.12 });
+      body += chip(700, d.y + 37, d.label, { icon: 'merge', iconVar: d.iv, w: 100, delay: 0.9 + i * 0.12 });
+      const subW = d.sub.length * 7.2 + 40;   // chip()'s auto width: text + icon + padding
+      body += chip(766 + subW / 2, d.y + 37, d.sub, { icon: 'chevron', iconVar: '--ink-2', w: subW, delay: 1.0 + i * 0.12 });
     });
     body += caption(VW / 2, 560, 'A bar reads "one", the splayed foot reads "many". Every M:N is two 1:N relationships through a junction table that owns the pairing.', { delay: 1.5 });
     return assemble({ slug: 'modeling-cheat-sheet', aria: 'Relationships reference card: 1:1, 1:N and M:N with crow\'s feet', body, note: snap.note });

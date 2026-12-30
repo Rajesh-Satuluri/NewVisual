@@ -246,7 +246,7 @@ export function renderConceptMapScene(snap, opts = {}) {
     return assemble({ slug: 'concept-map', aria: 'The application data patterns, each linked to the earlier concepts it relies on', body, note: snap.note });
   }
 
-  /* ── cases: the eight case studies × the clusters to review first ──────── */
+  /* ── cases: the eight case studies × the clusters each one leans on ────── */
   if (view === 'cases') {
     const cols = [
       { k: 'c-rel', t: 'Relational', tone: 'accent', iv: '--accent' },
@@ -259,14 +259,14 @@ export function renderConceptMapScene(snap, opts = {}) {
     const colX = (j) => 368 + j * 110;
     const rowY = (i) => 190 + i * 42;
     const cases = [
-      { k: 'r-feed', t: 'Social Feed & Likes', on: [2, 4, 5] },
-      { k: 'r-ride', t: 'Ride-Sharing Trips', on: [1, 4, 5] },
-      { k: 'r-rent', t: 'Home-Rental Marketplace', on: [0, 1, 5] },
-      { k: 'r-music', t: 'Music Streaming Plays', on: [1, 4] },
-      { k: 'r-shop', t: 'E-commerce Orders', on: [0, 1, 4] },
-      { k: 'r-chat', t: 'Chat & Messaging', on: [2, 5] },
-      { k: 'r-pay', t: 'Payments Platform', on: [0, 3, 5] },
-      { k: 'r-ads', t: 'Ad Clicks & Attribution', on: [1, 2, 4] },
+      { k: 'r-feed', t: 'Social Feed & Likes', on: [0, 2, 3, 4] },
+      { k: 'r-ride', t: 'Ride-Sharing Trips', on: [1, 2, 5] },
+      { k: 'r-rent', t: 'Home-Rental Marketplace', on: [1, 4, 5] },
+      { k: 'r-music', t: 'Music Streaming Plays', on: [0, 1, 3, 4] },
+      { k: 'r-shop', t: 'E-commerce Orders', on: [0, 1, 5] },
+      { k: 'r-chat', t: 'Chat & Messaging', on: [2, 4, 5] },
+      { k: 'r-pay', t: 'Payments Platform', on: [0, 1, 5] },
+      { k: 'r-ads', t: 'Ad Clicks & Attribution', on: [1, 4, 5] },
     ];
     cols.forEach((c, j) => {
       body += K(c.k, chip(colX(j), 148, c.t, { icon: 'target', iconVar: c.iv, w: 104, delay: 0.2 + j * 0.06 }));
@@ -277,9 +277,9 @@ export function renderConceptMapScene(snap, opts = {}) {
         body += K(`${cs.k}-${j}`, node(colX(j), rowY(i), { tone: cols[j].tone, r: 9, delay: 0.9 + i * 0.07 + j * 0.02 }).svg);
       });
     });
-    body += chip(VW / 2, 106, '09 · case studies: suggested prep', { icon: 'listOrdered', iconVar: '--accent', w: 300, delay: 1.5 });
-    body += caption(VW / 2, 562, 'A dot is a suggested review before attempting the case, not a list of what the case contains. Every case also starts from keys and grain.', { delay: 1.7 });
-    return assemble({ slug: 'concept-map', aria: 'The eight interview case studies with the clusters to review before each one', body, note: snap.note });
+    body += chip(VW / 2, 106, '09 · case studies × clusters', { icon: 'listOrdered', iconVar: '--accent', w: 300, delay: 1.5 });
+    body += caption(VW / 2, 562, 'A dot marks a cluster the case leans on beyond its first move: every case starts from keys and the grain.', { delay: 1.7 });
+    return assemble({ slug: 'concept-map', aria: 'The eight interview case studies with the clusters each one leans on', body, note: snap.note });
   }
 
   /* ── links / recap: the full web with cross-cluster edges ──────────────── */

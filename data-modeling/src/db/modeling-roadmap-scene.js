@@ -32,7 +32,7 @@ const STAGES = [
 
 /* the interview-prep track */
 const PREP = [
-  { label: 'Interview Center', sub: 'what is tested' },
+  { label: 'Interview Center', sub: 'the framework' },
   { label: 'Lessons', sub: 'targeted review' },
   { label: 'Case studies', sub: 'eight prompts' },
   { label: 'Mock interview', sub: 'out loud' },
@@ -127,7 +127,7 @@ export function renderModelingRoadmapScene(snap, opts = {}) {
       { title: 'Cases 5–8', sub: 'transactional products', icon: 'listOrdered', tone: 'amber',
         rows: [{ k: '5', v: 'Home-Rental Marketplace' }, { k: '6', v: 'Ride-Sharing Trips' }, { k: '7', v: 'Chat & Messaging' }, { k: '8', v: 'Payments Platform' }] },
       { title: 'Then rehearse', sub: 'steps 4 and 5', icon: 'target', tone: 'violet',
-        rows: [{ k: 'mock', v: 'model out loud' }, { k: 'quiz', v: 'six self-checks' }, { k: 'loop', v: 'redo weak lessons' }] },
+        rows: [{ k: 'mock', v: 'model out loud' }, { k: 'quiz', v: '57 questions' }, { k: 'loop', v: 'redo weak lessons' }] },
     ], 'interview track · steps 3–5: cases, mock, quiz');
     body += caption(VW / 2, 562, 'A suggested order: the classic orders prompt, event-heavy products, then transactional ones; then a mock round and the quiz.', { delay: 2.0 });
     return assemble({ slug: 'modeling-roadmap', aria: 'The interview-prep track with the case-study stage active and a suggested order', body, note: snap.note });
