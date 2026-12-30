@@ -4422,9 +4422,10 @@ T["35 · UDFs, pandas UDFs & RDDs"] = {
         ["c1", "01-04", "80", "running: 120+80 = 200", "RANGE tie: 250", "6.7"],
         ["c1", "01-04", "50", "running: 200+50 = 250", "RANGE tie: 250", "4.2"],
         ["c1", "01-09", "200", "250+200 = 450", "450", "16.7"],
-        ["c2", "01-04", "300", "— (new partition) 300", "300", "25"]
+        ["c2", "01-04", "300", "— (new partition) 300", "300", "25"],
+        ["c2", "02-01", "450", "300+450 = 750", "750", "37.5"]
       ],
-      note: "Follow c1's two 01-04 rows. The ROWS frame processes them one at a time, so running steps 200 then 250. The DEFAULT (RANGE) frame treats the tie as one group and gives BOTH rows 250 — the same inputs, a different answer, because of the frame. When the partition flips to c2, running resets to 300 and never carries c1's 450 across. pct_total uses the whole-table total of 1200, so c2's 300 is 25%."
+      note: "Follow c1's two 01-04 rows. The ROWS frame processes them one at a time, so running steps 200 then 250. The DEFAULT (RANGE) frame treats the tie as one group and gives BOTH rows 250 — the same inputs, a different answer, because of the frame. When the partition flips to c2, running resets to 300 and never carries c1's 450 across. pct_total divides each amount by the whole-table total — 120+80+50+200+300+450 = 1200 — so c2's 300 is 25% and its 450 is 37.5%."
     },
     pitfall: {
       bad: 'w_all = Window.partitionBy()          # no columns, no orderBy\nresult = orders.withColumn("grand_total", F.sum("amount").over(w_all))',
