@@ -1,0 +1,241 @@
+// dp/explainability.js — Feature Importance & SHAP (ML Forecasting).
+// Canvas: one ML engine run (sim/dp-ml.js, direct strategy, 6 months from
+// Jan Y5) for a focus series. For the month you pick: a SHAP waterfall from
+// the average prediction to the forecast by driver group, the stepwise
+// decomposition from the no-driver baseline, and the model's gain vs split
+// importance. Everything comes from runML's importance and decomposition.
+import { createModuleShell, createIQSection } from '../../components/module-shell.js';
+import { clear, drawWaterfall, drawGroupedBars, drawLegend, canvasPoint, DPV, fmt, pct } from '../../components/dp-viz.js';
+import { PANEL } from '../../sim/dp/ml/panel.js';
+import { sum } from '../../sim/dp/util.js';
+import { C, cards, table, section, prose, scroll, canvasBlock, explainer, slider, select, getML } from './shared.js';
+
+const FOCUS = [
+  { value: 'KIDS-BIKE@N1', label: 'KIDS-BIKE @ N1 — promo in Mar Y5' },
+  { value: 'ROAD-BIKE@N1', label: 'ROAD-BIKE @ N1 — several promos' },
+  { value: 'HELMET@S1', label: 'HELMET @ S1 — no promotions' },
+];
+const GROUP_COLOR = { Seasonality: C.blue, 'Recent history': C.violet, Trend: C.indigo, Promo: C.pink, Price: C.amber, Holiday: C.green, Other: C.slate };
+const H0 = PANEL.history;
+const SHORT = { 'Recent history': 'Recent', Seasonality: 'Season' };
+
+/** Numbers quoted in the prose, from one runML result (tested in sim/dp/modules-g6.test.mjs). */
+export function FACTS(r) {
+  const d = r.decomposition, focus = PANEL.series.find(s => s.id === r.config.focus);
+  const promoSteps = d.filter(x => focus.drivers.promo[H0 + x.step - 1]).map(x => x.step);
+  const quiet = d.filter(x => !focus.drivers.promo[H0 + x.step - 1]);
+  const shapOf = (x, g) => x.shap.contributions.find(c => c.group === g)?.value ?? 0;
+  const swOf = (x, g) => x.stepwise.steps.find(s => s.driver === g)?.delta ?? 0;
+  const p = d.find(x => x.step === promoSteps[0]);
+  const gainRank = r.importance.gain.buckets.map(b => b.bucket), splitRank = r.importance.split.buckets.map(b => b.bucket);
+  return {
+    focus: r.config.focus, objective: r.config.objective,
+    shapAddsUp: d.every(x => Math.abs(x.shap.base + sum(x.shap.contributions.map(c => c.value)) - x.shap.prediction) < 1e-6),
+    stepwiseAddsUp: d.every(x => Math.abs(x.stepwise.baseline + sum(x.stepwise.steps.map(s => s.delta)) - x.stepwise.prediction) < 1e-6),
+    promoStep: promoSteps[0] ?? null, promoMonth: promoSteps.length ? PANEL.labels[H0 + promoSteps[0] - 1] : null,
+    promoPred: p?.shap.prediction, promoShap: p && shapOf(p, 'Promo'), promoStepwise: p && swOf(p, 'Promo'), promoBase: p?.shap.base, promoBaseline: p?.stepwise.baseline,
+    quietShapPromo: quiet.map(x => shapOf(x, 'Promo')), quietStepwisePromo: quiet.map(x => swOf(x, 'Promo')),
+    gainTop: gainRank[0], splitTop: splitRank[0], gainRank, splitRank,
+    priceGain: r.importance.gain.buckets.find(b => b.bucket === 'Price')?.share ?? 0,
+    promoGain: r.importance.gain.buckets.find(b => b.bucket === 'Promo')?.share ?? 0,
+    topFeatureGain: r.importance.gain.features[0].name, topFeatureSplit: r.importance.split.features[0].name,
+    order: d[0].stepwise.order,
+  };
+}
+
+export const IQ = [
+  { q: 'Feature importance by gain vs by split — what is the difference, and what does neither tell you?',
+    a: '<strong>Gain</strong> sums the loss reduction a feature delivered across every split that used it — how much it improved the model. <strong>Split</strong> counts how often a feature was used to split, ignoring how useful each split was. They can rank features differently: a feature used in many small refinements ranks high by split but modestly by gain. o9 defaults to gain and also groups features into buckets (seasonality, trend, holiday, promo…). Neither says how much a driver <em>contributed to a particular forecast</em>, or in which direction: importance is predictive power across the training set. For per-forecast attribution you need a decomposition — SHAP or stepwise.',
+    tip: 'The o9 Guide says it plainly: importance is predictive power, not contribution to the prediction. Interviewers like that distinction.' },
+  { q: 'Explain SHAP to a planner, and name its limitations in o9.',
+    a: 'SHAP splits one forecast into a base value (the model\'s average prediction) plus a contribution per driver, so that base + contributions = the forecast. Each driver\'s share is its average marginal effect over every order in which drivers could be added — the Shapley value from game theory, which is the unique split satisfying efficiency (shares add up), symmetry (equal drivers get equal credit), dummy (an unused driver gets zero) and additivity. Limitations o9 documents: the base is a global average, not the business baseline planners expect (so a promo driver gets a negative share in a month without a promotion); it works best with the regression objective — under Tweedie the components come out on a log scale and o9 states its SHAP does not work with Tweedie; and sensible SHAP can require compromising accuracy settings. Spurious correlations and poor driver data also make any decomposition unreliable.',
+    tip: 'Say "base + contributions = forecast" first; then the baseline problem — it is the one that confuses planners in practice.' },
+  { q: 'What is stepwise decomposition and when would you prefer it to SHAP?',
+    a: 'Train the model as usual; predict with real drivers; then switch every external driver to a business-neutral value (no promotion, regular price, no holiday) and predict again — that is the baseline. Add drivers back one at a time in importance order and credit each driver with the change in prediction. Baseline + deltas equals the forecast. It is model-agnostic, works with Tweedie, gives the baseline planners mean ("volume without drivers") and needs no accuracy compromise. Downsides: more runtime (one prediction per driver step), and the result depends on the order drivers are added, which can confuse scenario analysis. I prefer it whenever the objective is Tweedie or planners will read the baseline.',
+    tip: 'Mention the order dependence — it shows you know stepwise is not "free" Shapley.' },
+];
+
+export function mount(container) {
+  container.innerHTML = createModuleShell({
+    tag: 'Demand Planning · ML Forecasting',
+    title: 'Feature Importance & SHAP',
+    subtitle: 'Planners trust what they can explain. Feature importance says which inputs the model relies on overall; SHAP and stepwise decomposition say how much each driver added to one specific forecast — and they do not always agree.',
+    tabs: [
+      { id: 'live', label: '🔬 Explain one forecast' },
+      { id: 'imp', label: '📊 Importance, SHAP & stepwise', content: '<div id="ex-theory">' + prose('<p>Training the ML model…</p>') + '</div>' },
+      { id: 'o9', label: '🧭 Decomposition in o9', content: o9Tab() },
+      { id: 'iq', label: '🎯 Interview Q&A' },
+    ],
+  });
+  container.querySelector('#tab-iq').innerHTML = createIQSection(IQ);
+  return buildCanvas(container);
+}
+
+function buildCanvas(container) {
+  const tab = container.querySelector('#tab-live');
+  tab.innerHTML = canvasBlock({
+    id: 'ex', height: 540,
+    caption: `The ML engine (direct strategy, history to ${PANEL.labels[H0 - 1]}) forecasts the next six months for the focus series. <b>Top strip:</b> pick a month — promotions and holidays in that month are tagged. <b>Left waterfall:</b> SHAP — from the model's average prediction (base) to this forecast, one bar per driver group. <b>Right waterfall:</b> stepwise — from the forecast with every external driver switched off, adding drivers back in importance order. <b>Bottom:</b> which feature buckets the model relies on, by gain and by split.`,
+    controls: select('ex-focus', 'Series', FOCUS, FOCUS[0].value) + slider('ex-step', 'Month', 1, 6, 1, 3) + select('ex-obj', 'Objective', [{ value: 'tweedie', label: 'Tweedie (o9 default)' }, { value: 'regression', label: 'Regression (squared error)' }], 'tweedie'),
+    controls2: select('ex-imp', 'Importance view', [{ value: 'bucket', label: 'Driver buckets' }, { value: 'feature', label: 'Top features' }], 'bucket'),
+  }) + explainer(`
+    <h3>What you're watching</h3>
+    <p>Both waterfalls end at the same forecast but start from different places. SHAP's base is the average prediction over training rows — which include promotion months — so in a month <em>without</em> a promotion SHAP gives Promo a <strong>negative</strong> share ("less than an average month"). Stepwise starts from the business baseline (no promotion, regular price, no holiday), so Promo is zero in quiet months and positive in promoted ones. Move the month slider across Mar Y5 on KIDS-BIKE to see it.</p>
+    <p>Importance is a different question: Price ranks high by gain because price levels tell items apart, yet its stepwise contribution is near zero. Importance means predictive power across the data, not effect on this forecast. Note: o9's own SHAP does not work with the Tweedie objective; this teaching engine explains predictions in units, so both objectives decompose here.</p>`);
+
+  const canvas = tab.querySelector('#ex-canvas'), ctx = canvas.getContext('2d');
+  const $ = s => tab.querySelector(s);
+  let focus = FOCUS[0].value, step = 3, objective = 'tweedie', impView = 'bucket', r = null, alive = true, req = 0, hoverChip = -1;
+  const series = () => PANEL.series.find(s => s.id === focus);
+  const chipX = i => 56 + i * 124;
+
+  function drawStrip() {
+    const s = series();
+    for (let i = 0; i < 6; i++) {
+      const t = H0 + i, x = chipX(i), on = i + 1 === step;
+      ctx.fillStyle = on ? 'rgba(56,189,248,0.22)' : (i === hoverChip ? 'rgba(148,163,184,0.15)' : 'rgba(148,163,184,0.07)');
+      ctx.fillRect(x, 8, 116, 44);
+      if (on) { ctx.strokeStyle = C.blue; ctx.lineWidth = 1.5; ctx.strokeRect(x, 8, 116, 44); }
+      ctx.fillStyle = DPV.text; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(`${i + 1}. ${PANEL.labels[t]}`, x + 7, 20);
+      ctx.font = '10px system-ui'; ctx.fillStyle = DPV.muted;
+      const f = r ? r.forecasts[focus][i] : null;
+      ctx.fillText(f == null ? '…' : `forecast ${fmt(f, 1)}`, x + 7, 34);
+      const tags = [];
+      if (s.drivers.promo[t]) tags.push(['PROMO', C.pink]);
+      if (s.drivers.holidayType[t] !== 'NONE') tags.push([s.drivers.holidayType[t], C.green]);
+      let tx = x + 7;
+      ctx.font = 'bold 9px system-ui';
+      for (const [txt, col] of tags) { ctx.fillStyle = col; ctx.fillText(txt, tx, 46); tx += ctx.measureText(txt).width + 8; }
+    }
+  }
+
+  function draw() {
+    clear(ctx);
+    drawStrip();
+    ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = DPV.text;
+    ctx.fillText('SHAP — base (average prediction) → forecast', 56, 78);
+    ctx.fillText('Stepwise — no-driver baseline → forecast', 470, 78);
+    if (!r) { ctx.font = '12px system-ui'; ctx.fillText(`training… (one direct model per month, ${objective} objective)`, 270, 220); return; }
+    const d = r.decomposition[step - 1];
+    drawWaterfall(ctx, { x: 70, y: 96, w: 360, h: 180 }, {
+      base: { label: 'base', value: d.shap.base },
+      steps: d.shap.contributions.map(c => ({ label: SHORT[c.group] || c.group, value: c.value, color: GROUP_COLOR[c.group] || C.slate })),
+      total: { label: 'forecast', value: d.shap.prediction }, valueFmt: v => fmt(v, 1),
+    });
+    drawWaterfall(ctx, { x: 490, y: 96, w: 310, h: 180 }, {
+      base: { label: 'baseline', value: d.stepwise.baseline },
+      steps: d.stepwise.steps.map(s => ({ label: `+${s.driver}`, value: s.delta, color: GROUP_COLOR[s.driver] || C.slate })),
+      total: { label: 'forecast', value: d.stepwise.prediction }, valueFmt: v => fmt(v, 1),
+    });
+    ctx.font = 'bold 10px system-ui'; ctx.fillStyle = DPV.text; ctx.textAlign = 'left';
+    ctx.fillText(impView === 'bucket' ? 'Importance by driver bucket (step-1 model) — share of total' : 'Top 8 features by gain (step-1 model) — share of total', 56, 330);
+    drawLegend(ctx, 520, 326, [{ label: 'Gain (loss reduction)', color: C.teal, kind: 'box' }, { label: 'Split (times used)', color: C.orange, kind: 'box' }]);
+    const g = r.importance.gain, sp = r.importance.split;
+    const names = impView === 'bucket' ? g.buckets.map(b => b.bucket) : g.features.slice(0, 8).map(f => f.name);
+    const shareOf = (list, n, k) => list.find(x => x[k] === n)?.share ?? 0;
+    const k = impView === 'bucket' ? 'bucket' : 'name';
+    drawGroupedBars(ctx, { x: 56, y: 346, w: 744, h: 150 }, {
+      labels: names.map(n => (n.length > 18 ? n.replace('window_', 'win_').replace('_mean', '') : n)),
+      groups: [
+        { label: 'gain', values: names.map(n => shareOf(impView === 'bucket' ? g.buckets : g.features, n, k)), color: C.teal },
+        { label: 'split', values: names.map(n => shareOf(impView === 'bucket' ? sp.buckets : sp.features, n, k)), color: C.orange },
+      ], yMin: 0, yFmt: v => pct(v, 0),
+    });
+  }
+
+  function ledger() {
+    if (!r) { $('#ex-ledger').innerHTML = ''; return; }
+    const d = r.decomposition[step - 1], s = series(), t = H0 + step - 1;
+    const sp = d.shap.contributions.find(c => c.group === 'Promo')?.value ?? 0, sw = d.stepwise.steps.find(x => x.driver === 'Promo')?.delta ?? 0;
+    $('#ex-ledger').innerHTML = cards([
+      { color: C.blue, title: `SHAP · ${PANEL.labels[t]}`, body: `base <b>${fmt(d.shap.base, 1)}</b> + contributions (${d.shap.contributions.map(c => `${c.group} ${c.value >= 0 ? '+' : ''}${fmt(c.value, 1)}`).join(', ')}) = <b>${fmt(d.shap.prediction, 1)}</b>.` },
+      { color: C.green, title: 'Stepwise', body: `baseline <b>${fmt(d.stepwise.baseline, 1)}</b> (${d.stepwise.order.join(' → ')} added back) = <b>${fmt(d.stepwise.prediction, 1)}</b>.` },
+      { color: C.pink, title: 'Promo, two ways', body: `${s.drivers.promo[t] ? 'Promotion this month.' : 'No promotion this month.'} SHAP credits Promo with <b>${sp >= 0 ? '+' : ''}${fmt(sp, 1)}</b>, stepwise with <b>${sw >= 0 ? '+' : ''}${fmt(sw, 1)}</b>.` },
+      { color: C.teal, title: 'Top by gain vs split', body: `Gain: <b>${r.importance.gain.features[0].name}</b> (${pct(r.importance.gain.features[0].share, 0)}). Split: <b>${r.importance.split.features[0].name}</b> (${pct(r.importance.split.features[0].share, 0)}).` },
+    ]);
+  }
+
+  function status(msg) {
+    $('#ex-status').textContent = msg || (r ? `Click a month in the strip or drag the slider · backtest WMAPE of this model set-up: ${pct(r.backtest.wmape)}` : 'training… (six direct models, then SHAP over a background sample)');
+  }
+
+  function load() {
+    const my = ++req;
+    r = null; draw(); ledger(); status();
+    getML({ focus, objective }).then(res => { if (!alive || my !== req) return; r = res; draw(); ledger(); status(); });
+  }
+  const setStep = v => { step = v; $('#ex-step').value = v; $('#ex-step-val').textContent = v; draw(); ledger(); };
+
+  $('#ex-focus').addEventListener('change', e => { focus = e.target.value; load(); });
+  $('#ex-obj').addEventListener('change', e => { objective = e.target.value; load(); });
+  $('#ex-imp').addEventListener('change', e => { impView = e.target.value; draw(); });
+  $('#ex-step').addEventListener('input', e => setStep(+e.target.value));
+  canvas.addEventListener('mousemove', e => {
+    const p = canvasPoint(canvas, e);
+    const i = p.y >= 8 && p.y <= 52 ? Math.floor((p.x - 56) / 124) : -1;
+    hoverChip = i >= 0 && i < 6 && p.x - chipX(i) <= 116 ? i : -1;
+    canvas.style.cursor = hoverChip >= 0 ? 'pointer' : 'default';
+    draw();
+    if (hoverChip >= 0 && r) status(`${PANEL.labels[H0 + hoverChip]}: forecast ${fmt(r.forecasts[focus][hoverChip], 1)} — click to explain this month`);
+    else status();
+  });
+  canvas.addEventListener('mouseleave', () => { hoverChip = -1; draw(); status(); });
+  canvas.addEventListener('click', () => { if (hoverChip >= 0) setStep(hoverChip + 1); });
+  load();
+
+  getML({ focus: 'KIDS-BIKE@N1', objective: 'tweedie' }).then(res => { if (alive) container.querySelector('#ex-theory').innerHTML = impTab(FACTS(res)); });
+  return () => { alive = false; };
+}
+
+function impTab(f) {
+  return scroll(
+    section('Three questions, three tools', '',
+      table(['Tool', 'Question it answers', 'Scope', 'Adds up to the forecast?'], [
+        ['Feature importance (gain)', 'Which inputs reduced the training loss most?', 'Whole model (per slice, per step model)', 'No — shares of total gain'],
+        ['Feature importance (split)', 'Which inputs did the trees use most often?', 'Whole model', 'No — shares of split count'],
+        ['SHAP', 'How much did each driver move <em>this</em> forecast away from the average prediction?', 'One forecast', 'Yes: base + contributions'],
+        ['Stepwise decomposition', 'How much does each driver add on top of a no-driver baseline?', 'One forecast (history and future)', 'Yes: baseline + deltas'],
+      ])) +
+    section('Measured on the panel', `KIDS-BIKE @ N1, ${f.objective} objective, six direct models.`,
+      cards([
+        { color: C.teal, title: 'Gain vs split', body: `By gain the top bucket is <b>${f.gainTop}</b> and the top feature <code>${f.topFeatureGain}</code>; by split the top bucket is <b>${f.splitTop}</b> and the top feature <code>${f.topFeatureSplit}</code>. Recent-history features are used in many small splits; the seasonal lag delivers the big loss reductions.` },
+        { color: C.amber, title: 'Price: important, not causal here', body: `Price carries <b>${pct(f.priceGain, 0)}</b> of gain — more than Promo (${pct(f.promoGain, 0)}) — because price levels (49, 199, 499, 1,899) tell items apart in a pooled model. Stepwise credits price with almost nothing: importance is predictive power, not effect.` },
+        { color: C.pink, title: `The promo month (${f.promoMonth})`, body: `Forecast <b>${fmt(f.promoPred, 1)}</b>. SHAP: base ${fmt(f.promoBase, 1)}, Promo <b>+${fmt(f.promoShap, 1)}</b>. Stepwise: baseline ${fmt(f.promoBaseline, 1)}, Promo <b>+${fmt(f.promoStepwise, 1)}</b>.` },
+        { color: C.blue, title: 'The quiet months', body: `With no promotion, SHAP still gives Promo <b>${f.quietShapPromo.map(v => fmt(v, 1)).join(', ')}</b> — negative, because its base is an average over months that include promotions. Stepwise gives <b>${f.quietStepwisePromo.map(v => fmt(v, 1)).join(', ')}</b>.` },
+      ])) +
+    section('SHAP — the fair-share idea', 'Shapley values come from cooperative game theory: share a payout among players according to their average marginal contribution.',
+      table(['Property', 'Meaning for a forecast'], [
+        ['Efficiency', 'Base + all contributions = the forecast exactly (checked here for every month).'],
+        ['Symmetry', 'Two drivers that change the prediction identically in every combination get equal credit.'],
+        ['Dummy', 'A driver the model never uses gets exactly zero.'],
+        ['Additivity', 'For a combined model, contributions are the sum of each part\'s contributions.'],
+      ]) + prose('<p><b>Worked example.</b> Two drivers: with neither the model predicts 40, with only Promo 52, with only Holiday 44, with both 58. Promo\'s marginal effect is 12 (added first) or 14 (added after Holiday): average <b>13</b>. Holiday: 4 or 6, average <b>5</b>. Check: 40 + 13 + 5 = 58. The engine does exactly this over every order of the driver groups (Seasonality, Recent history, Trend, Promo, Price, Holiday), using a background sample of training rows as "driver absent".</p>')) +
+    section('Stepwise — the business baseline', '', prose(`<p>Switch every external driver to neutral (no promotion, regular price, no holiday) and predict: the <b>baseline</b>. Then add drivers back in descending importance (here: ${f.order.join(' → ')}) and credit each with the change. Baseline + deltas = forecast, exactly. The order matters: a driver added later is credited with any interaction it has with drivers already added.</p>`)) +
+    section('Common misconceptions', '',
+      table(['Belief', 'Reality'], [
+        ['High importance means a big effect on the forecast.', 'Importance is predictive power over the training data; price here is important but has almost no stepwise effect.'],
+        ['A negative SHAP for Promo means the promotion hurts.', 'It means "below the average prediction" — the base includes promoted months.'],
+        ['SHAP and stepwise should agree.', 'They answer different questions from different baselines; both add up, to the same forecast.'],
+        ['The baseline is trend + seasonality.', 'In o9 decomposition the baseline is everything not attributed to a driver; it cannot yet be split into trend, seasonality and residual.'],
+      ]))
+  );
+}
+
+function o9Tab() {
+  return scroll(
+    section('Driver and feature importance in o9', 'Paraphrased from the Product Guide.',
+      cards([
+        { color: C.teal, title: 'Importance type', body: 'CML offers gain (total loss improvement from a feature\'s splits) and split (how often a feature is used, normalised). Gain is the default.' },
+        { color: C.blue, title: 'Buckets and feature level', body: 'Features roll up into buckets such as Seasonality, Trend, Holiday, Promo, Price, Weather and attribute groups; a later release added feature-level detail (columns like lag_1, week_of_year, window_7_lag_1_mean) for data scientists.' },
+        { color: C.amber, title: 'Limits', body: 'All intersections in a slice share one importance profile (one model per slice); importance is averaged across the per-horizon models and across features in the same bucket.' },
+      ])) +
+    section('Forecast decomposition', 'Breaks a CML forecast into a baseline and driver contributions — shown as coloured areas under the forecast line.',
+      table(['Method', 'Strengths', 'Limits (documented)'], [
+        ['SHAP (introduced first)', 'Fair-share attribution with formal properties; drivers with several inputs (temperature, sunshine…) can be grouped into one component', 'Baseline is a global average, not the business baseline; best with the regression objective — under Tweedie components come out on a log scale and o9 states SHAP does not work with Tweedie; sensible output may need accuracy compromises'],
+        ['Stepwise (later release)', 'Business-interpretable baseline; works with any model and objective, including Tweedie; no accuracy compromise', 'Higher runtime; driver order matters and can confuse scenario runs'],
+      ]) + prose('<p>Both depend on driver data that is accurate and well correlated with demand, and on good feature engineering; spurious correlations can show up as contributions. Decomposition was later extended to history and, in the multi-level ML workflow, disaggregated from the statistical level down to planning level (baseline, holiday, promo, price, marketing, weather and residual components) so planners can overlay drivers and components in one chart.</p>')) +
+    section('This tool vs o9', '', prose('<p>The engine here computes exact Shapley values over driver groups against a background sample of training rows, on predictions in units — so it works for Tweedie too. That is a teaching choice; in o9, choose stepwise when the objective is Tweedie.</p>')) +
+    section('Interview angle', '', prose('<p>Separate the three questions (what the model relies on, why this number, what the business baseline is), name gain vs split, explain SHAP\'s base + contributions with its fairness properties, then give o9\'s practical guidance: stepwise for Tweedie and for planner-facing baselines.</p>'))
+  );
+}

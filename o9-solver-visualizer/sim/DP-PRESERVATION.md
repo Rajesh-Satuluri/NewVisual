@@ -76,3 +76,5 @@ randomness is seeded `mulberry32`.
   baselines, smoothing, regression / ARIMA, accuracy, backtest and best fit,
   hierarchy, consensus / versions / FVA / time fence, pipeline with trace,
   this ledger.
+
+| Short-history fallback | When no candidate model has enough history to backtest (e.g. E-KIT with history cut at 28 months, 4 months after launch), the engine forecasts naïve and flags the group `fallback: 'naive'` with a trace event, instead of crashing. Real planning tools use like-item or attribute-based methods here (see the NPI module); naïve is the honest minimum. |

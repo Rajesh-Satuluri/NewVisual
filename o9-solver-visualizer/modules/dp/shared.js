@@ -83,3 +83,28 @@ export function animate(draw) {
     stop() { alive = false; if (raf != null) cancelAnimationFrame(raf); raf = null; },
   };
 }
+
+// ── ML engine (sim/dp-ml.js) ────────────────────────────────────────────────
+// The ML run trains gradient-boosted trees on the 30-series store panel and
+// takes about a second, so it is loaded lazily, run after the page has
+// painted, and cached per config for the rest of the session. Modules show a
+// "training…" status until the promise resolves.
+const ML_CACHE = new Map();
+export function getML(config = {}) {
+  const key = JSON.stringify(config);
+  if (!ML_CACHE.has(key)) {
+    ML_CACHE.set(key, (async () => {
+      const [{ runML }, { PANEL }] = await Promise.all([import('../../sim/dp-ml.js'), import('../../sim/dp/ml/panel.js')]);
+      await new Promise(r => setTimeout(r, 30));   // let the page paint first
+      return runML(PANEL, config);
+    })());
+  }
+  return ML_CACHE.get(key);
+}
+export const getPanel = () => import('../../sim/dp/ml/panel.js').then(m => m.PANEL);
+// Defer any heavy synchronous computation until after paint; cached by key.
+const HEAVY = new Map();
+export function later(key, fn) {
+  if (!HEAVY.has(key)) HEAVY.set(key, new Promise(r => setTimeout(() => r(fn()), 30)));
+  return HEAVY.get(key);
+}

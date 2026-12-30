@@ -1,4 +1,131 @@
-// Group 6 quizzes and self-explain prompts (Demand Planning). Same shapes as
-// data/quiz-bank.js and data/self-explain.js. Filled as the group is built.
-export const QUIZ = {};
-export const SELF_EXPLAIN = {};
+// Group 6 — ML Forecasting: quizzes and self-explain prompts (Demand Planning).
+// Same shapes as data/quiz-bank.js and data/self-explain.js.
+export const QUIZ = {
+  'dp-ml-basics': [
+    { q: 'As you add boosting rounds and deeper trees, training error keeps falling but error on the most recent, unseen year starts rising. What is happening?',
+      options: ['The model is underfitting', 'The model is overfitting — learning noise in the training data', 'The test year has outliers that must be removed', 'The learning rate is too small'], answer: 1,
+      explanation: 'Training error measures memory of data the model has seen. When test error turns back up while training error still falls, the extra complexity is fitting noise. Limit depth or leaves, raise the minimum leaf size, regularise, or stop boosting early on a validation window.' },
+    { q: 'Why should a forecasting model not be validated with randomly shuffled train/test splits?',
+      options: ['Shuffling makes training slower', 'Random splits leak the future: the model trains on later months to predict earlier ones', 'Random splits always contain fewer rows', 'Gradient boosting cannot use shuffled data'], answer: 1,
+      explanation: 'A true test set for time series is the most recent block of time, kept out of training (or several origins rolled forward). Shuffling lets lags and patterns from the future inform the "test" predictions, so the measured error is optimistic.' },
+    { q: 'A new product has a prior level estimate from analogues of 40 ± 15 units. The first month sells 62. What does a Bayesian update do?',
+      options: ['Replaces the estimate with 62', 'Ignores the month until 12 months are available', 'Moves the estimate part of the way toward 62 and narrows its uncertainty', 'Averages 40 and 62 equally, always'], answer: 2,
+      explanation: 'The posterior is a precision-weighted blend of prior and data: with prior sd 15 and monthly noise sd 12, the estimate moves to about 53 and its sd shrinks to about 9. As more months arrive, the data dominates the prior.' },
+  ],
+  'dp-deep-learning': [
+    { q: 'What does backpropagation compute during neural-network training?',
+      options: ['The next input batch', 'The gradient of the loss with respect to every weight, via the chain rule backwards through the layers', 'The best number of hidden layers', 'The activation function to use'], answer: 1,
+      explanation: 'The forward pass produces a prediction and a loss; backpropagation applies the chain rule from the output back to the inputs to get each weight\'s gradient. Gradient descent then moves every weight a step (the learning rate) against its gradient.' },
+    { q: 'Training loss jumps around and then explodes to huge values. What is the most likely cause?',
+      options: ['Too few hidden units', 'Learning rate too large — steps overshoot the minimum', 'Too much training data', 'The activation function is tanh'], answer: 1,
+      explanation: 'The learning rate sets the step size along the gradient. Too large and each step jumps across the valley of the loss and climbs the other side, so the loss oscillates or diverges. Too small and training crawls.' },
+    { q: 'What makes a recurrent neural network suited to sequences such as demand history?',
+      options: ['It uses no weights', 'It carries a hidden state from one time step to the next, with the same weights at every step', 'It treats every time step as independent', 'It can only forecast one step ahead'], answer: 1,
+      explanation: 'h_t depends on the input x_t and the previous state h_{t−1}, so information from the past flows forward through the sequence. Feed-forward networks assume each row is independent. Long memories are hard for plain RNNs (vanishing gradients), hence LSTM / GRU.' },
+  ],
+  'dp-cml-drivers': [
+    { q: 'An ML model forecasts demand 3 months ahead (a step-3 direct model). Which lag can it NOT use as a feature?',
+      options: ['lag_3', 'lag_12', 'lag_1', 'window_3_lag_3_mean'], answer: 2,
+      explanation: 'At forecast time the last two months before the target do not exist yet, so a step-h model may only use lags of h or more. lag_1 would leak information that is unavailable in production.' },
+    { q: 'Why encode holiday type with one-hot (plus lead/lag) or triangular encoding rather than a single holiday flag?',
+      options: ['It reduces the number of features', 'So each event can have its own effect, and run-up or after-effects can be learned', 'Because trees cannot split on 0/1 columns', 'It makes holidays known further ahead'], answer: 1,
+      explanation: 'A single flag gives every holiday the same effect. One-hot gives each category a column (Christmas ≠ Easter); lead/lag columns or a triangular ramp let the model learn effects in the periods before and after the event. In o9 this is the ML Driver Lead Lag Method.' },
+    { q: 'One market plans promotions 6 months ahead and has price data; another plans 3 months ahead and has no price data. What is the o9 approach?',
+      options: ['Drop promotions from both models', 'Use one global model and fill missing prices with zero', 'One forecast iteration per market with its own driver set in the ML Driver Control Tables', 'Forecast both markets with the statistical engine only'], answer: 2,
+      explanation: 'Driver control tables let each iteration (here, each market) use the drivers it can trust, for the horizon they are known. A driver that is unavailable is excluded; beyond its known horizon it is treated as neutral rather than guessed.' },
+  ],
+  'dp-cml-objective': [
+    { q: 'Why is Tweedie the default objective function in o9\'s ML forecasting?',
+      options: ['It is the fastest to compute', 'Demand is skewed toward low values with many zeros; Tweedie models a point mass at zero plus a skewed tail on a log link', 'It guarantees the lowest error on every series', 'It removes the need for drivers'], answer: 1,
+      explanation: 'Plain squared error implicitly assumes symmetric, constant-variance (normal-like) errors. Tweedie with 1 < ρ < 2 is a compound Poisson–gamma: zeros are a genuine outcome, the tail is right-skewed, variance grows with the mean, and the log link keeps forecasts non-negative.' },
+    { q: 'A planner wants a Tweedie model to fit a very sparse, count-like spare part better. Which way should the variance power move?',
+      options: ['Toward 1', 'Toward 2', 'Above 3', 'It has no effect'], answer: 0,
+      explanation: 'Var = φ·μ^ρ. A power near 1 behaves like Poisson counts with a larger zero mass — suited to sparse, discrete demand. A power near 2 suits continuous, skewed volumes.' },
+    { q: 'Which statement about objectives and explainability in o9 is correct?',
+      options: ['SHAP decomposition works best with Tweedie', 'o9 states SHAP does not work with Tweedie; stepwise decomposition does', 'Stepwise decomposition only works with regression', 'The objective has no effect on decomposition'], answer: 1,
+      explanation: 'Under Tweedie, SHAP components come out on a log scale and o9 documents that its SHAP does not work with Tweedie. Stepwise decomposition is model-agnostic and works with Tweedie — another reason the objective choice matters beyond accuracy.' },
+  ],
+  'dp-cml-strategy': [
+    { q: 'How many models does a direct strategy train for a 6-month horizon, and how many does a recursive strategy train?',
+      options: ['6 and 6', '1 and 6', '6 and 1', '3 and 3'], answer: 2,
+      explanation: 'Direct trains one model per step, each using only lags ≥ its step. Recursive trains a single one-step model and feeds each prediction back as the newest lag for the next step. A hybrid with cutoff 3 would train 3.' },
+    { q: 'According to o9 guidance, when is the direct strategy most effective?',
+      options: ['For new products with a few months of history', 'With continuous history of about three years or more, especially for near-term horizons', 'Only for horizons longer than two years', 'When the objective is Poisson'], answer: 1,
+      explanation: 'Direct is usually more accurate near term but needs long, continuous history; recursive copes better with short histories (launches) and can steady volatile direct forecasts. Hybrid targets long horizons with fewer models.' },
+    { q: 'Why does the Guide recommend rolling means rather than relying on the most recent lags in recursive forecasting?',
+      options: ['Rolling means are always more accurate', 'A single bad prediction fed back as lag_1 propagates; a window mean dilutes it', 'Recent lags cannot be computed recursively', 'Rolling means remove seasonality'], answer: 1,
+      explanation: 'In recursive mode, earlier predictions become inputs. If lag_1 carries a +10 error, a model leaning on lag_1 inherits much of it; a 3-month mean passes on about a third. It is stability advice for noisy data — worth testing on your own data.' },
+  ],
+  'dp-cml-slicing': [
+    { q: 'What is the main risk of slicing too finely (e.g. one ML model per store)?',
+      options: ['Models become too general', 'Each model has too little data and loses cross-learning, so error can rise', 'Driver importance becomes identical across slices', 'The forecast horizon gets shorter'], answer: 1,
+      explanation: 'Slicing helps only when slices genuinely behave differently. If stores behave alike, per-store models just see fewer series — more variance, no reduction in bias. On the panel, store slicing loses to the global model while item slicing wins.' },
+    { q: 'What does o9\'s Slice Recommender produce?',
+      options: ['The final forecast for each slice', 'A ranked list of candidate slicing attributes with supporting statistics', 'A list of outliers per slice', 'The Tweedie variance power per slice'], answer: 1,
+      explanation: 'It analyses master and transaction data and ranks attributes (or combinations) for slicing with supporting statistics; the top one can pre-fill the CML slice level. It is a starting point — validate with a backtest.' },
+    { q: 'Which is a documented limitation of the Slice Recommender?',
+      options: ['It cannot rank more than two attributes', 'It is not aware of temporal patterns such as seasonality or lifecycle, and uses fixed scoring weights', 'It only works with Poisson objectives', 'It requires the recursive strategy'], answer: 1,
+      explanation: 'Its scoring rewards balanced, reasonably sized slices; the Guide lists fixed weights, lack of pattern awareness and no use of driver data as known limits — which is why validation still decides.' },
+  ],
+  'dp-multi-level': [
+    { q: 'In o9, how are forecasts from short-, mid- and long-term iterations combined into one common forecast?',
+      options: ['A weighted average of all iterations in every month', 'Stitched: each iteration supplies the months up to its horizon end', 'The long-term forecast overrides everything', 'They are never combined'], answer: 1,
+      explanation: 'Reconciliation stitches the iterations by horizon end. The Guide notes this naive method can produce odd jumps where one iteration hands over to the next.' },
+    { q: 'Why not run one forecast at the lowest level (item × store, weekly) for the full multi-year horizon?',
+      options: ['It is always less accurate than any aggregate', 'It stores fake detail far out, costs batch time and storage, and different decisions need different grains', 'o9 does not support weekly forecasts', 'Drivers cannot be used at low levels'], answer: 1,
+      explanation: 'Allocation needs weekly detail now; capacity needs monthly family totals for two years; strategy needs aggregates further out. Separate iterations fit each decision and avoid storing meaningless long-range detail.' },
+    { q: 'Above roughly how many time series does o9 advise caution with CML?',
+      options: ['2,000', '20,000', '200,000', '2,000,000'], answer: 2,
+      explanation: 'The Guide recommends CML for scopes under about 200,000 series; beyond that training may be slow or fail and experienced data-science support is needed. Slicing and strategy are the main runtime levers.' },
+  ],
+  'dp-explainability': [
+    { q: 'What is the difference between gain and split feature importance?',
+      options: ['Gain counts splits; split sums loss reduction', 'Gain sums the loss reduction a feature delivered; split counts how often it was used to split', 'They are the same measure on different scales', 'Gain is for regression, split for Tweedie'], answer: 1,
+      explanation: 'Gain weighs each split by how much it improved the objective; split only counts usage. A feature used in many small refinements ranks higher by split than by gain. o9 defaults to gain.' },
+    { q: 'In a month with no promotion, SHAP gives the Promo driver a small negative contribution. Why?',
+      options: ['The promotion hurt demand', 'SHAP\'s base is the average prediction, which includes promoted months — "no promo" is below average', 'SHAP cannot handle zero values', 'The model is broken'], answer: 1,
+      explanation: 'SHAP explains prediction − average prediction. If the average includes promoted months, a month without a promotion sits below it. That is the baseline issue o9 cites as a reason for stepwise decomposition, whose baseline is "all drivers off".' },
+    { q: 'Which describes stepwise decomposition?',
+      options: ['Average marginal contribution over all driver orderings', 'Switch all external drivers to neutral for a baseline, then add them back one by one in importance order and credit each with the change', 'Remove one tree at a time from the model', 'Split the forecast into trend, seasonality and residual'], answer: 1,
+      explanation: 'Baseline + deltas = forecast. It works with any model and objective (including Tweedie) and gives a business baseline, but costs runtime and depends on the order drivers are added.' },
+  ],
+};
+
+export const SELF_EXPLAIN = {
+  'dp-ml-basics': [
+    { prompt: 'Explain to a planner why a model with lower training error can be the worse forecaster.',
+      answer: 'Training error is measured on months the model already saw, so a flexible model can drive it toward zero by memorising noise. What matters is error on months it has not seen. Past a certain complexity the model\'s extra detail is noise, so it fits history better and forecasts worse — which is why we judge models on a time-ordered holdout and stop adding complexity when holdout error stops improving.' },
+    { prompt: 'When would a Bayesian approach help most in demand planning, and why?',
+      answer: 'When data is thin but knowledge exists — launches, new stores, rare items. A prior from analogues gives a sensible starting estimate with honest uncertainty; each month of actuals updates it, shrinking toward the data as evidence accumulates. That avoids over-reacting to the first noisy months and provides ranges for inventory decisions.' },
+  ],
+  'dp-deep-learning': [
+    { prompt: 'Walk through one training step of a neural network in your own words.',
+      answer: 'Feed the inputs forward: each unit forms a weighted sum plus bias and applies its activation; the output layer gives a prediction. Compare it with the target through the loss. Backpropagate: use the chain rule from the output backwards to get the loss gradient for every weight. Update each weight a small step against its gradient, sized by the learning rate. Repeat over all examples for many epochs.' },
+  ],
+  'dp-cml-drivers': [
+    { prompt: 'Why must every driver an ML model uses have values for the future, and what do you do when it does not?',
+      answer: 'Drivers enter at their value in the target period, so to forecast month 5 the model needs month 5\'s promo, price or holiday. If the plan is not known that far, either exclude the driver or set it to a neutral value beyond its known horizon (no promo, regular price) — per market via driver control tables — and expect the forecast to change once the plan enters the window.' },
+    { prompt: 'Describe lag, rolling-window and date features with one example each and the rule that governs lags.',
+      answer: 'lag_12 is demand twelve months before the target (last year\'s same month); window_3_lag_1_mean is the mean of the three months ending one month before the target (a steady recent level); month_of_year places the target in the calendar. A model forecasting h periods ahead may only use lags of h or more, because the nearer months do not exist yet at forecast time.' },
+  ],
+  'dp-cml-objective': [
+    { prompt: 'Explain the Tweedie distribution as "number of orders × order size" and why it suits intermittent demand.',
+      answer: 'In each period a Poisson number of orders arrives and each order has a gamma-distributed size. If no orders arrive, demand is exactly zero — a genuine point mass — otherwise it is a positive, right-skewed amount. That matches intermittent demand (many zeros, occasional large values), and the log link keeps forecasts positive while variance grows with the level.' },
+  ],
+  'dp-cml-strategy': [
+    { prompt: 'Compare direct, recursive and hybrid strategies in terms of models trained, inputs used and error behaviour.',
+      answer: 'Direct trains one model per step, each using only lags ≥ its step — accurate near term, no feedback, but many models and far steps see only old lags. Recursive trains one step-ahead model and feeds its predictions back — cheap and uses recent lags, but errors propagate. Hybrid runs direct up to a cutoff and then rolls the cutoff model on its own predictions — direct accuracy early, long reach with few models, some propagation beyond the cutoff.' },
+  ],
+  'dp-cml-slicing': [
+    { prompt: 'How would you decide whether to slice an ML model by region, item or store?',
+      answer: 'Shortlist attributes that separate genuinely different behaviour — seasonality, promo response, volume level — using the slice recommender and domain knowledge, and check each slice has enough series. Then backtest a global model against per-slice models over several origins and compare error overall and per slice. Keep the slicing only if it wins; finer slices lose cross-learning and data.' },
+  ],
+  'dp-multi-level': [
+    { prompt: 'Why can a stitched multi-horizon forecast jump at the seams, and how would you check it?',
+      answer: 'Each iteration is a different model at a different level, often with a different strategy and drivers, and coarse forecasts are split to the planning level by a mix. At the handover month the line switches from one model\'s answer to another\'s. Measure the jump at each seam against the normal month-to-month change, look at how much the two iterations disagree in the overlap month, and review or smooth seams where downstream decisions are sensitive.' },
+  ],
+  'dp-explainability': [
+    { prompt: 'A planner asks why the ML forecast for March is 63 when February is 46. How do you explain it with SHAP and stepwise?',
+      answer: 'Stepwise: with every driver off, the model forecasts a baseline of about 47 for March; adding the planned promotion back adds about 16, giving 63 — the promotion explains the jump. SHAP: starting from the model\'s average prediction (~47), Promo contributes about +12.5 and the other groups the rest, summing to 63. Both add up to the forecast; they differ because SHAP\'s base is an average that already includes promoted months.' },
+  ],
+};
