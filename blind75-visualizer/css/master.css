@@ -737,6 +737,30 @@ body.sidebar-open .ham i:nth-child(3) { top: 6px; transform: rotate(-45deg); }
 .p35-body b { color: var(--text); }
 .p35-returns { margin-top: 8px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
 
+/* annotated template: code snippet -> why */
+.p35-tnotes { margin-top: 10px; display: flex; flex-direction: column; gap: 7px; }
+.p35-tnote { display: grid; grid-template-columns: minmax(130px, 34%) 1fr; gap: 12px; align-items: start;
+  padding: 7px 10px; background: var(--bg-2); border: 1px solid var(--border-soft); border-radius: 7px; }
+.p35-tn-code { font-family: var(--mono); font-size: 12px; color: var(--brand-2); word-break: break-word; line-height: 1.45; }
+.p35-tn-note { font-size: 13px; color: var(--text-2); line-height: 1.5; }
+@media (max-width: 680px) { .p35-tnote { grid-template-columns: 1fr; gap: 4px; } }
+
+/* worked example callout */
+.p35-we-note { margin-top: 10px; padding: 10px 13px; font-size: 13.5px; line-height: 1.6; color: var(--text);
+  background: color-mix(in srgb, var(--brand) 9%, var(--bg-2)); border-left: 3px solid var(--brand); border-radius: 0 7px 7px 0; }
+
+/* wrong vs right */
+.p35-pitfall { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 680px) { .p35-pitfall { grid-template-columns: 1fr; } }
+.p35-pf { border: 1px solid var(--border-soft); border-radius: 9px; padding: 12px; }
+.p35-pf.bad { background: color-mix(in srgb, #e5484d 7%, var(--bg-2)); border-color: color-mix(in srgb, #e5484d 32%, var(--border-soft)); }
+.p35-pf.good { background: color-mix(in srgb, #37b24d 7%, var(--bg-2)); border-color: color-mix(in srgb, #37b24d 32%, var(--border-soft)); }
+.p35-pf-lbl { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px; }
+.p35-pf.bad .p35-pf-lbl { color: #e5484d; }
+.p35-pf.good .p35-pf-lbl { color: #37b24d; }
+.p35-pf-note { margin-top: 8px; font-size: 12.5px; line-height: 1.55; color: var(--text-2); }
+.p35-pf .code-wrap { margin: 0; }
+
 .p35-list { margin: 0; padding-left: 20px; }
 .p35-list li { font-size: 14px; line-height: 1.55; color: var(--text); margin-bottom: 6px; }
 

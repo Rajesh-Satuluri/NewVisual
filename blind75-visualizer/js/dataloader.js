@@ -50,7 +50,7 @@
       "data/pyspark/importance.js?v=20261021pyspark",
       "data/pyspark/domains.js?v=20261021pyspark",
       "data/pyspark/patterns35.js?v=20261229p35",
-      "data/pyspark/pattern_theory.js?v=20261229viz35",
+      "data/pyspark/pattern_theory.js?v=20261230enrich",
       "data/pyspark/dataframe_basics.js",
       "data/pyspark/aggregations_groupby.js",
       "data/pyspark/joins.js",

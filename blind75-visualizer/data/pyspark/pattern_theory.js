@@ -3988,5 +3988,930 @@ T["35 · UDFs, pandas UDFs & RDDs"] = {
     if (T[k]) { T[k].vizType = M[k].vizType; T[k].vizData = M[k].vizData; }
   });
   // <<<VIZMAP_END>>>
+
+  // <<<ENRICH_START>>>
+  // Teaching scaffolds added to each record: an annotated template
+  // (templateNotes: code snippet -> why), a worked example on real values
+  // (workedExample), and a wrong-vs-right pitfall (pitfall).
+  var EN = {};
+  EN["17 · Lag / Lead Deltas"] = {
+    templateNotes: [
+      { code: 'Window.partitionBy("customer_id").orderBy("order_date")', note: "One window: each customer's rows grouped together, sorted by date. Every lag/lead below reuses it." },
+      { code: 'F.lag("amount").over(w)', note: "Reads amount from the row one position back in this customer's date order — the previous order." },
+      { code: 'F.lead("amount").over(w)', note: "The mirror of lag: the next order's amount." },
+      { code: 'F.col("amount") - prev', note: "Current − previous = the delta. On a customer's first row prev is null, so delta is null." },
+      { code: 'F.datediff("order_date", F.lag("order_date").over(w))', note: "Days since the previous order — lag works on dates too, not just numbers." }
+    ],
+    workedExample: {
+      cols: ["customer_id", "order_date", "amount", "prev_amt", "delta", "gap_days"],
+      rows: [
+        ["c1", "Jan 03", "120", "— (first row)", "—", "—"],
+        ["c1", "Jan 09", "80", "120", "80 − 120 = −40", "6"],
+        ["c1", "Feb 02", "200", "80", "200 − 80 = +120", "24"],
+        ["c2", "Jan 04", "300", "— (new customer)", "—", "—"]
+      ],
+      note: "Follow c1's Jan 09 row: lag reaches back to Jan 03 and reads 120 into prev_amt, so delta = 80 − 120 = −40 and gap_days = 6. When the partition flips to c2, lag has nothing to look back to, so prev_amt resets to null — the delta never leaks across customers."
+    },
+    pitfall: {
+      bad: 'w = Window.orderBy("order_date")   # no partitionBy!\nresult = orders.withColumn("prev_amt", F.lag("amount").over(w))',
+      badNote: "With no partitionBy the window spans ALL customers, so c2's first order reads c1's last order as its \"previous\" — deltas compare unrelated people. It also funnels every row into one task.",
+      fix: 'w = Window.partitionBy("customer_id").orderBy("order_date")\nresult = orders.withColumn("prev_amt", F.lag("amount").over(w))',
+      fixNote: "partitionBy keeps each customer's lag inside their own rows, and the first row of every customer correctly gets null."
+    }
+  };
+  // <<<ENRICH_INSERT>>>
+  // ----- family 1 -----
+  EN["01 · Select, Filter & Derive"] = {
+    templateNotes: [
+      { code: 'rich = employees.filter(F.col("salary") > 100000)', note: "Narrows employees to salary > 100k first — filtering early means every later step moves fewer rows. Returns a new DataFrame; employees is untouched." },
+      { code: 'target = rich.filter(F.col("dept").isin("Eng", "DS"))', note: "Second filter keeps only the Eng and DS departments, so Ines (Sales, 104000) survives the salary cut but is dropped here." },
+      { code: 'F.round(F.col("salary") * 1.10)', note: "Derives bonus_pay as 110% of salary with withColumn — a native column expression, so Spark can push and optimise it (no Python UDF)." },
+      { code: 'F.when(F.col("salary") >= 150000, "High").when(F.col("salary") >= 125000, "Medium").otherwise("Low")', note: "Chained when/otherwise reads top-down: the first threshold that matches wins, so order matters — 150k is tested before 125k. otherwise catches everything below 125k as Low." },
+      { code: 'result = (banded.select("name", "dept", "salary", "band").orderBy(F.col("salary").desc()))', note: "Projects the 4 report columns and sorts descending by salary — a wide, range-shuffle step, run last on the already-narrowed 4 rows." },
+      { code: 'result.show()      # the only line that runs a job', note: "Everything above is lazy and builds a plan; show() is the action that finally triggers the whole chain to execute." }
+    ],
+    workedExample: {
+      cols: ["name", "dept", "salary", "> 100k?", "in Eng/DS?", "band"],
+      rows: [
+        ["Asha", "Eng", "165000", "kept", "kept", "165000 >= 150000 -> High"],
+        ["Mei", "DS", "142000", "kept", "kept", "142000 >= 125000 -> Medium"],
+        ["Lena", "DS", "121000", "kept", "kept", "< 125000 -> Low"],
+        ["Tom", "Eng", "95000", "dropped (<= 100k)", "—", "—"],
+        ["Ines", "Sales", "104000", "kept", "dropped (Sales)", "—"]
+      ],
+      note: "Follow Lena: 121000 passes the > 100k filter and DS passes the isin filter, so she reaches the band step; 121000 fails both >= 150000 and >= 125000, so otherwise tags her Low. The two filters trim 7 input rows to 4 before the orderBy ever runs, and Ines shows the subtlety — she clears the salary cut but Sales is not in (Eng, DS), so she is gone by line 2." },
+    pitfall: {
+      bad: 'paid.withColumn("bonus_pay", F.round(F.col("salary") * 1.10))   # result not captured\nresult = paid.select("name", "bonus_pay")   # KeyError: no bonus_pay',
+      badNote: "DataFrames are immutable, so withColumn returns a NEW frame; ignoring its return value leaves paid unchanged and bonus_pay simply never exists on the next line.",
+      fix: 'paid = paid.withColumn("bonus_pay", F.round(F.col("salary") * 1.10))\nresult = paid.select("name", "bonus_pay")',
+      fixNote: "Reassigning (or chaining) captures the new frame so bonus_pay is actually present downstream." }
+  };
+  
+  EN["02 · Nulls & Null-Aware Counts"] = {
+    templateNotes: [
+      { code: 'F.count("*").alias("rows")', note: "count(*) counts every row regardless of nulls — the raw row total (5 here), the denominator you compare the others against." },
+      { code: 'F.count("salary").alias("sal_non_null")', note: "count(col) SKIPS nulls, so this is how many rows actually have a salary (3 of 5) — the gap from rows is your null count." },
+      { code: 'F.avg("salary").alias("avg_skip")', note: "avg divides the salary sum by the NON-NULL count (sum/3), so nulls are ignored, not treated as zero." },
+      { code: '(F.sum(F.coalesce("salary", F.lit(0))) / F.count("*")).alias("avg_as_0")', note: "coalesce turns null salaries into 0, then divides by the full row count (5) — the mean when you decide missing means zero. Deliberately different from avg_skip." },
+      { code: 'df.dropna(subset=["emp_id"])', note: "Drops only rows whose emp_id is null (the unusable key), keeping rows that are null in other columns." },
+      { code: '.fillna({"salary": 0, "dept": "Unknown"})', note: "Fills remaining nulls per column: numeric salary -> 0, string dept -> \"Unknown\". fillna skips columns whose type does not match the value." }
+    ],
+    workedExample: {
+      cols: ["metric", "how it is computed", "value"],
+      rows: [
+        ["rows", "count(*) counts all 5 rows", "5"],
+        ["sal_non_null", "count(salary) skips 2 null salaries", "3"],
+        ["depts", "countDistinct(dept): Eng, DS (null ignored)", "2"],
+        ["avg_skip", "avg(salary) = (100+200+300)/3", "200"],
+        ["avg_as_0", "sum(coalesce)/count(*) = 600/5", "120"]
+      ],
+      note: "The same salaries (100, 200, 300 plus two nulls) give two different means: avg_skip divides 600 by the 3 non-null rows -> 200, while avg_as_0 coalesces the nulls to 0 and divides 600 by all 5 rows -> 120. That 200-vs-120 split is the whole lesson: 'average salary' is ambiguous until you decide what a null means." },
+    pitfall: {
+      bad: 'missing = df.filter(F.col("dept") == None)   # always empty\nprint(missing.count())   # -> 0, even though a dept IS null',
+      badNote: "col == None compares against null, which evaluates to null (never true), so the filter matches nothing and silently reports 0 missing depts when there really is one.",
+      fix: 'missing = df.filter(F.col("dept").isNull())\nprint(missing.count())   # -> 1',
+      fixNote: "isNull() is the null-aware test Spark actually evaluates to true for a null, so the real missing row is found." }
+  };
+  
+  EN["03 · Explicit Schema & Bad Records"] = {
+    templateNotes: [
+      { code: 'schema = ("id INT, amount DOUBLE, order_date DATE, _corrupt_record STRING")', note: "Declares the schema by hand instead of inferring it — _corrupt_record MUST be in it as a STRING, or Spark has nowhere to park the raw text of a bad line." },
+      { code: '.option("mode", "PERMISSIVE")', note: "PERMISSIVE keeps every line: fields that fail to parse become null and the original raw line is copied into _corrupt_record, instead of aborting the job (FAILFAST) or silently dropping rows (DROPMALFORMED)." },
+      { code: '.option("columnNameOfCorruptRecord", "_corrupt_record")', note: "Tells the reader which schema column receives the raw text of unparseable lines — must match the STRING column named in the schema." },
+      { code: '.schema(schema).csv(path).cache()', note: "Applies the explicit schema while reading the CSV; cache() pins the parse result so the good/bad split below does not re-read and re-parse the file twice." },
+      { code: 'good = (raw.filter(F.col("_corrupt_record").isNull()).drop("_corrupt_record"))', note: "Clean rows are exactly those where _corrupt_record is null; dropping the column gives a tidy frame of the 3 good records." },
+      { code: 'bad = raw.filter(F.col("_corrupt_record").isNotNull())', note: "The complement — rows that failed to parse — kept for a quarantine table instead of being thrown away." }
+    ],
+    workedExample: {
+      cols: ["id", "amount", "order_date", "_corrupt_record", "goes to"],
+      rows: [
+        ["1", "120.5", "2024-01-03", "— (null)", "good"],
+        ["2", "— (null)", "2024-01-04", "2,abc,2024-01-04", "bad: amount 'abc' not DOUBLE"],
+        ["3", "80", "2024-01-05", "— (null)", "good"],
+        ["4", "95", "— (null)", "4,95,not-a-date", "bad: 'not-a-date' not DATE"],
+        ["5", "60", "2024-01-07", "— (null)", "good"]
+      ],
+      note: "Row 2 has amount 'abc' which cannot become a DOUBLE: PERMISSIVE nulls that field AND stuffs the whole raw line '2,abc,2024-01-04' into _corrupt_record, so the isNotNull filter routes it to the quarantine. Rows 1, 3, 5 parse cleanly, keep _corrupt_record null, and land in good — 5 input lines split 3 good / 2 bad with nothing lost." },
+    pitfall: {
+      bad: 'raw = spark.read.option("mode", "FAILFAST").schema(schema).csv(path)\ngood = raw   # job aborts at the first bad line, row 2',
+      badNote: "FAILFAST throws the moment it hits row 2's un-parseable amount, so the entire job dies on one bad record and the 3 good rows are never produced.",
+      fix: 'raw = (spark.read.option("mode", "PERMISSIVE")\n          .option("columnNameOfCorruptRecord", "_corrupt_record")\n          .schema(schema).csv(path))\ngood = raw.filter(F.col("_corrupt_record").isNull())',
+      fixNote: "PERMISSIVE plus a corrupt-record column lets the job finish, keeping good rows and quarantining the bad ones instead of crashing." }
+  };
+  
+  EN["04 · Strings & Regex"] = {
+    templateNotes: [
+      { code: 'F.initcap(F.trim(F.regexp_replace("raw_name", r"\\s+", " ")))', note: "Reads inside-out: regexp_replace collapses runs of whitespace to a single space, trim strips the ends, initcap capitalises each word — so 'asha RAO' becomes 'Asha Rao'." },
+      { code: 'F.split("name", " ").getItem(0)', note: "Splits the cleaned name on space and takes element 0 — the first name. getItem/[] are 0-based." },
+      { code: 'F.element_at(F.split("name", " "), -1)', note: "element_at with -1 grabs the LAST token as the surname; element_at is 1-based and accepts negatives, unlike getItem." },
+      { code: 'F.regexp_extract("email", r"@([\\w.-]+)$", 1)', note: "Captures group 1 — everything after @ to end-of-string — as the domain. On no match it returns an EMPTY STRING, not null." },
+      { code: 'F.col("email").rlike(r"^[\\w.+-]+@[\\w-]+\\.[\\w.]+$")', note: "rlike returns a boolean: does the whole email match a user@host.tld shape? 'ravi.kumar#mail' has no @ so it is false." },
+      { code: 'F.regexp_replace("phone", r"\\d(?=\\d{4})", "*")', note: "Masks every digit that still has 4 digits after it (lookahead), leaving the last four visible: '9876543210' -> '*****3210'." }
+    ],
+    workedExample: {
+      cols: ["raw_name", "name", "first", "last", "domain", "valid"],
+      rows: [
+        ["asha RAO", "Asha Rao", "Asha", "Rao", "corp.io", "true"],
+        ["ravi kumar", "Ravi Kumar", "Ravi", "Kumar", "(empty) no @", "false"],
+        ["MEI lin", "Mei Lin", "Mei", "Lin", "data.org", "true"]
+      ],
+      note: "Follow row 2 'ravi.kumar#mail': rlike finds no @host.tld, so valid = false, AND regexp_extract finds no @-group, so domain comes back as '' (empty string), not null. That empty-string-on-no-match is the trap — a null check would miss the bad email, so you test domain == '' instead." },
+    pitfall: {
+      bad: 'result = users.withColumn("domain", F.regexp_extract("email", r"@([\\w.-]+)$", 1))\nbad_emails = result.filter(F.col("domain").isNull())   # -> 0 rows',
+      badNote: "regexp_extract returns '' not null when nothing matches, so isNull() never fires and 'ravi.kumar#mail' is wrongly counted as having a valid domain.",
+      fix: 'bad_emails = result.filter(F.col("domain") == "")   # -> 1 row\n# or: F.when(F.col("domain") == "", None).otherwise(F.col("domain"))',
+      fixNote: "Testing against the empty string (or nullif-ing it first) correctly catches the no-match rows." }
+  };
+  
+  EN["05 · Arrays, JSON & Explode"] = {
+    templateNotes: [
+      { code: 'schema = ("customer STRING, items ARRAY<STRUCT<sku: STRING, qty: INT>>")', note: "A DDL-string schema describing the JSON shape: a customer plus an array of {sku, qty} structs — from_json needs this to know how to parse." },
+      { code: 'parsed = raw.withColumn("j", F.from_json("payload", schema))', note: "Turns each JSON payload STRING into a typed struct column j; on malformed JSON from_json returns null rather than throwing." },
+      { code: 'F.explode("j.items").alias("it")', note: "Explodes the items array to ONE ROW PER ELEMENT — order 1 with items [A, B] becomes two rows. Each element is the struct it. Empty/null arrays are DROPPED here." },
+      { code: 'flat = lines.select("order_id", "customer", "it.sku", "it.qty")', note: "Reaches into the exploded struct with dots to lift sku and qty into plain top-level columns ready for grouping." },
+      { code: 'result = (flat.groupBy("sku").agg(F.sum("qty").alias("units")).orderBy(F.desc("units")))', note: "Now that each item is its own row, a normal groupBy sums qty per sku and sorts by units descending — a shuffle by sku." }
+    ],
+    workedExample: {
+      cols: ["order_id", "customer", "items", "after explode -> (sku, qty)", "sku total"],
+      rows: [
+        ["1", "c1", "[A:2, B:1]", "(A,2) and (B,1)  -> 2 rows", "—"],
+        ["2", "c2", "[A:5]", "(A,5)  -> 1 row", "—"],
+        ["3", "c3", "[]  empty", "dropped by explode", "—"],
+        ["A", "—", "—", "2 + 5", "units = 7"],
+        ["B", "—", "—", "1", "units = 1"]
+      ],
+      note: "Order 1's two-element array becomes two rows (A,2) and (B,1), order 2 adds (A,5); grouping by sku then sums A's 2 + 5 = 7 and B's 1. Order 3's empty [] array is silently DROPPED by explode, so c3 vanishes entirely — if you needed to keep it you would use explode_outer." },
+    pitfall: {
+      bad: 'lines = parsed.select("order_id", F.explode("j.items").alias("it"))\n# order 3 (empty items) disappears, so its order_id is lost from the output',
+      badNote: "explode discards rows whose array is null or empty, so order 3 with [] is dropped and any count of 'orders seen' is silently short by one.",
+      fix: 'lines = parsed.select("order_id", F.explode_outer("j.items").alias("it"))\n# order 3 is kept with it = null',
+      fixNote: "explode_outer emits a row with a null element for empty/null arrays, so no order is lost." }
+  };
+
+  // ----- family 2 -----
+  EN["06 · GroupBy + Aggregate"] = {
+    templateNotes: [
+      { code: 'orders.groupBy("customer_id")', note: "Collapses many order rows per customer into exactly one output row per customer_id — the key everything below is computed over." },
+      { code: 'F.sum("amount").alias("revenue")', note: "Totals the amount column within each customer's group; c1's four orders become one revenue number." },
+      { code: 'F.count("*").alias("orders")', note: "Counts rows in the group (every order), unlike count(\"amount\") which would skip null amounts." },
+      { code: 'F.round(F.avg("amount"), 2).alias("aov")', note: "Average order value per customer; avg ignores nulls, so the divisor is the non-null amount count." },
+      { code: 'F.max_by("order_id", "amount").alias("top_order")', note: "Returns the order_id of the row with the largest amount in the group — picks a companion column, not the max amount itself." },
+      { code: '.orderBy(F.desc("revenue"))', note: "Sorts the already-small per-customer result so the biggest spender (c2) lands on top." }
+    ],
+    workedExample: {
+      cols: ["customer_id", "revenue", "orders", "aov", "top_order"],
+      rows: [
+        ["c2", "300+450 = 750", "2", "750/2 = 375", "106 (amt 450)"],
+        ["c1", "120+80+200+90 = 490", "4", "490/4 = 122.5", "104 (amt 200)"],
+        ["c3", "50+75 = 125", "2", "125/2 = 62.5", "108 (amt 75)"]
+      ],
+      note: "Follow c1: its four orders (120, 80, 200, 90) collapse into one row — revenue = 490, orders = 4, aov = 490/4 = 122.5. max_by scans only c1's rows for the largest amount (200) and returns that row's order_id, 104, not the amount. Every metric is produced from one shuffle, so c1's rows are read a single time."
+    },
+    pitfall: {
+      bad: 'revenue = orders.groupBy("customer_id").agg(F.sum("amount").alias("revenue"))\ncounts  = orders.groupBy("customer_id").agg(F.count("*").alias("orders"))\nresult  = revenue.join(counts, "customer_id")   # two groupBys + a join',
+      badNote: "Each groupBy shuffles all of orders by customer_id again, and the join adds a third exchange — three passes over the data for metrics that could share one.",
+      fix: 'result = orders.groupBy("customer_id").agg(\n    F.sum("amount").alias("revenue"),\n    F.count("*").alias("orders"))',
+      fixNote: "A single agg() computes every metric in one shuffle, so orders is grouped by customer_id just once."
+    }
+  };
+  
+  EN["07 · Filter on Aggregates"] = {
+    templateNotes: [
+      { code: '.filter(F.col("amount") >= 60)                      # WHERE', note: "A row filter applied BEFORE grouping — c3's 50 order is dropped before any group forms, so it never reaches the sum." },
+      { code: '.groupBy("customer_id")', note: "Forms one group per customer from the rows that survived the WHERE." },
+      { code: 'F.count("*").alias("n_orders"), F.sum("amount").alias("spend")', note: "The aggregated columns n_orders and spend are what the HAVING step will test." },
+      { code: 'per_cust.filter((F.col("n_orders") >= 3) | (F.col("spend") > 500))', note: "This is HAVING: a filter on the agg's OUTPUT columns, after grouping — the OR keeps a group that clears either threshold." }
+    ],
+    workedExample: {
+      cols: ["customer_id", "n_orders", "spend", "avg_amt", "kept?"],
+      rows: [
+        ["c1", "4", "120+80+200+90 = 490", "122.5", "kept (n_orders 4 ≥ 3)"],
+        ["c2", "2", "300+450 = 750", "375", "kept (spend 750 > 500)"],
+        ["c3", "1", "75", "75", "dropped (n 1, spend 75 — fails both)"]
+      ],
+      note: "Follow c3: its 50 order is removed by the WHERE (amount ≥ 60) before grouping, so c3's group is built from the single 75 order — n_orders = 1, spend = 75. At the HAVING step it clears neither n_orders ≥ 3 nor spend > 500, so c3 is dropped. c2 has only 2 orders but spend 750 > 500, so the OR still keeps it."
+    },
+    pitfall: {
+      bad: '# wanted: customers whose TOTAL spend > 500\nresult = (orders.filter(F.col("amount") > 500)\n    .groupBy("customer_id").agg(F.sum("amount").alias("spend")))',
+      badNote: "Putting the 500 test in WHERE keeps only individual orders over 500 before grouping, so c2 (orders 300 and 450, total 750) is thrown away — this finds big single orders, not big spenders.",
+      fix: 'result = (orders.groupBy("customer_id")\n    .agg(F.sum("amount").alias("spend"))\n    .filter(F.col("spend") > 500))',
+      fixNote: "Grouping first and then filtering on spend tests each customer's total, so c2's 300+450 = 750 correctly qualifies."
+    }
+  };
+  
+  EN["08 · Dates: Parse & Bucket"] = {
+    templateNotes: [
+      { code: 'F.to_date("order_dt", "dd/MM/yyyy")', note: "Parses order_dt day-first, so \"03/01/2024\" becomes 2024-01-03 (Jan 3), not March 1 — the explicit pattern is what disambiguates it." },
+      { code: 'F.date_trunc("month", "d").cast("date")', note: "Snaps each date down to the first of its month; the cast to date drops the 00:00:00 timestamp so the bucket key is clean." },
+      { code: 'F.countDistinct("customer_id").alias("buyers")', note: "Counts unique buyers in the month, which is different from count(*) orders — a repeat buyer is one buyer, many orders." },
+      { code: 'F.date_sub(F.lit("2024-03-02"), 30)', note: "Anchor date minus 30 days, giving the lower bound for the last-30-days filter in recent." }
+    ],
+    workedExample: {
+      cols: ["order_dt", "d (parsed)", "month (bucket)", "amount"],
+      rows: [
+        ["03/01/2024", "2024-01-03", "2024-01-01", "120"],
+        ["04/01/2024", "2024-01-04", "2024-01-01", "300"],
+        ["09/01/2024", "2024-01-09", "2024-01-01", "200"],
+        ["01/02/2024", "2024-02-01", "2024-02-01", "450"]
+      ],
+      note: "Follow \"03/01/2024\": with pattern dd/MM/yyyy it parses to 2024-01-03 (Jan 3) — read month-first it would wrongly be March 1. date_trunc then snaps it to 2024-01-01, so it lands in the January bucket alongside 04/01 and 09/01; their amounts sum to 120+300+200 = 620 for the month, from 2 distinct buyers."
+    },
+    pitfall: {
+      bad: '# input is day-first, but the pattern says month-first\ntyped = raw.withColumn("d", F.to_date("order_dt", "MM/dd/yyyy"))\n# "03/01/2024" -> wrong March 1; "15/02/2024" has no 15th month',
+      badNote: "With MM/dd/yyyy the day-first strings are misread — \"03/01/2024\" becomes March 1 instead of Jan 3 — and \"15/02/2024\" has no month 15, which throws under Spark 4 ANSI mode instead of returning null.",
+      fix: 'typed = raw.withColumn("d", F.try_to_date("order_dt", "dd/MM/yyyy"))',
+      fixNote: "The dd/MM/yyyy pattern matches the day-first input, and try_to_date returns null instead of crashing on any stray bad string so you can audit it."
+    }
+  };
+  
+  EN["09 · Percentiles & Outliers"] = {
+    templateNotes: [
+      { code: 'F.percentile("ms", 0.25).alias("q1")', note: "Exact 25th percentile per svc; exactness means the whole group's ms values are held in memory during the aggregate." },
+      { code: 'F.percentile_approx("ms", 0.95, 10000).alias("p95")', note: "Approximate p95 with a bounded sketch — the 10000 is the accuracy/error budget, so memory stays flat on huge groups." },
+      { code: 'F.col("q3") + 1.5 * (F.col("q3") - F.col("q1"))', note: "Tukey upper fence: q3 plus 1.5×IQR, where IQR is q3 − q1 — the threshold above which a value counts as an outlier." },
+      { code: 'lat.join(fences.select("svc", "p50", "hi"), "svc")', note: "Joins the per-service fence back onto every raw row so each row can be compared to its own group's threshold." },
+      { code: 'F.col("ms") > F.col("hi")', note: "Flags a row as an outlier only against its own svc's fence, never another service's." }
+    ],
+    workedExample: {
+      cols: ["svc", "ms", "q1", "q3", "hi", "outlier"],
+      rows: [
+        ["api", "14", "13.75", "19", "26.88", "14 > 26.88 → false"],
+        ["api", "95", "13.75", "19", "26.88", "95 > 26.88 → true"],
+        ["db", "41", "40.25", "43.5", "48.38", "41 > 48.38 → false"],
+        ["db", "43", "40.25", "43.5", "48.38", "43 > 48.38 → false"]
+      ],
+      note: "For svc = api, q1 = 13.75 and q3 = 19, so the fence hi = 19 + 1.5·(19 − 13.75) = 26.88. The join stamps that fence on every api row: the 95 ms row sits above it (95 > 26.88 → outlier) while 14 ms does not. db rows are tested against db's own fence (48.38), never api's — joining on svc keeps each group's threshold separate."
+    },
+    pitfall: {
+      bad: '# exact percentile collects every value of each group in memory\nqs = lat.groupBy("svc").agg(F.percentile("ms", 0.95).alias("p95"))\n# a svc with 500M rows can OOM the task',
+      badNote: "percentile is exact, so one hot svc's entire list of ms values must fit inside a single task's memory — a high-cardinality group spills to disk or OOMs the executor.",
+      fix: 'qs = lat.groupBy("svc").agg(\n    F.percentile_approx("ms", 0.95, 10000).alias("p95"))',
+      fixNote: "percentile_approx uses a bounded sketch (accuracy 10000), so memory stays flat no matter how large the group grows."
+    }
+  };
+  
+  EN["10 · Pivot & Conditional Aggregation"] = {
+    templateNotes: [
+      { code: '.pivot("month", ["Jan", "Feb", "Mar"])', note: "Turns the three month values into three columns; passing the list skips the extra scan Spark would otherwise run to discover the values." },
+      { code: '.agg(F.sum("amount"))', note: "Each cell is the sum of amount for that product+month; a product+month with no rows becomes null, not 0." },
+      { code: 'wide.unpivot("product", ["Jan", "Feb", "Mar"], "month", "amount")', note: "Reverses the pivot back to long form (one row per product+month) and keeps the null cells rather than dropping them." },
+      { code: 'F.sum(F.when(F.col("month") == "Jan", F.col("amount")))', note: "One pivot cell built by hand: sums amount only on Jan rows, leaving the rest out of the sum." },
+      { code: 'F.count_if(F.col("amount") > 100)', note: "Counts rows whose amount exceeds 100 directly, a one-column conditional aggregate with no when/sum needed." }
+    ],
+    workedExample: {
+      cols: ["product", "Jan", "Feb", "Mar"],
+      rows: [
+        ["A", "100", "150", "90"],
+        ["B", "80 + 40 = 120", "— (no Feb row → null)", "120"]
+      ],
+      note: "B sold twice in Jan (80 and 40), so the pivot's B/Jan cell sums them to 120. B never sold in Feb, so that product+month combination has no rows and the cell is null, not 0 — which is why reports fill nulls with 0 before display. A's single Jan sale of 100 goes straight into A/Jan with nothing to add."
+    },
+    pitfall: {
+      bad: '# no value list: Spark runs an extra job to find the months\nwide = sales.groupBy("product").pivot("month").agg(F.sum("amount"))',
+      badNote: "Omitting the value list makes Spark scan the month column first to discover its values (an extra job), and the resulting column order can change from run to run.",
+      fix: 'wide = (sales.groupBy("product")\n    .pivot("month", ["Jan", "Feb", "Mar"])\n    .agg(F.sum("amount")))',
+      fixNote: "Passing the explicit list fixes which columns appear and their order, and skips the discovery scan entirely."
+    }
+  };
+
+  // ----- family 3 -----
+  EN["11 · Equi Joins & Row Inflation"] = {
+    templateNotes: [
+      { code: 'bad = orders.join(customers, "customer_id")', note: "customers lists c1 (Ana, Pune) twice, so each of c1's two orders matches both dim rows — 5 orders fan out to 6." },
+      { code: 'dim = customers.dropDuplicates(["customer_id"])', note: "Collapses the duplicate c1 row so the dimension is exactly one row per customer_id before any fact joins to it." },
+      { code: 'joined = orders.join(dim, "customer_id", "inner")', note: "Inner drops the orphan order 105 (c9 has no customer); the string key form keeps a single customer_id column." },
+      { code: 'kept = dim.join(orders, "customer_id", "left")', note: "Left keeps every customer, nulls on the order side for ones who never bought (c4, Dee)." },
+      { code: '.groupBy("city").agg(F.sum("amount").alias("revenue"))', note: "Sums amount per city — only correct once the dimension is deduped, otherwise doubled rows double the revenue." }
+    ],
+    workedExample: {
+      cols: ["order_id", "customer_id", "amount", "city", "dim rows matched"],
+      rows: [
+        ["101", "c1", "120", "Pune", "2 → counted twice"],
+        ["102", "c1", "80", "Pune", "2 → counted twice"],
+        ["103", "c2", "300", "Delhi", "1 → ok"],
+        ["104", "c3", "50", "Pune", "1 → ok"],
+        ["105", "c9", "70", "— (orphan)", "0 → dropped by inner"]
+      ],
+      note: "Follow order 101: because customers holds c1 (Ana, Pune) twice, the inner join emits 101 twice, so Pune double-counts c1's 120 and 80. dropDuplicates collapses c1 to one dim row, and inner also drops order 105 (c9 matches nobody) — Pune revenue then sums to the true 120+80+50 = 250."
+    },
+    pitfall: {
+      bad: '# no dedup — customers lists c1 twice\nbad = orders.join(customers, "customer_id")\nrev = bad.groupBy("city").agg(F.sum("amount").alias("revenue"))',
+      badNote: "c1's two orders each match both c1 dim rows, so 101 and 102 are each counted twice — Pune revenue comes out 120+120+80+80+50 = 450 instead of 250, inflated purely by the duplicate dimension key.",
+      fix: 'dim = customers.dropDuplicates(["customer_id"])\nrev = orders.join(dim, "customer_id").groupBy("city").agg(F.sum("amount").alias("revenue"))',
+      fixNote: "Deduping the dimension to one row per customer_id makes each order match exactly once, so Pune sums to the correct 250."
+    }
+  };
+  
+  EN["12 · Anti, Semi & the NOT IN Trap"] = {
+    templateNotes: [
+      { code: 'never = customers.join(orders, "customer_id", "left_anti")', note: "Keeps customers with NO matching order (c2, c4) and adds no order columns — the right way to ask 'customers without orders'." },
+      { code: 'buyers = customers.join(orders, "customer_id", "left_semi")', note: "Keeps customers with at least one order (c1, c3); c1 appears once even though it has two orders — semi never duplicates left rows." },
+      { code: 'orphans = orders.join(customers, "customer_id", "left_anti")', note: "Flips the direction to find orders whose customer is unknown (order 105, c9)." },
+      { code: 'spark.sql("SELECT * FROM c WHERE customer_id NOT IN (SELECT customer_id FROM o)")', note: "orders has one null customer_id (order 104), so NOT IN evaluates to unknown for every row and returns 0 — the null poisons the whole predicate." }
+    ],
+    workedExample: {
+      cols: ["customer_id", "has order?", "left_anti (never)", "left_semi (buyers)", "NOT IN result"],
+      rows: [
+        ["c1", "yes (×2)", "—", "kept (once)", "— (null poisons)"],
+        ["c2", "no", "kept", "—", "— (should be kept!)"],
+        ["c3", "yes", "—", "kept", "— (null poisons)"],
+        ["c4", "no", "kept", "—", "— (should be kept!)"]
+      ],
+      note: "Follow c2: it placed no order, so left_anti keeps it (never bought) and left_semi drops it. c1 has two orders but left_semi emits it just once, never doubled. The NOT IN query should also return c2 and c4, but order 104's null customer_id makes 'c2 NOT IN (c1, c1, c3, null, c9)' evaluate to NULL, so NOT IN silently returns 0 rows instead of 2."
+    },
+    pitfall: {
+      bad: '# NOT IN on a nullable subquery\norders.createOrReplaceTempView("o")\nnever = spark.sql("SELECT * FROM c WHERE customer_id NOT IN (SELECT customer_id FROM o)")\n# order 104 has a null customer_id -> 0 rows, not c2/c4',
+      badNote: "Because one row in orders has a null customer_id, 'x NOT IN (..., null)' is NULL (never true) for every customer — the query returns 0 rows instead of the two customers (c2, c4) who never ordered.",
+      fix: 'never = customers.join(orders, "customer_id", "left_anti")',
+      fixNote: "left_anti is NOT EXISTS semantics — it ignores the null on the right and correctly keeps c2 and c4."
+    }
+  };
+  
+  EN["13 · Self Joins: Managers & Pairs"] = {
+    templateNotes: [
+      { code: 'e = employees.alias("e")\nm = employees.alias("m")', note: "Two aliases of the SAME employees table, so each row (e) can reach a related row (m) — here the employee's manager." },
+      { code: 'e.join(m, F.col("e.manager_id") == F.col("m.emp_id"), "left")', note: "Matches each employee's manager_id to another employee's emp_id; left keeps the root Asha, whose manager_id is null." },
+      { code: 'F.col("m.name").alias("manager"), F.col("m.salary").alias("mgr_salary")', note: "Pulls the manager's own name and salary onto the employee row from the m alias — aliasing avoids an ambiguous 'salary'." },
+      { code: 'with_mgr.filter(F.col("salary") > F.col("mgr_salary"))', note: "Keeps employees who out-earn their manager — Kai beats Ravi, Lena beats Mei." },
+      { code: '(F.col("e.dept") == F.col("m.dept")) & (F.col("e.emp_id") < F.col("m.emp_id"))', note: "Pair generation within a department; the < emits each coworker pair exactly once instead of mirrored twice." }
+    ],
+    workedExample: {
+      cols: ["name", "salary", "manager", "mgr_salary", "earns_more?"],
+      rows: [
+        ["Asha", "165000", "— (root)", "—", "— (null manager)"],
+        ["Ravi", "128000", "Asha", "165000", "128000 > 165000? no"],
+        ["Kai", "131000", "Ravi", "128000", "131000 > 128000? kept"],
+        ["Lena", "150000", "Mei", "142000", "150000 > 142000? kept"]
+      ],
+      note: "Follow Kai (e5): his manager_id e2 joins to Ravi's row, pulling mgr_salary 128000 next to Kai's 131000; since 131000 > 128000 the filter keeps him. Asha is the root with a null manager_id, so the left join keeps her with null manager/mgr_salary and the > comparison is null — she falls out of earns_more."
+    },
+    pitfall: {
+      bad: '# != matches both orderings -> each pair twice\npairs = e.join(m, (F.col("e.dept") == F.col("m.dept")) &\n                   (F.col("e.emp_id") != F.col("m.emp_id")))',
+      badNote: "!= keeps both (a, b) and (b, a), so every coworker pair comes out twice — (Ravi, Mei) and (Mei, Ravi) — doubling the pair count.",
+      fix: 'pairs = e.join(m, (F.col("e.dept") == F.col("m.dept")) &\n                   (F.col("e.emp_id") < F.col("m.emp_id")))',
+      fixNote: "< keeps only the ordering where e's id is the smaller one, so each pair is emitted exactly once."
+    }
+  };
+  
+  EN["14 · Hierarchies: Iterative Joins"] = {
+    templateNotes: [
+      { code: 'employees.filter(F.col("manager_id").isNull()).select("emp_id", F.lit(0).alias("lvl"))', note: "The roots: rows whose manager_id is null (emp 1, Asha) start the walk at level 0." },
+      { code: 'for depth in range(1, 20):', note: "A hard depth cap so a cyclic record (A manages B, B manages A) can never loop forever." },
+      { code: 'employees.join(frontier.select(F.col("emp_id").alias("manager_id")), "manager_id")', note: "Renames the frontier's emp_id to manager_id, so the join finds each frontier node's direct children one level down." },
+      { code: 'if kids.isEmpty(): break', note: "One cheap job per level; the walk stops the moment a level produces no children." },
+      { code: 'frontier = kids.localCheckpoint()', note: "Truncates the query lineage each loop so the plan stays flat instead of nesting deeper every iteration." }
+    ],
+    workedExample: {
+      cols: ["emp_id", "name", "manager_id", "lvl", "found at"],
+      rows: [
+        ["1", "Asha", "— (null)", "0", "root (level 0)"],
+        ["2", "Mei", "1", "1", "child of frontier {1}"],
+        ["3", "Ravi", "1", "1", "child of frontier {1}"],
+        ["4", "Kai", "2", "2", "child of frontier {2,3}"],
+        ["6", "Tom", "3", "2", "child of frontier {2,3}"]
+      ],
+      note: "Follow Kai (emp 4): at depth 1 the frontier is {Mei, Ravi}; at depth 2 Kai's manager_id 2 matches Mei in the frontier, so Kai is tagged lvl 2. The loop stops when a depth yields no kids (isEmpty), and localCheckpoint after each level keeps the plan from nesting deeper every pass."
+    },
+    pitfall: {
+      bad: '# no depth cap, no checkpoint\nwhile not frontier.isEmpty():\n    kids = employees.join(\n        frontier.select(F.col("emp_id").alias("manager_id")), "manager_id")\n    frontier = kids   # lineage grows every pass',
+      badNote: "On bad data forming a cycle (A's manager is B, B's manager is A) the frontier never empties, so the loop never terminates; and without localCheckpoint the plan nests deeper each iteration until analysis stalls around 20 passes.",
+      fix: 'for depth in range(1, 20):          # hard cap\n    kids = employees.join(\n        frontier.select(F.col("emp_id").alias("manager_id")), "manager_id")\n    if kids.isEmpty(): break\n    frontier = kids.localCheckpoint()',
+      fixNote: "The bounded range(1, 20) guarantees termination even on cyclic data, and localCheckpoint flattens the lineage so each loop stays cheap."
+    }
+  };
+  
+  EN["15 · As-Of & Range Joins"] = {
+    templateNotes: [
+      { code: '(F.col("t.sym") == F.col("p.sym")) & (F.col("p.eff_from") <= F.col("t.d"))', note: "The equality on sym keeps it a hash join; the <= keeps every price that took effect on or before the trade date." },
+      { code: 't.join(p, ..., "left")', note: "Left keeps a trade even when no earlier price exists — trade 4 (Y, Jan 01) has no price yet and survives with nulls." },
+      { code: 'Window.partitionBy("t.trade_id").orderBy(F.desc("p.eff_from"))', note: "Within each trade, sort the candidate prices newest-effective first so rank 1 is the as-of price." },
+      { code: 'F.row_number().over(w)).filter("rn = 1")', note: "Keeps only the single most-recent price in effect at the trade date, discarding the older candidates." }
+    ],
+    workedExample: {
+      cols: ["trade_id", "sym", "d", "candidates (eff_from ≤ d)", "chosen price"],
+      rows: [
+        ["1", "X", "2024-01-05", "Jan01 (10)", "rn 1 → 10"],
+        ["2", "X", "2024-01-20", "Jan01 (10), Jan15 (12)", "rn 1 newest → 12"],
+        ["3", "Y", "2024-01-03", "Jan02 (50)", "rn 1 → 50"],
+        ["4", "Y", "2024-01-01", "— (none before)", "— (null, left join)"]
+      ],
+      note: "Follow trade 2 (X, Jan 20): both X prices (Jan 01 and Jan 15) have eff_from ≤ Jan 20, so the window orders them newest-first and row_number 1 picks Jan 15 at price 12. Trade 4 (Y, Jan 01) has no price effective that early (Y starts Jan 02), so the left join keeps it with a null price rather than dropping it."
+    },
+    pitfall: {
+      bad: '# range-only join, no equality key\ncand = t.join(p, F.col("p.eff_from") <= F.col("t.d"), "left")\n# plan shows BroadcastNestedLoopJoin / cross product',
+      badNote: "With only the <= range condition and no sym equality, Spark can't hash-partition, so it builds a BroadcastNestedLoop (effectively a cross product) matching every trade to every earlier price across all symbols — X trades even pick up Y prices.",
+      fix: 'cand = t.join(p, (F.col("t.sym") == F.col("p.sym")) &\n                 (F.col("p.eff_from") <= F.col("t.d")), "left")',
+      fixNote: "Adding the sym equality lets Spark hash-join on the key and apply the range filter only within each symbol's own prices."
+    }
+  };
+
+  // ----- family 4 -----
+  EN["16 · Running Totals & Share of Total"] = {
+    templateNotes: [
+      { code: 'by_date = Window.partitionBy("customer_id").orderBy("order_date")', note: "Each customer's orders grouped and sorted by date; every running sum below is computed inside one customer's rows." },
+      { code: 'w_rows = by_date.rowsBetween(Window.unboundedPreceding, Window.currentRow)', note: "An explicit ROWS frame: start of the partition up to the current row, so each row counts itself and all earlier rows exactly once — even on a tied date." },
+      { code: 'w_all = Window.partitionBy()          # whole table', note: "Empty partitionBy puts every row in one partition; used only for the grand-total denominator in pct_total, and Spark warns because it does not scale." },
+      { code: 'F.sum("amount").over(w_rows)', note: "The running total: cumulative sum of amount from the customer's first order through this one." },
+      { code: 'F.sum("amount").over(by_date)', note: "Same sum but with the DEFAULT frame (RANGE up to current row), so the two tied 01-04 rows share one total of 250 instead of stepping 200 then 250." },
+      { code: 'F.round(100 * F.col("amount") / F.sum("amount").over(w_all), 1)', note: "This order's amount as a percent of the table-wide total (1200), rounded to one decimal." }
+    ],
+    workedExample: {
+      cols: ["customer_id", "order_date", "amount", "running (ROWS)", "default (RANGE)", "pct_total"],
+      rows: [
+        ["c1", "01-03", "120", "120", "120", "10"],
+        ["c1", "01-04", "80", "running: 120+80 = 200", "RANGE tie: 250", "6.7"],
+        ["c1", "01-04", "50", "running: 200+50 = 250", "RANGE tie: 250", "4.2"],
+        ["c1", "01-09", "200", "250+200 = 450", "450", "16.7"],
+        ["c2", "01-04", "300", "— (new partition) 300", "300", "25"]
+      ],
+      note: "Follow c1's two 01-04 rows. The ROWS frame processes them one at a time, so running steps 200 then 250. The DEFAULT (RANGE) frame treats the tie as one group and gives BOTH rows 250 — the same inputs, a different answer, because of the frame. When the partition flips to c2, running resets to 300 and never carries c1's 450 across. pct_total uses the whole-table total of 1200, so c2's 300 is 25%."
+    },
+    pitfall: {
+      bad: 'w_all = Window.partitionBy()          # no columns, no orderBy\nresult = orders.withColumn("grand_total", F.sum("amount").over(w_all))',
+      badNote: "An empty window forces every row into ONE partition and one task; Spark logs \"No Partition Defined for Window operation\" and on real data the single task OOMs.",
+      fix: 'grand = orders.agg(F.sum("amount").alias("grand_total"))\nresult = orders.crossJoin(F.broadcast(grand))',
+      fixNote: "agg computes the one grand total in parallel, and a broadcast crossJoin attaches it to every row without collapsing the data into a single partition."
+    }
+  };
+  
+  EN["18 · Ranking & Top-N per Group"] = {
+    templateNotes: [
+      { code: 'w = Window.partitionBy("dept").orderBy(F.desc("salary"))', note: "Rank within each dept, highest salary first; all three rankers share this one spec." },
+      { code: 'F.row_number().over(w)', note: "Always 1,2,3,4 with no repeats — it breaks ties arbitrarily, so Ravi and Kai (both 128000) get 2 and 3." },
+      { code: 'F.rank().over(w)', note: "Ties share a number and then it SKIPS: Ravi and Kai are both 2, and the next row jumps to 4." },
+      { code: 'F.dense_rank().over(w)', note: "Ties share a number with NO gap: Ravi and Kai are both 2, and Tom is 3." },
+      { code: 'ranked.filter("dense_rank <= 2")', note: "Top-2 salary tiers per dept; because it filters on dense_rank, a tie at rank 2 keeps every tied person instead of cutting one off." }
+    ],
+    workedExample: {
+      cols: ["name", "dept", "salary", "row_number", "rank", "dense_rank"],
+      rows: [
+        ["Asha", "Eng", "165000", "1", "1", "1"],
+        ["Ravi", "Eng", "128000", "2", "2", "2"],
+        ["Kai", "Eng", "128000", "3 (tie broken)", "2 (tie)", "2 (tie)"],
+        ["Tom", "Eng", "95000", "4", "4 (gap)", "3 (no gap)"],
+        ["Mei", "DS", "142000", "1", "1", "1"]
+      ],
+      note: "Watch Ravi and Kai, both at 128000. row_number must pick an order and gives 2 and 3 (the loser is arbitrary). rank gives both 2 then jumps to 4 for Tom. dense_rank gives both 2 then 3 for Tom. So \"second-highest salary\" (dense_rank = 2) returns BOTH Ravi and Kai, while row_number = 2 would silently drop Kai. When the partition flips to DS, Mei restarts at 1."
+    },
+    pitfall: {
+      bad: 'w = Window.partitionBy("dept").orderBy(F.desc("salary"))\nsecond = ranked.filter("row_number = 2")   # misses tied people',
+      badNote: "row_number = 2 picks exactly ONE row, so with Ravi and Kai tied at 128000 it keeps whichever won the arbitrary tie-break and drops the other — and the kept name can change between runs.",
+      fix: 'w = Window.partitionBy("dept").orderBy(F.desc("salary"))\nsecond = ranked.filter("dense_rank = 2")   # all at the 2nd salary',
+      fixNote: "dense_rank groups equal salaries into one tier, so \"the second-highest salary\" returns every person who earns it, deterministically."
+    }
+  };
+  
+  EN["19 · Dedup: Keep the Latest"] = {
+    templateNotes: [
+      { code: 'w = (Window.partitionBy("customer_id").orderBy(F.desc("updated_at"), F.desc("txn_id")))', note: "Per customer, newest first; txn_id is the tie-breaker so two rows with the same updated_at still get a deterministic order." },
+      { code: 'F.row_number().over(w)', note: "Numbers each customer's rows 1,2,3 newest-first; row 1 is the row to keep." },
+      { code: '.filter("rn = 1").drop("rn")', note: "Keep only the top row per customer and discard the helper column — one row per key survives." },
+      { code: 'nulls = sum(F.col(c).isNull().cast("int") for c in ["city", "email"])', note: "A completeness score: count of null fields per row (0 = fully filled), built as an ordinary column expression." },
+      { code: 'Window.partitionBy("customer_id").orderBy(nulls, F.desc("updated_at"))', note: "Alternative ordering: fewest nulls first, newest as the secondary key — picks the most COMPLETE row rather than strictly the latest." }
+    ],
+    workedExample: {
+      cols: ["customer_id", "updated_at", "txn_id", "rn", "kept?"],
+      rows: [
+        ["c1", "03-01 10:00", "7", "1", "kept (newest, txn 7 > 4)"],
+        ["c1", "03-01 10:00", "4", "2", "dropped (tie, lower txn_id)"],
+        ["c1", "01-01 09:00", "1", "3", "dropped (older)"],
+        ["c3", "01-05 12:00", "5", "1", "kept (tie, txn 5 > 3)"],
+        ["c3", "01-05 12:00", "3", "2", "dropped"]
+      ],
+      note: "c1 has TWO rows at 03-01 10:00 (txn 4 and 7). Ordering by updated_at alone leaves that tie unresolved, but F.desc(\"txn_id\") breaks it: txn 7 gets rn = 1 and is kept, txn 4 is dropped. Same for c3's identical 01-05 timestamps — txn 5 wins over txn 3. Every customer ends with exactly one deterministic winner."
+    },
+    pitfall: {
+      bad: 'latest = records.dropDuplicates(["customer_id"])   # keeps an arbitrary row',
+      badNote: "dropDuplicates keeps whichever row Spark sees FIRST, not the newest, so c1 could keep the 01-01 row instead of 03-01 — and the survivor changes between runs.",
+      fix: 'w = Window.partitionBy("customer_id").orderBy(F.desc("updated_at"), F.desc("txn_id"))\nlatest = records.withColumn("rn", F.row_number().over(w)).filter("rn = 1").drop("rn")',
+      fixNote: "Ordering by a TOTAL key (updated_at then txn_id) makes \"newest\" well-defined, so row 1 is always the true latest record."
+    }
+  };
+  
+  EN["20 · Rolling Time Windows"] = {
+    templateNotes: [
+      { code: 'days = daily.withColumn("day", F.unix_date("d"))      # int day no.', note: "Turn each date into an integer day number so RANGE can do calendar arithmetic (day minus 6) on it." },
+      { code: 'w7 = Window.partitionBy("store").orderBy("day").rangeBetween(-6, 0)', note: "The correct 7-calendar-day frame: every row whose day number is within [day-6, day], so missing days simply contribute nothing." },
+      { code: 'r7 = Window.partitionBy("store").orderBy("day").rowsBetween(-6, 0)                       # 7 rows (wrong)', note: "The WRONG frame: 7 physical rows regardless of date gaps — reaches back weeks when days are missing." },
+      { code: 'F.sum("amt").over(w7)', note: "Rolling 7-day total: sums amt over the RANGE frame for each store." },
+      { code: 'F.round(F.sum("amt").over(w7) / 7, 2)', note: "Divide by 7 (the calendar window), NOT by the row count, so gap days correctly count as zero in the average." }
+    ],
+    workedExample: {
+      cols: ["d", "day#", "amt", "sum_7d (RANGE)", "rows_7 (ROWS, wrong)"],
+      rows: [
+        ["2024-01-04", "3", "30", "days 0,1,3 → 10+20+30 = 60", "3 rows = 60"],
+        ["2024-01-08", "7", "40", "days in [1,7]: 20+30+40 = 90", "4 rows = 100"],
+        ["2024-01-09", "8", "50", "days in [2,8]: 30+40+50 = 120", "5 rows = 150"],
+        ["2024-01-15", "14", "60", "days in [8,14]: 50+60 = 110", "6 rows = 210"]
+      ],
+      note: "Look at 01-08 (day 7). RANGE includes [1,7], so day-0's 10 drops out and sum_7d = 90. ROWS just grabs the previous 6 rows regardless of date, so it still adds the 01-01 value and gives 100 — too high. By 01-15 the gap is wide: RANGE sees only 01-09 and 01-15 (110), while ROWS has drifted to cover the whole history (210). avg_7d divides sum_7d by 7, so 110/7 = 15.71."
+    },
+    pitfall: {
+      bad: 'r7 = Window.partitionBy("store").orderBy("day").rowsBetween(-6, 0)\nout = days.withColumn("sum_7d", F.sum("amt").over(r7))   # 7 rows, not 7 days',
+      badNote: "rowsBetween(-6, 0) counts 7 ROWS, so with missing dates it reaches far past 7 calendar days (01-15 sums back to 01-01), inflating the \"7-day\" total to 210.",
+      fix: 'w7 = Window.partitionBy("store").orderBy("day").rangeBetween(-6, 0)\nout = days.withColumn("sum_7d", F.sum("amt").over(w7))   # true 7 calendar days',
+      fixNote: "rangeBetween on an integer day number bounds the frame by DATE, so gaps shrink the window instead of stretching it."
+    }
+  };
+
+  // ----- family 5 -----
+  EN["21 · Gaps & Islands"] = {
+    templateNotes: [
+      { code: 'days = logins.select("user", "d").distinct()', note: "Collapse to one row per user per day first, so repeated logins on the same date cannot throw off the row_number count below." },
+      { code: 'w = Window.partitionBy("user").orderBy("d")', note: "Order each user's days chronologically so row_number assigns 1, 2, 3, ... down the calendar." },
+      { code: 'F.date_sub("d", F.row_number().over(w))', note: "The island trick: inside a run of consecutive days, the date advances by 1 each step and so does row_number, so d − rn stays a constant that labels the whole streak." },
+      { code: 'grp.groupBy("user", "grp").agg(F.min("d").alias("start"), F.max("d").alias("end"), F.count("*").alias("len"))', note: "GroupBy that constant key measures every streak at once: first day, last day, and length." },
+      { code: 'streaks.filter("len >= 3")', note: "Once each streak is one row, a plain filter on len picks runs of 3+ consecutive days." }
+    ],
+    workedExample: {
+      cols: ["user", "d", "rn", "grp = d − rn days", "island"],
+      rows: [
+        ["u1", "2024-01-01", "1", "Jan01 − 1 = 2023-12-31", "A"],
+        ["u1", "2024-01-02", "2", "Jan02 − 2 = 2023-12-31", "A"],
+        ["u1", "2024-01-03", "3", "Jan03 − 3 = 2023-12-31", "A"],
+        ["u1", "2024-01-05", "4", "Jan05 − 4 = 2024-01-01", "B (gap!)"],
+        ["u1", "2024-01-06", "5", "Jan06 − 5 = 2024-01-01", "B"]
+      ],
+      note: "Follow u1: Jan 01-03 are consecutive, so each date minus its row_number lands on the same constant 2023-12-31 — that constant IS the island key. The missing Jan 04 bumps row_number one step more than the date advances, so Jan 05 shifts to a new key 2024-01-01 and the streak splits. groupBy(user, grp) then collapses the first three rows into one streak with len = 3."
+    },
+    pitfall: {
+      bad: 'w = Window.partitionBy("user").orderBy("d")\n# no distinct() — raw logins keep duplicate days\ngrp = logins.withColumn("grp",\n    F.date_sub("d", F.row_number().over(w)))',
+      badNote: "With a repeated 2024-01-02, that day receives two row_numbers (2 and 3); the second copy computes grp = Jan02 − 3 = 2023-12-30, a different island than its neighbours, so a real 3-day streak is reported as broken.",
+      fix: 'days = logins.select("user", "d").distinct()\ngrp = days.withColumn("grp",\n    F.date_sub("d", F.row_number().over(w)))',
+      fixNote: "distinct() leaves one row per day so row_number advances in lock-step with the calendar and d − rn stays constant across a true run (and use row_number, not rank, whose ties break the same arithmetic)."
+    }
+  };
+  
+  EN["22 · N Consecutive Increases"] = {
+    templateNotes: [
+      { code: 'a1 = F.lag("amount", 1).over(w)\na2 = F.lag("amount", 2).over(w)', note: "Pull the previous and the one-before-previous amount onto the current row, so all three values a triple needs sit together on one line." },
+      { code: '(F.col("amount") > a1) & (a1 > a2)', note: "A single boolean for a strictly rising triple: this order beats the previous AND the previous beat the one before it." },
+      { code: 'flagged.filter("rising3").select("customer_id").distinct()', note: "Keep only rows where a rising triple ended, then distinct to list the customers who ever had one." },
+      { code: 'F.date_trunc("month", "order_date").alias("m")', note: "For the monthly variant, roll orders up to (customer, month) first so the same lag test compares monthly totals, not individual orders." }
+    ],
+    workedExample: {
+      cols: ["customer_id", "order_date", "amount", "a1 (lag 1)", "a2 (lag 2)", "rising3"],
+      rows: [
+        ["c1", "2024-01-03", "100", "— (first)", "—", "— (null)"],
+        ["c1", "2024-01-10", "120", "100", "— (null)", "— (null)"],
+        ["c1", "2024-01-22", "150", "120", "100", "150>120 & 120>100 = true"],
+        ["c3", "2024-02-20", "40", "15", "— (null)", "— (null)"],
+        ["c2", "2024-01-08", "180", "— (first)", "—", "— (null)"]
+      ],
+      note: "Follow c1's Jan-22 row: lag 1 reaches the Jan-10 amount (120) and lag 2 the Jan-03 amount (100), so rising3 = 150>120 AND 120>100 = true — a rising triple. c1's first two rows cannot fill both lags (a2 is null), so their flag is null; filtering rising3 keeps only c1. The window partitions by customer_id, so c2's lone order never borrows c1's amounts."
+    },
+    pitfall: {
+      bad: '# lag on raw orders — compares orders, not months\nw = Window.partitionBy("customer_id").orderBy("order_date")\nflagged = orders.withColumn("rising3",\n    (F.col("amount") > F.lag("amount",1).over(w)) &\n    (F.lag("amount",1).over(w) > F.lag("amount",2).over(w)))',
+      badNote: "Here a rising triple means three consecutive orders, not three consecutive months: a customer with three climbing orders in one January is flagged even though monthly spend never rose month-over-month.",
+      fix: 'monthly = (orders.groupBy("customer_id",\n        F.date_trunc("month","order_date").alias("m"))\n    .agg(F.sum("amount").alias("amt")))\nw = Window.partitionBy("customer_id").orderBy("m")\nflagged = monthly.withColumn("rising3",\n    (F.col("amt") > F.lag("amt",1).over(w)) &\n    (F.lag("amt",1).over(w) > F.lag("amt",2).over(w)))',
+      fixNote: "Rolling up to (customer, month) first makes each row a month, so the lag test compares monthly totals — and guard adjacency with months_between(m, lag(m)) == 1 so a skipped month is not treated as consecutive."
+    }
+  };
+  
+  EN["23 · Sessionization"] = {
+    templateNotes: [
+      { code: 'gap = F.col("ts").cast("long") - F.lag("ts").over(w).cast("long")', note: "Cast both timestamps to epoch seconds before subtracting, so the gap since the previous event comes out as a plain number of seconds." },
+      { code: 'F.when(gap.isNull() | (gap > 30 * 60), 1).otherwise(0)', note: "Flag a session start: 1 when the gap exceeds 30 minutes, and also when gap is null — the user's very first event always opens a session." },
+      { code: 'F.sum("new_sess").over(w.rowsBetween(Window.unboundedPreceding, 0))', note: "Running sum of the start flags: every event inherits the count of starts up to and including itself, which is exactly its session number." },
+      { code: 'F.col("events") == 1', note: "A session with a single event has duration 0 — that is a bounce." }
+    ],
+    workedExample: {
+      cols: ["user", "ts", "gap (min)", "new_sess", "sess_id = running sum"],
+      rows: [
+        ["u1", "09:00", "— (first)", "1", "0+1 = 1"],
+        ["u1", "09:10", "10", "0", "1+0 = 1"],
+        ["u1", "09:25", "15", "0", "1+0 = 1"],
+        ["u1", "11:00", "95", "1", "1+1 = 2"],
+        ["u1", "11:50", "50", "1", "2+1 = 3"]
+      ],
+      note: "Follow u1's 11:00 event: the gap since 09:25 is 95 min > 30, so new_sess flips to 1 and the running sum bumps sess_id from 1 to 2 — a fresh session. The 09:10 and 09:25 events gap only 10 and 15 min, stay 0, and keep sess_id = 1, so groupBy collapses them into one 3-event, 25-minute session. The first event's gap is null, which the when() treats as a start."
+    },
+    pitfall: {
+      bad: '# default frame is RANGE — ties on ts share a running-sum value\nsessions = flagged.withColumn("sess_id",\n    F.sum("new_sess").over(w))   # no rowsBetween',
+      badNote: "With an ordered window the default frame is RANGE, which sums every row sharing the same ts together, so two events at one timestamp get merged or sess_id jumps by 2 — the session count is wrong whenever timestamps are not unique per user.",
+      fix: 'sessions = flagged.withColumn("sess_id",\n    F.sum("new_sess").over(\n        w.rowsBetween(Window.unboundedPreceding, 0)))',
+      fixNote: "An explicit ROWS frame sums one physical row at a time, so each event gets its own cumulative session number even when timestamps tie."
+    }
+  };
+  
+  EN["24 · Cohort Retention"] = {
+    templateNotes: [
+      { code: 'first = events.groupBy("user").agg(F.min("d").alias("signup"))', note: "Each user's earliest activity day is their signup — the anchor every later day is measured against." },
+      { code: 'F.datediff("d", "signup").alias("day_n")', note: "After joining signup back, day_n is how many days after signup each event happened (day 0 = the signup itself)." },
+      { code: 'F.date_format("signup", "yyyy-MM")', note: "Bucket users into monthly cohorts by the month they signed up in." },
+      { code: 'F.when(F.col("day_n").between(1, n), F.col("user"))', note: "Mark a user as a returner only on days 1..n — between(1, n) excludes day 0 so the signup itself is not counted as a return." },
+      { code: 'F.countDistinct(hit) / F.countDistinct("user")', note: "Distinct returners over the cohort size: the denominator is the whole cohort, not just the users active that day." }
+    ],
+    workedExample: {
+      cols: ["user", "d", "signup", "day_n = datediff", "cohort"],
+      rows: [
+        ["u1", "2024-01-01", "2024-01-01", "0 (signup)", "2024-01"],
+        ["u1", "2024-01-02", "2024-01-01", "1", "2024-01"],
+        ["u1", "2024-01-20", "2024-01-01", "19", "2024-01"],
+        ["u3", "2024-01-18", "2024-01-15", "3", "2024-01"],
+        ["u4", "2024-02-01", "2024-02-01", "0 (signup)", "2024-02"]
+      ],
+      note: "Cohort 2024-01 has size countDistinct(user) = 3 (u1, u2, u3). d7 counts distinct users with day_n in 1..7 — u1 (day 1) and u3 (day 3) — so d7 = 2/3 = 0.67. u1's day-0 row is excluded by between(1, n), and u1's day-19 row counts toward d30 but not d7. The denominator stays the cohort size 3, never the number of events."
+    },
+    pitfall: {
+      bad: '# denominator = event rows, not the cohort size\nd7 = F.round(\n    F.countDistinct(\n        F.when(F.col("day_n").between(1,7), F.col("user")))\n    / F.count("*"), 2)',
+      badNote: "Dividing by count(*) (or by the users active that day) uses the wrong base: cohort 2024-01 has 3 users but many more event rows, so d7 is driven far below the true 0.67 and retention looks collapsed.",
+      fix: 'd7 = F.round(\n    F.countDistinct(\n        F.when(F.col("day_n").between(1,7), F.col("user")))\n    / F.countDistinct("user"), 2)',
+      fixNote: "countDistinct(\"user\") is the cohort size, so d7 = returners / cohort = 2/3 = 0.67 no matter how many events each user fired (and mark recent cohorts that are not yet 30 days old as incomplete)."
+    }
+  };
+  
+  EN["25 · Funnels & First / Nth Events"] = {
+    templateNotes: [
+      { code: 'purch = (events.filter(F.col("event") == "purchase").withColumn("k", F.row_number().over(w)))', note: "Filter to purchases BEFORE numbering, so k = 1 is the first purchase, k = 2 the second — not the first click or cart." },
+      { code: 'F.min(F.when(F.col("k") == 1, F.col("d"))).alias("p1")', note: "Conditional min pivots the k-th purchase date into its own column: p1 for k = 1, p2 for k = 2." },
+      { code: 'first.join(steps, "user", "left")', note: "LEFT join from the entry table keeps users who never purchased, leaving p1/p2 null instead of dropping them from the funnel." },
+      { code: 'F.datediff("p2", "p1") <= 7', note: "Days between the first and second purchase; <= 7 flags a repeat purchase within a week." }
+    ],
+    workedExample: {
+      cols: ["user", "first_seen", "p1", "p2", "days_to_p1", "repeat_7d"],
+      rows: [
+        ["u1", "2024-01-01", "2024-01-03", "2024-01-08", "Jan03 − Jan01 = 2", "Jan08 − Jan03 = 5 ≤ 7 → true"],
+        ["u2", "2024-01-02", "2024-01-25", "2024-03-01", "Jan25 − Jan02 = 23", "Mar01 − Jan25 = 36 > 7 → false"],
+        ["u3", "2024-01-04", "— (null)", "— (null)", "— (no p1)", "— (null)"]
+      ],
+      note: "Follow u1: row_number tags the Jan-03 purchase k = 1 and Jan-08 k = 2; min(when(k==1, d)) pivots those into p1 and p2, so days_to_p1 = Jan03 − Jan01 = 2 and repeat_7d = (Jan08 − Jan03 = 5) ≤ 7 = true. u3 never purchased, so the LEFT join keeps the row with p1/p2 null — an inner join would make u3 vanish from the funnel entirely."
+    },
+    pitfall: {
+      bad: '# row_number BEFORE filtering — k counts every event\nw = Window.partitionBy("user").orderBy("d")\npurch = (events.withColumn("k", F.row_number().over(w))\n               .filter(F.col("event") == "purchase"))',
+      badNote: "k now numbers views, carts and purchases alike, so a user's first purchase can land at k = 4; purch.filter(\"k <= 2\") then misses it and p1/p2 come out null or wrong.",
+      fix: 'purch = (events.filter(F.col("event") == "purchase")\n               .withColumn("k", F.row_number().over(w)))',
+      fixNote: "Filtering to purchases first makes k count purchases only, so k = 1 and k = 2 really are the 1st and 2nd purchase."
+    }
+  };
+
+  // ----- family 6 -----
+  EN["26 · MERGE Upsert & CDC Apply"] = {
+    templateNotes: [
+      { code: 'F.row_number().over(Window.partitionBy("id").orderBy(F.desc("ts")))', note: "Ranks each id's change rows newest-first by ts; filter rn = 1 keeps only the latest change per key so MERGE sees one source row per id." },
+      { code: 'tgt.alias("t").merge(latest.alias("s"), "t.id = s.id")', note: "The ON clause: match a deduped change row to its target row by id. Keep it narrow (add a partition predicate) so MERGE does not scan the whole table." },
+      { code: '.whenMatchedDelete(condition="s.op = \'D\'")', note: "A matched key whose latest op is a tombstone (D) is removed from the target." },
+      { code: '.whenMatchedUpdate(condition="s.ts > t.ts", set={"name": "s.name", "ts": "s.ts"})', note: "Only overwrite when the change is strictly newer than the stored ts; a stale change (s.ts <= t.ts) is skipped so out-of-order events never clobber newer state." },
+      { code: '.whenNotMatchedInsert(condition="s.op != \'D\'", values={...})', note: "A key with no target row is inserted, but a delete for an unknown key is guarded out so a tombstone is never resurrected as a new row." }
+    ],
+    workedExample: {
+      cols: ["id", "latest change (op, ts)", "target ts", "clause fired", "result"],
+      rows: [
+        ["1", "U Old ts=3", "5", "update? s.ts 3 > 5 = no", "Ana, 5 (unchanged)"],
+        ["2", "U Benji ts=9", "5", "update? 9 > 5 = yes", "Benji, 9"],
+        ["3", "D ts=8", "5", "whenMatchedDelete (op=D)", "removed"],
+        ["4", "I Dee ts=6", "— (no match)", "whenNotMatchedInsert", "Dee, 6 (new)"]
+      ],
+      note: "Follow id 2: dedup keeps Benji ts=9 over Benny ts=7, then whenMatchedUpdate fires because 9 > 5, giving Benji. id 1's incoming change is stale (ts 3 <= 5) so its condition is false and Ana stays. id 3's op=D deletes it and id 4 has no target match so it inserts — all in one atomic commit, taking the table from 3 rows (v0) to 3 rows (v1)."
+    },
+    pitfall: {
+      bad: '# no dedup: id 2 has two change rows (ts 7 and ts 9)\n(tgt.alias("t").merge(changes.alias("s"), "t.id = s.id")\n    .whenMatchedUpdate(set={"name": "s.name", "ts": "s.ts"})\n    .execute())',
+      badNote: "Two source rows (Benny ts=7 and Benji ts=9) both match target id 2, so MERGE raises DELTA_MULTIPLE_SOURCE_ROW_MATCHING_TARGET_ROW_IN_MERGE and the whole commit aborts — nothing is applied.",
+      fix: 'latest = (changes.withColumn("rn", F.row_number().over(\n             Window.partitionBy("id").orderBy(F.desc("ts"))))\n          .filter("rn = 1").drop("rn"))\n(tgt.alias("t").merge(latest.alias("s"), "t.id = s.id")\n    .whenMatchedUpdate(set={"name": "s.name", "ts": "s.ts"})\n    .execute())',
+      fixNote: "row_number keeps exactly one row per id (the newest ts), so each target row matches at most one source row and MERGE commits cleanly."
+    }
+  };
+  
+  EN["27 · SCD Type 2 History"] = {
+    templateNotes: [
+      { code: 'cur = dim.toDF().filter("is_current")', note: "Work only against the open rows (is_current = true); closed history is never re-touched." },
+      { code: 'changed = src.alias("s").join(cur.alias("t"), "id").filter("s.city <> t.city").select("s.*")', note: "An incoming row counts as a change only if its tracked attribute (city) differs from the open row — unchanged rows produce no write." },
+      { code: 'staged = src.withColumn("mkey", F.col("id")).unionByName(changed.withColumn("mkey", F.lit(None).cast("int")))', note: "Each changed key is staged twice: one copy with mkey=id (closes the old row) and one with mkey=null (forces an insert of the new row)." },
+      { code: 'merge(staged.alias("s"), "t.id = s.mkey AND t.is_current")', note: "The ON clause matches only open rows; the mkey=null copy can never match t.id = null, so it always falls through to the insert branch." },
+      { code: '.whenMatchedUpdate(condition="t.city <> s.city", set={"is_current": "false", "end_date": "s.eff_date"})', note: "Closes the old current row: flips is_current to false and stamps end_date with the change's eff_date." },
+      { code: '.whenNotMatchedInsert(values={"start_date": "s.eff_date", "end_date": "null", "is_current": "true"})', note: "Opens the new current row with an open-ended interval (end_date null, is_current true)." }
+    ],
+    workedExample: {
+      cols: ["id", "city", "mkey", "matches open row?", "action"],
+      rows: [
+        ["1", "Delhi", "1", "yes (Pune row)", "close: is_current=false, end_date=2024-03-01"],
+        ["2", "Goa", "2", "yes (Goa row)", "city Goa=Goa → condition false, no write"],
+        ["3", "Agra", "3", "no open row", "whenNotMatchedInsert (new key)"],
+        ["1", "Delhi", "— (null)", "null matches nothing", "whenNotMatchedInsert (new Delhi row)"]
+      ],
+      note: "id 1 is staged twice on purpose: the mkey=1 copy matches the open Pune row and closes it (end_date 2024-03-01, is_current false), while the mkey=null copy can never satisfy t.id = s.mkey, so it falls to the insert branch and opens the new Delhi row. One MERGE leaves id 1 with exactly one current row; id 2's city is unchanged so its update condition is false and nothing is touched. Result: 4 rows, 3 current."
+    },
+    pitfall: {
+      bad: '# two separate writes: a crash between them corrupts the timeline\n(dim.alias("t").merge(src.alias("s"), "t.id = s.id AND t.is_current")\n   .whenMatchedUpdate(set={"is_current": "false", "end_date": "s.eff_date"})\n   .execute())\n# <-- crash here: old Pune row closed, new Delhi row never written\nnew_rows.write.format("delta").mode("append").save(path)',
+      badNote: "If the job dies between the two commits, id 1's old Pune row is already closed but the new Delhi row is missing, so id 1 has zero current rows (lost state); a retry that re-runs the insert can instead leave two current rows.",
+      fix: 'staged = (src.withColumn("mkey", F.col("id"))\n    .unionByName(changed.withColumn("mkey", F.lit(None).cast("int"))))\n(dim.alias("t").merge(staged.alias("s"), "t.id = s.mkey AND t.is_current")\n   .whenMatchedUpdate(condition="t.city <> s.city",\n       set={"is_current": "false", "end_date": "s.eff_date"})\n   .whenNotMatchedInsert(values={"id": "s.id", "city": "s.city",\n       "start_date": "s.eff_date", "end_date": "null", "is_current": "true"})\n   .execute())',
+      fixNote: "Close-old and insert-new happen in one MERGE = one atomic Delta commit, so a crash applies both or neither and a key is never left with zero or two current rows."
+    }
+  };
+  
+  EN["28 · Snapshot Diff & Change Detection"] = {
+    templateNotes: [
+      { code: 'o = old.withColumn("_o", F.lit(True)).alias("o")', note: "A presence marker on each side: _o survives the join only where the old snapshot had the key (mirror _n for new), so a null marker reveals a delete or insert." },
+      { code: 'j = o.join(n, "id", "full_outer")', note: "Full outer keeps keys present on either side — an inner join would silently drop every insert and delete." },
+      { code: 'F.when(~F.col(f"o.{c}").eqNullSafe(F.col(f"n.{c}")), F.lit(c))', note: "Per tracked column, emit the column name when old and new differ; eqNullSafe (<=>) treats null vs value as a real difference instead of returning null." },
+      { code: 'F.array_compact(F.array(*[...]))', note: "Drops the null entries (unchanged columns) so diff holds only the names of the columns that actually changed." },
+      { code: 'F.when(F.col("_o").isNull(), "I").when(F.col("_n").isNull(), "D").when(F.size(diff) > 0, "U")', note: "Classify from the markers: missing old = insert, missing new = delete, both present with a non-empty diff = update; identical rows stay null and are filtered out." }
+    ],
+    workedExample: {
+      cols: ["id", "old (name,city)", "new (name,city)", "diff", "op"],
+      rows: [
+        ["1", "Ana, Pune", "Ana, Pune", "[] (all eqNullSafe equal)", "— (null → filtered)"],
+        ["2", "Ben, Goa", "Ben, Delhi", "[city]", "U"],
+        ["3", "Cy, Agra", "— (_n null)", "—", "D"],
+        ["4", "— (_o null)", "Dee, Agra", "—", "I"]
+      ],
+      note: "id 2 is on both sides so neither _o nor _n is null; array_compact keeps only \"city\" because Goa <> Delhi while Ben = Ben, giving op=U changed=[city]. id 3 is only in old (_n null) → D, id 4 only in new (_o null) → I, and id 1 is identical so diff is empty, op stays null, and the final filter drops it."
+    },
+    pitfall: {
+      bad: '# plain inequality: null != \'x\' evaluates to null, not True\ndiff = F.array_compact(F.array(*[\n    F.when(F.col(f"o.{c}") != F.col(f"n.{c}"), F.lit(c)) for c in cols]))',
+      badNote: "When a city moves from null to 'Delhi' (or 'Goa' to null), `null != 'Delhi'` is null, not True, so the when yields null, array_compact drops it, and a genuine update is reported as unchanged.",
+      fix: 'diff = F.array_compact(F.array(*[\n    F.when(~F.col(f"o.{c}").eqNullSafe(F.col(f"n.{c}")), F.lit(c)) for c in cols]))',
+      fixNote: "eqNullSafe (<=>) treats null = null as True and null vs value as False, so a change to or from null is caught and the column name lands in diff."
+    }
+  };
+  
+  EN["29 · Streaming: Watermarks"] = {
+    templateNotes: [
+      { code: '.withWatermark("ts", "10 minutes")', note: "Sets the watermark to (max ts seen − 10 min): the threshold below which a window is considered final. It must be on the same column (ts) the window uses." },
+      { code: 'F.window("ts", "5 minutes")', note: "Buckets each event into a 5-minute tumbling window by its event time ts — the grouping key that the watermark eventually finalizes." },
+      { code: '.outputMode("append")', note: "Append emits each window exactly once, only after the watermark passes the window's end; until then the window stays in state, unseen in the output." },
+      { code: '.option("checkpointLocation", ckpt)', note: "The checkpoint stores the watermark and window state so a restart resumes exactly where it left off (and makes re-runs idempotent)." },
+      { code: '.trigger(availableNow=True)', note: "Processes all currently available files and stops; with maxFilesPerTrigger=1 each file is one micro-batch, so you can watch the watermark advance batch by batch." }
+    ],
+    workedExample: {
+      cols: ["batch", "event time", "watermark (from prev batch)", "outcome"],
+      rows: [
+        ["0", "10:01..10:06", "none", "state opens; nothing final yet"],
+        ["2", "10:33", "10:11", "watermark > 10:05 end → emit 10:00 & 10:05 windows"],
+        ["3", "10:02 (late)", "10:23", "10:00 window already emitted → dropped (dropped=1)"],
+        ["5", "— (no-data batch)", "10:40", "emits 10:20 & 10:30 windows"]
+      ],
+      note: "Follow the late 10:02 event in batch 3: the watermark carried in from batch 2 is already 10:23, well past the 10:05 end of its 10:00–10:05 window, which was emitted back in batch 2 — so the event is dropped (dropped=1) and the 10:00 window stays at count 2, never 3. Because append only emits a window once the watermark clears its end, the 10:20/10:30 windows surface in the no-data batch 5."
+    },
+    pitfall: {
+      bad: '# no withWatermark: Spark can never decide a window is final\ncounts = (stream\n    .groupBy(F.window("ts", "5 minutes"), "user")\n    .count())\nq = counts.writeStream.outputMode("append")...  # rejected at planning',
+      badNote: "An aggregation with no watermark never bounds its state, so the state store grows without limit as windows accumulate; worse, append output mode is rejected outright because Spark can never know when a window is final.",
+      fix: 'counts = (stream\n    .withWatermark("ts", "10 minutes")\n    .groupBy(F.window("ts", "5 minutes"), "user")\n    .count())',
+      fixNote: "withWatermark on ts — the same column the window uses — lets Spark finalize and evict a window once the watermark passes its end, bounding state and enabling append output."
+    }
+  };
+  
+  EN["30 · Idempotent Writes & Recovery"] = {
+    templateNotes: [
+      { code: '.option("txnAppId", "orders_loader").option("txnVersion", batch_id)', note: "Tags the write with a (who, which-batch) pair; Delta records the highest txnVersion per txnAppId and skips any write whose version it has already seen." },
+      { code: 'load(batch_7, 7)\nload(batch_7, 7)   # retry after a crash: skipped', note: "Replaying the same batch with the same txnVersion is a guaranteed no-op, so a crash retry adds zero duplicate rows." },
+      { code: '.mode("overwrite").option("replaceWhere", "d = \'2024-01-07\'")', note: "Scopes an overwrite to exactly the d='2024-01-07' slice it owns, rewriting only that day and leaving every other partition intact." },
+      { code: 'spark.read.format("delta").load(path)', note: "Reads the latest committed version; because retries were skipped and the overwrite was scoped, the result has no duplicates and no lost rows." }
+    ],
+    workedExample: {
+      cols: ["call", "txnAppId", "txnVersion", "vs stored version", "effect"],
+      rows: [
+        ["load(batch_7, 7)", "orders_loader", "7", "7 > none", "append 2 rows → Delta v0"],
+        ["load(batch_7, 7) retry", "orders_loader", "7", "7 <= stored 7 → skip", "no-op, 0 rows written"],
+        ["load(batch_8, 8)", "orders_loader", "8", "8 > stored 7", "append 1 row → Delta v1"],
+        ["fix_7 replaceWhere d='2024-01-07'", "— (overwrite)", "—", "—", "rewrite only 01-07 slice → Delta v2"]
+      ],
+      note: "The second load(batch_7, 7) is a crash retry: Delta has already stored txnVersion 7 for app orders_loader, so 7 <= 7 and the entire append is skipped — zero duplicate rows and no new version. The final replaceWhere overwrite rewrites only the d='2024-01-07' partition, so the 2024-01-08 row (id 3) is preserved and the table ends with 3 rows, no duplicates."
+    },
+    pitfall: {
+      bad: '# overwrite with no predicate: replaces the ENTIRE table, not one day\n(fix_7.write.format("delta").mode("overwrite").save(path))',
+      badNote: "Without replaceWhere the overwrite drops every existing row and keeps only fix_7, so the untouched 2024-01-08 rows (id 3) vanish — you meant to fix one day and wiped the whole table.",
+      fix: '(fix_7.write.format("delta").mode("overwrite")\n      .option("replaceWhere", "d = \'2024-01-07\'")\n      .save(path))',
+      fixNote: "replaceWhere scopes the overwrite to the d='2024-01-07' partition, so only that day's rows are replaced and every other date is preserved."
+    }
+  };
+
+  // ----- family 7 -----
+  EN["31 · Broadcast Joins"] = {
+    templateNotes: [
+      { code: 'orders.join(products, "product_id")', note: "Default join: both the 200k-row orders and the 50-row products are hash-shuffled across the network, then sort-merged. Each side pays an Exchange." },
+      { code: 'orders.join(F.broadcast(products), "product_id")', note: "Wrapping the tiny products side in F.broadcast ships one full copy to every executor, so each order matches its category locally and the 200k orders never shuffle." },
+      { code: 'bcast.groupBy("category").agg(F.round(F.sum("amount")).alias("revenue"))', note: "With the join local, this groupBy by category is now the only Exchange (shuffle) left in the whole job." },
+      { code: 'bcast.explain()', note: "Confirm the hint took effect: the plan should show BroadcastHashJoin, not SortMergeJoin." }
+    ],
+    workedExample: {
+      cols: ["product_id", "amount", "category", "category_revenue"],
+      rows: [
+        ["7", "42", "Books (local lookup)", "Books: 42+31=73"],
+        ["7", "31", "Books (local lookup)", "—"],
+        ["23", "18", "Toys (local lookup)", "Toys: 18+12=30"],
+        ["41", "55", "Home (local lookup)", "Home: 55"],
+        ["23", "12", "Toys (local lookup)", "—"]
+      ],
+      note: "Follow the two product_id=7 rows (42 and 31): every executor already holds the whole 50-row products table, so it reads Books from its local copy with zero shuffle of the 200k orders. The groupBy then sums 42+31=73 for Books. Only that final groupBy moves data across the network."
+    },
+    pitfall: {
+      bad: '# broadcasts the 200k fact, not the 50-row dim\nresult = F.broadcast(orders).join(products, "product_id")',
+      badNote: "Shipping the 200k-row orders table to every executor floods the driver and executors with copies; it can hit broadcastTimeout or OOM the driver, the exact opposite of what broadcast is for.",
+      fix: 'result = orders.join(F.broadcast(products), "product_id")',
+      fixNote: "Broadcast only the tiny side (the 50-row products), so the large orders never shuffles and each executor joins against its local copy."
+    }
+  };
+  
+  EN["32 · Skew, Salting & AQE"] = {
+    templateNotes: [
+      { code: 'salted = orders.withColumn("salt", (F.rand(7) * N).cast("int"))', note: "Tags each order with a random 0..7 bucket. The seed 7 makes the salt deterministic so a stage retry reproduces the same buckets." },
+      { code: 'dim = customers.crossJoin(spark.range(N).select(F.col("id").cast("int").alias("salt")))', note: "Replicates every customer row N=8 times, one per salt value, so a salted order can still find its customer on the new composite key." },
+      { code: 'joined = salted.join(dim, ["customer_id", "salt"]).drop("salt")', note: "Joining on customer_id+salt spreads the hot key c1 across 8 tasks instead of piling all its rows into one straggler." },
+      { code: 'partial = salted.groupBy("customer_id", "salt").agg(F.sum("amount").alias("s"))', note: "Stage 1: sum within each (customer_id, salt) pair, so c1's rows are split into 8 partial sums computed by 8 tasks." },
+      { code: 'result = partial.groupBy("customer_id").agg(F.sum("s").alias("rev"))', note: "Stage 2: add c1's 8 partial sums back into one total. AQE skew handling covers sort-merge joins, not aggregations, so this two-stage sum is done by hand." }
+    ],
+    workedExample: {
+      cols: ["customer_id", "salt", "amount", "stage1 (id,salt) sum", "stage2 rev"],
+      rows: [
+        ["c1", "0", "5", "(c1,0): 5", "—"],
+        ["c1", "3", "8", "(c1,3): 8", "—"],
+        ["c1", "6", "3", "(c1,6): 3", "—"],
+        ["c1", "1", "6", "(c1,1): 6", "c1: ...=3185"],
+        ["c2", "4", "7", "(c2,4): 7", "c2: 24"]
+      ],
+      note: "c1 is the hot key: thousands of its 4000 rows all hash to one task without salting. With salt, its rows scatter across buckets 0,1,3,6,... so stage 1 sums each bucket on a separate task, and stage 2 adds those partials back to c1's true revenue 3185. c2 and c3 are not hot, so each lands in a single bucket and needs no splitting."
+    },
+    pitfall: {
+      bad: '# unseeded: a retried task re-rolls the salt\nsalted = orders.withColumn("salt", (F.rand() * N).cast("int"))',
+      badNote: "With F.rand() unseeded, a task that reruns after a failure draws new salt values, so a row can land in a different bucket than the dim replica it needs. Rows silently drop from the join, or the totals shift between runs.",
+      fix: 'salted = orders.withColumn("salt", (F.rand(7) * N).cast("int"))',
+      fixNote: "A fixed seed (or a salt derived from a hash of a stable column) makes the salt reproducible, so retries and both join sides always agree on each row's bucket."
+    }
+  };
+  
+  EN["33 · Partitioning & File Layout"] = {
+    templateNotes: [
+      { code: 'sales.repartition("year", "month")', note: "Shuffles so all rows of one (year, month) meet in one task, so each folder is written by a single task as a few large files instead of hundreds of tiny ones." },
+      { code: '.write.partitionBy("year", "month").mode("overwrite").parquet(path)', note: "Writes one folder per value, e.g. year=2024/month=3. The partition columns live in the folder names, not inside the Parquet files." },
+      { code: '.filter((F.col("year") == 2024) & (F.col("month") == 3))', note: "A filter on the partition columns prunes to the single year=2024/month=3 folder; the other 23 folders are never opened." },
+      { code: 'fewer = sales.coalesce(2)', note: "Narrow transform: merges existing partitions down to 2 with no shuffle." },
+      { code: 'even = sales.repartition(8, "customer_id")', note: "Wide transform: a full shuffle into 8 evenly sized partitions keyed by customer_id." }
+    ],
+    workedExample: {
+      cols: ["customer_id", "amount", "year", "month", "read?"],
+      rows: [
+        ["c1", "42", "2024", "3", "read (year=2024/month=3)"],
+        ["c2", "18", "2024", "3", "read (same folder)"],
+        ["c3", "55", "2023", "7", "skipped (folder pruned)"],
+        ["c4", "12", "2024", "1", "skipped (folder pruned)"]
+      ],
+      note: "The write lays 1200 rows into 24 folders, one per (year, month). The query filters year=2024 AND month=3, so Spark lists only the year=2024/month=3 folder and reads c1 and c2, skipping c3 (2023/7) and c4 (2024/1) without opening their files. That prunes 1200 rows down to the 50 in that one folder."
+    },
+    pitfall: {
+      bad: '# customer_id has millions of values -> millions of tiny folders\nsales.write.partitionBy("customer_id").parquet(path)',
+      badNote: "One folder per customer_id creates millions of directories each holding a handful of rows. The metadata explosion makes both the write and later file listing crawl: the classic small-files problem.",
+      fix: '(sales.repartition("year", "month")\n      .write.partitionBy("year", "month").parquet(path))',
+      fixNote: "Partition only by low-cardinality filter columns like year and month so folders stay few and large; use Z-order or liquid clustering for finer skipping within the files."
+    }
+  };
+  
+  EN["34 · Read the Plan & Cache"] = {
+    templateNotes: [
+      { code: 'orders.join(customers, "customer_id").filter(F.col("amount") > 100)', note: "Catalyst pushes the amount > 100 filter below the join, so rows like 12/40 and 3/80 drop before they ever join, not after." },
+      { code: '.groupBy("region").agg(F.sum("amount").alias("rev"))', note: "This groupBy is the one Exchange (shuffle) in the plan. Read explain bottom-up and count Exchange nodes to see every shuffle." },
+      { code: 'summary = q.cache()', note: "Lazy: it only marks q to be cached. Nothing is computed yet." },
+      { code: 'summary.count()', note: "Action 1 runs the whole lineage once and fills the cache (an InMemoryRelation)." },
+      { code: 'summary.show()', note: "Action 2 reads from the cache instead of recomputing the join and groupBy. The cache pays off only because two actions reuse it." },
+      { code: 'summary.unpersist()', note: "Frees the cached blocks once the last action is done." }
+    ],
+    workedExample: {
+      cols: ["customer_id", "amount", "region", "kept? (amount>100)", "region rev"],
+      rows: [
+        ["12", "250", "West", "kept", "West: 250"],
+        ["12", "40", "—", "dropped (40 <= 100, below join)", "—"],
+        ["7", "310", "East", "kept", "East: 310+150=460"],
+        ["3", "80", "—", "dropped (80 <= 100)", "—"],
+        ["7", "150", "East", "kept", "—"]
+      ],
+      note: "Follow customer 7's two kept rows (310 and 150): the amount > 100 filter is pushed below the join, so the 40 and 80 rows never even join, then the groupBy sums 310+150=460 for East. The first .count() computes all of this and fills the cache; the following .show() reads that cached 2-row result instead of re-running the join."
+    },
+    pitfall: {
+      bad: '# no cache: each action re-runs the whole join + groupBy\nq.count()   # computes the lineage once\nq.show()    # computes the SAME lineage again',
+      badNote: "Every action re-runs the entire lineage, so the expensive join and groupBy execute twice; the second action recomputes work the first already did.",
+      fix: 'summary = q.cache()\nsummary.count()   # action 1: computes and fills the cache\nsummary.show()    # action 2: reads the cache\nsummary.unpersist()',
+      fixNote: "cache() lets later actions read the InMemoryRelation instead of recomputing, and unpersist() frees that memory once the last action is done."
+    }
+  };
+  
+  EN["35 · UDFs, pandas UDFs & RDDs"] = {
+    templateNotes: [
+      { code: '@F.udf("string")\ndef band_udf(s):\n    if s is None:\n        return None', note: "A row UDF: Spark pickles each salary to a Python worker (BatchEvalPython). It receives raw None for nulls, so you must guard it by hand or it crashes." },
+      { code: '@F.pandas_udf("double")\ndef log_pay(s: pd.Series) -> pd.Series:\n    return np.log10(s)', note: "A vectorized UDF: Spark hands it a whole Arrow batch as a pandas Series (ArrowEvalPython), so np.log10 runs on the batch at once, far faster than row-at-a-time." },
+      { code: 'native = F.when(F.col("salary") >= 150000, "High").otherwise("Low")', note: "The same banding expressed natively, which stays in JVM whole-stage codegen and needs no Python round-trip at all." },
+      { code: 'band_udf("salary")  vs  native', note: "Same answer, very different cost: on 3M rows band_udf runs about 1.14 s while the native when runs about 0.07 s, roughly 16x apart." },
+      { code: 'sc.parallelize(lines).flatMap(str.split).map(lambda w: (w, 1)).reduceByKey(lambda a, b: a + b)', note: "The RDD word count: reduceByKey combines counts per partition before the shuffle, unlike groupByKey which ships every value across the network." }
+    ],
+    workedExample: {
+      cols: ["name", "salary", "via_udf", "via_native", "log10"],
+      rows: [
+        ["Asha", "165000", "High (165000>=150000)", "High", "log10(165000)=5.22"],
+        ["Ravi", "128000", "Low (128000<150000)", "Low", "log10(128000)=5.11"],
+        ["Mei", "null", "— (None guard -> null)", "— (isNotNull false)", "— (null in, null out)"]
+      ],
+      note: "Follow Asha's 165000: the row UDF pickles it to Python and returns High (BatchEvalPython), the native when returns the identical High without ever leaving the JVM, and the pandas_udf's np.log10(165000)=5.22 runs over its Arrow batch. On Mei's null, band_udf hits its `if s is None` guard and the native branch is gated by isNotNull, so both yield null instead of erroring."
+    },
+    pitfall: {
+      bad: '# UDF in the filter: Parquet cannot push the predicate down\nhigh = employees.filter(band_udf("salary") == "High")',
+      badNote: "Because the filter calls a Python UDF, Catalyst cannot push it into the Parquet scan; Spark reads every row and ships it to a Python worker instead of skipping row groups at the file level.",
+      fix: 'high = employees.filter(F.col("salary") >= 150000)',
+      fixNote: "A native column predicate pushes down into the Parquet reader, so whole row groups are skipped before any data reaches Python."
+    }
+  };
+  Object.keys(EN).forEach(function (k) {
+    if (T[k]) { T[k].templateNotes = EN[k].templateNotes; T[k].workedExample = EN[k].workedExample; T[k].pitfall = EN[k].pitfall; }
+  });
+  // <<<ENRICH_END>>>
+
   window.PYSPARK.PATTERN35_THEORY = T;
 })();
