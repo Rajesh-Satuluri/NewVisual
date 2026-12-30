@@ -2,6 +2,7 @@
 // fences (step 1.10).
 import { wmape, bias } from './accuracy.js';
 import { tunedFit } from './backtest.js';
+import { eligible } from './models.js';
 import { mulberry32, gauss, sum } from './util.js';
 
 /** Normalise weights to sum to 1 (negative weights are treated as 0). */
@@ -38,7 +39,7 @@ export function weightsFromAccuracy(track, actual) {
 export function versions(y, model, fixed = {}, { cycles = 12, h = 6 } = {}) {
   const out = [];
   for (let c = y.length - cycles; c < y.length; c++) {
-    if (c < 1) continue;
+    if (c < 1 || !eligible(model, y.slice(0, c), fixed)) continue;   // too early for this model
     const m = tunedFit(model, y.slice(0, c), fixed, h);
     out.push({ cycle: c, forecast: m.forecast, params: m.params });
   }
