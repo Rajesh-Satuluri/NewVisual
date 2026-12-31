@@ -145,3 +145,15 @@ nav { padding: 8px 8px; }
 }
 .topbar .btn { white-space: nowrap; }
 @media (max-width: 480px) { .topbar .btn.primary { padding: 7px 10px; font-size: 13px; } .topbar-title { font-size: 13px; } }
+.flow { display: flex; align-items: stretch; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+.flow-box { flex: 1 1 0; min-width: 118px; background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 12px; padding: 12px; }
+.fb-name { font-weight: 800; font-size: 16px; }
+.fb-sub { color: var(--accent2); font-size: 12.5px; font-weight: 600; margin: 2px 0 6px; }
+.fb-note { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.flow-arrow { align-self: center; color: var(--muted); font-size: 20px; flex-shrink: 0; }
+.cheat ol { padding-left: 20px; margin: 0; }
+.cheat .when { font-size: 12px; font-weight: 600; color: var(--muted); margin-left: 6px; }
+.batch-accent { border-top: 3px solid var(--accent); } .batch-easy { border-top: 3px solid var(--easy); }
+.batch-warm { border-top: 3px solid var(--warm); } .batch-hard { border-top: 3px solid var(--hard); }
+.table-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px 8px; }
+@media (max-width: 900px) { .flow { flex-direction: column; } .flow-arrow { transform: rotate(90deg); } .flow-box { flex: none; } }

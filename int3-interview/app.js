@@ -4,6 +4,7 @@
   var QMAP = window.INT3_QUESTIONS || {};
   var ANS = window.INT3_ANSWERS || {};
   var CHEAT = window.INT3_CHEATSHEET || [];
+  var PROJ = window.INT3_PROJECT || null;
   var DIFF_ORDER = { easy: 0, medium: 1, hard: 2 };
   var STORE_KEY = 'int3-prep-progress-v1';
 
@@ -32,7 +33,7 @@
   function buildNav() {
     var html = '<div class="nav-group">Start</div>' +
       link('home', '🏠', 'Home') + link('study', '📚', 'Study Hub', ALL.length) +
-      link('mock', '🎯', 'Mock Interview') + link('review', '🔖', 'Marked for Review') + link('cheatsheet', '📝', 'Cheat Sheet');
+      link('mock', '🎯', 'Mock Interview') + link('review', '🔖', 'Marked for Review') + link('cheatsheet', '📝', 'Cheat Sheet') + link('project', '🗺️', 'Project Story');
     var lastGroup = '';
     TOPICS.forEach(function (t) {
       if (t.group !== lastGroup) { html += '<div class="nav-group">' + esc(t.group) + '</div>'; lastGroup = t.group; }
@@ -115,7 +116,8 @@
       '<li>Open a question and say the <b>30-second answer</b> out loud before you read the detail.</li>' +
       '<li>Mark each one <b>✓ I know this</b> or <b>🔖 Review later</b>. Progress is saved in this browser.</li>' +
       '<li><b>Mock Interview</b>: random questions against a timer. Answer first, then reveal.</li>' +
-      '<li>Day before the interview: read the <b>Cheat Sheet</b> and your <b>Review</b> list.</li></ol></div>' +
+      '<li>Day before the interview: read the <b>Cheat Sheet</b> and your <b>Review</b> list.</li>' +
+      '<li><b>Project Story</b>: the pitch, architecture and batch flows for explaining your own project.</li></ol></div>' +
       '<div class="section-h">Topics</div><div class="topic-grid">' + TOPICS.map(topicCard).join('') + '</div>';
     function stat(v, l) { return '<div class="stat"><span class="v">' + v + '</span><span class="l">' + l + '</span></div>'; }
   }
@@ -253,12 +255,32 @@
       }).join('') + '</div>';
   }
 
+
+  function viewProject() {
+    if (!PROJ) { view.innerHTML = '<div class="empty">Project story not available.</div>'; return; }
+    var P = PROJ;
+    view.innerHTML =
+      '<div class="hero"><div class="hero-tag">My Project · How to explain it</div><h1>Project Story</h1><p>' + esc(P.intro) + '</p></div>' +
+      '<div class="stats">' + P.scale.map(function (s) { return '<div class="stat"><span class="v">' + s[0] + '</span><span class="l">' + esc(s[1]) + '</span></div>'; }).join('') + '</div>' +
+      '<div class="section-h">2-minute pitch (personalise the [brackets])</div><div class="howto"><ol>' + P.pitch.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol></div>' +
+      '<div class="section-h">Architecture</div><div class="flow">' + P.layers.map(function (l, i) {
+        return (i ? '<div class="flow-arrow">→</div>' : '') + '<div class="flow-box"><div class="fb-name">' + esc(l.name) + '</div><div class="fb-sub">' + esc(l.sub) + '</div><div class="fb-note">' + esc(l.note) + '</div></div>';
+      }).join('') + '</div>' +
+      '<div class="section-h">Batches</div><div class="cheat-grid">' + P.batches.map(function (b) {
+        return '<div class="cheat batch-' + b.color + '"><h3>' + esc(b.name) + ' <span class="when">' + esc(b.when) + '</span></h3><ol>' + b.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol></div>';
+      }).join('') + '</div>' +
+      '<div class="section-h">Key interfaces & business rules</div><div class="table-wrap"><table><tr><th>Interface</th><th>IN validation</th><th>ODM logic</th><th>LSU / GraphCube</th></tr>' +
+      P.rules.map(function (r) { return '<tr>' + r.map(function (c, i) { return i ? '<td>' + esc(c) + '</td>' : '<td><b>' + esc(c) + '</b></td>'; }).join('') + '</tr>'; }).join('') + '</table></div>' +
+      '<div class="section-h">If a batch fails</div><div class="howto"><ol>' + P.recovery.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div>' +
+      '<div class="section-h">Practise</div><div class="topic-grid">' + TOPICS.filter(function (t) { return t.group === 'My Project'; }).map(topicCard).join('') + '</div>';
+  }
+
   // ---------- Router ----------
   function route() {
     clearInterval(mock.timer);
     var h = (location.hash || '#home').slice(1) || 'home';
     var t = TOPICS.filter(function (x) { return x.id === h; })[0];
-    var titles = { home: 'Home', study: 'Study Hub', mock: 'Mock Interview', review: 'Marked for Review', cheatsheet: 'Cheat Sheet' };
+    var titles = { home: 'Home', study: 'Study Hub', mock: 'Mock Interview', review: 'Marked for Review', cheatsheet: 'Cheat Sheet', project: 'Project Story' };
     if (t) {
       viewList({ topic: t, tag: t.group + ' · Topic ' + t.id.slice(1), title: t.icon + ' ' + t.label,
         sub: (QMAP[t.id] || []).length + ' questions in this topic.' });
@@ -272,6 +294,7 @@
       $('#topbar-title').textContent = titles.review;
     } else if (h === 'mock') { viewMock(); $('#topbar-title').textContent = titles.mock; }
     else if (h === 'cheatsheet') { viewCheat(); $('#topbar-title').textContent = titles.cheatsheet; }
+    else if (h === 'project') { viewProject(); $('#topbar-title').textContent = titles.project; }
     else { viewHome(); h = 'home'; $('#topbar-title').textContent = titles.home; }
     markNav(h);
     closeNav();
