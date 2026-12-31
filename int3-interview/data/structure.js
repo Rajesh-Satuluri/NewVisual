@@ -611,7 +611,6 @@ window.INT3_STRUCTURE = {
         "t12-05",
         "t12-08",
         "t12-10",
-        "t13-07",
         "t13-09"
        ]
       },
@@ -855,7 +854,6 @@ window.INT3_STRUCTURE = {
         "t21-38",
         "t21-39",
         "t21-41",
-        "t21-43",
         "t21-44",
         "t21-45",
         "t21-46",
@@ -1003,6 +1001,57 @@ window.INT3_STRUCTURE = {
         "t21-92",
         "t21-93",
         "t21-94"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "m06-07",
+     "icon": "📅",
+     "label": "Time Dimension & Rollover",
+     "num": "6.7",
+     "allscen": false,
+     "sections": [
+      {
+       "name": "The Time dimension",
+       "ids": [
+        "t35-01",
+        "t21-43",
+        "t35-02",
+        "t35-03",
+        "t35-06",
+        "t35-04",
+        "t35-05",
+        "t35-07",
+        "t35-10"
+       ]
+      },
+      {
+       "name": "Generating the calendar",
+       "ids": [
+        "t35-08",
+        "t35-09"
+       ]
+      },
+      {
+       "name": "Rollover",
+       "ids": [
+        "t13-07",
+        "t35-11",
+        "t35-12",
+        "t35-14",
+        "t35-13"
+       ]
+      },
+      {
+       "name": "Scenarios",
+       "ids": [
+        "t35-15",
+        "t35-16",
+        "t35-17",
+        "t35-18",
+        "t35-19",
+        "t35-20"
        ]
       }
      ]
@@ -1997,6 +2046,7 @@ window.INT3_STRUCTURE = {
   "t32": "m09-01",
   "t33": "m07-06",
   "t34": "m03-05",
+  "t35": "m06-07",
   "t31": "m12-03"
  },
  "translatorTopic": "m01-02"
