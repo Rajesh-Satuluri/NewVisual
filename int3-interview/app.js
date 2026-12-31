@@ -117,7 +117,8 @@
       '<li>Mark each one <b>✓ I know this</b> or <b>🔖 Review later</b>. Progress is saved in this browser.</li>' +
       '<li><b>Mock Interview</b>: random questions against a timer. Answer first, then reveal.</li>' +
       '<li>Day before the interview: read the <b>Cheat Sheet</b> and your <b>Review</b> list.</li>' +
-      '<li><b>Project Story</b>: the pitch, architecture and batch flows for explaining your own project.</li></ol></div>' +
+      '<li><b>Project Story</b>: the pitch, architecture and batch flows for explaining your own project.</li>' +
+      '<li>Some answers go beyond the o9 Academy docs. Those parts are tagged <em class="uv">(not in the source docs, verify)</em> or say <i>general knowledge, verify on your tenant</i>. Confirm them on your tenant before you rely on them.</li></ol></div>' +
       '<div class="section-h">Topics</div><div class="topic-grid">' + TOPICS.map(topicCard).join('') + '</div>';
     function stat(v, l) { return '<div class="stat"><span class="v">' + v + '</span><span class="l">' + l + '</span></div>'; }
   }

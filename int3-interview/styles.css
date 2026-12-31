@@ -157,3 +157,5 @@ nav { padding: 8px 8px; }
 .batch-warm { border-top: 3px solid var(--warm); } .batch-hard { border-top: 3px solid var(--hard); }
 .table-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px 8px; }
 @media (max-width: 900px) { .flow { flex-direction: column; } .flow-arrow { transform: rotate(90deg); } .flow-box { flex: none; } }
+/* unverified-claim marker */
+em.uv { font-style: normal; font-size: .78em; font-weight: 600; color: var(--warm); border: 1px dashed color-mix(in srgb, var(--warm) 60%, transparent); border-radius: 6px; padding: 0 .35em; margin-left: .2em; white-space: nowrap; }
