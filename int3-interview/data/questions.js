@@ -30,7 +30,8 @@ window.INT3_TOPICS = [
   { id: 't17', icon: '🎤', group: 'Interview Day', label: 'SSIS to Int3 & Behavioural' },
   { id: 't18', icon: '🗺️', group: 'My Project', label: 'Project Overview: How to Explain It' },
   { id: 't19', icon: '🔬', group: 'My Project', label: 'Project Deep Dive' },
-  { id: 't20', icon: '🚨', group: 'My Project', label: 'Project Scenarios & Incidents' }
+  { id: 't20', icon: '🚨', group: 'My Project', label: 'Project Scenarios & Incidents' },
+  { id: 't31', icon: '💻', group: 'My Project', label: 'Project Code Walkthrough' }
 ];
 
 window.INT3_QUESTIONS = {
@@ -645,5 +646,37 @@ window.INT3_QUESTIONS = {
     ['t20-34', 'hard', "A new measure must be loaded in both the weekly and the intra-day batch. What changes?", 'S'],
     ['t20-35', 'medium', "The business reports that outbound dealer BOM files are missing rows. Trace it.", 'S'],
     ['t20-36', 'hard', "Reconciliation shows 1,000 rows in Snowflake, 950 in ODM and 900 in GraphCube. Explain each gap.", 'S']
+  ],
+  t31: [
+    ["t31-01", "easy", "Walk me through an ODM validate transformer from your project, block by block."],
+    ["t31-02", "medium", "What are the {{...}} placeholders like {{o9.tenantname}} and {{batch.batch_id}}? When are they resolved, and what breaks if a value contains a quote?"],
+    ["t31-03", "easy", "Why does the ODM code read only rows with is_valid IN (1,-1) from IN? What happens to the -2 rows?"],
+    ["t31-04", "medium", "What are the four user exits in the generated code? Where would you put a custom rule, and why not edit the generated code?"],
+    ["t31-05", "medium", "The code uses monotonically_increasing_id() for record_id. Is it unique, sequential, stable? What is the risk?"],
+    ["t31-06", "medium", "Why does the code call .cache() and then .count()? What does it cost, and is the cache released?"],
+    ["t31-07", "medium", "ODM is written with overwrite, the error table with append. Why, and what happens on a rerun of the same batch?"],
+    ["t31-08", "hard", "The duplicate rule is \"Reject All Duplicates Except 1\". Which row survives, and is that predictable?"],
+    ["t31-09", "medium", "What does total_row_count in BatchDetailsNew really count? What is missing from that audit row?"],
+    ["t31-10", "easy", "What is the fields list, how does it drive validation, and what changes when you add a column?"],
+    ["t31-11", "hard", "The custom error report builds a CASE expression column by column in a loop. Why, and how would you simplify it?"],
+    ["t31-12", "medium", "Where does your project use row_number() over a window, and why does the ORDER BY matter?"],
+    ["t31-13", "hard", "Explain the LSU net-change code: how are new and changed rows found, and what does the code say vs do about deletes?"],
+    ["t31-14", "hard", "The intra-day open PO flow runs MERGE INTO ... WHEN MATCHED THEN DELETE. What does it do, and is it safe to run twice?"],
+    ["t31-15", "medium", "Walk through the 5% error threshold code: where is it calculated, how does it stop the batch, and how does the result reach the next step?"],
+    ["t31-16", "hard", "Some transformers call api/v3/integration with requests. What do they do, how do they authenticate, and why use code instead of connectors?"],
+    ["t31-17", "hard", "How is the wait-and-poll loop for other batches built from small Python and conditional steps? What stops it from running forever?"],
+    ["t31-18", "medium", "How do control tables (batch status, column mapping, feed-to-table mapping) make the project metadata-driven? How are they loaded?"],
+    ["t31-19", "hard", "Explain the procedure runner that loops over dealer groups by updating runtime parameters and re-triggering a pipeline through the API."],
+    ["t31-20", "hard", "Walk through the outbound flow: build the OUT table, write to Snowflake, mark batches as processed. Is it safe to rerun, and is there a gap?"],
+    ["t31-21", "medium", "A new source column must reach GraphCube. Which code and config changes are needed, layer by layer?", "S"],
+    ["t31-22", "easy", "The business wants one validation turned from an error into a warning. Where do you change it?", "S"],
+    ["t31-23", "medium", "A transformer fails with AnalysisException: column not found. How do you debug it?", "S"],
+    ["t31-24", "hard", "A pipeline is slow. What in the project code is expensive, and how would you fix it?", "S"],
+    ["t31-25", "medium", "How do you test a transformer change safely before it reaches the batch tenant?", "S"],
+    ["t31-26", "easy", "Which pipeline writes a given Delta table? How do you find out?", "S"],
+    ["t31-27", "hard", "After a partial failure, which steps are safe to rerun and which tables get duplicates?", "S"],
+    ["t31-28", "medium", "How are log tags like <EKG-PipelineExec> and the commented metric_logger lines used, and how would you improve monitoring?"],
+    ["t31-29", "medium", "You find hard-coded values (a batch id, a 5% threshold, a table list) in transformers. How would you refactor them?", "S"],
+    ["t31-30", "hard", "Code review: critique a snippet from the project (raise of a string, missing import, collect in a loop, comment that does not match the code).", "S"]
   ]
 };
