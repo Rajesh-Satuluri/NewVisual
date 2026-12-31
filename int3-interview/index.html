@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>o9 Integration 3.0 — Interview Prep</title>
+  <meta name="description" content="o9 Integration 3.0 (Int3) and EKG interview preparation: 188 questions with answers, a study hub, and a mock interview mode." />
+  <meta name="theme-color" content="#6366F1" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <script>
+    try { document.documentElement.setAttribute('data-theme', localStorage.getItem('int3-theme') || 'dark'); } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-logo">o9</div>
+        <div>
+          <div class="brand-title">Int 3.0 Prep</div>
+          <div class="brand-sub">INTERVIEW EDITION</div>
+        </div>
+        <button class="icon-btn only-mobile" id="close-nav" aria-label="Close menu">✕</button>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-label"><span>Progress</span><span id="prog-text">0 / 0</span></div>
+        <div class="progress-bar"><div class="progress-fill" id="prog-fill"></div></div>
+      </div>
+      <nav id="nav"></nav>
+    </aside>
+    <div class="scrim" id="scrim"></div>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn only-mobile" id="open-nav" aria-label="Open menu">☰</button>
+        <div class="topbar-title" id="topbar-title"></div>
+        <div class="topbar-actions">
+          <a class="btn ghost" href="#home">Home</a>
+          <a class="btn primary" href="#mock">Mock interview</a>
+          <button class="icon-btn" id="theme-btn" aria-label="Toggle theme">☀</button>
+        </div>
+      </header>
+      <div id="view" class="view"></div>
+      <footer class="footer">
+        Personal study notes for o9 Integration 3.0 interviews. Not affiliated with or endorsed by o9 Solutions.
+        Answers marked “general knowledge” should be checked on your own tenant.
+      </footer>
+    </main>
+  </div>
+
+  <script src="data/questions.js"></script>
+  <script src="data/answers-a.js"></script>
+  <script src="data/answers-b.js"></script>
+  <script src="data/answers-c.js"></script>
+  <script src="data/answers-d.js"></script>
+  <script src="data/answers-e.js"></script>
+  <script src="data/cheatsheet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
