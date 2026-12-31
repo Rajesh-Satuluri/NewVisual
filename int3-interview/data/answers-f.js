@@ -216,10 +216,11 @@ Object.assign(window.INT3_ANSWERS, {
    |  PySpark + Spark Snowflake connector (key-pair auth), one iterator run per view
    v
 Data Lake: IN folder (parquet)
-   |  IN pipelines: column alignment, mandatory, datatype, parser, master data, duplicates
+   |  IN pipelines: column alignment, datatype and format checks (light: few mandatory fields)
    v
 IN Delta tables  -- rejected rows --&gt; IN_Error_Info
-   |  ODM pipelines: business rules, derived tables, dealer-scoped reloads
+   |  ODM pipelines: mandatory keys, master data, duplicates, business rules,
+   |                 derived tables, dealer-scoped reloads
    v
 ODM Delta tables -- rejected rows --&gt; ODM_Error_Info
    |  LSU pipelines: dimension members first, then facts; net change + deletions
@@ -323,7 +324,7 @@ GraphCube (push upload) --&gt; post-load planning procedures (parallel sets)
   't18-09': {
     s: 'The layers separate concerns: IN catches bad data early and reports it, ODM holds clean business data independent of the planning model, and LSU shapes it for GraphCube. That makes errors traceable, logic reusable, reruns possible from any layer, and much of the code generated and standardised.',
     a: `<ul>
-<li><b>Data quality at the door:</b> IN validates every row (mandatory, type, format, master data, duplicates) and records why rows were rejected. Bad rows never reach the plan, and the business gets an error report.</li>
+<li><b>Data quality at the door:</b> every row is validated (IN checks structure, types and formats; ODM enforces mandatory keys, master data and duplicates) and the reason for each rejection is recorded. Bad rows never reach the plan, and the business gets an error report.</li>
 <li><b>Decoupling:</b> ODM is a clean business model. If the GraphCube model changes, only LSU changes. If a source changes, only IN and ODM change.</li>
 <li><b>Reuse:</b> one ODM table feeds many LSU outputs (for example parts members needed by several facts).</li>
 <li><b>Restartability:</b> each layer persists as Delta tables, so after a failure you rerun from that layer instead of pulling from the source again.</li>

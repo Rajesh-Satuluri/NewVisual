@@ -90,21 +90,22 @@ Object.assign(window.INT3_ANSWERS, {
     tip: 'Mention that you would move queries to a control table if you rebuilt it, so changes need no republish.'
   },
   't19-08': {
-    s: 'Each feed had an IN pipeline: read the parquet, align columns to the configured field list, run mandatory, data type, format and master-data checks, write errors to IN_Error_Info, overwrite the In_ Delta table, and log counts in BatchDetailsNew.',
+    s: 'Each feed had an IN pipeline: read the parquet, align columns to the configured field list, run the configured validations (in our project mostly data type and format, because almost no IN fields were marked mandatory), write errors to IN_Error_Info, overwrite the In_ Delta table, and log counts in BatchDetailsNew.',
     a: `<ol>
 <li>Convert all columns to string, then align to the configured field list (missing columns added, extra ones dropped).</li>
 <li>Optional preValidate user exit.</li>
 <li>Add <code>record_id</code> and <code>is_valid = 1</code>.</li>
-<li>Mandatory → data type → parser (formats) → master data → duplicates (configured per feed).</li>
+<li>Mandatory → data type → parser (formats) → master data → duplicates. The framework runs every check, but each only acts on the fields configured for it. <b>In our project almost no IN fields were mandatory</b> (27 of 29 feeds had none), so IN mainly landed the data and checked types and formats. The strict rules (mandatory keys, master data, duplicates) were enforced in <b>ODM</b>.</li>
 <li>Union the error frames and append to <code>IN_Error_Info</code> with the batch id.</li>
 <li>Optional postValidate user exit, then overwrite <code>In_&lt;entity&gt;</code>.</li>
 <li>Insert totals, warnings and errors into <code>BatchDetailsNew</code>.</li>
 </ol>
+<p>Why? IN stays a faithful copy of the source, and the business rules live in one place (ODM) where they can be changed without touching the landing step.</p>
 <p>Rows are <b>flagged, not removed</b>: <code>is_valid</code> is 1 (valid), -1 (warning) or -2 (error). ODM reads only 1 and -1.</p>`,
     tip: 'The flag-not-delete detail is a good differentiator; mention it.'
   },
   't19-09': {
-    s: 'ODM reads valid IN rows, casts to the target schema and applies business rules: defaults for blanks, time buckets, per-dealer refresh, derived tables, master data checks and de-duplication.',
+    s: 'ODM reads valid IN rows, casts to the target schema and applies business rules: defaults for blanks, time buckets, per-dealer refresh, derived tables, and the mandatory-key, master data and de-duplication checks, which in our project lived in ODM rather than IN.',
     a: `<ul>
 <li><b>Defaults</b>: a blank product line becomes "Undefined".</li>
 <li><b>Time buckets</b>: customer demand gets quantity for 0-12, 12-24 and 24-36 months back from the invoice date.</li>

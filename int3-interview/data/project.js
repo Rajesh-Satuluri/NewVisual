@@ -8,8 +8,8 @@ window.INT3_PROJECT = {
   ],
   layers: [
     { name: 'Source', sub: 'Cloud data warehouse views', note: 'Read by PySpark with the Snowflake Spark connector, key-pair auth, one iterator run per view' },
-    { name: 'IN', sub: 'Raw parquet → validated Delta', note: 'Align columns, mandatory / type / format / master-data / duplicate checks, is_valid flag, errors to IN_Error_Info' },
-    { name: 'ODM', sub: 'Business rules', note: 'Reads is_valid 1 and -1, defaults, time buckets, derived tables, dealer-level delete and insert' },
+    { name: 'IN', sub: 'Raw parquet → validated Delta', note: 'Align columns, data type and format checks (few mandatory fields here), is_valid flag, errors to IN_Error_Info' },
+    { name: 'ODM', sub: 'Business rules', note: 'Reads is_valid 1 and -1, mandatory keys, master data, duplicates, defaults, time buckets, derived tables, dealer-level delete and insert' },
     { name: 'LSU', sub: 'GraphCube shape', note: 'Fan-out to dimensions and facts, net change, deletion indicators' },
     { name: 'GraphCube', sub: 'Planning model', note: 'Push via connectors, then post-load procedures and plugins' },
     { name: 'LSD / Outbound', sub: 'Downloads & feeds', note: 'Last-run copies for net change, checks, outbound files and processed flags' }
@@ -50,7 +50,7 @@ window.INT3_PROJECT = {
     ['Dealer inventory & forecast', 'Key = dealer, branch, part, date. Extract timestamp formatted by batch type.', 'Intra-day: delete the changed dealers\u2019 rows, insert new ones. Weekly: full refresh within a 24-month window.', 'Parts and dealer dimensions + inventory facts, normal and net change'],
     ['Dealer open purchase orders', 'Key = dealer, order, line. Dates cast and validated.', 'Same dealer-level delete and insert as inventory.', 'Document and parts dimensions + open PO facts'],
     ['Dealer BOM', 'Major component and piece-part numbers, cleaned part numbers.', 'Splits into several ODM targets; old BOM nulled out before reload.', 'From/to item, equipment, submitted part dimensions + BOM facts'],
-    ['Parts master', 'Key = part number, ~13 columns validated.', 'Full overwrite weekly; feeds many LSU pipelines.', 'Item dimension + attributes, deletion indicator'],
+    ['Parts master', 'Key = part number, ~13 columns typed and checked.', 'Full overwrite weekly; feeds many LSU pipelines.', 'Item dimension + attributes, deletion indicator'],
     ['Customer demand', 'Invoice date, quantity, product line.', 'Blank product line → "Undefined"; 0–12, 12–24, 24–36 month demand buckets.', 'Model, document, product line dimensions + demand facts'],
     ['Supersession', 'Part replacement chains.', 'Derived table builds from/to chains, top-of-chain flag, replacement type.', 'From/to item dimensions + supersession facts']
   ],

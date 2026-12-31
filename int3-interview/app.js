@@ -269,7 +269,7 @@
       '<div class="section-h">Batches</div><div class="cheat-grid">' + P.batches.map(function (b) {
         return '<div class="cheat batch-' + b.color + '"><h3>' + esc(b.name) + ' <span class="when">' + esc(b.when) + '</span></h3><ol>' + b.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol></div>';
       }).join('') + '</div>' +
-      '<div class="section-h">Key interfaces & business rules</div><div class="table-wrap"><table><tr><th>Interface</th><th>IN validation</th><th>ODM logic</th><th>LSU / GraphCube</th></tr>' +
+      '<div class="section-h">Key interfaces & business rules</div><div class="table-wrap"><table><tr><th>Interface</th><th>Keys &amp; validation</th><th>ODM logic</th><th>LSU / GraphCube</th></tr>' +
       P.rules.map(function (r) { return '<tr>' + r.map(function (c, i) { return i ? '<td>' + esc(c) + '</td>' : '<td><b>' + esc(c) + '</b></td>'; }).join('') + '</tr>'; }).join('') + '</table></div>' +
       '<div class="section-h">If a batch fails</div><div class="howto"><ol>' + P.recovery.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div>' +
       '<div class="section-h">Practise</div><div class="topic-grid">' + TOPICS.filter(function (t) { return t.group === 'My Project'; }).map(topicCard).join('') + '</div>';
