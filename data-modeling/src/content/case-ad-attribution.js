@@ -239,6 +239,52 @@ export const caseAdAttributionLesson = {
           fx: [{ pulse: 'last click: c_11 = 1.0' }, { pulse: 'linear: c_10 = 0.5 · c_11 = 0.5', tone: 'good', at: 500 }] },
       ],
       scene: { view: 'attrib', note: 'cv_1 → clk_5 (c_11), cv_2 → clk_6 (c_10); cv_3 outside 7 days; cv_4 had no click.' },
+      task: { kind: 'sql', title: 'Last valid click within 7 days',
+        prompt: `Credit each conversion to the <b>latest valid click</b> (<code>is_valid = 1</code>) by the same <code>user_id</code> on the same advertiser’s ads (<code>advertiser_key</code>) with <code>conv_ts − 7 days &lt; click_ts ≤ conv_ts</code>; break ties on time by the larger <code>click_id</code>. Timestamps are UTC text. Return <b>one row per conversion</b>, all four of them, columns <code>conv_id</code>, <code>click_id</code> and <code>campaign_key</code>, with NULLs when no click qualifies, ordered by <code>conv_id</code>. Queries run on SQLite in your browser (SQLite dialect).`,
+        setup: `CREATE TABLE fact_click (click_id TEXT, impression_id TEXT, user_id TEXT, advertiser_key INTEGER, campaign_key INTEGER,
+  click_ts TEXT, cost_micros INTEGER, is_valid INTEGER);
+INSERT INTO fact_click VALUES
+ ('clk_1', 'imp_1',  'ada', 3, 10, '2026-03-10 09:01:00',  800000, 1),
+ ('clk_2', 'imp_1',  'ada', 3, 10, '2026-03-10 09:01:01',       0, 0),
+ ('clk_3', 'imp_2',  'ben', 3, 10, '2026-03-10 09:06:00',  800000, 1),
+ ('clk_6', 'imp_4',  'dee', 3, 10, '2026-03-10 09:21:00',  800000, 1),
+ ('clk_4', NULL,     'dee', 3, 10, '2026-03-10 09:30:00',       0, 0),
+ ('clk_5', 'imp_5',  'ada', 3, 11, '2026-03-10 10:01:00', 1200000, 1),
+ ('clk_8', 'imp_20', 'dee', 5, 50, '2026-03-12 20:00:00',  500000, 1),
+ ('clk_7', 'imp_9',  'ada', 3, 10, '2026-03-13 09:00:00',  800000, 1);
+CREATE TABLE fact_conversion (conv_id TEXT, advertiser_key INTEGER, user_id TEXT, conv_ts TEXT, received_at TEXT, value_micros INTEGER);
+INSERT INTO fact_conversion VALUES
+ ('cv_1', 3, 'ada', '2026-03-12 15:00:00', '2026-03-12 15:01:00', 64000000),
+ ('cv_2', 3, 'dee', '2026-03-13 18:00:00', '2026-03-16 09:00:00', 89000000),
+ ('cv_3', 3, 'ben', '2026-03-20 08:00:00', '2026-03-20 08:02:00', 55000000),
+ ('cv_4', 3, 'cy',  '2026-03-11 12:00:00', '2026-03-11 12:00:30', 30000000);`,
+        tables: ['fact_click', 'fact_conversion'],
+        starter: `SELECT v.conv_id, c.click_id, c.campaign_key
+FROM fact_conversion v
+JOIN fact_click c ON c.user_id = v.user_id
+ORDER BY v.conv_id, c.click_ts;`,
+        solution: `WITH cand AS (
+  SELECT v.conv_id, c.click_id, c.campaign_key,
+    ROW_NUMBER() OVER (PARTITION BY v.conv_id
+                       ORDER BY c.click_ts DESC, c.click_id DESC) AS rn
+  FROM fact_conversion v
+  JOIN fact_click c
+    ON c.user_id = v.user_id
+   AND c.advertiser_key = v.advertiser_key
+   AND c.is_valid = 1
+   AND c.click_ts <= v.conv_ts
+   AND c.click_ts > datetime(v.conv_ts, '-7 days'))
+SELECT v.conv_id, c.click_id, c.campaign_key
+FROM fact_conversion v
+LEFT JOIN cand c ON c.conv_id = v.conv_id AND c.rn = 1
+ORDER BY v.conv_id;`,
+        ordered: true,
+        hints: [
+          'Every rule goes in the join: same user, same advertiser, <code>is_valid = 1</code>, <code>click_ts &lt;= conv_ts</code> and <code>click_ts &gt; datetime(conv_ts, \'-7 days\')</code>. Run the starter to see which clicks each rule removes.',
+          'Rank the candidates per conversion with <code>ROW_NUMBER() OVER (PARTITION BY conv_id ORDER BY click_ts DESC, click_id DESC)</code> and keep <code>rn = 1</code>.',
+          'Start from <code>fact_conversion</code> and <code>LEFT JOIN</code> the winners, so cv_3 and cv_4 come back with NULLs.',
+        ],
+        explain: `cv_1 → clk_5 (campaign 11), cv_2 → clk_6 (10), cv_3 and cv_4 → nothing. Ada clicked again on 13 March (clk_7), after she converted; without <code>click_ts &lt;= conv_ts</code> it would steal the credit. Dee’s bot click clk_4 is later than clk_6 but invalid, and clk_8 is on another advertiser’s ad. First-click would give cv_1 to clk_1. Ben’s only click is 9 days 22 hours before cv_3, and Cy never clicked.` },
     },
 
     { // 6 — TECHNIQUE: metric SQL #2 CTR & CPA
@@ -270,6 +316,72 @@ export const caseAdAttributionLesson = {
           fx: [{ pulse: 'before 16 Mar: 0 conversions, CPA —', tone: 'warn' }, { tag: ['c_10 · 10 Mar (LA).CPA', 'restated'], tone: 'info', at: 500 }] },
       ],
       scene: { view: 'ctr', note: 'c_10 on 10 March (Los Angeles): 5 impressions, 3 clicks, CTR 60%, $2.40, 1 conversion, CPA $2.40.' },
+      task: { kind: 'sql', title: 'CTR and CPA per campaign, Los Angeles day',
+        prompt: `Trailhead reports in Los Angeles time, which is <b>UTC−7</b> on these dates, so a timestamp’s local day is <code>date(ts, '-7 hours')</code>. For <b>10 March 2026 (Los Angeles)</b>, return one row per campaign with impressions that day, columns <code>campaign_key</code>, <code>imps</code>, <code>clicks</code> (valid only), <code>ctr</code> = clicks ÷ imps (a fraction), <code>spend_usd</code> (valid clicks’ <code>cost_micros</code> ÷ 1,000,000) and <code>cpa_usd</code> = spend ÷ attributed conversions, where a conversion counts on the local day of the <b>click</b> it is credited to (<code>attributed_conversion</code>). Order by <code>campaign_key</code>.`,
+        setup: `CREATE TABLE fact_impression (impression_id TEXT, imp_ts TEXT, campaign_key INTEGER, ad_key INTEGER, user_id TEXT);
+INSERT INTO fact_impression VALUES
+ ('imp_8', '2026-03-10 06:30:00', 10, 1001, 'eve'),
+ ('imp_1', '2026-03-10 09:00:00', 10, 1001, 'ada'),
+ ('imp_2', '2026-03-10 09:05:00', 10, 1001, 'ben'),
+ ('imp_3', '2026-03-10 09:10:00', 10, 1001, 'cy'),
+ ('imp_4', '2026-03-10 09:20:00', 10, 1001, 'dee'),
+ ('imp_5', '2026-03-10 10:00:00', 11, 1101, 'ada'),
+ ('imp_6', '2026-03-10 10:02:00', 11, 1101, 'ben'),
+ ('imp_7', '2026-03-10 16:00:00', 10, 1001, 'ada'),
+ ('imp_9', '2026-03-13 08:59:00', 10, 1001, 'ada');
+CREATE TABLE fact_click (click_id TEXT, impression_id TEXT, user_id TEXT, advertiser_key INTEGER, campaign_key INTEGER,
+  click_ts TEXT, cost_micros INTEGER, is_valid INTEGER);
+INSERT INTO fact_click VALUES
+ ('clk_1', 'imp_1', 'ada', 3, 10, '2026-03-10 09:01:00',  800000, 1),
+ ('clk_2', 'imp_1', 'ada', 3, 10, '2026-03-10 09:01:01',       0, 0),
+ ('clk_3', 'imp_2', 'ben', 3, 10, '2026-03-10 09:06:00',  800000, 1),
+ ('clk_6', 'imp_4', 'dee', 3, 10, '2026-03-10 09:21:00',  800000, 1),
+ ('clk_4', NULL,    'dee', 3, 10, '2026-03-10 09:30:00',       0, 0),
+ ('clk_5', 'imp_5', 'ada', 3, 11, '2026-03-10 10:01:00', 1200000, 1),
+ ('clk_7', 'imp_9', 'ada', 3, 10, '2026-03-13 09:00:00',  800000, 1);
+CREATE TABLE attributed_conversion (conv_id TEXT, click_id TEXT, campaign_key INTEGER, click_ts TEXT);
+INSERT INTO attributed_conversion VALUES
+ ('cv_1', 'clk_5', 11, '2026-03-10 10:01:00'),
+ ('cv_2', 'clk_6', 10, '2026-03-10 09:21:00');`,
+        tables: ['fact_impression', 'fact_click', 'attributed_conversion'],
+        starter: `WITH imp AS (
+  SELECT campaign_key, COUNT(*) AS imps
+  FROM fact_impression
+  WHERE date(imp_ts, '-7 hours') = '2026-03-10'
+  GROUP BY campaign_key)
+SELECT * FROM imp
+ORDER BY campaign_key;`,
+        solution: `WITH imp AS (
+  SELECT campaign_key, COUNT(*) AS imps
+  FROM fact_impression
+  WHERE date(imp_ts, '-7 hours') = '2026-03-10'
+  GROUP BY campaign_key),
+clk AS (
+  SELECT campaign_key, COUNT(*) AS clicks, SUM(cost_micros) AS cost
+  FROM fact_click
+  WHERE is_valid = 1 AND date(click_ts, '-7 hours') = '2026-03-10'
+  GROUP BY campaign_key),
+cv AS (
+  SELECT campaign_key, COUNT(*) AS convs
+  FROM attributed_conversion
+  WHERE date(click_ts, '-7 hours') = '2026-03-10'
+  GROUP BY campaign_key)
+SELECT imp.campaign_key, imp.imps,
+  COALESCE(clk.clicks, 0) AS clicks,
+  1.0 * COALESCE(clk.clicks, 0) / imp.imps AS ctr,
+  COALESCE(clk.cost, 0) / 1e6 AS spend_usd,
+  clk.cost / 1e6 / NULLIF(cv.convs, 0) AS cpa_usd
+FROM imp
+LEFT JOIN clk ON clk.campaign_key = imp.campaign_key
+LEFT JOIN cv ON cv.campaign_key = imp.campaign_key
+ORDER BY imp.campaign_key;`,
+        ordered: true,
+        hints: [
+          'Aggregate each fact to one row per campaign <b>before</b> joining. Joining impressions to clicks on <code>campaign_key</code> pairs every impression with every click: 5 × 3 = 15 rows for campaign 10.',
+          'Use the local day everywhere: <code>date(ts, \'-7 hours\')</code>. Eve’s impression at 06:30 UTC was 23:30 on 9 March in Los Angeles.',
+          'Only valid clicks count (<code>is_valid = 1</code>), and SQLite divides integers: <code>1.0 * clicks / imps</code>.',
+        ],
+        explain: `Campaign 10: 5 impressions, 3 clicks, CTR 0.6, $2.40 spend, 1 conversion, CPA $2.40. Campaign 11: 2, 1, 0.5, $1.20, CPA $1.20. By UTC date campaign 10 has 6 impressions and a CTR of 0.5; counting the invalid clicks gives it 5 clicks; and the impression-to-click join reports 15 impressions.` },
     },
 
     { // 7 — TRADEOFF: curveball scale

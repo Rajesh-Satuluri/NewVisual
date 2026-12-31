@@ -194,6 +194,69 @@ export const caseHomeRentalsLesson = {
           fx: [{ pulse: 'by check-in month', tone: 'bad' }, { cross: 'by check-in month', at: 600 }] },
       ],
       scene: { view: 'occupancy', note: 'L10, April 2027: 16 booked ÷ (30 − 4 blocked) = 61.5%; by check-in month would say 46.7%.' },
+      task: { kind: 'sql', title: 'Occupancy per listing for April 2027',
+        prompt: `<code>fct_listing_night</code> is the periodic snapshot: one row per listing-night with its final <code>status</code> (<code>booked</code>, <code>blocked</code> or <code>open</code>), keyed by the SCD 2 surrogate <code>listing_key</code>; <code>dim_listing</code> maps each key to its durable <code>listing_id</code>. Occupancy = booked nights ÷ sellable nights, where sellable means not blocked by the host. Return <b>one row per listing for April 2027</b>, columns <code>listing_id</code>, <code>booked</code>, <code>sellable</code> and <code>occ_pct</code> = <code>ROUND(100.0 * booked / sellable, 1)</code>, ordered by <code>listing_id</code>. Queries run on SQLite in your browser (SQLite dialect).`,
+        setup: `CREATE TABLE dim_listing (listing_key INTEGER PRIMARY KEY, listing_id INTEGER, title TEXT, city TEXT,
+  instant_book INTEGER, valid_from TEXT, valid_to TEXT);
+INSERT INTO dim_listing VALUES
+ (501, 10, 'Alfama loft',  'Lisbon', 0, '2026-01-15', '2027-04-10'),
+ (502, 10, 'Alfama loft',  'Lisbon', 1, '2027-04-10', '9999-12-31'),
+ (511, 11, 'Graça studio', 'Lisbon', 1, '2026-05-01', '9999-12-31'),
+ (521, 12, 'Ribeira flat', 'Porto',  0, '2026-03-01', '9999-12-31');
+CREATE TABLE fct_listing_night (listing_key INTEGER, night TEXT, status TEXT, price_cents INTEGER, booking_id TEXT);
+INSERT INTO fct_listing_night
+WITH RECURSIVE d(night) AS (SELECT '2027-03-30' UNION ALL SELECT date(night, '+1 day') FROM d WHERE night < '2027-04-30'),
+n AS (SELECT night, CASE WHEN night < '2027-04-10' THEN 501 ELSE 502 END AS listing_key,
+  CASE WHEN night < '2027-04-03' THEN 'B0'
+       WHEN night BETWEEN '2027-04-05' AND '2027-04-08' THEN 'B1'
+       WHEN night BETWEEN '2027-04-12' AND '2027-04-14' THEN 'B2'
+       WHEN night BETWEEN '2027-04-22' AND '2027-04-28' THEN 'B3' END AS booking_id,
+  night BETWEEN '2027-04-16' AND '2027-04-19' AS blocked FROM d)
+SELECT listing_key, night,
+  CASE WHEN booking_id IS NOT NULL THEN 'booked' WHEN blocked THEN 'blocked' ELSE 'open' END,
+  CASE WHEN strftime('%w', night) IN ('5', '6') THEN 11000 ELSE 9000 END, booking_id
+FROM n;
+INSERT INTO fct_listing_night
+WITH RECURSIVE d(night) AS (SELECT '2027-04-01' UNION ALL SELECT date(night, '+1 day') FROM d WHERE night < '2027-04-30'),
+n AS (SELECT night,
+  CASE WHEN night BETWEEN '2027-04-02' AND '2027-04-04' THEN 'B4'
+       WHEN night BETWEEN '2027-04-09' AND '2027-04-11' THEN 'B5'
+       WHEN night BETWEEN '2027-04-23' AND '2027-04-25' THEN 'B6' END AS booking_id FROM d)
+SELECT 511, night, CASE WHEN booking_id IS NULL THEN 'open' ELSE 'booked' END, 8000, booking_id FROM n;
+INSERT INTO fct_listing_night
+WITH RECURSIVE d(night) AS (SELECT '2027-04-01' UNION ALL SELECT date(night, '+1 day') FROM d WHERE night < '2027-04-30'),
+n AS (SELECT night,
+  CASE WHEN night BETWEEN '2027-04-01' AND '2027-04-07' THEN 'B7'
+       WHEN night BETWEEN '2027-04-10' AND '2027-04-16' THEN 'B8'
+       WHEN night BETWEEN '2027-04-20' AND '2027-04-26' THEN 'B9' END AS booking_id,
+  night BETWEEN '2027-04-28' AND '2027-04-29' AS blocked FROM d)
+SELECT 521, night,
+  CASE WHEN booking_id IS NOT NULL THEN 'booked' WHEN blocked THEN 'blocked' ELSE 'open' END,
+  7500, booking_id
+FROM n;`,
+        tables: ['fct_listing_night', 'dim_listing'],
+        starter: `SELECT f.listing_key, f.status, COUNT(*) AS nights
+FROM fct_listing_night f
+GROUP BY f.listing_key, f.status
+ORDER BY f.listing_key, f.status;`,
+        solution: `WITH n AS (
+  SELECT d.listing_id,
+    SUM(f.status = 'booked') AS booked,
+    SUM(f.status <> 'blocked') AS sellable
+  FROM fct_listing_night f
+  JOIN dim_listing d ON d.listing_key = f.listing_key
+  WHERE f.night >= '2027-04-01' AND f.night < '2027-05-01'
+  GROUP BY d.listing_id)
+SELECT listing_id, booked, sellable,
+  ROUND(100.0 * booked / NULLIF(sellable, 0), 1) AS occ_pct
+FROM n
+ORDER BY listing_id;`,
+        ordered: true,
+        hints: [
+          'Run the starter: L10 appears under two keys (501 until 10 April, then 502), and the table also holds 30 and 31 March. Join <code>dim_listing</code> and group by <code>listing_id</code>; keep only April nights.',
+          'Booked and sellable are conditional counts: <code>SUM(f.status = \'booked\')</code> and <code>SUM(f.status &lt;&gt; \'blocked\')</code>. A comparison is 1 or 0 in SQLite.',
+        ],
+        explain: `L10 16 ÷ 26 = 61.5%, L11 9 ÷ 30 = 30.0%, L12 21 ÷ 28 = 75.0%. Dividing by every night in the month gives L10 53.3%; grouping by <code>listing_key</code> splits L10 into two rows; forgetting the month filter adds dev’s two March nights (18 ÷ 28). Counting bookings by check-in month instead of nights would lose B0’s two April nights too (14 ÷ 30 = 46.7%).` },
     },
 
     { // 5 — METRIC SQL #2: conversion
@@ -223,6 +286,56 @@ export const caseHomeRentalsLesson = {
           fx: [{ cross: '2 bookings ÷ 8 searches' }, { pulse: 'Apr 1 cohort is final on Apr 8', at: 600 }] },
       ],
       scene: { view: 'funnel', note: 'Apr 1 Lisbon searchers: 5 → viewed 4 → requested 3 → confirmed 2 = 40% (not 2 / 8 searches).' },
+      task: { kind: 'sql', title: 'Search-to-book conversion for the 1 April cohort',
+        prompt: `Of the users who searched <b>Lisbon</b> on <b>1 April 2027, Lisbon time</b> (<code>search_date_local</code>), what share have a <b>confirmed</b> booking that was requested within 7 days of their first search that day (<code>first_ts ≤ requested_at &lt; first_ts + 7 days</code>)? Timestamps are UTC text. Return <b>one row</b>, columns <code>searchers</code>, <code>bookers</code> and <code>conversion_pct</code> = <code>ROUND(100.0 * bookers / searchers, 1)</code>.`,
+        setup: `CREATE TABLE fct_search (search_id TEXT, user_id TEXT, market TEXT, event_ts TEXT, search_date_local TEXT);
+INSERT INTO fct_search VALUES
+ ('s00', 'ada',  'lisbon', '2027-03-31 18:00:00', '2027-03-31'),
+ ('s01', 'ada',  'lisbon', '2027-04-01 08:00:00', '2027-04-01'),
+ ('s02', 'ada',  'lisbon', '2027-04-01 08:20:00', '2027-04-01'),
+ ('s03', 'ben',  'lisbon', '2027-04-01 10:00:00', '2027-04-01'),
+ ('s04', 'ben',  'lisbon', '2027-04-01 10:30:00', '2027-04-01'),
+ ('s05', 'hana', 'porto',  '2027-04-01 11:00:00', '2027-04-01'),
+ ('s06', 'ben',  'porto',  '2027-04-01 11:30:00', '2027-04-01'),
+ ('s07', 'cara', 'lisbon', '2027-04-01 12:00:00', '2027-04-01'),
+ ('s08', 'eli',  'lisbon', '2027-04-01 15:00:00', '2027-04-01'),
+ ('s09', 'ada',  'lisbon', '2027-04-01 19:00:00', '2027-04-01'),
+ ('s10', 'fay',  'lisbon', '2027-04-01 21:00:00', '2027-04-01'),
+ ('s11', 'gus',  'lisbon', '2027-04-01 23:30:00', '2027-04-02');
+CREATE TABLE fct_booking (booking_id TEXT, listing_key INTEGER, guest_id TEXT, requested_at TEXT, confirmed_at TEXT, status TEXT);
+INSERT INTO fct_booking VALUES
+ ('B5', 521, 'fay',  '2027-03-20 10:00:00', '2027-03-20 10:30:00', 'confirmed'),
+ ('B1', 501, 'ada',  '2027-04-01 09:00:00', '2027-04-01 11:00:00', 'confirmed'),
+ ('B6', 511, 'ada',  '2027-04-02 09:00:00', '2027-04-02 09:40:00', 'confirmed'),
+ ('B4', 511, 'eli',  '2027-04-02 16:00:00', NULL,                  'declined'),
+ ('B7', 511, 'gus',  '2027-04-02 10:00:00', '2027-04-02 10:05:00', 'confirmed'),
+ ('B2', 501, 'ben',  '2027-04-03 10:00:00', '2027-04-03 12:00:00', 'confirmed'),
+ ('B3', 501, 'cara', '2027-04-09 14:00:00', '2027-04-09 14:30:00', 'confirmed');`,
+        tables: ['fct_search', 'fct_booking'],
+        starter: `-- 1. the cohort: who searched Lisbon on 1 April (local), and when first?
+-- 2. which of them have a confirmed booking requested in the 7-day window?
+SELECT NULL AS searchers, NULL AS bookers, NULL AS conversion_pct;`,
+        solution: `WITH s AS (
+  SELECT user_id, MIN(event_ts) AS first_ts
+  FROM fct_search
+  WHERE market = 'lisbon'
+    AND search_date_local = '2027-04-01'
+  GROUP BY user_id)
+SELECT COUNT(DISTINCT s.user_id) AS searchers,
+  COUNT(DISTINCT b.guest_id) AS bookers,
+  ROUND(100.0 * COUNT(DISTINCT b.guest_id) / COUNT(DISTINCT s.user_id), 1) AS conversion_pct
+FROM s
+LEFT JOIN fct_booking b
+  ON b.guest_id = s.user_id
+ AND b.confirmed_at IS NOT NULL
+ AND b.requested_at >= s.first_ts
+ AND b.requested_at < datetime(s.first_ts, '+7 days');`,
+        hints: [
+          'Build the cohort first, one row per user: <code>market = \'lisbon\'</code>, <code>search_date_local = \'2027-04-01\'</code>, <code>MIN(event_ts) AS first_ts</code>. The unit is the searcher, not the search.',
+          'Put every booking condition in the <code>ON</code> clause of a <code>LEFT JOIN</code>: in <code>WHERE</code> they drop the people who did not book, and the rate becomes 100%.',
+          'Count <code>DISTINCT b.guest_id</code>: ada has two bookings in her window.',
+        ],
+        explain: `5 searchers, 2 bookers, 40.0%. Per search event it would be 2 ÷ 8 = 25%. eli’s request was declined, cara requested on 9 April (more than 7 days after her first search), and fay’s confirmed booking was requested on 20 March, before she searched. gus searched at 23:30 UTC, which is 00:30 on 2 April in Lisbon, so he is in the next day’s cohort; using <code>date(event_ts)</code> adds him and gives 50%. hana searched Porto.` },
     },
 
     { // 6 — CURVEBALL: SCALE (numbers)

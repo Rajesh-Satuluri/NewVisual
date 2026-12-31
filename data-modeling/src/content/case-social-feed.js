@@ -241,6 +241,42 @@ GROUP BY day;
           fx: [{ pulse: 'day = created_date' }, { pulse: 'Chen and Dee posted nothing', at: 400 }] },
       ],
       scene: { view: 'dap', note: 'Three posts by two authors on 10 March: COUNT(*) = 3, COUNT(DISTINCT author_id) = 2.' },
+      task: { kind: 'sql', title: 'Daily active posters, 9 to 11 March',
+        prompt: `<code>fct_post</code> has one row per post, with its UTC <code>created_date</code> and a <code>post_type</code> of <code>'original'</code> or <code>'reshare'</code>. Users: 101 Ada, 102 Ben, 103 Chen, 104 Dee. Return <b>one row per day from 9 to 11 March 2026</b>, columns <code>day</code> and <code>dap</code> (distinct users with at least one <b>original</b> post that day), ordered by <code>day</code>. Queries run on SQLite in your browser (SQLite dialect).`,
+        setup: `CREATE TABLE fct_post (post_id INTEGER PRIMARY KEY, author_id INTEGER, post_type TEXT, created_at TEXT, created_date TEXT);
+INSERT INTO fct_post VALUES
+ (4901, 103, 'original', '2026-03-09 08:00:00', '2026-03-09'),
+ (4902, 103, 'original', '2026-03-09 12:30:00', '2026-03-09'),
+ (4903, 104, 'reshare',  '2026-03-09 18:00:00', '2026-03-09'),
+ (4904, 102, 'original', '2026-03-09 22:15:00', '2026-03-09'),
+ (5001, 101, 'original', '2026-03-10 09:00:00', '2026-03-10'),
+ (5002, 102, 'original', '2026-03-10 14:00:00', '2026-03-10'),
+ (5003, 101, 'original', '2026-03-10 20:00:00', '2026-03-10'),
+ (5004, 102, 'reshare',  '2026-03-10 21:00:00', '2026-03-10'),
+ (5005, 104, 'original', '2026-03-11 08:00:00', '2026-03-11'),
+ (5006, 101, 'reshare',  '2026-03-11 09:30:00', '2026-03-11'),
+ (5007, 104, 'original', '2026-03-11 13:00:00', '2026-03-11'),
+ (5008, 103, 'reshare',  '2026-03-11 17:45:00', '2026-03-11'),
+ (5009, 102, 'original', '2026-03-12 00:10:00', '2026-03-12');`,
+        tables: ['fct_post'],
+        starter: `SELECT created_date AS day,
+  COUNT(*) AS dap
+FROM fct_post
+GROUP BY created_date
+ORDER BY day;`,
+        solution: `SELECT created_date AS day,
+  COUNT(DISTINCT author_id) AS dap
+FROM fct_post
+WHERE created_date BETWEEN '2026-03-09' AND '2026-03-11'
+  AND post_type = 'original'
+GROUP BY created_date
+ORDER BY day;`,
+        ordered: true,
+        hints: [
+          'Two filters: the three days, and <code>post_type = \'original\'</code>. Reshares are not posting.',
+          '<code>COUNT(*)</code> counts posts. Chen posted twice on 9 March and Ada twice on 10 March; count distinct <code>author_id</code>.',
+        ],
+        explain: `The answer is 2, 2, 1. <code>COUNT(*)</code> gives 3, 3, 2 (posts, not posters), and leaving reshares in gives 3, 2, 3: Dee’s and Chen’s reshares are not original posts. Note that 2 + 2 + 1 = 5 is not the number of people who posted in those three days (Chen, Ben, Ada and Dee: 4); a 3-day figure needs its own distinct count.` },
     },
 
     { // 6 — TECHNIQUE / metric 2: like-rate 24h
@@ -293,6 +329,60 @@ GROUP BY p.post_id;
           fx: [{ sweep: ['window = created_at + 24 h', 'LEFT JOIN keeps posts', 'denominator: distinct viewers'] }] },
       ],
       scene: { view: 'likerate', note: 'Per-post 24-hour windows: 5001 = 2 ÷ 3, 5002 = 1 ÷ 2, 5003 = 1 ÷ 2 (Ben’s like after midnight still counts).' },
+      task: { kind: 'sql', title: 'Like-rate in each post’s first 24 hours',
+        prompt: `For each post created on <b>10 March 2026</b> (UTC), return <code>post_id</code> and <code>like_rate_24h</code> = distinct users who liked it ÷ distinct users who viewed it, counting only events with <code>created_at ≤ event_ts &lt; created_at + 24 hours</code>. One row per post, <b>including posts nobody liked</b> (rate 0), ordered by <code>post_id</code>. Timestamps are UTC text; <code>datetime(created_at, '+24 hours')</code> gives the end of a post’s window.`,
+        setup: `CREATE TABLE fct_post (post_id INTEGER PRIMARY KEY, author_id INTEGER, post_type TEXT, created_at TEXT, created_date TEXT);
+INSERT INTO fct_post VALUES
+ (4904, 102, 'original', '2026-03-09 22:15:00', '2026-03-09'),
+ (5001, 101, 'original', '2026-03-10 09:00:00', '2026-03-10'),
+ (5002, 102, 'original', '2026-03-10 14:00:00', '2026-03-10'),
+ (5003, 101, 'original', '2026-03-10 20:00:00', '2026-03-10'),
+ (5004, 102, 'reshare',  '2026-03-10 21:00:00', '2026-03-10');
+CREATE TABLE fct_engagement (event_id TEXT PRIMARY KEY, post_id INTEGER, actor_id INTEGER, author_id INTEGER, action TEXT, event_ts TEXT, event_date TEXT);
+INSERT INTO fct_engagement VALUES
+ ('e01', 4904, 101, 102, 'view', '2026-03-10 07:00:00', '2026-03-10'),
+ ('e02', 4904, 101, 102, 'like', '2026-03-10 07:01:00', '2026-03-10'),
+ ('e03', 5001, 102, 101, 'view', '2026-03-10 10:30:00', '2026-03-10'),
+ ('e04', 5001, 102, 101, 'like', '2026-03-10 11:00:00', '2026-03-10'),
+ ('e05', 5001, 102, 101, 'like', '2026-03-10 11:00:02', '2026-03-10'),
+ ('e06', 5001, 103, 101, 'view', '2026-03-10 14:50:00', '2026-03-10'),
+ ('e07', 5001, 103, 101, 'like', '2026-03-10 15:00:00', '2026-03-10'),
+ ('e08', 5002, 101, 102, 'view', '2026-03-10 15:50:00', '2026-03-10'),
+ ('e09', 5002, 101, 102, 'like', '2026-03-10 16:00:00', '2026-03-10'),
+ ('e10', 5002, 104, 102, 'view', '2026-03-10 18:00:00', '2026-03-10'),
+ ('e11', 5003, 103, 101, 'view', '2026-03-10 21:00:00', '2026-03-10'),
+ ('e12', 5004, 103, 102, 'view', '2026-03-10 21:30:00', '2026-03-10'),
+ ('e13', 5001, 104, 101, 'view', '2026-03-10 22:00:00', '2026-03-10'),
+ ('e14', 5004, 104, 102, 'view', '2026-03-10 22:10:00', '2026-03-10'),
+ ('e15', 5003, 102, 101, 'view', '2026-03-11 07:55:00', '2026-03-11'),
+ ('e16', 5003, 102, 101, 'like', '2026-03-11 08:00:00', '2026-03-11'),
+ ('e17', 5001, 104, 101, 'like', '2026-03-11 10:00:00', '2026-03-11'),
+ ('e18', 5002, 104, 102, 'view', '2026-03-11 16:30:00', '2026-03-11');`,
+        tables: ['fct_post', 'fct_engagement'],
+        starter: `SELECT p.post_id,
+  NULL AS like_rate_24h
+FROM fct_post p
+WHERE p.created_date = '2026-03-10'
+ORDER BY p.post_id;`,
+        solution: `SELECT p.post_id,
+  1.0 * COUNT(DISTINCT CASE WHEN e.action = 'like' THEN e.actor_id END)
+    / NULLIF(COUNT(DISTINCT CASE WHEN e.action = 'view' THEN e.actor_id END), 0)
+    AS like_rate_24h
+FROM fct_post p
+LEFT JOIN fct_engagement e
+  ON e.post_id = p.post_id
+ AND e.event_ts >= p.created_at
+ AND e.event_ts < datetime(p.created_at, '+24 hours')
+WHERE p.created_date = '2026-03-10'
+GROUP BY p.post_id
+ORDER BY p.post_id;`,
+        ordered: true,
+        hints: [
+          'Put the window in the join: <code>e.event_ts &gt;= p.created_at AND e.event_ts &lt; datetime(p.created_at, \'+24 hours\')</code>. Filtering on <code>event_date</code> would cut 5003’s window at midnight.',
+          'Count people, not rows: <code>COUNT(DISTINCT CASE WHEN e.action = \'like\' THEN e.actor_id END)</code>, and the same for views.',
+          'Use a <code>LEFT JOIN</code> so 5004 (two views, no likes) stays as 0, and multiply by <code>1.0</code> so SQLite does not divide integers.',
+        ],
+        explain: `0.67, 0.50, 0.50 and 0. Ben’s like on 5001 arrived twice (e04, e05); the distinct count keeps one. Dee’s like at 10:00 on 11 March is 25 hours in, outside 5001’s window. Ben’s view and like on 5003 come after midnight but 12 hours in, so they count; a filter on <code>event_date = '2026-03-10'</code> would give 5003 a rate of 0. And 4904 was created on 9 March, so it is not in the result even though its events fall on 10 March.` },
     },
 
     { // 7 — NUMBERS / curveball: scale

@@ -262,6 +262,48 @@ GROUP BY c.city_name, t.request_date;
           fx: [{ sweep: ['denominator: every request', 'AVG skips NULL pickups', 'by request day: 705'] }] },
       ],
       scene: { view: 'completion', note: 'SF trips in local time and UTC; grouped by local request date: SF 60% and 9.0 min, São Paulo 75% and 6.0 min.' },
+      task: { kind: 'sql', title: 'Completion rate and wait, per city, local day',
+        prompt: `<code>fct_trip</code> has one row per trip request. Its timestamps (<code>requested_at</code>, <code>picked_up_at</code>, <code>completed_at</code>) are <b>UTC</b>; <code>request_date</code> is the request’s <b>local</b> date, computed at load from the city’s zone. For the local day <b>6 March 2026</b>, return one row per city, columns <code>city_name</code>, <code>completion_rate</code> (completed ÷ all requests, as a fraction) and <code>avg_wait_min</code> (mean minutes from request to pickup, over trips that were picked up), ordered by <code>city_name</code>. Queries run on SQLite in your browser (SQLite dialect).`,
+        setup: `CREATE TABLE dim_city (city_id INTEGER PRIMARY KEY, city_name TEXT, tz TEXT);
+INSERT INTO dim_city VALUES (1, 'San Francisco', 'America/Los_Angeles'), (2, 'São Paulo', 'America/Sao_Paulo');
+CREATE TABLE fct_trip (trip_id INTEGER PRIMARY KEY, city_id INTEGER, driver_id INTEGER, status TEXT,
+  requested_at TEXT, picked_up_at TEXT, completed_at TEXT, request_date TEXT);
+INSERT INTO fct_trip VALUES
+ (700, 1, 42,   'completed', '2026-03-06 04:30:00', '2026-03-06 04:36:00', '2026-03-06 04:55:00', '2026-03-05'),
+ (701, 1, 17,   'completed', '2026-03-06 16:00:00', '2026-03-06 16:06:00', '2026-03-06 16:30:00', '2026-03-06'),
+ (702, 1, 17,   'completed', '2026-03-06 20:00:00', '2026-03-06 20:10:00', '2026-03-06 20:46:00', '2026-03-06'),
+ (703, 1, 42,   'cancelled', '2026-03-07 02:30:00', NULL, NULL, '2026-03-06'),
+ (704, 1, NULL, 'cancelled', '2026-03-07 05:00:00', NULL, NULL, '2026-03-06'),
+ (705, 1, 42,   'completed', '2026-03-07 07:40:00', '2026-03-07 07:51:00', '2026-03-07 08:05:00', '2026-03-06'),
+ (706, 2, 88,   'completed', '2026-03-06 10:10:00', '2026-03-06 10:15:00', '2026-03-06 10:40:00', '2026-03-06'),
+ (707, 2, 91,   'completed', '2026-03-06 12:00:00', '2026-03-06 12:07:00', '2026-03-06 12:31:00', '2026-03-06'),
+ (708, 2, 88,   'cancelled', '2026-03-06 16:00:00', NULL, NULL, '2026-03-06'),
+ (709, 2, 93,   'completed', '2026-03-06 22:00:00', '2026-03-06 22:06:00', '2026-03-06 22:35:00', '2026-03-06'),
+ (710, 2, NULL, 'cancelled', '2026-03-06 01:30:00', NULL, NULL, '2026-03-05');`,
+        tables: ['fct_trip', 'dim_city'],
+        starter: `SELECT c.city_name,
+  NULL AS completion_rate,
+  NULL AS avg_wait_min
+FROM fct_trip t
+JOIN dim_city c ON c.city_id = t.city_id
+GROUP BY c.city_name
+ORDER BY c.city_name;`,
+        solution: `SELECT c.city_name,
+  1.0 * SUM(t.status = 'completed') / COUNT(*) AS completion_rate,
+  AVG((strftime('%s', t.picked_up_at) - strftime('%s', t.requested_at)) / 60.0)
+    AS avg_wait_min
+FROM fct_trip t
+JOIN dim_city c ON c.city_id = t.city_id
+WHERE t.request_date = '2026-03-06'
+GROUP BY c.city_name
+ORDER BY c.city_name;`,
+        ordered: true,
+        hints: [
+          'Filter on <code>request_date</code>, the local day. <code>date(requested_at)</code> is the UTC day: in San Francisco it starts at 16:00 local time.',
+          'Every request is in the denominator, including 704 that no driver took: <code>COUNT(*)</code>. Use <code>1.0 * SUM(t.status = \'completed\')</code> to avoid integer division.',
+          'Minutes between two timestamps: <code>(strftime(\'%s\', b) - strftime(\'%s\', a)) / 60.0</code>, or <code>(julianday(b) - julianday(a)) * 1440</code>. <code>AVG</code> skips the NULL waits of trips never picked up, which is the definition.',
+        ],
+        explain: `San Francisco 0.6 and 9.0 minutes, São Paulo 0.75 and 6.0. Grouped by <code>date(requested_at)</code>, San Francisco’s 6 March holds 700, 701 and 702 (700 was requested at 20:30 on the 5th, local time) and reads 100%, while 703 to 705 move to the 7th. Treating a missing pickup as a 0-minute wait (<code>COALESCE</code>) gives 5.4 minutes. And 705 completed after midnight, but it belongs to its request day.` },
     },
 
     { // 6 — TECHNIQUE / metric 2
@@ -312,6 +354,60 @@ GROUP BY driver_id, local_day;
           fx: [{ tint: ['#k-a', 'green'] }, { tint: ['#k-b', 'blue'], at: 300 }, { pulse: 'clip intervals at local midnight', tone: 'good', at: 600 }] },
       ],
       scene: { view: 'utilisation', note: 'Dev online 360 minutes, 60 on trip: 16.7%. Kai’s 705 is split 9 + 5 minutes at local midnight.' },
+      task: { kind: 'sql', title: 'Driver utilisation, clipped at local midnight',
+        prompt: `<code>fct_driver_state</code> has one row per driver state interval (<code>idle</code>, <code>en_route</code>, <code>on_trip</code>); together a driver’s intervals cover all of their online time. Timestamps are UTC. <code>city_days</code> gives each city’s local day as a UTC range <code>[day_start, day_end)</code>. Return <b>one row per driver per local day</b> they were online, columns <code>driver_id</code>, <code>local_day</code> and <code>utilisation</code> = on-trip time ÷ online time in that local day (a fraction), ordered by <code>driver_id</code>, <code>local_day</code>. An interval that crosses midnight counts in both days, split at midnight.`,
+        setup: `CREATE TABLE city_days (city_id INTEGER, local_day TEXT, day_start TEXT, day_end TEXT);
+INSERT INTO city_days VALUES
+ (1, '2026-03-05', '2026-03-05 08:00:00', '2026-03-06 08:00:00'),
+ (1, '2026-03-06', '2026-03-06 08:00:00', '2026-03-07 08:00:00'),
+ (1, '2026-03-07', '2026-03-07 08:00:00', '2026-03-08 08:00:00');
+CREATE TABLE fct_driver_state (driver_id INTEGER, city_id INTEGER, state TEXT, start_ts TEXT, end_ts TEXT);
+INSERT INTO fct_driver_state VALUES
+ (17, 1, 'idle',     '2026-03-06 15:45:00', '2026-03-06 16:01:00'),
+ (17, 1, 'en_route', '2026-03-06 16:01:00', '2026-03-06 16:06:00'),
+ (17, 1, 'on_trip',  '2026-03-06 16:06:00', '2026-03-06 16:30:00'),
+ (17, 1, 'idle',     '2026-03-06 16:30:00', '2026-03-06 20:03:00'),
+ (17, 1, 'en_route', '2026-03-06 20:03:00', '2026-03-06 20:10:00'),
+ (17, 1, 'on_trip',  '2026-03-06 20:10:00', '2026-03-06 20:46:00'),
+ (17, 1, 'idle',     '2026-03-06 20:46:00', '2026-03-06 21:45:00'),
+ (42, 1, 'idle',     '2026-03-07 02:00:00', '2026-03-07 02:31:00'),
+ (42, 1, 'en_route', '2026-03-07 02:31:00', '2026-03-07 02:35:00'),
+ (42, 1, 'idle',     '2026-03-07 02:35:00', '2026-03-07 07:41:00'),
+ (42, 1, 'en_route', '2026-03-07 07:41:00', '2026-03-07 07:51:00'),
+ (42, 1, 'on_trip',  '2026-03-07 07:51:00', '2026-03-07 08:05:00'),
+ (42, 1, 'idle',     '2026-03-07 08:05:00', '2026-03-07 08:35:00');`,
+        tables: ['fct_driver_state', 'city_days'],
+        starter: `SELECT s.driver_id, d.local_day,
+  NULL AS utilisation
+FROM fct_driver_state s
+JOIN city_days d
+  ON d.city_id = s.city_id
+ AND s.start_ts >= d.day_start
+ AND s.start_ts < d.day_end
+GROUP BY s.driver_id, d.local_day
+ORDER BY s.driver_id, d.local_day;`,
+        solution: `WITH clipped AS (
+  SELECT s.driver_id, s.state, d.local_day,
+    MAX(s.start_ts, d.day_start) AS t0,
+    MIN(s.end_ts, d.day_end) AS t1
+  FROM fct_driver_state s
+  JOIN city_days d
+    ON d.city_id = s.city_id
+   AND s.start_ts < d.day_end
+   AND s.end_ts > d.day_start)
+SELECT driver_id, local_day,
+  SUM(CASE WHEN state = 'on_trip' THEN julianday(t1) - julianday(t0) ELSE 0 END)
+    / SUM(julianday(t1) - julianday(t0)) AS utilisation
+FROM clipped
+GROUP BY driver_id, local_day
+ORDER BY driver_id, local_day;`,
+        ordered: true,
+        hints: [
+          'Join each interval to every local day it <b>overlaps</b>: <code>s.start_ts &lt; d.day_end AND s.end_ts &gt; d.day_start</code>. The starter joins on the start time only, so Kai’s trip 705 lands wholly on 6 March.',
+          'Clip each piece to the day: in SQLite the two-argument <code>MAX(a, b)</code> and <code>MIN(a, b)</code> are scalar, so <code>MAX(s.start_ts, d.day_start)</code> and <code>MIN(s.end_ts, d.day_end)</code> work on these text timestamps.',
+          'Sum durations first, then divide: <code>SUM(on-trip days) / SUM(all days)</code> with <code>julianday(t1) - julianday(t0)</code>. Never average the per-interval ratios.',
+        ],
+        explain: `Dev (17) 60 ÷ 360 = 0.167 on 6 March. Kai (42) was online from 18:00 to 00:35 local: 6 March has 360 minutes online and 9 on trip (0.025), 7 March 35 minutes online and 5 on trip (0.143). Credit intervals to their start day and 6 March gets all 14 minutes of 705 (14 ÷ 365) while 7 March shows 0. Grouping by the UTC date puts all of Kai’s evening on 7 March.` },
     },
 
     { // 7 — NUMBERS / curveball: scale

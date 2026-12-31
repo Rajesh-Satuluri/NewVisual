@@ -244,6 +244,50 @@ export const casePaymentsLesson = {
           fx: [{ pulse: 'per intent instead: amex 1 / 1 = 100%', tone: 'warn' }, { pulse: 'ch_1 → ch_2: one intent, two attempts', at: 500 }] },
       ],
       scene: { view: 'authsql', note: 'Auth rate 2 March: Visa 3/4 = 75%, Mastercard 1/1 = 100% (ch_7 blocked, not sent), Amex 1/2 = 50%.' },
+      task: { kind: 'sql', title: 'Authorization rate per network, 2 March',
+        prompt: `<code>fact_charge_attempt</code> has one row per authorization attempt, with an <code>outcome</code> of <code>authorized</code>, <code>declined</code> (by the card network) or <code>blocked</code> (by our own risk engine, never sent). Auth rate = authorized attempts ÷ attempts the network decided on, <b>per attempt</b> (not per payment intent). For the UTC day <b>2 March 2026</b> (<code>attempted_at</code> is UTC text), return one row per network, columns <code>network</code> (the name), <code>approved</code>, <code>sent</code> and <code>auth_rate</code> (a fraction), ordered by <code>network</code>. Queries run on SQLite in your browser (SQLite dialect).`,
+        setup: `CREATE TABLE dim_network (network_key INTEGER PRIMARY KEY, name TEXT);
+INSERT INTO dim_network VALUES (1, 'visa'), (2, 'mastercard'), (3, 'amex');
+CREATE TABLE fact_charge_attempt (charge_id TEXT, payment_intent_id TEXT, merchant_key INTEGER, network_key INTEGER,
+  outcome TEXT, amount INTEGER, attempted_at TEXT);
+INSERT INTO fact_charge_attempt VALUES
+ ('ch_0',  'pi_0999', 3, 2, 'declined',   4000, '2026-03-01 23:50:00'),
+ ('ch_1',  'pi_1001', 1, 1, 'declined',   8000, '2026-03-02 09:14:00'),
+ ('ch_2',  'pi_1001', 1, 1, 'authorized', 8000, '2026-03-02 09:15:30'),
+ ('ch_3',  'pi_1002', 2, 2, 'authorized', 4500, '2026-03-02 10:02:00'),
+ ('ch_4',  'pi_1003', 1, 1, 'authorized', 12000, '2026-03-02 11:40:00'),
+ ('ch_5',  'pi_1004', 2, 3, 'declined',   3000, '2026-03-02 13:05:00'),
+ ('ch_6',  'pi_1004', 2, 3, 'authorized', 3000, '2026-03-02 13:07:00'),
+ ('ch_7',  'pi_1005', 2, 2, 'blocked',    2000, '2026-03-02 15:30:00'),
+ ('ch_8',  'pi_1006', 1, 1, 'authorized', 6000, '2026-03-02 23:57:00'),
+ ('ch_10', 'pi_1007', 3, 1, 'declined',   5000, '2026-03-03 00:04:00');`,
+        tables: ['fact_charge_attempt', 'dim_network'],
+        starter: `SELECT n.name AS network,
+  COUNT(*) AS approved,
+  COUNT(*) AS sent,
+  NULL AS auth_rate
+FROM fact_charge_attempt f
+JOIN dim_network n ON n.network_key = f.network_key
+GROUP BY n.name
+ORDER BY n.name;`,
+        solution: `SELECT n.name AS network,
+  SUM(f.outcome = 'authorized') AS approved,
+  SUM(f.outcome IN ('authorized', 'declined')) AS sent,
+  1.0 * SUM(f.outcome = 'authorized')
+    / NULLIF(SUM(f.outcome IN ('authorized', 'declined')), 0) AS auth_rate
+FROM fact_charge_attempt f
+JOIN dim_network n ON n.network_key = f.network_key
+WHERE f.attempted_at >= '2026-03-02'
+  AND f.attempted_at < '2026-03-03'
+GROUP BY n.name
+ORDER BY n.name;`,
+        ordered: true,
+        hints: [
+          'A half-open range keeps the day exact: <code>attempted_at &gt;= \'2026-03-02\' AND attempted_at &lt; \'2026-03-03\'</code>. ch_0 and ch_10 sit just either side of it.',
+          '“Sent” means the network decided: <code>outcome IN (\'authorized\', \'declined\')</code>. ch_7 was blocked by our risk rule and never reached Mastercard.',
+          'Count attempts, not intents: ch_1 and ch_2 are one Visa payment but two network decisions. Multiply by <code>1.0</code> before dividing.',
+        ],
+        explain: `Amex 1 of 2 (0.5), Mastercard 1 of 1 (1.0), Visa 3 of 4 (0.75). Counting ch_7 as sent drops Mastercard to 0.5, an outage that is really our risk rule. Per intent, Amex and Visa both read 1.0, which is checkout success, not the network’s approval rate. Integer division gives 0 for Visa and Amex, and including ch_10 (00:04 on 3 March) gives Visa 3 of 5.` },
     },
 
     { // 6 — TECHNIQUE: metric SQL #2 net volume
@@ -273,6 +317,54 @@ export const casePaymentsLesson = {
           fx: [{ pulse: 'activity view: past days never change', tone: 'good' }, { pulse: 'payment-day view: moves for months (disputes)', tone: 'warn', at: 500 }] },
       ],
       scene: { view: 'netsql', note: 'Brewly net volume: by activity day +26000 / −2000 / −12000; 2 March payments worth 12000 after refund and dispute.' },
+      task: { kind: 'sql', title: 'Net volume per merchant per activity day',
+        prompt: `<code>fact_balance_txn</code> has one signed row per money movement in cents: <code>capture</code>, <code>refund</code>, <code>dispute</code>, <code>fee</code>, <code>dispute_fee</code> and <code>payout</code>. Net volume = captures − refunds − disputes; fees, dispute fees and payouts are <b>not</b> volume. <code>dim_merchant</code> is SCD type 2, so one merchant can have several <code>merchant_key</code>s. Return one row per merchant per <b>activity day</b> (the UTC date of <code>occurred_at</code>) with any volume movement, columns <code>merchant_id</code>, <code>day</code> and <code>net_volume</code>, ordered by <code>merchant_id</code>, <code>day</code>.`,
+        setup: `CREATE TABLE dim_merchant (merchant_key INTEGER PRIMARY KEY, merchant_id TEXT, name TEXT, pricing_plan TEXT,
+  valid_from TEXT, valid_to TEXT);
+INSERT INTO dim_merchant VALUES
+ (1, 'm_42', 'Brewly',      'standard', '2025-06-01', '2026-03-10'),
+ (2, 'm_51', 'Lumen Books', 'standard', '2025-01-15', '9999-12-31'),
+ (3, 'm_77', 'TixNow',      'volume',   '2025-09-01', '9999-12-31'),
+ (4, 'm_42', 'Brewly',      'volume',   '2026-03-10', '9999-12-31');
+CREATE TABLE fact_balance_txn (txn_id TEXT, merchant_key INTEGER, charge_id TEXT, type TEXT, amount INTEGER,
+  occurred_at TEXT, charge_date TEXT);
+INSERT INTO fact_balance_txn VALUES
+ ('bt_1',  1, 'ch_2', 'capture',      8000, '2026-03-02 09:16:00', '2026-03-02'),
+ ('bt_2',  1, 'ch_2', 'fee',          -262, '2026-03-02 09:16:00', '2026-03-02'),
+ ('bt_3',  2, 'ch_3', 'capture',      4500, '2026-03-02 10:03:00', '2026-03-02'),
+ ('bt_4',  2, 'ch_3', 'fee',          -161, '2026-03-02 10:03:00', '2026-03-02'),
+ ('bt_5',  1, 'ch_4', 'capture',     12000, '2026-03-02 11:41:00', '2026-03-02'),
+ ('bt_6',  1, 'ch_4', 'fee',          -378, '2026-03-02 11:41:00', '2026-03-02'),
+ ('bt_7',  2, 'ch_6', 'capture',      3000, '2026-03-02 13:08:00', '2026-03-02'),
+ ('bt_8',  2, 'ch_6', 'fee',          -117, '2026-03-02 13:08:00', '2026-03-02'),
+ ('bt_9',  1, 'ch_8', 'capture',      6000, '2026-03-02 23:58:00', '2026-03-02'),
+ ('bt_10', 1, 'ch_8', 'fee',          -204, '2026-03-02 23:58:00', '2026-03-02'),
+ ('bt_11', 1, 'ch_2', 'refund',      -2000, '2026-03-04 10:00:00', '2026-03-02'),
+ ('bt_12', 1, NULL,   'payout',     -23156, '2026-03-05 06:00:00', NULL),
+ ('bt_13', 2, NULL,   'payout',      -7222, '2026-03-05 06:00:00', NULL),
+ ('bt_14', 4, 'ch_4', 'dispute',    -12000, '2026-03-20 14:00:00', '2026-03-02'),
+ ('bt_15', 4, 'ch_4', 'dispute_fee', -1500, '2026-03-20 14:00:00', '2026-03-02');`,
+        tables: ['fact_balance_txn', 'dim_merchant'],
+        starter: `SELECT t.merchant_key,
+  date(t.occurred_at) AS day,
+  SUM(t.amount) AS net_volume
+FROM fact_balance_txn t
+GROUP BY t.merchant_key, day
+ORDER BY t.merchant_key, day;`,
+        solution: `SELECT m.merchant_id,
+  date(t.occurred_at) AS day,
+  SUM(t.amount) AS net_volume
+FROM fact_balance_txn t
+JOIN dim_merchant m ON m.merchant_key = t.merchant_key
+WHERE t.type IN ('capture', 'refund', 'dispute')
+GROUP BY m.merchant_id, day
+ORDER BY m.merchant_id, day;`,
+        ordered: true,
+        hints: [
+          'Keep only volume: <code>t.type IN (\'capture\', \'refund\', \'dispute\')</code>. The starter adds fees and payouts, so Brewly’s 2 March is 844 cents short and a payout day appears.',
+          'Report the durable <code>merchant_id</code>: join <code>dim_merchant</code> on <code>merchant_key</code>. Brewly’s dispute arrived after its pricing plan changed, under key 4.',
+        ],
+        explain: `Brewly (m_42): +26000 on 2 March, −2000 on 4 March, −12000 on 20 March; Lumen (m_51): +7500 on 2 March. With fees Brewly’s 2 March reads 25156, the dispute fee would make 20 March −13500, and payouts add a 5 March row that is not volume at all. Grouping by <code>charge_date</code> instead gives the payment-day view: Brewly’s 2 March payments are worth 12000.` },
     },
 
     { // 7 — TRADEOFF: curveball scale
