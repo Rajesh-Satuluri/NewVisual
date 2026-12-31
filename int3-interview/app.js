@@ -22,7 +22,14 @@
   function loadProg() { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { return {}; } }
   var PROG = loadProg();
   function saveProg() { try { localStorage.setItem(STORE_KEY, JSON.stringify(PROG)); } catch (e) {} updateProgress(); refreshNavChecks(); }
-  function setStatus(id, st) { if (PROG[id] === st) delete PROG[id]; else PROG[id] = st; saveProg(); }
+  var TS_KEY = 'int3-prep-progress-ts';
+  function loadTs() { try { return JSON.parse(localStorage.getItem(TS_KEY)) || {}; } catch (e) { return {}; } }
+  function setStatus(id, st) {
+    if (PROG[id] === st) delete PROG[id]; else PROG[id] = st;
+    var ts = loadTs(); ts[id] = Date.now(); try { localStorage.setItem(TS_KEY, JSON.stringify(ts)); } catch (e) {}
+    saveProg();
+    if (window.INT3_SYNC) window.INT3_SYNC.changed();
+  }
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function plain(html) { return String(html || '').replace(/<[^>]+>/g, ' '); }
@@ -525,6 +532,16 @@
     if (e.key === '/') { var f = $('.nav-filter'); if (f) { e.preventDefault(); document.body.classList.remove('nav-hidden'); if (window.innerWidth <= 900) $('#open-nav').click(); f.focus(); } }
     else if (e.key === '[') { $('#toggle-nav').click(); }
   });
+  // Called by sync.js after progress is merged from the cloud or a backup file.
+  window.INT3_APP = { reload: function () {
+    PROG = loadProg(); updateProgress(); refreshNavChecks();
+    var y = window.scrollY, open = [].map.call(document.querySelectorAll('.qa.open'), function (c) { return c.getAttribute('data-id'); });
+    var h = ((location.hash || '#home').slice(1) || 'home').split('?')[0];
+    if (h === 'mock' || h === 'search') return;
+    route();
+    open.forEach(function (id) { var c = document.querySelector('.qa[data-id="' + id + '"]'); if (c) c.classList.add('open'); });
+    window.scrollTo(0, y);
+  } };
   buildNav(); updateProgress(); setThemeIcon();
   window.addEventListener('hashchange', route);
   route();
