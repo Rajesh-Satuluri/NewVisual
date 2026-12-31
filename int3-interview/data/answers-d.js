@@ -178,23 +178,23 @@ Object.assign(window.INT3_ANSWERS, {
   /* ================= t13: GraphCube & IBPL Basics ================= */
   't13-01': {
     s: 'Dimensions are the axes of the plan (Item, Location, Time, Version), with hierarchical levels and attributes. Measures are the numbers. A measure group is a set of measures stored at one grain, the intersection of specific dimension levels.',
-    a: `<p><i>(General knowledge, verify on your tenant.)</i></p>
-<ul>
-<li><b>Dimension:</b> for example Item, Location, Time, Sales Domain, Version. Each has <b>levels</b> forming hierarchies, such as Item → Product Line → Category.</li>
-<li><b>Attribute / property:</b> describes a dimension member, for example Item Color or Description. (A case study in the docs adds an "Item Color" property.)</li>
+    a: `<ul>
+<li><b>Dimension:</b> master data, for example Item, Location, Time, Customer, Version. Think of it as a table. Each has <b>level attributes</b> (like columns used for grouping and keys, one of them the <b>leaf</b>) arranged into one or more <b>hierarchies</b>, such as Item → Product Line → Category.</li>
+<li><b>Attribute property:</b> extra information about a member, used for filtering and reporting but not for aggregation, for example Item Color or Description.</li>
 <li><b>Measure:</b> a numeric (or text, date) value such as Forecast Qty or On Hand.</li>
 <li><b>Measure group:</b> measures that share the same grain, for example Version × Item × Location × Week. Loading a measure group means supplying rows at that grain.</li>
-<li><b>Graph / edge:</b> relationships between members, for example BOM or supersession links.</li>
+<li><b>Plan:</b> groups the measure groups of one business process, for example an Inventory Plan.</li>
+<li><b>Graph / edge:</b> relationships between members, for example BOM or supersession links (general knowledge, verify on your tenant).</li>
 </ul>
 <p>Load order matters. Dimension members must exist before facts that refer to them, otherwise the fact rows are rejected.</p>`,
     tip: 'Link this straight to loading: dimension members first, then measure groups at their exact grain.'
   },
   't13-02': {
     s: 'Version holds parallel copies of the plan, such as CurrentWorkingView and saved scenarios. Most measure groups include Version, so a load must say which version it writes to.',
-    a: `<p><i>(General knowledge, verify on your tenant.)</i></p>
-<ul>
+    a: `<ul>
 <li>The <b>Version</b> dimension lets planners keep the live plan (often <code>CurrentWorkingView</code>) alongside snapshots or scenarios.</li>
-<li>Almost every fact grain includes Version, so integration files carry a Version column, usually fixed for the live version.</li>
+<li><b>Version Name is the default grain of every measure group</b>, so every fact file carries a <code>Version.[Version Name]</code> column, usually fixed to the live version.</li>
+<li>A common named set, <code>&amp;CWV</code>, points to the CurrentWorkingView, and queries and rules use it to stay on the live plan.</li>
 <li>In Int3 it's common to keep the version name in a parameter, for example a workspace parameter such as <code>{{o9userlv.Versionname}}</code>, so environments and scenarios can differ without code changes.</li>
 <li>Downloads (IBPL queries) also filter on a version.</li>
 </ul>
@@ -202,18 +202,18 @@ Object.assign(window.INT3_ANSWERS, {
     tip: 'Mention parameterising the version name. It shows you think about portability between environments.'
   },
   't13-03': {
-    s: 'IBPL is o9\'s query and calculation language for the GraphCube. A select names the dimension levels on rows and the measures on columns, with optional filters.',
-    a: `<p><i>(General knowledge, verify syntax on your tenant.)</i></p>
-<p>IBPL (o9's planning language) reads, writes and calculates measures in the GraphCube. A simple read:</p>
-<pre>select ([Version].[Version Name].[CurrentWorkingView]
+    s: 'IBPL is o9\'s query and calculation language for the GraphCube. A select crosses dimension levels with *, lists the measures in braces, and can filter with where.',
+    a: `<p>IBPL (o9's planning language) reads, writes and calculates measures in the GraphCube. A simple read:</p>
+<pre><code>Select ([Version].[Version Name].[CurrentWorkingView]
       * [Item].[Item]
       * [Location].[Location]
-      * [Time].[Week])
-  on row,
-  ({Measure.[Forecast Qty], Measure.[Actual Qty]})
-  on column;</pre>
+      * [Time].[Week]
+      * {Measure.[Forecast Qty], Measure.[Actual Qty]})
+  where {Measure.[Forecast Qty] &gt; 0};</code></pre>
 <ul>
-<li>The <b>cross product</b> (*) of dimension levels defines the grain.</li>
+<li>The <b>cross product</b> (*) of dimension levels defines the grain, and the measures go in <code>{ }</code> at the end.</li>
+<li><code>where</code> filters at the measure grain; a <code>.filter()</code> after the select filters the aggregated result. See the <b>IBPL Queries</b> topic for more.</li>
+<li>A second form puts levels and measures on axes: <code>Select (...) on row, ({Measure.[X]}) on column;</code>. EKG and solution download queries often use it, sometimes with <code>include memberproperties</code> to return attribute properties too.</li>
 <li>A <b>member filter</b> such as <code>[Version].[Version Name].[CurrentWorkingView]</code> restricts the version.</li>
 <li>In Int3, an IBPL query is used in a <b>GraphCube data node</b> (Optional Type = IBPL Query) to download data, or in an <b>ExecuteQuery</b> transformer to run statements and procedures.</li>
 </ul>

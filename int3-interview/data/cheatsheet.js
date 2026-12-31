@@ -55,6 +55,22 @@ window.INT3_CHEATSHEET = [
     'Run heavy procedures in parallel sets with an iterator. Use gate pipelines (Start/End) to group steps.',
     'Every batch: a batch_id, failure mails on all critical pipelines, archive to Archive/&lt;batch&gt;/&lt;batch_id&gt;, reconciliation of counts.'
   ]},
+  { icon: '🏗️', title: 'o9 model in one minute', items: [
+    '<b>Project</b> → <b>Solution</b> → <b>Config Blocks</b> (Common = master data, Regular = a planning area). Restart the tenant after loading blocks.',
+    '<b>Dimension</b> ≈ table of master data. <b>Level attribute</b> ≈ column used for grouping/keys (one <b>Leaf</b>). <b>Attribute property</b> = extra info for filtering, not aggregation.',
+    '<b>Hierarchy</b> = ordered levels; a dimension can have several. Time keys are Datetime, user supplied, ordered by Key.',
+    '<b>Plan</b> → <b>Measure Group</b> (same grain, Version Name always included) → <b>Measure</b> (aggregation Sum, Avg, Null, FirstChildNonNull, DistinctSum).',
+    'Load <b>dimensions before facts</b>; file headers must match attribute and measure names exactly (<code>Dim.[Level]</code>, <code>$DisplayName</code>).',
+    '<b>EnableConfig2</b> = True means Config 2.0 (Deployment → Tenant System Settings).'
+  ]},
+  { icon: '🔎', title: 'IBPL & rules quick reference', items: [
+    '<code>Select ([Version].[Version Name] * [Product].[Product Name] * {Measure.[Qty]}) where {Measure.[Qty] &gt; 100};</code>',
+    '<b>where</b> filters at the measure grain; <b>.filter()</b> after the select filters the aggregated result.',
+    '<code>relatedmembers()</code>, <code>element(0)</code>, <code>between(a,b)</code>, <code>leadoffset(n)</code>, <code>@ (Time.#.LeadOffset(-1))</code>, <code>coalesce</code>, <code>safedivide</code>, <code>~IsNull</code>, <code>datediff</code>.',
+    '<b>Regular scope</b> updates existing cells; <b>Cartesian</b> creates cells (cross join, keep it small); <b>Spread</b> pushes a total down (Copy vs Distribute To Leaves, basis / null basis).',
+    'Running a scope <b>commits to the live server</b>: no rollback.',
+    '<b>Named sets</b> (&amp;CWV) are global and dynamic. <b>Active rules</b> recalc automatically; <b>action buttons</b> run on demand with FieldBindings and <code>{{#filter X}}</code>.'
+  ]},
   { icon: '🎤', title: 'Interview reminders', items: [
     'Start with the 30-second answer, then go deeper only if they ask.',
     'Use the SSIS bridge: Data Store = connection manager, pipeline = data flow, group = package, Publish = deploy, iterator = Foreach.',
