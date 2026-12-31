@@ -24,6 +24,15 @@
   function saveProg() { try { localStorage.setItem(STORE_KEY, JSON.stringify(PROG)); } catch (e) {} updateProgress(); refreshNavChecks(); }
   var TS_KEY = 'int3-prep-progress-ts';
   function loadTs() { try { return JSON.parse(localStorage.getItem(TS_KEY)) || {}; } catch (e) { return {}; } }
+  function stampTs(id) { var ts = loadTs(); ts[id] = Date.now(); try { localStorage.setItem(TS_KEY, JSON.stringify(ts)); } catch (e) {} }
+  function setMark(id, st) { PROG[id] = st; stampTs(id); saveProg(); if (window.INT3_SYNC) window.INT3_SYNC.changed(); }
+  var MOCK_KEY = 'int3-prep-mock-log';
+  function logMock(got) {
+    var d = new Date(), k = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2), log;
+    try { log = JSON.parse(localStorage.getItem(MOCK_KEY)) || {}; } catch (e) { log = {}; }
+    log[k] = log[k] || { got: 0, again: 0 }; log[k][got ? 'got' : 'again']++;
+    try { localStorage.setItem(MOCK_KEY, JSON.stringify(log)); } catch (e) {}
+  }
   function setStatus(id, st) {
     if (PROG[id] === st) delete PROG[id]; else PROG[id] = st;
     var ts = loadTs(); ts[id] = Date.now(); try { localStorage.setItem(TS_KEY, JSON.stringify(ts)); } catch (e) {}
@@ -54,7 +63,7 @@
     var html = '<div class="nav-tools"><input class="nav-filter" type="text" placeholder="Filter topics…  ( / )" aria-label="Filter topics" />' +
       '<button class="icon-btn nav-collapse-all" title="Collapse / expand all sections" aria-label="Collapse or expand all sections">⇕</button></div>' +
       '<a class="nav-link nav-search-link" data-h="search" href="#search"><span class="ic">🔎</span><span class="lbl">Search everything</span><span class="n kbd-hint">Ctrl K</span></a>' +
-      section('Start', link('home', '🏠', 'Home') + link('study', '📚', 'Study Hub', ALL.length) +
+      section('Start', link('home', '🏠', 'Home') + link('dashboard', '📊', 'Dashboard') + link('study', '📚', 'Study Hub', ALL.length) +
         link('mock', '🎯', 'Mock Interview') + link('review', '🔖', 'Marked for Review') + link('cheatsheet', '📝', 'Cheat Sheet') + link('project', '🗺️', 'Project Story'));
     groups.forEach(function (g) {
       html += section(g, byGroup[g].map(function (t) { return link(t.id, t.icon, t.label, (QMAP[t.id] || []).length, topicDone(t)); }).join(''));
@@ -317,8 +326,8 @@
       $('#m-ans').style.display = 'block';
       $('#m-actions').innerHTML = '<button class="btn on-known" style="background:var(--easy);border-color:var(--easy);color:#fff" id="m-got">✓ I got it</button>' +
         '<button class="btn" style="background:var(--warm);border-color:var(--warm);color:#111" id="m-rev">🔖 Need review</button>';
-      $('#m-got').addEventListener('click', function () { PROG[x.id] = 'known'; saveProg(); mock.got++; mock.i++; drawMock(); });
-      $('#m-rev').addEventListener('click', function () { PROG[x.id] = 'review'; saveProg(); mock.again++; mock.i++; drawMock(); });
+      $('#m-got').addEventListener('click', function () { setMark(x.id, 'known'); logMock(true); mock.got++; mock.i++; drawMock(); });
+      $('#m-rev').addEventListener('click', function () { setMark(x.id, 'review'); logMock(false); mock.again++; mock.i++; drawMock(); });
     });
   }
 
@@ -431,6 +440,89 @@
     setTimeout(function () { input.focus(); var v = input.value; input.value = ''; input.value = v; }, 30);
   }
 
+  // ---------- Dashboard ----------
+  var DATE_KEY = 'int3-prep-interview-date';
+  function dayKey(t) { var d = new Date(t); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function viewDashboard() {
+    var known = 0, review = 0;
+    ALL.forEach(function (x) { if (PROG[x.id] === 'known') known++; else if (PROG[x.id] === 'review') review++; });
+    var total = ALL.length, fresh = total - known - review, pct = total ? Math.round(known / total * 100) : 0;
+    function bucket(list) { var g = 0, r = 0; list.forEach(function (x) { if (PROG[x.id] === 'known') g++; else if (PROG[x.id] === 'review') r++; }); return { got: g, rev: r, total: list.length, pct: list.length ? Math.round(g / list.length * 100) : 0 }; }
+    var groups = [], gl = {};
+    TOPICS.forEach(function (t) { if (!gl[t.group]) { gl[t.group] = []; groups.push(t.group); } });
+    ALL.forEach(function (x) { gl[x.topic.group].push(x); });
+    var scen = bucket(ALL.filter(function (x) { return x.sc; })), conc = bucket(ALL.filter(function (x) { return !x.sc; }));
+    var diffs = ['easy', 'medium', 'hard'].map(function (d) { return { d: d, b: bucket(ALL.filter(function (x) { return x.d === d; })) }; });
+    var topicStats = TOPICS.map(function (t) { return { t: t, b: bucket(ALL.filter(function (x) { return x.topic.id === t.id; })) }; });
+    // activity: last 14 days from mark timestamps + mock answers
+    var ts = loadTs(), mlog; try { mlog = JSON.parse(localStorage.getItem(MOCK_KEY)) || {}; } catch (e) { mlog = {}; }
+    var perDay = {}; for (var id in ts) { if (BY_ID[id]) { var k = dayKey(ts[id]); perDay[k] = (perDay[k] || 0) + 1; } }
+    var days = [], today = new Date(); today.setHours(12, 0, 0, 0);
+    for (var i = 13; i >= 0; i--) { var dt = new Date(today.getTime() - i * 864e5), dk = dayKey(dt), m = mlog[dk] || { got: 0, again: 0 };
+      days.push({ k: dk, lbl: dt.toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 2), d: dt.getDate(), marks: perDay[dk] || 0, mock: m.got + m.again }); }
+    var maxDay = Math.max.apply(null, days.map(function (d) { return d.marks + d.mock; }).concat([1]));
+    var streak = 0; for (var j = days.length - 1; j >= 0; j--) { if (days[j].marks + days[j].mock) streak++; else if (j === days.length - 1) continue; else break; }
+    var mockGot = 0, mockAll = 0; for (var mk in mlog) { mockGot += mlog[mk].got; mockAll += mlog[mk].got + mlog[mk].again; }
+    var activeDays = Object.keys(perDay).length;
+    // recommendations
+    var next = topicStats.filter(function (s) { return s.b.got < s.b.total; }).sort(function (a, b) { return a.b.pct - b.b.pct || TOPICS.indexOf(a.t) - TOPICS.indexOf(b.t); })[0];
+    var started = topicStats.filter(function (s) { return s.b.got + s.b.rev > 0 && s.b.got < s.b.total; }).sort(function (a, b) { return b.b.pct - a.b.pct; })[0];
+    var weak = topicStats.filter(function (s) { return s.b.rev > 0; }).sort(function (a, b) { return b.b.rev - a.b.rev; }).slice(0, 8);
+    var untouched = topicStats.filter(function (s) { return s.b.got + s.b.rev === 0; });
+    var idate = ''; try { idate = localStorage.getItem(DATE_KEY) || ''; } catch (e) {}
+    var daysLeft = idate ? Math.ceil((new Date(idate + 'T09:00:00') - new Date()) / 864e5) : null;
+    var perDayNeed = daysLeft && daysLeft > 0 ? Math.ceil(fresh + review > 0 ? (fresh + review) / daysLeft : 0) : null;
+    var R = 52, C = 2 * Math.PI * R, off = C * (1 - pct / 100);
+    function stat(v, l, sub) { return '<div class="db-stat"><div class="v">' + v + '</div><div class="l">' + l + '</div>' + (sub ? '<div class="s">' + sub + '</div>' : '') + '</div>'; }
+    function bar(label, b, href) {
+      var inner = '<div class="db-row-head"><span>' + label + '</span><span class="db-n">' + b.got + '/' + b.total + (b.rev ? ' · <span class="rv">' + b.rev + ' to review</span>' : '') + '</span></div>' +
+        '<div class="db-bar"><div class="db-fill" style="width:' + b.pct + '%"></div><div class="db-fill rv" style="width:' + (b.total ? b.rev / b.total * 100 : 0) + '%"></div></div>';
+      return href ? '<a class="db-row" href="' + href + '">' + inner + '</a>' : '<div class="db-row">' + inner + '</div>';
+    }
+    view.innerHTML =
+      '<div class="hero"><div class="hero-tag">📊 · Your progress</div><h1>Dashboard</h1>' +
+      '<p>Where you stand: how much you know by area and level, what you practised recently, your weak spots, and what to study next. Based on your ✓ / 🔖 marks and mock interview answers.</p></div>' +
+      '<div class="db-top"><div class="db-panel db-ring-wrap">' +
+      '<svg class="db-ring" viewBox="0 0 120 120" width="132" height="132" role="img" aria-label="' + pct + '% known">' +
+      '<circle cx="60" cy="60" r="' + R + '" class="db-ring-bg"/><circle cx="60" cy="60" r="' + R + '" class="db-ring-fg" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + C.toFixed(1) + '" data-off="' + off.toFixed(1) + '" transform="rotate(-90 60 60)"/>' +
+      '<text x="60" y="58" text-anchor="middle" class="db-ring-pct">' + pct + '%</text><text x="60" y="76" text-anchor="middle" class="db-ring-sub">known</text></svg>' +
+      '<div class="db-ring-cap">' + known + ' / ' + total + ' questions</div>' +
+      '<div class="db-legend"><span><i class="k"></i>Known ' + known + '</span><span><i class="r"></i>Review ' + review + '</span><span><i class="n"></i>Not marked ' + fresh + '</span></div></div>' +
+      '<div class="db-panel"><h3>By area</h3>' + groups.map(function (g) { var t0 = TOPICS.filter(function (t) { return t.group === g; })[0]; return bar(esc(g), bucket(gl[g]), '#' + t0.id); }).join('') + '</div></div>' +
+      '<div class="section-h">At a glance</div><div class="db-stats">' +
+      stat(known, 'Known') + stat(review, 'To review') + stat(scen.got + '/' + scen.total, 'Scenarios known', scen.pct + '%') +
+      stat(diffs[2].b.got + '/' + diffs[2].b.total, 'Hard known', diffs[2].b.pct + '%') +
+      stat(mockAll, 'Mock answers', mockAll ? Math.round(mockGot / mockAll * 100) + '% got it' : 'none yet') +
+      stat(streak, 'Day streak', activeDays + ' active day' + (activeDays === 1 ? '' : 's')) + '</div>' +
+      '<div class="db-grid2"><div class="db-panel"><h3>📅 Last 14 days</h3><div class="db-chart">' + days.map(function (d) {
+        var h1 = d.marks / maxDay * 100, h2 = d.mock / maxDay * 100;
+        return '<div class="db-col" title="' + d.k + ': ' + d.marks + ' marked, ' + d.mock + ' mock answers"><div class="db-stack"><div class="db-seg m" style="height:' + h2 + '%"></div><div class="db-seg k" style="height:' + h1 + '%"></div></div><div class="db-day">' + d.lbl + '<br>' + d.d + '</div></div>';
+      }).join('') + '</div><div class="db-legend"><span><i class="k"></i>Questions marked</span><span><i class="m"></i>Mock answers</span></div></div>' +
+      '<div class="db-panel"><h3>🎚️ By level and type</h3>' + diffs.map(function (x) { return bar(x.d[0].toUpperCase() + x.d.slice(1), x.b); }).join('') +
+      bar('Scenario questions', scen) + bar('Concept questions', conc) + '</div></div>' +
+      '<div class="db-grid2"><div class="db-panel"><h3>▶ Recommended next</h3>' +
+      (started ? '<a class="db-next" href="#' + started.t.id + '"><span class="ic">' + started.t.icon + '</span><span class="b"><span class="t">Finish: ' + esc(started.t.label) + '</span><span class="d">' + started.b.got + ' of ' + started.b.total + ' known. You have already started this one.</span></span><span class="ar">→</span></a>' : '') +
+      (next && (!started || next.t.id !== started.t.id) ? '<a class="db-next" href="#' + next.t.id + '"><span class="ic">' + next.t.icon + '</span><span class="b"><span class="t">' + esc(next.t.label) + '</span><span class="d">Your lowest topic: ' + next.b.got + ' of ' + next.b.total + ' known.</span></span><span class="ar">→</span></a>' : '') +
+      (review ? '<a class="db-next" href="#review"><span class="ic">🔖</span><span class="b"><span class="t">Go through your review list</span><span class="d">' + review + ' question' + (review === 1 ? '' : 's') + ' marked “Review later”.</span></span><span class="ar">→</span></a>' : '') +
+      '<a class="db-next" href="#mock"><span class="ic">🎯</span><span class="b"><span class="t">Mock interview: scenarios</span><span class="d">Pick “Scenarios only” for the experienced-level drills.</span></span><span class="ar">→</span></a>' +
+      (!next ? '<div class="db-done">🏆 Every question marked known. Keep it fresh with mock rounds.</div>' : '') + '</div>' +
+      '<div class="db-panel"><h3>⚠ Weak spots</h3>' + (weak.length ? '<div class="db-weak">' + weak.map(function (s) {
+        return '<a href="#' + s.t.id + '"><span>' + s.t.icon + ' ' + esc(s.t.label) + '</span><span class="tag">' + s.b.rev + ' to review</span></a>'; }).join('') + '</div>' :
+        '<div class="db-done">Nothing marked for review yet. Use “🔖 Review later” on questions you are unsure about.</div>') +
+      (untouched.length ? '<div class="db-sub">Not started: ' + untouched.length + ' topic' + (untouched.length === 1 ? '' : 's') + '</div><div class="db-chips">' + untouched.slice(0, 6).map(function (s) { return '<a class="chip" href="#' + s.t.id + '">' + s.t.icon + ' ' + esc(s.t.label) + '</a>'; }).join('') + (untouched.length > 6 ? '<span class="db-more">+' + (untouched.length - 6) + ' more (see All topics)</span>' : '') + '</div>' : '') + '</div></div>' +
+      '<div class="db-grid2"><div class="db-panel"><h3>🗓️ Interview countdown</h3><div class="db-date"><label>Interview date <input type="date" id="db-date" value="' + esc(idate) + '" /></label></div>' +
+      (daysLeft == null ? '<div class="db-sub">Set your interview date to see a daily target.</div>' : daysLeft < 0 ? '<div class="db-sub">The date has passed. Set your next interview date.</div>' :
+        '<div class="db-count"><b>' + daysLeft + '</b> day' + (daysLeft === 1 ? '' : 's') + ' left</div><div class="db-sub">' + (fresh + review) + ' questions not yet known: about <b>' + (perDayNeed || 0) + ' a day</b> to cover them all.</div>') + '</div>' +
+      '<div class="db-panel"><h3>🧭 All topics</h3><div class="db-topics">' + topicStats.map(function (s) {
+        return '<a href="#' + s.t.id + '" title="' + esc(s.t.label) + ': ' + s.b.got + '/' + s.b.total + '"><span class="ic">' + s.t.icon + '</span><span class="nm">' + esc(s.t.label) + '</span><span class="mini"><span style="width:' + s.b.pct + '%"></span></span><span class="pc">' + s.b.pct + '%</span></a>'; }).join('') + '</div></div></div>' +
+      '<div class="db-actions"><a class="btn" href="#review">🔖 Review list</a><a class="btn" href="#study">📚 Study Hub</a><a class="btn primary" href="#mock">🎯 Mock interview</a></div>';
+    requestAnimationFrame(function () { setTimeout(function () {
+      var fg = view.querySelector('.db-ring-fg'); if (fg) fg.style.strokeDashoffset = fg.getAttribute('data-off');
+      view.querySelectorAll('.db-fill, .db-seg, .db-topics .mini span').forEach(function (e) { e.classList.add('grow'); });
+    }, 40); });
+    $('#db-date').addEventListener('change', function (e) { try { e.target.value ? localStorage.setItem(DATE_KEY, e.target.value) : localStorage.removeItem(DATE_KEY); } catch (er) {} viewDashboard(); });
+  }
+
   function viewCheat() {
     view.innerHTML = '<div class="hero"><div class="hero-tag">Last-minute revision</div><h1>Cheat Sheet</h1>' +
       '<p>The facts worth having at your fingertips. Read this the night before.</p></div>' +
@@ -466,7 +558,7 @@
     var h = qi >= 0 ? full.slice(0, qi) : full, params = {};
     if (qi >= 0) full.slice(qi + 1).split('&').forEach(function (kv) { var p = kv.split('='); params[decodeURIComponent(p[0])] = decodeURIComponent((p[1] || '').replace(/\+/g, ' ')); });
     var t = TOPICS.filter(function (x) { return x.id === h; })[0];
-    var titles = { search: 'Search everything', home: 'Home', study: 'Study Hub', mock: 'Mock Interview', review: 'Marked for Review', cheatsheet: 'Cheat Sheet', project: 'Project Story' };
+    var titles = { dashboard: 'Dashboard', search: 'Search everything', home: 'Home', study: 'Study Hub', mock: 'Mock Interview', review: 'Marked for Review', cheatsheet: 'Cheat Sheet', project: 'Project Story' };
     if (t) {
       viewList({ topic: t, tag: t.group + ' · Topic ' + t.id.slice(1), title: t.icon + ' ' + t.label,
         sub: (QMAP[t.id] || []).length + ' questions in this topic.' });
@@ -478,6 +570,7 @@
     } else if (h === 'review') {
       viewList({ reviewOnly: true, tag: 'Your list', title: 'Marked for Review', sub: 'Questions you flagged with “🔖 Review later”.' });
       $('#topbar-title').textContent = titles.review;
+    } else if (h === 'dashboard') { viewDashboard(); $('#topbar-title').textContent = titles.dashboard;
     } else if (h === 'search') { viewSearch(params.q != null ? params.q : null); $('#topbar-title').textContent = titles.search;
     } else if (h === 'mock') { viewMock(); $('#topbar-title').textContent = titles.mock; }
     else if (h === 'cheatsheet') { viewCheat(); $('#topbar-title').textContent = titles.cheatsheet; }
