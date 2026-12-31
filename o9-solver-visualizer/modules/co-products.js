@@ -56,7 +56,7 @@ function buildCanvas(container) {
   const tab = container.querySelector('#tab-joint');
   tab.innerHTML = `
     <div class="canvas-wrap">
-      <div class="canvas-caption">One activity produces <b style="color:#6366F1">A</b>, <b style="color:#38BDF8">B</b> and <b style="color:#A78BFA">C</b> together, <b>${RATIOS.A} : ${RATIOS.B} : ${RATIOS.C}</b> per run. Demands are A ${DEMAND.A}, B ${DEMAND.B}, C ${DEMAND.C}. Choose which demand <b>drives the run count</b> and watch the others go <b style="color:#F59E0B">excess</b> or <b style="color:#EF4444">short</b>. No run count satisfies all three.</div>
+      <div class="canvas-caption">One activity produces <b style="color:var(--accent-text)">A</b>, <b style="color:#38BDF8">B</b> and <b style="color:#A78BFA">C</b> together, <b>${RATIOS.A} : ${RATIOS.B} : ${RATIOS.C}</b> per run. Demands are A ${DEMAND.A}, B ${DEMAND.B}, C ${DEMAND.C}. Choose which demand <b>drives the run count</b> and watch the others go <b style="color:#F59E0B">excess</b> or <b style="color:#EF4444">short</b>. No run count satisfies all three.</div>
       <canvas id="cop-canvas" width="860" height="360" style="width:100%;max-width:860px"></canvas>
       <div class="canvas-controls">
         <button class="ctrl-btn" id="cop-a">▶ Run to satisfy A</button>
@@ -191,7 +191,7 @@ function ratiosTab() {
       <div class="table-scroll">
         <table class="compare-table">
           <thead><tr><th>Runs</th><th>Output A (×${RATIOS.A})</th><th>Output B (×${RATIOS.B})</th><th>Output C (×${RATIOS.C})</th></tr></thead>
-          <tbody>${rows.map(([r, a, b, c]) => `<tr><td style="font-weight:700;color:var(--accent)">${r}</td><td>${a}</td><td>${b}</td><td>${c}</td></tr>`).join('')}</tbody>
+          <tbody>${rows.map(([r, a, b, c]) => `<tr><td style="font-weight:700;color:var(--accent-text)">${r}</td><td>${a}</td><td>${b}</td><td>${c}</td></tr>`).join('')}</tbody>
         </table>
       </div>
 

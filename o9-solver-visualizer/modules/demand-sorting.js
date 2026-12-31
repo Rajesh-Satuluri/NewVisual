@@ -196,7 +196,7 @@ function keysTab() {
       <div class="table-scroll">
         <table class="compare-table">
           <thead><tr><th>#</th><th>Key</th><th>Rule</th><th>SCS config property</th></tr></thead>
-          <tbody>${rows.map(([n, k, r, c]) => `<tr><td style="font-weight:700;color:var(--accent)">${n}</td><td style="font-weight:600;color:var(--text)">${k}</td><td>${r}</td><td style="color:var(--text2)">${c}</td></tr>`).join('')}</tbody>
+          <tbody>${rows.map(([n, k, r, c]) => `<tr><td style="font-weight:700;color:var(--accent-text)">${n}</td><td style="font-weight:600;color:var(--text)">${k}</td><td>${r}</td><td style="color:var(--text2)">${c}</td></tr>`).join('')}</tbody>
         </table>
       </div>
       <div class="info-grid" style="margin-top:18px">

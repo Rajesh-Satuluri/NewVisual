@@ -231,11 +231,11 @@ function attributesTab() {
         <table class="compare-table">
           <thead><tr><th>#</th><th>Key</th><th>Rule</th></tr></thead>
           <tbody>
-            <tr><td style="font-weight:700;color:var(--accent)">1</td><td style="font-weight:600;color:var(--text)">Demand Priority</td><td>Lower = higher. The primary key.</td></tr>
-            <tr><td style="font-weight:700;color:var(--accent)">2</td><td style="font-weight:600;color:var(--text)">Fair-Share Priority</td><td>Lower = higher. Used when Demand Priority ties.</td></tr>
-            <tr><td style="font-weight:700;color:var(--accent)">3</td><td style="font-weight:600;color:var(--text)">Due Date</td><td><strong>Ascending</strong> — earlier bucket first. Used when fair-share ties.</td></tr>
-            <tr><td style="font-weight:700;color:var(--accent)">4</td><td style="font-weight:600;color:var(--text)">Quantity</td><td><strong>Ascending</strong> — smaller order first. Used when due dates tie.</td></tr>
-            <tr><td style="font-weight:700;color:var(--accent)">5</td><td style="font-weight:600;color:var(--text)">Key (Demand Node Components)</td><td>Ascending key on the remaining components (the "Internal Key").</td></tr>
+            <tr><td style="font-weight:700;color:var(--accent-text)">1</td><td style="font-weight:600;color:var(--text)">Demand Priority</td><td>Lower = higher. The primary key.</td></tr>
+            <tr><td style="font-weight:700;color:var(--accent-text)">2</td><td style="font-weight:600;color:var(--text)">Fair-Share Priority</td><td>Lower = higher. Used when Demand Priority ties.</td></tr>
+            <tr><td style="font-weight:700;color:var(--accent-text)">3</td><td style="font-weight:600;color:var(--text)">Due Date</td><td><strong>Ascending</strong> — earlier bucket first. Used when fair-share ties.</td></tr>
+            <tr><td style="font-weight:700;color:var(--accent-text)">4</td><td style="font-weight:600;color:var(--text)">Quantity</td><td><strong>Ascending</strong> — smaller order first. Used when due dates tie.</td></tr>
+            <tr><td style="font-weight:700;color:var(--accent-text)">5</td><td style="font-weight:600;color:var(--text)">Key (Demand Node Components)</td><td>Ascending key on the remaining components (the "Internal Key").</td></tr>
           </tbody>
         </table>
       </div>
@@ -283,7 +283,7 @@ function networkTab() {
       <div class="table-scroll">
         <table class="compare-table">
           <thead><tr><th>Revised Priority value</th><th>Meaning for this order</th></tr></thead>
-          <tbody>${revised.map(([v, m]) => `<tr><td style="font-weight:700;color:var(--accent)"><code>${v}</code></td><td>${m}</td></tr>`).join('')}</tbody>
+          <tbody>${revised.map(([v, m]) => `<tr><td style="font-weight:700;color:var(--accent-text)"><code>${v}</code></td><td>${m}</td></tr>`).join('')}</tbody>
         </table>
       </div>
 

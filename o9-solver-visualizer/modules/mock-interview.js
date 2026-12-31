@@ -83,7 +83,7 @@ export function mount(container) {
         <span class="ctrl-label">⏱ <span id="mi-timer">${fmt(Date.now() - startTs)}</span></span>
         <span class="ctrl-label" style="margin-left:auto">${esc(item.label)}</span>
       </div>
-      <div class="mi-progress" style="height:6px;background:var(--surface2,#111827);border-radius:4px;overflow:hidden;margin-bottom:18px">
+      <div class="mi-progress" style="height:6px;background:var(--bg3);border-radius:4px;overflow:hidden;margin-bottom:18px">
         <div style="height:100%;width:${((idx) / SET_SIZE) * 100}%;background:var(--accent,#6366f1);transition:width .3s"></div>
       </div>
       <div class="info-card" style="border-left:3px solid var(--accent,#6366f1);padding:18px 20px;margin-bottom:16px">

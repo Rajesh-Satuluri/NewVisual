@@ -223,7 +223,7 @@ function operationsTab() {
             ${rows.map(r => {
               const bn = r.cap === Math.min(...OPS.map(o => o.cap));
               return `<tr>
-                <td style="font-weight:700;color:var(--accent)">${r.id} ${r.name}</td>
+                <td style="font-weight:700;color:var(--accent-text)">${r.id} ${r.name}</td>
                 <td><code>${r.res}</code></td>
                 <td>${r.lt} bkt</td>
                 <td style="${bn ? 'color:#EF4444;font-weight:700' : ''}">${r.cap}${bn ? ' ⚠ bottleneck' : ''}</td>

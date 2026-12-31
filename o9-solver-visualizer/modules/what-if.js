@@ -84,7 +84,7 @@ export function mount(container) {
   let netId = 'worked', base, baseNet, cur;
 
   function inputsHtml(n) {
-    const row = (path, label, val) => `<div class="wi-row"><span>${esc(label)}</span><input type="number" min="0" step="1" data-path="${esc(path)}" value="${val}"></div>`;
+    const row = (path, label, val) => `<div class="wi-row"><span>${esc(label)}</span><input type="number" min="0" step="1" aria-label="${esc(label)}" data-path="${esc(path)}" value="${val}"></div>`;
     let h = '<h4>Limits</h4>' + row('config.bal', 'Build-Ahead Limit (days)', n.config.bal ?? 0) + row('config.bll', 'Build-Late Limit (days)', n.config.bll ?? 0);
     if ((n.resources || []).length) h += '<h4>Capacity per day</h4>' + n.resources.map((r, i) => row(`resources.${i}.capacity`, r.id, r.capacity)).join('');
     h += '<h4>Lead times (working days)</h4>' + n.lanes.map((l, i) => row(`lanes.${i}.leadTime`, l.id, l.leadTime || 0)).join('');

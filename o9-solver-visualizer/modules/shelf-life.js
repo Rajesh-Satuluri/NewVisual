@@ -207,7 +207,7 @@ function mrslTab() {
       <div class="table-scroll">
         <table class="compare-table">
           <thead><tr><th>Produced</th><th>Shelf life</th><th>Expiry</th><th>Due</th><th>Remaining life</th><th>Eligible?</th></tr></thead>
-          <tbody>${rows.map(([p, s, e, d, r, ok]) => `<tr><td>${p}</td><td>${s}</td><td style="color:#F59E0B">${e}</td><td>${d}</td><td style="font-weight:700;color:var(--accent)">${r}</td><td>${ok}</td></tr>`).join('')}</tbody>
+          <tbody>${rows.map(([p, s, e, d, r, ok]) => `<tr><td>${p}</td><td>${s}</td><td style="color:#F59E0B">${e}</td><td>${d}</td><td style="font-weight:700;color:var(--accent-text)">${r}</td><td>${ok}</td></tr>`).join('')}</tbody>
         </table>
       </div>
 

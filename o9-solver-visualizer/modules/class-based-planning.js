@@ -213,8 +213,8 @@ function reallocationTab() {
         <table class="compare-table">
           <thead><tr><th>Mode</th><th>D1 (priority 1)</th><th>D2 (priority 2)</th><th>Where the short lands</th></tr></thead>
           <tbody>
-            <tr><td style="font-weight:700;color:var(--accent)">Hard-peg</td><td>50 / 60 &nbsp;<span style="color:#EF4444">short 10</span></td><td>50 / 60 &nbsp;<span style="color:#EF4444">short 10</span></td><td style="color:#EF4444">On the priority-1 demand — wrong</td></tr>
-            <tr><td style="font-weight:700;color:var(--accent)">Class-based</td><td style="color:#10B981">60 / 60 &nbsp;filled</td><td>40 / 60 &nbsp;<span style="color:#EF4444">short 20</span></td><td style="color:#10B981">On the priority-2 demand — right</td></tr>
+            <tr><td style="font-weight:700;color:var(--accent-text)">Hard-peg</td><td>50 / 60 &nbsp;<span style="color:#EF4444">short 10</span></td><td>50 / 60 &nbsp;<span style="color:#EF4444">short 10</span></td><td style="color:#EF4444">On the priority-1 demand — wrong</td></tr>
+            <tr><td style="font-weight:700;color:var(--accent-text)">Class-based</td><td style="color:#10B981">60 / 60 &nbsp;filled</td><td>40 / 60 &nbsp;<span style="color:#EF4444">short 20</span></td><td style="color:#10B981">On the priority-2 demand — right</td></tr>
           </tbody>
         </table>
       </div>

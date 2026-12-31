@@ -113,3 +113,13 @@ test('consensus: horizon consensus is the weighted sum of stat, sales and market
   const e = acc.trace.find(x => x.type === 'consensus' && x.group === 'KIDS-BIKE@DC-NORTH');
   assert.ok(e.weights.sales < e.weights.stat, 'the biased sales stream earns less weight');
 });
+
+test('short history: a series with no backtestable candidate falls back to naïve instead of crashing', async () => {
+  const { DATASET } = await import('./dp/series.js');
+  const cut = { ...DATASET, series: DATASET.series.map(s => ({ ...s, history: s.history.slice(0, 28) })) };
+  const r = runForecast(cut);
+  const kit = r.groups.filter(g => g.key.startsWith('E-KIT'));
+  assert.ok(kit.length && kit.every(g => g.fallback === 'naive' && g.winner === null && g.forecast.length === r.horizon));
+  assert.ok(r.trace.some(e => e.type === 'best-fit' && e.fallback === 'naive'));
+  assert.ok(Number.isFinite(r.kpi.backtestWmape));
+});

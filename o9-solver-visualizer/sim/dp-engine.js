@@ -18,6 +18,7 @@ import { aggregate, mix, topDown, bottomUp, LEVELS, LEVEL_ORDER } from './dp/hie
 import { cleanse } from './dp/outliers.js';
 import { profile, abc } from './dp/segmentation.js';
 import { candidatesFor, bestFit } from './dp/backtest.js';
+import { fitModel } from './dp/models.js';
 import { versions, atLag, lagAccuracy, fva, plannerInputs, weightedConsensus, weightsFromAccuracy } from './dp/consensus.js';
 import { scorecard } from './dp/accuracy.js';
 import { sum, round } from './dp/util.js';
@@ -102,6 +103,16 @@ export function runForecast(dataset, config = {}) {
         : { group: g.key, model: r.name, label: r.label, eligible: false, reason: 'history too short for this model' });
     }
     g.ranking = bf.ranking.map(r => ({ name: r.name, label: r.label, eligible: r.eligible, score: r.score, wmape: r.wmape, cumulative: r.cumulative, bias: r.bias }));
+    if (!bf.winner) {
+      // Too little history to backtest any candidate (e.g. a product launched
+      // a few months ago): fall back to a naïve forecast, flagged as such.
+      const nv = y.length ? fitModel('naive', y, {}, H) : { forecast: Array(H).fill(0), fitted: [], params: {}, state: {} };
+      g.winner = null; g.chosen = null; g.ensemble = null; g.fallback = 'naive';
+      g.forecast = nv.forecast; g.fitted = nv.fitted; g.model = { name: 'naive', params: {}, state: {} };
+      ev('best-fit', { group: g.key, winner: null, fallback: 'naive', reason: 'no candidate had enough history to backtest' });
+      ev('forecast', { group: g.key, model: 'naive (fallback)', values: g.forecast.map(v => round(v, 2)) });
+      continue;
+    }
     g.winner = bf.winner; g.chosen = bf.chosen; g.ensemble = bf.ensemble && { members: bf.ensemble.members, score: bf.ensemble.score };
     g.forecast = bf.forecast; g.fitted = bf.fitted; g.model = { name: bf.model.name, params: bf.model.params, state: bf.model.state };
     ev('best-fit', { group: g.key, winner: bf.winner.name, label: bf.winner.label, score: round(bf.winner.score), metric: rule.metric, params: bf.winner.params.drivers ? { ...bf.winner.params, drivers: Object.keys(bf.winner.params.drivers) } : bf.winner.params, chosen: bf.chosen, ensemble: g.ensemble && { members: g.ensemble.members, score: round(g.ensemble.score) } });

@@ -1,0 +1,96 @@
+// Group 1 — DP Foundations: quizzes and self-explain prompts (Demand Planning).
+// Same shapes as data/quiz-bank.js and data/self-explain.js.
+export const QUIZ = {
+  'dp-what-is-dp': [
+    { q: 'Which statement best describes demand planning?',
+      options: ['Running a statistical model on sales history', 'Predicting demand and turning it into one agreed plan that inventory, production and finance act on', 'Setting sales targets for the next year', 'Calculating component requirements through the bill of materials'], answer: 1,
+      explanation: 'Forecasting is one step. Demand planning adds market intelligence, consensus and a formal release, so every downstream plan works from the same number — and measures afterwards whether it was right.' },
+    { q: 'A forecast is consistently 20% too high. What is the most likely downstream effect?',
+      options: ['More lost sales', 'Inventory builds up and capacity is spent on product nobody ordered', 'No effect, because safety stock absorbs it', 'Lower production costs'], answer: 1,
+      explanation: 'Production and purchasing follow the forecast, so over-forecasting is paid for in stock, cash and wasted capacity. Safety stock buffers random error, not a persistent bias.' },
+    { q: 'Which is the right order for starting a demand planning implementation?',
+      options: ['Consensus meeting → statistical baseline → demand analysis', 'Demand analysis → quantitative baseline → collaboration → demand review → measure performance', 'Buy software → set targets → measure', 'Measure accuracy → collect overrides → build a model'], answer: 1,
+      explanation: 'Understand demand and data first, build an objective baseline, then add structured collaboration and a recurring review — and measure from day one so the process improves.' },
+  ],
+  'dp-demand-types': [
+    { q: 'Which of these is independent demand?',
+      options: ['Wheels built into bikes', 'Motors built into e-bikes', 'Spare wheels sold to repair shops', 'Tyres fitted to wheels'], answer: 2,
+      explanation: 'Independent demand comes from customers outside the company. A wheel sold as a spare is independent; the same wheel built into a bike is dependent demand, calculated from the bike plan.' },
+    { q: 'Bikes take 2 wheels each. Next year: 4,000 city bikes, 3,000 e-bikes and 60 spare wheels. What is the wheel requirement?',
+      options: ['7,000', '7,060', '14,000', '14,060'], answer: 3,
+      explanation: '2 × 4,000 + 2 × 3,000 = 14,000 dependent wheels, plus 60 independent spare wheels = 14,060. No forecast model is needed for the dependent part.' },
+    { q: 'Why should you not run a statistical forecast on a component like a wheel?',
+      options: ['Components never have enough history', 'Its demand is determined by the parent plan, so a separate forecast breaks consistency when that plan changes', 'Statistical models only work on finished goods', 'MRP cannot read forecasts'], answer: 1,
+      explanation: 'Dependent demand is calculated: parent plan × quantity per. A separate forecast cannot hear about a campaign that lifts the bike plan, so component and bike plans drift apart — and every part below it inherits the error.' },
+  ],
+  'dp-process': [
+    { q: 'What is the correct order of the six demand planning steps?',
+      options: ['Statistical forecast → prepare data → consensus → judgment → release → dependent demand', 'Prepare data → statistical forecast → judgmental forecasting → consensus → dependent demand → release', 'Judgment → statistical forecast → release → consensus → prepare data → dependent demand', 'Consensus → prepare data → statistical forecast → judgment → dependent demand → release'], answer: 1,
+      explanation: 'Clean data first, then the objective baseline, then human input, then agreement, then a check of what the plan implies below the sold item, and finally a formal release.' },
+    { q: 'Why must shipment history be corrected for past stock-outs before forecasting?',
+      options: ['Stock-outs inflate the history', 'Shipments fell because nothing was available, not because demand fell — a model would learn the false dip', 'Stock-outs only matter for new products', 'It is required for financial reporting'], answer: 1,
+      explanation: 'Recorded shipments understate true demand during a stock-out. Uncorrected, the statistical forecast would plan for less than customers actually want.' },
+    { q: 'In the consensus step, how can the weight of each department\'s forecast be set?',
+      options: ['By seniority', 'Equally, always', 'From the average accuracy each department achieved in the past', 'By whoever has the highest number'], answer: 2,
+      explanation: 'Weighting by track record rewards inputs that improved the forecast. It needs feedback reports that separate statistical from judgmental accuracy (forecast value added).' },
+  ],
+  'dp-planning-vs-forecasting': [
+    { q: 'Which pairing is correct?',
+      options: ['Forecasting commits, planning predicts, demand management reports', 'Forecasting predicts, planning commits, demand management influences', 'Forecasting influences, planning predicts, demand management commits', 'All three are the same process'], answer: 1,
+      explanation: 'Forecasting predicts what demand will be; planning turns that into a committed, agreed number; demand management uses marketing, pricing and supply levers to change demand itself.' },
+    { q: 'A 30% trade promotion is planned for June on a forecast of 90 units, with a third of the lift pulled forward from July. What is the net incremental volume?',
+      options: ['27', '18', '30', '9'], answer: 1,
+      explanation: 'Lift = 0.3 × 90 = 27. A third of it (9) is borrowed from July, so the net incremental volume is 27 − 9 = 18. The plan should carry the July dip too.' },
+    { q: 'Why keep promotions as separate, named events rather than overriding the statistical forecast?',
+      options: ['Overrides are not allowed in planning systems', 'So the lift of each event and the value of each input can be measured afterwards', 'Because statistical forecasts already contain every promotion', 'To make the forecast smaller'], answer: 1,
+      explanation: 'Separate layers make post-event analysis and forecast value added possible: you can see whether the event delivered its lift and whether the person adding it improved the forecast.' },
+  ],
+  'dp-sensing-shaping': [
+    { q: 'What is the key difference between demand sensing and demand shaping?',
+      options: ['Sensing changes demand, shaping changes the forecast', 'Sensing corrects the near-term forecast from live signals; shaping changes demand itself with levers like price and promotion', 'They are two names for the same thing', 'Sensing is long-term, shaping is short-term'], answer: 1,
+      explanation: 'Sensing reads demand (adjusts the forecast toward what is happening now); shaping writes it (moves volume in level or timing to fit the plan or supply).' },
+    { q: 'A demand sensing model is set to be very sensitive. Demand is only noise this month. What happens?',
+      options: ['Nothing — sensing ignores noise automatically', 'The near-term forecast chases the noise and gets worse — a false signal', 'The long-range forecast improves', 'Safety stock drops to zero'], answer: 1,
+      explanation: 'Over-sensitive models over-react and send false signals that the supply chain then chases. Separating real variability from noise is one of the prerequisites for sensing.' },
+    { q: 'For which items is demand sensing least effective?',
+      options: ['Fast-moving, high-volume items', 'Slow-moving and highly volatile items', 'Items with point-of-sale data', 'Seasonal bikes in summer'], answer: 1,
+      explanation: 'Slow movers and very erratic items carry too little signal for sensing to read; for them, safety stock policy matters more than forecast accuracy.' },
+  ],
+  'dp-aggregate-mbe': [
+    { q: 'Which aggregate planning strategy keeps a constant production rate and lets inventory absorb seasonal swings?',
+      options: ['Chase', 'Level', 'Mixed', 'Pull'], answer: 1,
+      explanation: 'A level strategy holds production and workforce steady; stock builds when demand is low and is drawn down at the peak. Chase does the opposite — production follows demand, inventory stays minimal.' },
+    { q: 'What is the first step of management by exception?',
+      options: ['Investigate every deviation', 'Set objectives and define the norm', 'Automate all decisions', 'Report results to senior management'], answer: 1,
+      explanation: 'Without a defined norm (targets and tolerances) there is no way to tell an exception from normal variation. Then assess performance, analyse deviations, and investigate the real exceptions.' },
+    { q: 'An intermittent spare part breaches a 15% error threshold almost every month. What is the best fix?',
+      options: ['Review it manually every month', 'Set exception rules by segment — judge intermittent items on cumulative error or bias, or focus % thresholds on A/B items', 'Remove the item from planning', 'Tighten the threshold to 5%'], answer: 1,
+      explanation: 'Intermittent demand makes period % errors huge and meaningless. Rules by segment and value at risk keep the worklist to exceptions that matter — calibrated to planner capacity.' },
+  ],
+};
+export const SELF_EXPLAIN = {
+  'dp-what-is-dp': [
+    { prompt: 'Explain how a biased forecast ripples through inventory, capacity and service, and why safety stock does not fix it.',
+      answer: 'Production and purchasing follow the forecast, so its error is copied into every downstream plan. A high bias builds stock and spends capacity (often overtime) on product nobody ordered; a low bias empties the shelf once the gap exceeds safety stock, and those sales are lost. Safety stock is sized for random error; a persistent bias either inflates stock permanently or drains the buffer every month, so bias must be removed at its source and tracked separately from accuracy.' },
+  ],
+  'dp-demand-types': [
+    { prompt: 'Explain the difference between independent and dependent demand, and where demand planning hands over to supply planning.',
+      answer: 'Independent demand comes from customers (finished goods, service parts) and must be forecast. Dependent demand is for components and is calculated from the parent plan through the bill of materials — parent quantity × quantity per, offset by lead time. Demand planning releases the consensus plan for independent demand; supply planning nets it, explodes the BOM and checks constraints. DP only looks below the sold item for constrained key components and bundles.' },
+  ],
+  'dp-process': [
+    { prompt: 'Walk through the six steps of the demand planning cycle with the owner and output of each.',
+      answer: '1 Prepare structures and history (central planning team): cleansed, correctly structured history. 2 Statistical forecast (planner, engine): baseline with backtest error. 3 Judgmental forecasting (sales, marketing, product management): inputs with reasons. 4 Consensus (demand review): one agreed number, inputs weighted by past accuracy. 5 Dependent demand (DP with supply): key-component and bundle effects. 6 Release (planning lead): approved, published plan behind a time fence. Then measure accuracy and FVA and repeat.' },
+  ],
+  'dp-planning-vs-forecasting': [
+    { prompt: 'Distinguish demand forecasting, demand planning and demand management, using the layers of a final demand plan.',
+      answer: 'Forecasting predicts — the statistical baseline at the bottom of the plan. Planning commits — it adds judgment such as planner adjustments, reaches consensus and releases the number supply will act on; forecasting is a subset of it. Demand management influences — marketing initiatives and trade promotions are actions that change demand itself, including the pull-forward dip after a promotion. Keeping the layers separate lets each be measured.' },
+  ],
+  'dp-sensing-shaping': [
+    { prompt: 'Explain how demand sensing corrects the forecast, why the correction must fade with the horizon, and how shaping differs.',
+      answer: 'Sensing compares the latest granular signals (orders, POS, ship-to) with the plan and applies the recent surprise to the next few periods with a weight that decays over the horizon, so the near term snaps toward reality while the long-range forecast — built on months of history — stays put. Too much sensitivity chases noise and sends false signals. Shaping does not change the forecast; it changes demand with levers like discounts, promotions and substitution to fit supply, and must be judged on incremental, profitable volume.' },
+  ],
+  'dp-aggregate-mbe': [
+    { prompt: 'Explain chase, level and mixed aggregate strategies, and the four steps of management by exception.',
+      answer: 'Chase matches production to demand (little stock, costly rate changes); level keeps a steady rate and lets inventory absorb swings (stable, but holding cost); mixed keeps a base rate with limited flexibility plus some stock — the trade-off is rate-change cost versus holding cost. Management by exception: set objectives and the norm, assess performance with automated records, analyse deviations and ignore trivial ones, then investigate and resolve the real exceptions — with thresholds set by segment and calibrated to planner capacity.' },
+  ],
+};

@@ -223,10 +223,10 @@ function anatomyTab() {
         <table class="compare-table">
           <thead><tr><th>Pass</th><th>What it does</th><th>Principle</th></tr></thead>
           <tbody>
-            <tr><td style="font-weight:700;color:var(--accent)">1 · Priority greedy peg</td><td>Walk the sorted demand list top-down; peg the scarce supply to the highest-priority demands first. Here: D1 50, D2 40, D3 10 (short 20).</td><td>Priority wins scarcity — the low-priority demand is the one left short.</td></tr>
-            <tr><td style="font-weight:700;color:var(--accent)">2 · WIP sweep</td><td>Find supply that already exists (WIP, on-hand, in-transit) and sweep it into open demand before building anything new. Here: 20 WIP → D3, now 30/30.</td><td>Consume what exists before creating new supply — it is cheaper and already in the pipeline.</td></tr>
-            <tr><td style="font-weight:700;color:var(--accent)">3 · Material reallocation</td><td>Swap pegs among equal-fill alternatives to cut cost — re-peg D2 from an expensive source to a cheaper one. Fill unchanged; objective drops.</td><td>Full fill ≠ cheapest fill; move pegs to improve the objective without disturbing higher-priority pegs.</td></tr>
-            <tr><td style="font-weight:700;color:var(--accent)">4 · Multipass</td><td>Repeat the passes until no improving move remains — a fixed point. Objective settles; the plan is final.</td><td>Iterate to convergence; each pass is monotonically non-worsening, so the loop terminates.</td></tr>
+            <tr><td style="font-weight:700;color:var(--accent-text)">1 · Priority greedy peg</td><td>Walk the sorted demand list top-down; peg the scarce supply to the highest-priority demands first. Here: D1 50, D2 40, D3 10 (short 20).</td><td>Priority wins scarcity — the low-priority demand is the one left short.</td></tr>
+            <tr><td style="font-weight:700;color:var(--accent-text)">2 · WIP sweep</td><td>Find supply that already exists (WIP, on-hand, in-transit) and sweep it into open demand before building anything new. Here: 20 WIP → D3, now 30/30.</td><td>Consume what exists before creating new supply — it is cheaper and already in the pipeline.</td></tr>
+            <tr><td style="font-weight:700;color:var(--accent-text)">3 · Material reallocation</td><td>Swap pegs among equal-fill alternatives to cut cost — re-peg D2 from an expensive source to a cheaper one. Fill unchanged; objective drops.</td><td>Full fill ≠ cheapest fill; move pegs to improve the objective without disturbing higher-priority pegs.</td></tr>
+            <tr><td style="font-weight:700;color:var(--accent-text)">4 · Multipass</td><td>Repeat the passes until no improving move remains — a fixed point. Objective settles; the plan is final.</td><td>Iterate to convergence; each pass is monotonically non-worsening, so the loop terminates.</td></tr>
           </tbody>
         </table>
       </div>

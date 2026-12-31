@@ -66,7 +66,7 @@ export function mount(container) {
         <button class="ctrl-btn" id="rp-end" title="Jump to the finished plan">⏭⏭ End</button>
         <label class="ctrl-label">Speed <input type="range" id="rp-speed" min="1" max="30" value="8"></label>
       </div>
-      <div class="rp-bar"><input type="range" class="rp-scrub" id="rp-scrub" min="-1" value="-1"><span id="rp-pos" class="ctrl-label"></span></div>
+      <div class="rp-bar"><input type="range" class="rp-scrub" id="rp-scrub" aria-label="Replay position" min="-1" value="-1"><span id="rp-pos" class="ctrl-label"></span></div>
 
       <div class="rp-now" id="rp-now"></div>
 
@@ -80,8 +80,8 @@ export function mount(container) {
             <canvas id="rp-net-canvas" width="800" height="330" style="width:100%;max-width:800px"></canvas>
           </div>
           <div class="rp-tabs" id="rp-tabs">${VIEWS.map((v) => `<button class="ctrl-btn" data-view="${v.id}">${v.label}</button>`).join('')}
-            <select id="rp-item" style="display:none"></select>
-            <select id="rp-depth" style="display:none"><option value="0">Demand level</option><option value="1">Component level 1</option><option value="2">Component level 2</option></select>
+            <select id="rp-item" aria-label="Item" style="display:none"></select>
+            <select id="rp-depth" aria-label="Pegging depth" style="display:none"><option value="0">Demand level</option><option value="1">Component level 1</option><option value="2">Component level 2</option></select>
           </div>
           <div class="canvas-wrap" style="margin:0">
             <canvas id="rp-view" width="800" height="320" style="width:100%;max-width:800px"></canvas>

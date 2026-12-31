@@ -291,7 +291,7 @@ function nettingTab() {
     const inStr = p.boh ? `BOH ${p.boh}` : (p.carryIn ? `carry ${p.carryIn}` : '0');
     const col = p.newSupply > 0 ? 'var(--text)' : 'var(--green)';
     return `<tr>
-      <td style="font-weight:600;color:var(--text)">${p.w}${p.current ? ' <span style="color:#6366F1;font-weight:400">(current)</span>' : ''}</td>
+      <td style="font-weight:600;color:var(--text)">${p.w}${p.current ? ' <span style="color:var(--accent-text);font-weight:400">(current)</span>' : ''}</td>
       <td>${inStr}</td>
       <td>${p.er || '–'}</td>
       <td style="font-weight:600">${p.avail}</td>

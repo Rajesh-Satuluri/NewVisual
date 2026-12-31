@@ -11,6 +11,8 @@ import { createSelfExplain, initSelfExplain } from './components/self-explain.js
 import { QUIZ_BANK } from './data/quiz-bank.js';
 import { SELF_EXPLAIN } from './data/self-explain.js';
 import { LIVE_RUNS } from './data/live-runs.js';
+import { DP_QUIZ_BANK, DP_SELF_EXPLAIN } from './data/dp-banks.js';
+import { DP_BUILT } from './modules/dp/built.js';
 import { record } from './data/progress-store.js';
 import { initCloudSync } from './components/cloudsync.js';
 import { initCloudSyncUI } from './components/cloudsync-ui.js';
@@ -114,6 +116,10 @@ const LOADERS = {
 // Demand Planning modules and pages without their own screen yet render as an
 // outline (what it will teach, planned canvas, sources) for structure review.
 const DP_PLANNED = () => import('./modules/dp/planned.js');
+const dpLoader = id => () => import(`./modules/dp/${id.slice(3)}.js`);
+// Quiz and self-explain lookups across both sides (the banks are kept apart).
+const QUIZ_ALL = { ...QUIZ_BANK, ...DP_QUIZ_BANK };
+const SELF_ALL = { ...SELF_EXPLAIN, ...DP_SELF_EXPLAIN };
 
 function comingSoon(mod, id) {
   const canvas = document.getElementById('module-canvas');
@@ -146,8 +152,9 @@ async function navigate(id) {
   const canvas = document.getElementById('module-canvas');
   canvas.scrollTop = 0;
 
-  const dpItem = domainOf(id) === 'dp' && !LOADERS[id] ? (mod || DP_PAGES.find(p => p.id === id)) : null;
-  const loader = LOADERS[id] || (dpItem ? DP_PLANNED : null);
+  const dpBuilt = DP_BUILT.has(id);
+  const dpItem = domainOf(id) === 'dp' && !LOADERS[id] && !dpBuilt ? (mod || DP_PAGES.find(p => p.id === id)) : null;
+  const loader = LOADERS[id] || (dpBuilt ? dpLoader(id) : null) || (dpItem ? DP_PLANNED : null);
   if (!loader) { comingSoon(mod, id); return; }
 
   canvas.innerHTML = '<div class="coming-soon"><div class="coming-soon-icon">⏳</div><h3>Loading…</h3></div>';
@@ -190,14 +197,14 @@ function enhanceModule(id) {
   const canvas = document.getElementById('module-canvas');
   const page = canvas.querySelector('.module-page');
   renderLadder(id);
-  if (page && SELF_EXPLAIN[id]) {
+  if (page && SELF_ALL[id]) {
     const holder = document.createElement('div');
-    holder.innerHTML = createSelfExplain(id, SELF_EXPLAIN[id]);
+    holder.innerHTML = createSelfExplain(id, SELF_ALL[id]);
     if (holder.firstElementChild) { page.appendChild(holder.firstElementChild); initSelfExplain(page); }
   }
-  if (page && QUIZ_BANK[id]) {
+  if (page && QUIZ_ALL[id]) {
     const holder = document.createElement('div');
-    holder.innerHTML = createQuiz(id, QUIZ_BANK[id]);
+    holder.innerHTML = createQuiz(id, QUIZ_ALL[id]);
     if (holder.firstElementChild) { page.appendChild(holder.firstElementChild); initQuiz(page); }
     // Test out: learners who already know a topic can go straight to its quiz.
     const hero = page.querySelector('.module-hero');
@@ -205,7 +212,7 @@ function enhanceModule(id) {
       const bar = document.createElement('div');
       bar.className = 'testout-bar';
       bar.style.cssText = 'display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 0;padding:8px 12px;border:1px dashed var(--border);border-radius:10px;font-size:13px;color:var(--text2)';
-      bar.innerHTML = `<span>Already know this topic?</span><button class="ctrl-btn" type="button">⏭ Test out — take the ${QUIZ_BANK[id].length}-question quiz</button><span style="color:var(--text3)">Passing marks the module mastered.</span>`;
+      bar.innerHTML = `<span>Already know this topic?</span><button class="ctrl-btn" type="button">⏭ Test out — take the ${QUIZ_ALL[id].length}-question quiz</button><span style="color:var(--text3)">Passing marks the module mastered.</span>`;
       bar.querySelector('button').addEventListener('click', () => page.querySelector('.quiz-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
       hero.appendChild(bar);
     }

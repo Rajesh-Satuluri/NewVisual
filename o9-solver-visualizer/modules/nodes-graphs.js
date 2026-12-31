@@ -184,7 +184,7 @@ function prioTab() {
       <div class="table-scroll">
         <table class="compare-table">
           <thead><tr><th>Value</th><th>Meaning</th></tr></thead>
-          <tbody>${rows.map(([v, m]) => `<tr><td style="font-weight:700;color:var(--accent)"><code>${v}</code></td><td>${m}</td></tr>`).join('')}</tbody>
+          <tbody>${rows.map(([v, m]) => `<tr><td style="font-weight:700;color:var(--accent-text)"><code>${v}</code></td><td>${m}</td></tr>`).join('')}</tbody>
         </table>
       </div>
       <div class="canvas-explainer"><h3>Static, time-varying, or attribute-driven</h3>
