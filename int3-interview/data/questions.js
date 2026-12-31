@@ -22,6 +22,7 @@ window.INT3_TOPICS = [
   { id: 't24', icon: '🖥️', group: 'o9 Platform', label: 'UI: Widgets, Action Buttons & Dashboards' },
   { id: 't25', icon: '🧮', group: 'o9 Platform', label: 'IBPL Advanced: Modifying Data & Scopes' },
   { id: 't26', icon: '🔘', group: 'o9 Platform', label: 'Action Buttons Deep Dive' },
+  { id: 't27', icon: '⌨️', group: 'o9 Platform', label: 'IBPL Coding Lab' },
   { id: 't16', icon: '🧩', group: 'Interview Day', label: 'Scenario & Design Questions' },
   { id: 't17', icon: '🎤', group: 'Interview Day', label: 'SSIS to Int3 & Behavioural' },
   { id: 't18', icon: '🗺️', group: 'My Project', label: 'Project Overview: How to Explain It' },
@@ -390,6 +391,18 @@ window.INT3_QUESTIONS = {
     ['t26-16','medium','Your Widget button reads the rows a planner selects. What must be true about the pivot, and how does parentMeasure behave?'],
     ['t26-17','medium','Name common action button errors and how you debug each one.'],
     ['t26-18','hard','What are the limitations of action buttons? Which needs force you to JavaScript, and how do you cascade from more than one field?']
+  ],
+  t27: [
+    ['t27-01','easy','Write a query: total sales by brand for the current working view, 2025 only, highest first.'],
+    ['t27-02','medium','Write a query: list the SKUs that have no sales this year.'],
+    ['t27-03','medium','Write a query: forecast accuracy % = 1 − |forecast − actual| / actual, safe when actual is zero.'],
+    ['t27-04','hard','Write a query: year-over-year growth by month, using @ or leadoffset(-12).'],
+    ['t27-05','medium',"Write a query: days between order date and ship date, with a 'late' flag."],
+    ['t27-06','easy','Write a query: number of SKUs per brand.'],
+    ['t27-07','medium',"Write a query: SKUs whose name starts with 'Liril' or contains 'Fresh'. Why do the docs show two syntaxes?"],
+    ['t27-08','medium',"Write a query: show each SKU's launch-date property next to it and sort by that date."],
+    ['t27-09','hard','Write the GraphCube download query an Int3 pipeline would use at Item × Location × Week, in both query forms.'],
+    ['t27-10','hard','Write a query that shows only the cells changed but not yet saved in this transaction (FILTER_BY_UPDATES).']
   ],
   t16: [
     ['t16-01','hard','Design an integration for a new customer feed from scratch.'],
