@@ -9,7 +9,7 @@
    Input: a view-snapshot { view, note }.
    Output: { svg, layer, rail, flows, note } (shell contract).
 
-   Views: 'relational', 'patterns', 'table', 'query', 'tradeoff', 'recap'.
+   Views: 'relational', 'patterns', 'table', 'query', 'tradeoff', 'patternmap', 'recap'.
    Any unknown view falls through to the 'recap' path. */
 
 import { itemRow, kvStore, partition, accessList, sweep, arrow, chip, tag, band, caption, assemble, VW } from '../engine/nosql2d.js';
@@ -105,6 +105,27 @@ export function renderSingleTableLabScene(snap, opts = {}) {
     body += chip(710, 360, 'new pattern → index or migration', { icon: 'alert', iconVar: '--amber', w: 300, delay: 1.3 });
     body += caption(VW / 2, 500, 'Planned patterns are instant; a query the key design never anticipated needs a secondary index or a key migration.', { delay: 1.6 });
     return assemble({ slug: 'single-table-lab', aria: 'The rigidity tradeoff of single-table design', body, note: snap.note });
+  }
+
+  /* ── patternmap: every access pattern → the one request that serves it ── */
+  if (view === 'patternmap') {
+    const map = kvStore(80, 112, {
+      title: 'pattern → one request', icon: 'target', tone: 'accent', w: 790, keyW: 300, delay: 0.3,
+      rows: [
+        { k: 'user + all orders', v: 'Query  PK=USER#42' },
+        { k: 'orders, newest first', v: 'Query  PK=USER#42 · ORDER# · desc' },
+        { k: 'product by id', v: 'GetItem  PK=PROD#A1, SK=PROFILE' },
+        { k: 'order by id alone', v: 'Query  GSI1PK=ORDER#1001' },
+        { k: 'orders by status', v: 'Query  GSI2PK=STATUS#new' },
+      ],
+    });
+    body += map.svg;
+    body += tag(map.right + 44, map.rowCy(3), 'GSI1', { tone: 'violet', delay: 1.2 });
+    body += tag(map.right + 44, map.rowCy(4), 'GSI2', { tone: 'violet', delay: 1.3 });
+    body += chip(300, map.bottom + 44, 'base table: 3 of 5', { icon: 'database', iconVar: '--accent', w: 210, delay: 1.5 });
+    body += chip(620, map.bottom + 44, 'no Scan anywhere', { icon: 'check', iconVar: '--green', w: 200, delay: 1.7 });
+    body += caption(VW / 2, map.bottom + 110, 'Walk every pattern on sample items: each one is a single Query or GetItem, on the table or on an index.', { delay: 1.9 });
+    return assemble({ slug: 'single-table-lab', aria: 'Every access pattern mapped to the one request that serves it', body, note: snap.note });
   }
 
   /* ── recap: the method, one line per idea ──────────────────────────────── */
