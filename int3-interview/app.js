@@ -46,6 +46,7 @@
     }
     var html = '<div class="nav-tools"><input class="nav-filter" type="text" placeholder="Filter topics…  ( / )" aria-label="Filter topics" />' +
       '<button class="icon-btn nav-collapse-all" title="Collapse / expand all sections" aria-label="Collapse or expand all sections">⇕</button></div>' +
+      '<a class="nav-link nav-search-link" data-h="search" href="#search"><span class="ic">🔎</span><span class="lbl">Search everything</span><span class="n kbd-hint">Ctrl K</span></a>' +
       section('Start', link('home', '🏠', 'Home') + link('study', '📚', 'Study Hub', ALL.length) +
         link('mock', '🎯', 'Mock Interview') + link('review', '🔖', 'Marked for Review') + link('cheatsheet', '📝', 'Cheat Sheet') + link('project', '🗺️', 'Project Story'));
     groups.forEach(function (g) {
@@ -90,7 +91,7 @@
         sec.classList.toggle('collapsed', q ? false : stored.indexOf(sec.getAttribute('data-group')) >= 0);
       });
     });
-    markNav((location.hash || '#home').slice(1) || 'home');
+    markNav(((location.hash || '#home').slice(1) || 'home').split('?')[0]);
   }
   function refreshNavChecks() {
     TOPICS.forEach(function (t) {
@@ -314,6 +315,115 @@
     });
   }
 
+  // ---------- Search everything ----------
+  var SIDX = null;
+  function buildIndex() {
+    if (SIDX) return SIDX;
+    SIDX = [];
+    TOPICS.forEach(function (t) {
+      SIDX.push({ type: 'Topic', icon: t.icon, title: t.label, body: t.group + ' · ' + (QMAP[t.id] || []).length + ' questions', hash: '#' + t.id });
+    });
+    ALL.forEach(function (x) {
+      var a = ANS[x.id] || {};
+      SIDX.push({ type: x.sc ? 'Scenario' : 'Question', icon: x.topic.icon, title: x.q, sub: x.topic.label + ' · ' + x.d,
+        body: plain(a.s) + ' ' + plain(a.a) + ' ' + plain(a.tip), hash: '#' + x.topic.id + '?open=' + x.id });
+    });
+    CHEAT.forEach(function (c, ci) {
+      c.items.forEach(function (it) { SIDX.push({ type: 'Cheat Sheet', icon: c.icon, title: c.title, body: plain(it), hash: '#cheatsheet?sec=' + ci }); });
+    });
+    if (PROJ) {
+      var P = PROJ;
+      if (P.intro) SIDX.push({ type: 'Project', icon: '🗺️', title: 'Project pitch', body: plain(P.intro), hash: '#project' });
+      (P.layers || []).forEach(function (l) { SIDX.push({ type: 'Project', icon: '🗺️', title: 'Layer: ' + l.name, body: plain([l.sub, l.note].join(' · ')), hash: '#project' }); });
+      (P.rules || []).forEach(function (r) { SIDX.push({ type: 'Project', icon: '🗺️', title: 'Interface: ' + plain(r[0]), body: plain(r.slice(1).join(' · ')), hash: '#project' }); });
+      (P.recovery || []).forEach(function (r, i) { SIDX.push({ type: 'Project', icon: '🗺️', title: 'If a batch fails, step ' + (i + 1), body: plain(r), hash: '#project' }); });
+    }
+    SIDX.forEach(function (e) { e.body = e.body.replace(/\s+/g, ' ').trim(); e.lt = e.title.toLowerCase(); e.lb = e.body.toLowerCase(); e.ls = (e.sub || '').toLowerCase(); });
+    return SIDX;
+  }
+  function rankSearch(q, type) {
+    var ql = q.toLowerCase().trim(), words = ql.split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    var out = [];
+    buildIndex().forEach(function (e) {
+      if (type !== 'All' && e.type !== type) return;
+      var sc = 0;
+      for (var i = 0; i < words.length; i++) {
+        var w = words[i], inT = e.lt.indexOf(w) >= 0, inB = e.lb.indexOf(w) >= 0 || e.ls.indexOf(w) >= 0;
+        if (!inT && !inB) return;
+        sc += inT ? 10 : 2;
+        if (inT && new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(e.lt)) sc += 4;
+      }
+      if (e.lt.indexOf(ql) >= 0) sc += 25; else if (e.lb.indexOf(ql) >= 0) sc += 8;
+      if (e.type === 'Topic') sc += 6;
+      out.push({ e: e, s: sc });
+    });
+    out.sort(function (a, b) { return b.s - a.s || a.e.title.length - b.e.title.length; });
+    return out;
+  }
+  function hl(text, words) {
+    var t = esc(text);
+    words.forEach(function (w) { if (w.length < 2) return; t = t.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'); });
+    return t;
+  }
+  function snippet(body, words) {
+    var lb = body.toLowerCase(), pos = -1;
+    for (var i = 0; i < words.length && pos < 0; i++) pos = lb.indexOf(words[i]);
+    if (pos < 0) return body.slice(0, 170) + (body.length > 170 ? '…' : '');
+    var st = Math.max(0, pos - 70), en = Math.min(body.length, pos + 130);
+    return (st ? '…' : '') + body.slice(st, en) + (en < body.length ? '…' : '');
+  }
+  var searchState = { q: '', type: 'All' };
+  function viewSearch(q0) {
+    if (q0 != null) searchState.q = q0;
+    var TYPES = ['All', 'Topic', 'Question', 'Scenario', 'Cheat Sheet', 'Project'];
+    var total = buildIndex().length;
+    view.innerHTML =
+      '<div class="hero"><div class="hero-tag">🔎 · Search</div><h1>Search everything</h1>' +
+      '<p>One box across all ' + total + ' entries: topics, every question and answer, scenarios, the cheat sheet and the project story. Type a concept, an error message or a screen name.</p></div>' +
+      '<div class="srch-tools"><input class="srch-input" type="search" autocomplete="off" aria-label="Search all content" placeholder="Search, e.g. orchestrator, updateparam, 403 backup, spread, membersearch…" value="' + esc(searchState.q) + '" />' +
+      '<div class="chips srch-chips">' + TYPES.map(function (t) { return '<button class="chip' + (searchState.type === t ? ' active' : '') + '" data-t="' + t + '">' + t + '</button>'; }).join('') + '</div></div>' +
+      '<div id="srch-results" aria-live="polite"></div>';
+    var input = $('.srch-input'), res = $('#srch-results'), sel = -1;
+    function render() {
+      var q = input.value.trim(); searchState.q = input.value; sel = -1;
+      if (!q) { res.innerHTML = '<div class="srch-hint">Start typing to search. Tip: press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> anywhere to open search, <kbd>↑</kbd> <kbd>↓</kbd> to move, <kbd>Enter</kbd> to open.</div>'; return; }
+      var words = q.toLowerCase().split(/\s+/).filter(Boolean);
+      var all = rankSearch(q, searchState.type), m = all.slice(0, 80);
+      if (!m.length) { res.innerHTML = '<div class="srch-hint">No matches for “' + esc(q) + '”' + (searchState.type !== 'All' ? ' in ' + searchState.type : '') + '. Try fewer or different words.</div>'; return; }
+      res.innerHTML = '<div class="srch-count">' + all.length + ' result' + (all.length === 1 ? '' : 's') + (all.length > 80 ? ', showing the top 80' : '') + '</div>' +
+        m.map(function (r) {
+          var e = r.e;
+          return '<a class="srch-item" href="' + e.hash + '"><span class="srch-ic">' + e.icon + '</span><span class="srch-body">' +
+            '<span class="srch-title">' + hl(e.title, words) + '</span>' + (e.sub ? '<span class="srch-sub">' + esc(e.sub) + '</span>' : '') +
+            '<span class="srch-snip">' + hl(snippet(e.body, words), words) + '</span></span>' +
+            '<span class="srch-type t-' + e.type.replace(/\s/g, '').toLowerCase() + '">' + e.type + '</span></a>';
+        }).join('');
+    }
+    var tmr;
+    input.addEventListener('input', function () { clearTimeout(tmr); tmr = setTimeout(render, 90); });
+    input.addEventListener('keydown', function (e) {
+      var items = res.querySelectorAll('.srch-item');
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (!items.length) return; e.preventDefault();
+        sel = e.key === 'ArrowDown' ? Math.min(items.length - 1, sel + 1) : Math.max(0, sel - 1);
+        items.forEach(function (it, i) { it.classList.toggle('sel', i === sel); });
+        items[sel].scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'Enter') {
+        var it = items[sel >= 0 ? sel : 0]; if (it) { e.preventDefault(); location.hash = it.getAttribute('href'); }
+      }
+    });
+    view.querySelectorAll('.srch-chips .chip').forEach(function (b) {
+      b.addEventListener('click', function () {
+        searchState.type = b.getAttribute('data-t');
+        view.querySelectorAll('.srch-chips .chip').forEach(function (c) { c.classList.toggle('active', c === b); });
+        render(); input.focus();
+      });
+    });
+    render();
+    setTimeout(function () { input.focus(); var v = input.value; input.value = ''; input.value = v; }, 30);
+  }
+
   function viewCheat() {
     view.innerHTML = '<div class="hero"><div class="hero-tag">Last-minute revision</div><h1>Cheat Sheet</h1>' +
       '<p>The facts worth having at your fingertips. Read this the night before.</p></div>' +
@@ -345,9 +455,11 @@
   // ---------- Router ----------
   function route() {
     clearInterval(mock.timer);
-    var h = (location.hash || '#home').slice(1) || 'home';
+    var full = (location.hash || '#home').slice(1) || 'home', qi = full.indexOf('?');
+    var h = qi >= 0 ? full.slice(0, qi) : full, params = {};
+    if (qi >= 0) full.slice(qi + 1).split('&').forEach(function (kv) { var p = kv.split('='); params[decodeURIComponent(p[0])] = decodeURIComponent((p[1] || '').replace(/\+/g, ' ')); });
     var t = TOPICS.filter(function (x) { return x.id === h; })[0];
-    var titles = { home: 'Home', study: 'Study Hub', mock: 'Mock Interview', review: 'Marked for Review', cheatsheet: 'Cheat Sheet', project: 'Project Story' };
+    var titles = { search: 'Search everything', home: 'Home', study: 'Study Hub', mock: 'Mock Interview', review: 'Marked for Review', cheatsheet: 'Cheat Sheet', project: 'Project Story' };
     if (t) {
       viewList({ topic: t, tag: t.group + ' · Topic ' + t.id.slice(1), title: t.icon + ' ' + t.label,
         sub: (QMAP[t.id] || []).length + ' questions in this topic.' });
@@ -359,6 +471,7 @@
     } else if (h === 'review') {
       viewList({ reviewOnly: true, tag: 'Your list', title: 'Marked for Review', sub: 'Questions you flagged with “🔖 Review later”.' });
       $('#topbar-title').textContent = titles.review;
+    } else if (h === 'search') { viewSearch(params.q != null ? params.q : null); $('#topbar-title').textContent = titles.search;
     } else if (h === 'mock') { viewMock(); $('#topbar-title').textContent = titles.mock; }
     else if (h === 'cheatsheet') { viewCheat(); $('#topbar-title').textContent = titles.cheatsheet; }
     else if (h === 'project') { viewProject(); $('#topbar-title').textContent = titles.project; }
@@ -367,6 +480,16 @@
     closeNav();
     window.scrollTo(0, 0);
     view.classList.remove('fade-in'); void view.offsetWidth; view.classList.add('fade-in');
+    if (params.open) {
+      var card = view.querySelector('.qa[data-id="' + params.open + '"]');
+      if (card) { card.classList.add('open', 'flash'); card.querySelector('.qa-head').setAttribute('aria-expanded', true);
+        setTimeout(function () { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+        setTimeout(function () { card.classList.remove('flash'); }, 1800); }
+    }
+    if (params.sec != null) {
+      var cs = view.querySelectorAll('.cheat')[+params.sec];
+      if (cs) { cs.classList.add('flash'); setTimeout(function () { cs.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); setTimeout(function () { cs.classList.remove('flash'); }, 1800); }
+    }
   }
 
   // ---------- Chrome ----------
@@ -390,6 +513,11 @@
   try { if (localStorage.getItem('int3-nav-hidden')) document.body.classList.add('nav-hidden'); } catch (e) {}
   document.addEventListener('keydown', function (e) {
     var tag = (e.target.tagName || '').toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
+      e.preventDefault();
+      if ((location.hash || '').indexOf('#search') === 0) { var si = $('.srch-input'); if (si) { si.focus(); si.select(); } } else location.hash = 'search';
+      return;
+    }
     if (e.ctrlKey || e.metaKey || e.altKey || tag === 'input' || tag === 'textarea' || tag === 'select') {
       if (e.key === 'Escape' && tag === 'input') e.target.blur();
       return;
