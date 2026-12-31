@@ -18,12 +18,12 @@ window.INT3_CHEATSHEET = [
     'Iterator = a list that creates <b>one DAG per item</b> (Int3’s Foreach).',
     'System: <code>{{o9.tenantname}}</code>, <code>{{o9.currentdate}}</code>… Workspace (o9userlv) values are <b>not</b> in backups or packages.',
     'Update at runtime: <code>RunTimeParamSet.updateparam(name, {k: v}, True)</code>. True saves the value.',
-    'Triggers: Manual, Timer (cron, <b>UTC</b>), Event (start, success or failure of upstream pipelines; All/Any within a time window).'
+    'Triggers: On Demand (default), Scheduled (cron, <b>UTC</b>), Event (start, end, success or failure of upstream pipelines, within an event time window). The tutorial supports only AND for several upstreams; newer workspaces also show an All/Any dependency type.'
   ]},
   { icon: '🩺', title: 'Debugging & recovery', items: [
     'Monitor Logs → run → operator → <b>Task Logs</b> (Airflow), <b>Detailed Logs</b> (platform), <b>Spark Logs</b> (driver and executors).',
     'Search the logs for <code>Traceback</code>. User code is wrapped in generated code, so indentation errors are common.',
-    '<b>Rerun</b> continues from the failed step with the same parameters. <b>Kill Execution</b> stops a stuck run.',
+    '<b>Rerun</b> continues from the last failed step. <b>Kill Execution</b> stops a stuck run.',
     'Missing source file → the transfer keeps polling (up to about an hour). Fix the path or kill the run.',
     'FTB failures: add the UserManagementAdmin role to etluser; wait 30–60 s after SetTenantInactive; clean up stale schedules through the API.'
   ]},
@@ -34,7 +34,7 @@ window.INT3_CHEATSHEET = [
     'Not carried over: secrets, o9userlv values, Delta data, lake files, the Conda libraries, the GraphCube model.'
   ]},
   { icon: '🪜', title: 'EKG layers', items: [
-    '<b>RAW</b> (files as received) → <b>IN</b> (validated copy) → <b>ODM</b> (business rules) → <b>LSU</b> (GraphCube-shaped) → GraphCube. <b>LSD</b> = downloads from GraphCube.',
+    '<b>RAW</b> (files as received) → <b>IN</b> (validated copy of the raw structure) → <b>ODM</b> (standardised o9 data model) → <b>LSU</b> (GraphCube-shaped) → GraphCube. <b>LSD</b> = downloads from GraphCube.',
     'IN steps: align columns → preValidate → mandatory → data type → parser → master data → duplicates → errors to IN_Error_Info → postValidate → write table.',
     '<b>is_valid</b>: 1 valid, -1 warning (kept), -2 error. ODM reads 1 and -1.',
     'Counts go to BatchDetailsNew. Tables live in <code>ekg_schema_&lt;tenant&gt;</code>.',
@@ -64,10 +64,10 @@ window.INT3_CHEATSHEET = [
     '<b>EnableConfig2</b> = True means Config 2.0 (Deployment → Tenant System Settings).'
   ]},
   { icon: '🔎', title: 'IBPL & rules quick reference', items: [
-    '<code>Select ([Version].[Version Name] * [Product].[Product Name] * {Measure.[Qty]}) where {Measure.[Qty] &gt; 100};</code>',
+    '<code>Select ([Version].[Version Name] * [Product].[Product Name] * {Measure.[Order Quantity]}) where {Measure.[Order Quantity] &gt; 110};</code>',
     '<b>where</b> filters at the measure grain; <b>.filter()</b> after the select filters the aggregated result.',
     '<code>relatedmembers()</code>, <code>element(0)</code>, <code>between(a,b)</code>, <code>leadoffset(n)</code>, <code>@ (Time.#.LeadOffset(-1))</code>, <code>coalesce</code>, <code>safedivide</code>, <code>~IsNull</code>, <code>datediff</code>.',
-    '<b>Regular scope</b> updates existing cells; <b>Cartesian</b> creates cells (cross join, keep it small); <b>Spread</b> pushes a total down (Copy vs Distribute To Leaves, basis / null basis).',
+    '<b>Regular scope</b> = general calculations; <b>Cartesian</b> creates new intersections (cross join, keep it small); <b>Spread</b> pushes a total down (Copy vs Distribute To Leaves, basis / null basis).',
     'Running a scope <b>commits to the live server</b>: no rollback.',
     '<b>Named sets</b> (&amp;CWV) are global and dynamic. <b>Active rules</b> recalc automatically; <b>action buttons</b> run on demand with FieldBindings and <code>{{#filter X}}</code>.'
   ]},
