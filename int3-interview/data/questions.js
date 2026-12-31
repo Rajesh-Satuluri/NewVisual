@@ -23,6 +23,7 @@ window.INT3_TOPICS = [
   { id: 't25', icon: '🧮', group: 'o9 Platform', label: 'IBPL Advanced: Modifying Data & Scopes' },
   { id: 't26', icon: '🔘', group: 'o9 Platform', label: 'Action Buttons Deep Dive' },
   { id: 't27', icon: '⌨️', group: 'o9 Platform', label: 'IBPL Coding Lab' },
+  { id: 't28', icon: '🧩', group: 'o9 Platform', label: 'Scopes & Rules Coding Lab' },
   { id: 't16', icon: '🧩', group: 'Interview Day', label: 'Scenario & Design Questions' },
   { id: 't17', icon: '🎤', group: 'Interview Day', label: 'SSIS to Int3 & Behavioural' },
   { id: 't18', icon: '🗺️', group: 'My Project', label: 'Project Overview: How to Explain It' },
@@ -402,7 +403,29 @@ window.INT3_QUESTIONS = {
     ['t27-07','medium',"Write a query: SKUs whose name starts with 'Liril' or contains 'Fresh'. Why do the docs show two syntaxes?"],
     ['t27-08','medium',"Write a query: show each SKU's launch-date property next to it and sort by that date."],
     ['t27-09','hard','Write the GraphCube download query an Int3 pipeline would use at Item × Location × Week, in both query forms.'],
-    ['t27-10','hard','Write a query that shows only the cells changed but not yet saved in this transaction (FILTER_BY_UPDATES).']
+    ['t27-10','hard','Write a query that shows only the cells changed but not yet saved in this transaction (FILTER_BY_UPDATES).'],
+    ['t27-11','hard','Write a query: list the orders pegged to a production activity (graph or edge data).'],
+    ['t27-12','medium','Write the data source query for an action button that lists only the versions that have Consensus Forecast data.'],
+    ['t27-13','medium',"Format a query's output: sales with a thousands separator and negatives in brackets, and a date as dd-MMM-yyyy."],
+    ['t27-14','easy','Find the bug: a measure query returns 0 rows, but the data is definitely there.'],
+    ['t27-15','hard','Find the bug: [Item].[SKU].[X].ancestorsAtLevel([Brand]) throws an error. Fix it two ways.'],
+    ['t27-16','medium','Find the bug: a query that uses between() together with a measure fails. Rewrite it.'],
+    ['t27-17','hard',"A where clause and a post-filter (.filter after the select) return different row counts for the 'same' condition. Why?"],
+    ['t27-18','medium','Predict the output: avg vs avgWithNulls on a set that contains nulls.'],
+    ['t27-19','medium','Predict the output: 11 < "2" and other comparisons between numbers and text in IBPL.'],
+    ['t27-20','hard','Predict the output: round, ceiling and floor on negative numbers, and Sum() vs + when one value is null.'],
+    ['t27-21','hard','Read this 10-line query and explain it line by line: what does it return, and what would you change?'],
+    ['t27-22','hard','A GraphCube download query on a large measure group is slow. What do you change?']
+  ],
+  t28: [
+    ['t28-01','medium','Write a scope: Forecast = Statistical Forecast × (1 + Override %) for future months only, using a named set.'],
+    ['t28-02','medium','Write the IBPL to null out a measure for one brand and one year before a reload, and check row counts before and after.'],
+    ['t28-03','hard','Write a safe Cartesian scope that creates 12 months of intersections for a new SKU with a starting value.'],
+    ['t28-04','hard','Write a recurrence scope for running inventory, including opening stock in the first bucket. What would a regular scope give instead?'],
+    ['t28-05','hard',"Write an evaluatemember scope that sets a monthly active flag from each SKU's launch and withdrawal dates."],
+    ['t28-06','hard','A planner enters 1,200 at category × quarter level. Show the result with a basis measure, with only a null basis measure, and with neither.'],
+    ['t28-07','medium','What is RESPREAD, when do you need it, and how do you write it?'],
+    ['t28-08','medium','Predict the result: CopyToLeaves vs DistributeToLeaves for a Min price measure and for a Units measure.']
   ],
   t16: [
     ['t16-01','hard','Design an integration for a new customer feed from scratch.'],
