@@ -5,6 +5,7 @@
   var ANS = window.INT3_ANSWERS || {};
   var CHEAT = window.INT3_CHEATSHEET || [];
   var PROJ = window.INT3_PROJECT || null;
+  var PX = window.INT3_PROJECT_X || null;
   var TOPSET = {}; (window.INT3_TOP || []).forEach(function (id) { TOPSET[id] = 1; });
   var PLINES = window.INT3_PROJECT_LINES || {};
   var GOT = window.INT3_GOTCHAS || { conflicts: [], dontSay: [] };
@@ -564,23 +565,83 @@
   }
 
 
+  function pxTable(t) {
+    if (!t || !t.cols) return '';
+    return '<div class="table-wrap"><table><tr>' + t.cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>' +
+      t.rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
+  }
   function viewProject() {
     if (!PROJ) { view.innerHTML = '<div class="empty">Project story not available.</div>'; return; }
-    var P = PROJ;
-    view.innerHTML =
-      '<div class="hero"><div class="hero-tag">My Project · How to explain it</div><h1>Project Story</h1><p>' + esc(P.intro) + '</p></div>' +
+    var P = PROJ, X = PX || {}, J = X.journey, D = X.decisions, A = X.anatomy, L = X.ladder;
+    var secs = [['px-pitch', 'Pitch'], ['px-arch', 'Architecture'], J ? ['px-journey', 'Follow one record'] : null, ['px-batches', 'Batches'],
+      D ? ['px-decisions', 'Design decisions'] : null, ['px-rules', 'Business rules'], A ? ['px-anatomy', 'Read a transformer'] : null,
+      ['px-recovery', 'If a batch fails'], L ? ['px-ladder', 'Follow-up ladder'] : null].filter(Boolean);
+    var h = '<div class="hero"><div class="hero-tag">My Project · How to explain it</div><h1>Project Story</h1><p>' + esc(P.intro) + '</p></div>' +
       '<div class="stats">' + P.scale.map(function (s) { return '<div class="stat"><span class="v">' + s[0] + '</span><span class="l">' + esc(s[1]) + '</span></div>'; }).join('') + '</div>' +
-      '<div class="section-h">2-minute pitch (personalise the [brackets])</div><div class="howto"><ol>' + P.pitch.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol></div>' +
-      '<div class="section-h">Architecture</div><div class="flow">' + P.layers.map(function (l, i) {
-        return (i ? '<div class="flow-arrow">→</div>' : '') + '<div class="flow-box"><div class="fb-name">' + esc(l.name) + '</div><div class="fb-sub">' + esc(l.sub) + '</div><div class="fb-note">' + esc(l.note) + '</div></div>';
-      }).join('') + '</div>' +
-      '<div class="section-h">Batches</div><div class="cheat-grid">' + P.batches.map(function (b) {
-        return '<div class="cheat batch-' + b.color + '"><h3>' + esc(b.name) + ' <span class="when">' + esc(b.when) + '</span></h3><ol>' + b.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol></div>';
-      }).join('') + '</div>' +
-      '<div class="section-h">Key interfaces & business rules</div><div class="table-wrap"><table><tr><th>Interface</th><th>Keys &amp; validation</th><th>ODM logic</th><th>LSU / GraphCube</th></tr>' +
-      P.rules.map(function (r) { return '<tr>' + r.map(function (c, i) { return i ? '<td>' + esc(c) + '</td>' : '<td><b>' + esc(c) + '</b></td>'; }).join('') + '</tr>'; }).join('') + '</table></div>' +
-      '<div class="section-h">If a batch fails</div><div class="howto"><ol>' + P.recovery.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div>' +
-      '<div class="section-h">Practise</div><div class="topic-grid">' + TOPICS.filter(function (t) { return t.group === 'My Project'; }).map(topicCard).join('') + '</div>';
+      '<nav class="px-toc">' + secs.map(function (x) { return '<button type="button" data-jump="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</nav>';
+    // pitch
+    h += '<div class="section-h" id="px-pitch">Your pitch (personalise the [brackets])</div>';
+    if (L) {
+      h += '<div class="px-pitch"><div class="px-short"><b class="lbl">30 seconds</b><p>' + L.short + '</p></div>' +
+        '<details class="px-long"><summary>2-minute version</summary>' + L.long.map(function (x) { return '<p>' + x + '</p>'; }).join('') + '</details></div>';
+    } else {
+      h += '<div class="howto"><ol>' + P.pitch.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol></div>';
+    }
+    // architecture
+    h += '<div class="section-h" id="px-arch">Architecture</div><div class="flow">' + P.layers.map(function (l, i) {
+      return (i ? '<div class="flow-arrow">→</div>' : '') + '<div class="flow-box"><div class="fb-name">' + esc(l.name) + '</div><div class="fb-sub">' + esc(l.sub) + '</div><div class="fb-note">' + esc(l.note) + '</div></div>';
+    }).join('') + '</div>';
+    // journey
+    if (J) {
+      h += '<div class="section-h" id="px-journey">Follow one record end to end</div><p class="px-intro">' + J.intro + '</p><div class="px-steps">' +
+        J.steps.map(function (st, i) {
+          return '<div class="px-step"><div class="px-num">' + (i + 1) + '</div><div class="px-body"><div class="px-st-h"><span class="px-layer">' + esc(st.layer) + '</span> ' + esc(st.title) + '</div>' +
+            '<div class="px-what">' + st.what + '</div>' + pxTable(st.table) + (st.note ? '<div class="px-note">🔎 ' + st.note + '</div>' : '') + '</div></div>';
+        }).join('') + '</div>' +
+        '<div class="cheat-grid px-edge"><div class="cheat"><h3>❌ A bad row</h3><div>' + J.badRow + '</div></div><div class="cheat"><h3>🗑️ A record that disappears</h3><div>' + J.deletedDealer + '</div></div></div>';
+    }
+    // batches
+    h += '<div class="section-h" id="px-batches">Batches</div><div class="cheat-grid">' + P.batches.map(function (b) {
+      return '<div class="cheat batch-' + b.color + '"><h3>' + esc(b.name) + ' <span class="when">' + esc(b.when) + '</span></h3><ol>' + b.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol></div>';
+    }).join('') + '</div>';
+    // decisions
+    if (D) {
+      h += '<div class="section-h" id="px-decisions">Design decisions &amp; trade-offs</div><p class="px-intro">The question behind most experienced-level follow-ups: why was it built this way, and what did it cost?</p><div class="px-dec">' +
+        D.map(function (d) {
+          return '<details class="px-card"><summary><span class="px-dt">' + esc(d.title) + '</span></summary><div class="px-grid">' +
+            '<div><b class="lbl">Problem</b>' + d.problem + '</div><div><b class="lbl">What we chose</b>' + d.choice + '</div>' +
+            '<div><b class="lbl">Alternative</b>' + d.alternative + '</div><div><b class="lbl">Trade-off</b>' + d.tradeoff + '</div></div>' +
+            (d.ids && d.ids.length ? '<div class="g-qs">' + qLinks(d.ids) + '</div>' : '') + '</details>';
+        }).join('') + '</div>';
+    }
+    // rules
+    h += '<div class="section-h" id="px-rules">Key interfaces &amp; business rules</div><div class="table-wrap"><table><tr><th>Interface</th><th>Keys &amp; validation</th><th>ODM logic</th><th>LSU / GraphCube</th></tr>' +
+      P.rules.map(function (r) { return '<tr>' + r.map(function (c, i) { return i ? '<td>' + esc(c) + '</td>' : '<td><b>' + esc(c) + '</b></td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
+    // anatomy
+    if (A) {
+      h += '<div class="section-h" id="px-anatomy">How to read an EKG transformer</div><p class="px-intro">' + A.intro + '</p>' +
+        '<div class="px-blocks">' + A.blocks.map(function (b) {
+          return '<div class="px-block"><div class="px-bn">' + b.n + '</div><div><b>' + esc(b.name) + '</b><div>' + b.does + '</div><div class="px-ssis">SSIS: ' + esc(b.ssis) + '</div></div></div>';
+        }).join('') + '</div>' +
+        '<details class="px-long"><summary>Generic skeleton (code)</summary><pre><code>' + esc(A.code) + '</code></pre></details>' +
+        '<div class="cheat-grid"><div class="cheat"><h3>5 questions for any transformer</h3><ol>' + A.checklist.map(function (c) { return '<li><b>' + c[0] + '</b><br><span class="muted">' + c[1] + '</span></li>'; }).join('') + '</ol></div>' +
+        '<div class="cheat"><h3>SSIS → Int3 / EKG</h3>' + pxTable({ cols: ['SSIS', 'Int3 / EKG'], rows: A.ssis }) + '</div></div>' +
+        '<div class="px-sub">Reading the fields list</div>' + pxTable(A.fields);
+    }
+    // recovery
+    h += '<div class="section-h" id="px-recovery">If a batch fails</div><div class="howto"><ol>' + P.recovery.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div>';
+    // ladder
+    if (L) {
+      h += '<div class="section-h" id="px-ladder">Follow-up ladder</div><p class="px-intro">Interviewers dig into whatever you mention. For each area, the next two or three questions and a short answer.</p><div class="px-dec">' +
+        L.layers.map(function (l) {
+          return '<details class="px-card"><summary><span class="px-dt">' + esc(l.topic) + '</span> <span class="muted">' + l.followups.length + ' follow-ups</span></summary>' +
+            l.followups.map(function (f) { return '<div class="px-fu"><div class="px-fq">Q: ' + esc(f.q) + '</div><div>' + f.a + '</div>' + (f.ids && f.ids.length ? '<div class="g-qs">' + qLinks(f.ids) + '</div>' : '') + '</div>'; }).join('') + '</details>';
+        }).join('') + '</div>';
+    }
+    h += '<div class="section-h">Practise</div><div class="topic-grid">' + TOPICS.filter(function (t) { return t.group === 'My Project'; }).map(topicCard).join('') + '</div>';
+    view.innerHTML = h;
+    view.querySelectorAll('[data-jump]').forEach(function (b) { b.addEventListener('click', function () {
+      var el = document.getElementById(b.getAttribute('data-jump')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); });
   }
 
   // ---------- Router ----------
