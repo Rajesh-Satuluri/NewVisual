@@ -7,6 +7,7 @@
   var PROJ = window.INT3_PROJECT || null;
   var PX = window.INT3_PROJECT_X || null;
   var TR = window.INT3_TRANSLATOR || null;
+  var OPS = window.INT3_PROJECT_OPS || null;
   var TOPSET = {}; (window.INT3_TOP || []).forEach(function (id) { TOPSET[id] = 1; });
   var PLINES = window.INT3_PROJECT_LINES || {};
   var GOT = window.INT3_GOTCHAS || { conflicts: [], dontSay: [] };
@@ -595,7 +596,7 @@
     var P = PROJ, X = PX || {}, J = X.journey, D = X.decisions, A = X.anatomy, L = X.ladder;
     var secs = [['px-pitch', 'Pitch'], ['px-arch', 'Architecture'], J ? ['px-journey', 'Follow one record'] : null, ['px-batches', 'Batches'],
       D ? ['px-decisions', 'Design decisions'] : null, ['px-rules', 'Business rules'], A ? ['px-anatomy', 'Read a transformer'] : null,
-      ['px-recovery', 'If a batch fails'], L ? ['px-ladder', 'Follow-up ladder'] : null].filter(Boolean);
+      ['px-recovery', 'If a batch fails'], OPS ? ['px-ops', 'Production view'] : null, L ? ['px-ladder', 'Follow-up ladder'] : null].filter(Boolean);
     var h = '<div class="hero"><div class="hero-tag">My Project · How to explain it</div><h1>Project Story</h1><p>' + esc(P.intro) + '</p></div>' +
       '<div class="stats">' + P.scale.map(function (s) { return '<div class="stat"><span class="v">' + s[0] + '</span><span class="l">' + esc(s[1]) + '</span></div>'; }).join('') + '</div>' +
       '<nav class="px-toc">' + secs.map(function (x) { return '<button type="button" data-jump="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</nav>';
@@ -608,9 +609,11 @@
       h += '<div class="howto"><ol>' + P.pitch.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ol></div>';
     }
     // architecture
-    h += '<div class="section-h" id="px-arch">Architecture</div><div class="flow">' + P.layers.map(function (l, i) {
-      return (i ? '<div class="flow-arrow">→</div>' : '') + '<div class="flow-box"><div class="fb-name">' + esc(l.name) + '</div><div class="fb-sub">' + esc(l.sub) + '</div><div class="fb-note">' + esc(l.note) + '</div></div>';
-    }).join('') + '</div>';
+    var OL = OPS ? OPS.layers : {};
+    h += '<div class="section-h" id="px-arch">Architecture</div>' + (OPS ? '<p class="px-intro">Click a layer to see what usually goes wrong there and the related questions.</p>' : '') + '<div class="flow">' + P.layers.map(function (l, i) {
+      var has = !!OL[l.name];
+      return (i ? '<div class="flow-arrow">→</div>' : '') + '<div class="flow-box' + (has ? ' px-click' : '') + '"' + (has ? ' role="button" tabindex="0" data-layer="' + esc(l.name) + '"' : '') + '><div class="fb-name">' + esc(l.name) + (has ? ' <span class="px-more">▾</span>' : '') + '</div><div class="fb-sub">' + esc(l.sub) + '</div><div class="fb-note">' + esc(l.note) + '</div></div>';
+    }).join('') + '</div><div id="px-layer-panel" class="px-layer-panel" hidden></div>';
     // journey
     if (J) {
       h += '<div class="section-h" id="px-journey">Follow one record end to end</div><p class="px-intro">' + J.intro + '</p><div class="px-steps">' +
@@ -622,7 +625,9 @@
     }
     // batches
     h += '<div class="section-h" id="px-batches">Batches</div><div class="cheat-grid">' + P.batches.map(function (b) {
-      return '<div class="cheat batch-' + b.color + '"><h3>' + esc(b.name) + ' <span class="when">' + esc(b.when) + '</span></h3><ol>' + b.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol></div>';
+      var ob = OPS && OPS.batches[b.name];
+      return '<div class="cheat batch-' + b.color + '"><h3>' + esc(b.name) + ' <span class="when">' + esc(b.when) + '</span></h3><ol>' + b.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
+        (ob ? (ob.watch ? '<div class="px-note">👀 ' + ob.watch + '</div>' : '') + (ob.ids && ob.ids.length ? '<div class="g-qs">' + qLinks(ob.ids) + '</div>' : '') : '') + '</div>';
     }).join('') + '</div>';
     // decisions
     if (D) {
@@ -650,6 +655,15 @@
     }
     // recovery
     h += '<div class="section-h" id="px-recovery">If a batch fails</div><div class="howto"><ol>' + P.recovery.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div>';
+    if (OPS) {
+      h += '<div class="section-h" id="px-ops">Production view: control &amp; audit tables</div><p class="px-intro">' + OPS.intro + '</p><div class="px-dec">' +
+        OPS.tables.map(function (t) {
+          return '<details class="px-card"><summary><span class="px-dt">' + esc(t.name) + '</span></summary><div class="px-grid">' +
+            '<div><b class="lbl">What it stores</b>' + t.what + '</div><div><b class="lbl">Answers</b>' + t.answers + '</div></div>' +
+            '<div class="px-sqlh"><b class="lbl">Check it (Data Explorer)</b><button type="button" class="btn small px-copy">Copy</button></div><pre><code>' + esc(t.sql) + '</code></pre>' +
+            (t.caveat ? '<div class="px-note">⚠️ ' + t.caveat + '</div>' : '') + '</details>';
+        }).join('') + '</div>';
+    }
     // ladder
     if (L) {
       h += '<div class="section-h" id="px-ladder">Follow-up ladder</div><p class="px-intro">Interviewers dig into whatever you mention. For each area, the next two or three questions and a short answer.</p><div class="px-dec">' +
@@ -660,6 +674,26 @@
     }
     h += '<div class="section-h">Practise</div><div class="topic-grid">' + TOPICS.filter(function (t) { return t.group === 'My Project'; }).map(topicCard).join('') + '</div>';
     view.innerHTML = h;
+    var panel = view.querySelector('#px-layer-panel');
+    function showLayer(name, box) {
+      var d = OL[name]; if (!d || !panel) return;
+      var same = !panel.hidden && panel.getAttribute('data-for') === name;
+      view.querySelectorAll('.px-click').forEach(function (b) { b.classList.remove('px-active'); });
+      if (same) { panel.hidden = true; panel.removeAttribute('data-for'); return; }
+      box.classList.add('px-active'); panel.setAttribute('data-for', name);
+      panel.innerHTML = '<div class="px-lp-h">' + esc(name) + ': common failures</div>' + (d.failures || []).map(function (f) {
+        return '<div class="px-fail"><div class="px-fq">❗ ' + esc(f.symptom) + '</div><div><b class="lbl">Cause</b> ' + f.cause + '</div><div><b class="lbl">Look</b> ' + f.look + '</div></div>';
+      }).join('') + (d.ids && d.ids.length ? '<div class="g-qs">' + qLinks(d.ids) + '</div>' : '');
+      panel.hidden = false; panel.classList.remove('fade-in'); void panel.offsetWidth; panel.classList.add('fade-in');
+    }
+    view.querySelectorAll('.px-click').forEach(function (b) {
+      b.addEventListener('click', function () { showLayer(b.getAttribute('data-layer'), b); });
+      b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showLayer(b.getAttribute('data-layer'), b); } });
+    });
+    view.querySelectorAll('.px-copy').forEach(function (b) { b.addEventListener('click', function () {
+      var code = b.closest('details').querySelector('pre code').textContent;
+      if (navigator.clipboard) navigator.clipboard.writeText(code).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1200); });
+    }); });
     view.querySelectorAll('[data-jump]').forEach(function (b) { b.addEventListener('click', function () {
       var el = document.getElementById(b.getAttribute('data-jump')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); });
   }

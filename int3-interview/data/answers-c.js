@@ -112,12 +112,12 @@ Object.assign(window.INT3_ANSWERS, {
     tip: 'Quote the filter "is_valid IN (1, -1)" — it proves you have read real generated code.'
   },
   't09-08': {
-    s: 'Validation failures are appended to IN_Error_Info and ODM_Error_Info with the batch_id, field and reason, and every pipeline writes its row counts and timings to BatchDetailsNew. Batch Analytics reports are built from these tables.',
+    s: 'Validation failures are appended to IN_Error_Info and ODM_Error_Info with the batch_id, field and reason, and every pipeline writes an audit row (batch, pipeline, table, total row count, task times) to BatchDetailsNew. Batch Analytics reports are built from these tables.',
     a: `<table>
 <tr><th>Table</th><th>Content</th><th>Write mode</th></tr>
 <tr><td><code>IN_Error_Info</code></td><td>record_id, table name, error field, error reason, severity, batch_id, timestamp</td><td>Append</td></tr>
 <tr><td><code>ODM_Error_Info</code></td><td>Same, for ODM-level checks</td><td>Append</td></tr>
-<tr><td><code>BatchDetailsNew</code> (and <code>batchdetails</code>)</td><td>batch_id, pipeline, start and end time, Delta table, total, warning and error counts, file name and size</td><td>Insert per run</td></tr>
+<tr><td><code>BatchDetailsNew</code> (and <code>batchdetails</code>)</td><td>batchid, batch creation time, pipeline, tenant, Delta table, total_row_count, batch type, file name and size, task name, task start and end time. In the generated code only the total count is filled, and it is taken <i>before</i> validation; file name is a fixed placeholder and file size is NULL. Warning and error counts appear only in the Task Logs.</td><td>Insert per run</td></tr>
 </table>
 <p>Because the error tables are append-only, old batches stay queryable. Projects usually add a housekeeping job that deletes history older than a month or so.</p>
 <p><b>Typical queries:</b></p>
