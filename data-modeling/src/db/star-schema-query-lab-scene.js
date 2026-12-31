@@ -10,10 +10,13 @@
    Input: a view-snapshot { view, note }.
    Output: { svg, layer, rail, flows, note } (shell contract).
 
-   Views: 'star', 'question', 'pick', 'query', 'result', 'recap'.
+   Views: 'star', 'question', 'pick', 'query', 'result', 'fanout', 'window', 'recap'.
+   'fanout' and 'window' draw sample-row grids (grid() from the SQL Patterns scene);
+   their rows carry data-keys so beats address them as '#key'.
    Any unknown view falls through to the 'recap' path. */
 
 import { tableCard, connector, chip, band, caption, assemble, VW } from '../engine/schema2d.js';
+import { grid } from './sql-window-patterns-scene.js';
 
 /* the central fact: measures + one FK per dimension, at the line-item grain */
 const FACT = [
@@ -135,6 +138,66 @@ export function renderStarSchemaQueryLabScene(snap, opts = {}) {
     body += chip(res.cx, res.bottom + 40, 'star: 3 shallow joins · normalized: 6+', { icon: 'scale', iconVar: '--accent', w: 360, delay: 1.3 });
     body += caption(VW / 2, res.bottom + 92, 'One row per category × month, filtered to West — flat dimensions made it three one-hop joins instead of a deep normalized walk.', { delay: 1.5 });
     return assemble({ slug: 'star-schema-query-lab', aria: 'The small grouped result table of the analytical query', body, note: snap.note });
+  }
+
+  /* ── fanout: two facts joined row to row multiply; aggregate first ──────── */
+  if (view === 'fanout') {
+    const fs = grid(28, 84, { name: 'fact_sales · Jacket, West', icon: 'database', tone: 'accent', delay: 0.1,
+      cols: [{ h: 'date', w: 96 }, { h: 'revenue', w: 136, end: true }],
+      rows: [{ c: ['Jan 5', '11,000'], key: 'fs1' }, { c: ['Feb 3', '12,800'], key: 'fs2' }] });
+    const fr = grid(28, 268, { name: 'fact_returns · Jacket, West', icon: 'database', tone: 'rose', delay: 0.3,
+      cols: [{ h: 'date', w: 96 }, { h: 'refund', w: 136, end: true }],
+      rows: [{ c: ['Jan 18', '400'], key: 'fr1' }, { c: ['Feb 21', '250'], key: 'fr2' }] });
+    const jn = grid(318, 130, { name: 'JOIN ON product_key', icon: 'merge', tone: 'amber', delay: 0.6,
+      cols: [{ h: 'revenue', w: 90, end: true }, { h: 'refund', w: 80, end: true }],
+      rows: [{ c: ['11,000', '400'], key: 'j1' }, { c: ['11,000', '250'], key: 'j2' }, { c: ['12,800', '400'], key: 'j3' }, { c: ['12,800', '250'], key: 'j4' }] });
+    body += fs.svg + fr.svg + jn.svg;
+    body += chip(jn.cx, 96, 'join first: 2 × 2 = 4 rows', { icon: 'alert', iconVar: '--red', w: 236, delay: 0.9 });
+    body += chip(jn.cx, jn.bottom + 30, 'SUM(revenue) = 47,600', { icon: 'alert', iconVar: '--red', w: 230, delay: 1.1 });
+    const sc = grid(578, 84, { name: 'sales by category', icon: 'layers', tone: 'accent', delay: 1.3,
+      cols: [{ h: 'category', w: 110 }, { h: 'sales', w: 80, end: true }],
+      rows: [{ c: ['Apparel', '39,800'], key: 'sa' }, { c: ['Electronics', '81,800'], key: 'se' }] });
+    const rc = grid(578, 268, { name: 'returns by category', icon: 'layers', tone: 'rose', delay: 1.45,
+      cols: [{ h: 'category', w: 110 }, { h: 'returns', w: 80, end: true }],
+      rows: [{ c: ['Apparel', '650'], key: 'ra' }, { c: ['Electronics', '1,500'], key: 're' }] });
+    const net = grid(812, 176, { name: 'net revenue · West', icon: 'check', tone: 'green', delay: 1.6,
+      cols: [{ h: 'category', w: 110 }, { h: 'net', w: 80, end: true }],
+      rows: [{ c: ['Apparel', '39,150'], key: 'na' }, { c: ['Electronics', '80,300'], key: 'ne' }] });
+    body += sc.svg + rc.svg + net.svg;
+    body += chip(sc.cx + 120, 446, 'aggregate each, then join', { icon: 'check', iconVar: '--green', w: 250, delay: 1.8 });
+    body += caption(VW / 2, 540, 'Two facts joined row to row multiply each other. Aggregate each to one row per category, then join: nothing is counted twice.', { delay: 2.0 });
+    return assemble({ slug: 'star-schema-query-lab', aria: 'Joining two fact tables fans out; aggregating each first gives the right totals', body, note: snap.note });
+  }
+
+  /* ── window: LAG month over month, ROW_NUMBER top two per category ─────── */
+  if (view === 'window') {
+    const mom = grid(20, 70, { name: 'month over month · West', icon: 'clock', tone: 'accent', delay: 0.1,
+      cols: [{ h: 'category', w: 104 }, { h: 'month', w: 76 }, { h: 'revenue', w: 78, end: true }, { h: 'prev', w: 78, end: true }, { h: 'change', w: 78, end: true }],
+      rows: [
+        { c: ['Electronics', 'Jan', '42,100', 'NULL', 'NULL'], key: 'e1' },
+        { c: ['Electronics', 'Feb', '39,700', '42,100', '−2,400'], key: 'e2' },
+        { c: ['Electronics', 'Mar', '56,100', '39,700', '+16,400'], key: 'e3' },
+        { c: ['Apparel', 'Jan', '18,500', 'NULL', 'NULL'], key: 'a1', sep: true },
+        { c: ['Apparel', 'Feb', '21,300', '18,500', '+2,800'], key: 'a2' },
+        { c: ['Apparel', 'Mar', '15,900', '21,300', '−5,400'], key: 'a3' },
+      ] });
+    const top = grid(578, 70, { name: 'top products · Q1 West', icon: 'listOrdered', tone: 'violet', delay: 0.4,
+      cols: [{ h: 'category', w: 104 }, { h: 'product', w: 104 }, { h: 'revenue', w: 84, end: true }, { h: 'rn', w: 120, end: true }],
+      rows: [
+        { c: ['Electronics', 'Laptop', '75,500', '1'], key: 't1' },
+        { c: ['Electronics', 'Headphones', '31,200', '2'], key: 't2' },
+        { c: ['Electronics', 'Monitor', '31,200', '3'], key: 't3' },
+        { c: ['Apparel', 'Jacket', '29,800', '1'], key: 't4', sep: true },
+        { c: ['Apparel', 'Sneakers', '23,000', '2'], key: 't5' },
+        { c: ['Apparel', 'Scarf', '2,900', '3'], key: 't6' },
+      ] });
+    body += mom.svg + top.svg;
+    body += chip(mom.cx, mom.bottom + 34, 'LAG(revenue) OVER (PARTITION BY category ORDER BY month)', { icon: 'clock', iconVar: '--accent', w: 470, delay: 0.9 });
+    body += chip(mom.cx, mom.bottom + 76, 'no previous month → NULL', { icon: 'alert', iconVar: '--amber', w: 250, delay: 1.1 });
+    body += chip(top.cx, top.bottom + 34, 'ROW_NUMBER() … ORDER BY revenue DESC, name', { icon: 'listOrdered', iconVar: '--violet', w: 400, delay: 1.0 });
+    body += chip(top.cx, top.bottom + 76, 'tie at 31,200 → name decides', { icon: 'scale', iconVar: '--amber', w: 270, delay: 1.2 });
+    body += caption(VW / 2, 560, 'Group to the grain first, then window over the small result: PARTITION BY keeps each comparison inside its category.', { delay: 1.5 });
+    return assemble({ slug: 'star-schema-query-lab', aria: 'Window functions over the grouped result: month over month and top two per category', body, note: snap.note });
   }
 
   /* ── recap: the method, one line per idea ──────────────────────────────── */

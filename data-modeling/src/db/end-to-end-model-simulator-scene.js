@@ -10,10 +10,13 @@
    Input: a view-snapshot { view, note }.
    Output: { svg, layer, rail, flows, note } (shell contract).
 
-   Views: 'conceptual', 'logical', 'resolve', 'physical', 'validate', 'recap'.
+   Views: 'conceptual', 'logical', 'resolve', 'physical', 'validate', 'homepage', 'recap'.
+   'homepage' draws sample-row grids (grid()/sqlCard() from the SQL Patterns scene);
+   grid rows carry data-keys so beats address them as '#key'.
    Any unknown view falls through to the 'recap' path. */
 
 import { tableCard, connector, chip, band, caption, assemble, VW } from '../engine/schema2d.js';
+import { grid, sqlCard } from './sql-window-patterns-scene.js';
 
 /* logical-level columns — abstract types, primary & foreign keys */
 const AUTHOR_COLS = [
@@ -165,6 +168,37 @@ export function renderEndToEndModelSimulatorScene(snap, opts = {}) {
     });
     body += caption(VW / 2, 548, 'Trace every key and every normal-form clause back to the brief — an unresolved FK or partial dependency is a production bug.', { delay: 0.9 });
     return assemble({ slug: 'end-to-end-model-simulator', aria: 'The validation pass over the finished model', body, note: snap.note });
+  }
+
+  /* ── homepage: the app's main read, written against the model ─────────── */
+  if (view === 'homepage') {
+    const q = sqlCard(24, 70, { name: 'home page query', w: 470, delay: 0.1, lines: [
+      'SELECT p.title, a.name,', '       COUNT(pt.tag_id) AS tag_count', 'FROM post p', 'JOIN author a USING (author_id)',
+      'LEFT JOIN post_tags pt USING (post_id)', "WHERE p.status = 'published'", 'GROUP BY p.post_id', 'ORDER BY p.published_at DESC', 'LIMIT 3'] });
+    body += q.svg;
+    const posts = grid(530, 70, { name: 'post', icon: 'scroll', tone: 'violet', delay: 0.4,
+      cols: [{ h: 'title', w: 170 }, { h: 'status', w: 100 }, { h: 'published', w: 80, end: true }],
+      rows: [
+        { c: ['Launch notes', 'scheduled', 'Apr 15'], key: 'p5' },
+        { c: ['Indexes that matter', 'published', 'Mar 18'], key: 'p4' },
+        { c: ['Why 3NF', 'published', 'Mar 14'], key: 'p6' },
+        { c: ['Keys 101', 'published', 'Mar 10'], key: 'p2' },
+        { c: ['Modeling M:N', 'published', 'Mar 1'], key: 'p1' },
+        { c: ['Draft ideas', 'draft', '—'], key: 'p3' },
+      ] });
+    const home = grid(530, 346, { name: 'home page', icon: 'check', tone: 'green', delay: 0.8,
+      cols: [{ h: 'title', w: 170 }, { h: 'author', w: 90 }, { h: 'tag_count', w: 90, end: true }],
+      rows: [
+        { c: ['Indexes that matter', 'Ada', '0'], key: 'h1' },
+        { c: ['Why 3NF', 'Ben', '3'], key: 'h2' },
+        { c: ['Keys 101', 'Ben', '2'], key: 'h3' },
+      ] });
+    body += posts.svg + home.svg;
+    body += chip(q.cx, q.bottom + 34, 'scheduled post: future date → filter on status', { icon: 'alert', iconVar: '--amber', w: 400, delay: 1.1 });
+    body += chip(q.cx, q.bottom + 76, 'LEFT JOIN + COUNT(tag_id): untagged → 0', { icon: 'merge', iconVar: '--accent', w: 400, delay: 1.25 });
+    body += chip(q.cx, q.bottom + 118, 'index (status, published_at)', { icon: 'search', iconVar: '--green', w: 290, delay: 1.4 });
+    body += caption(VW / 2, 572, 'Every join follows a relationship the model drew; every trap is a cardinality or a state it modelled.', { delay: 1.6 });
+    return assemble({ slug: 'end-to-end-model-simulator', aria: 'The home-page query written against the physical blog model', body, note: snap.note });
   }
 
   /* ── recap: the finished physical model read back ──────────────────────── */

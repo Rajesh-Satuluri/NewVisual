@@ -237,6 +237,63 @@ export const caseChatMessagingLesson = {
           fx: [{ sweep: ['count user messages', 'one zone for', 'reconcile: 13'] }] },
       ],
       scene: { view: 'perdau', note: 'Messages per DAU on 3 March: 13 messages over 5 active users = 2.6.' },
+      task: { kind: 'sql', title: 'Messages per DAU on 3 March, from raw events',
+        prompt: `<code>fct_user_day</code> for 3 March has not been built yet, so compute the metric from the raw tables. Numerator: messages <b>sent by users</b> on 3 March (<code>msg_kind = 'user'</code>; system notices such as “Dev joined” do not count). Denominator: <b>DAU</b>, the distinct users who opened the app on 3 March (<code>app_opens</code>). All times are UTC. Return <b>one row</b>, columns <code>day</code>, <code>messages</code>, <code>dau</code> and <code>msgs_per_dau</code> (a decimal). The starter is a first draft with bugs. Queries run on SQLite in your browser (SQLite dialect).`,
+        setup: `CREATE TABLE dim_user (user_key INTEGER PRIMARY KEY, name TEXT);
+INSERT INTO dim_user VALUES (1, 'Ada'), (2, 'Ben'), (3, 'Cleo'), (4, 'Dev'), (5, 'Eve'), (6, 'Fay');
+CREATE TABLE fct_messages (sent_date TEXT, message_id INTEGER, conversation_key TEXT, sender_key INTEGER,
+  seq INTEGER, sent_at TEXT, conv_kind TEXT, msg_kind TEXT);
+INSERT INTO fct_messages VALUES
+ ('2026-03-02', 101, 'c20', 1, 1, '2026-03-02 09:05:00', 'group', 'user'),
+ ('2026-03-02', 102, 'c20', 2, 2, '2026-03-02 09:07:00', 'group', 'user'),
+ ('2026-03-02', 103, 'c20', 3, 3, '2026-03-02 09:20:00', 'group', 'user'),
+ ('2026-03-03', 104, 'c11', 3, 1, '2026-03-03 09:00:00', 'dm', 'user'),
+ ('2026-03-03', 105, 'c11', 4, 2, '2026-03-03 10:30:00', 'dm', 'user'),
+ ('2026-03-03', 106, 'c10', 1, 1, '2026-03-03 11:00:00', 'dm', 'user'),
+ ('2026-03-03', 107, 'c10', 1, 2, '2026-03-03 11:01:00', 'dm', 'user'),
+ ('2026-03-03', 108, 'c10', 2, 3, '2026-03-03 11:12:00', 'dm', 'user'),
+ ('2026-03-03', 109, 'c20', NULL, NULL, '2026-03-03 12:00:00', 'group', 'system'),
+ ('2026-03-03', 110, 'c20', 1, 4, '2026-03-03 12:05:00', 'group', 'user'),
+ ('2026-03-03', 111, 'c20', 4, 5, '2026-03-03 12:06:00', 'group', 'user'),
+ ('2026-03-03', 112, 'c12', 4, 1, '2026-03-03 14:00:00', 'dm', 'user'),
+ ('2026-03-03', 113, 'c12', 2, 2, '2026-03-03 14:03:00', 'dm', 'user'),
+ ('2026-03-03', 114, 'c13', 1, 1, '2026-03-03 16:00:00', 'dm', 'user'),
+ ('2026-03-03', 115, 'c20', 2, 6, '2026-03-03 18:30:00', 'group', 'user'),
+ ('2026-03-03', 116, 'c10', 2, 4, '2026-03-03 20:00:00', 'dm', 'user'),
+ ('2026-03-03', 117, 'c10', 1, 5, '2026-03-03 21:30:00', 'dm', 'user'),
+ ('2026-03-04', 118, 'c10', 2, 6, '2026-03-04 08:00:00', 'dm', 'user');
+CREATE TABLE app_opens (user_key INTEGER, opened_at TEXT);
+INSERT INTO app_opens VALUES
+ (1, '2026-03-02 09:00:00'), (2, '2026-03-02 09:06:00'), (3, '2026-03-02 09:19:00'),
+ (3, '2026-03-03 08:58:00'), (1, '2026-03-03 08:55:00'), (5, '2026-03-03 09:30:00'),
+ (5, '2026-03-03 09:31:00'), (4, '2026-03-03 10:29:00'), (2, '2026-03-03 11:10:00'),
+ (1, '2026-03-03 12:00:00'), (4, '2026-03-03 13:59:00'), (1, '2026-03-03 21:25:00'),
+ (2, '2026-03-04 07:59:00'), (6, '2026-03-04 10:00:00');`,
+        tables: ['fct_messages', 'app_opens', 'dim_user'],
+        starter: `SELECT sent_date AS day,
+  COUNT(*) AS messages,
+  COUNT(DISTINCT sender_key) AS dau,
+  COUNT(*) / COUNT(DISTINCT sender_key) AS msgs_per_dau
+FROM fct_messages
+WHERE sent_date = '2026-03-03'
+GROUP BY sent_date;`,
+        solution: `WITH m AS (
+  SELECT COUNT(*) AS messages
+  FROM fct_messages
+  WHERE sent_date = '2026-03-03' AND msg_kind = 'user'),
+a AS (
+  SELECT COUNT(DISTINCT user_key) AS dau
+  FROM app_opens
+  WHERE date(opened_at) = '2026-03-03')
+SELECT '2026-03-03' AS day, m.messages, a.dau,
+  1.0 * m.messages / a.dau AS msgs_per_dau
+FROM m CROSS JOIN a;`,
+        hints: [
+          'The draft divides by <b>senders</b>. Eve opened the app twice and sent nothing; she is active, so she belongs in the denominator. Count distinct users in <code>app_opens</code> for the day.',
+          'Aggregate each table on its own (two CTEs, one row each), then put them side by side. Drop the system notice with <code>msg_kind = \'user\'</code>.',
+          '<code>13 / 5</code> is 2 in SQLite: multiply by <code>1.0</code> first.',
+        ],
+        explain: `13 messages ÷ 5 active users = 2.6. The draft gives 14 ÷ 4: it counts the “Dev joined” notice, divides by senders (3.25 even without the notice), and truncates to 3. Counting app opens instead of users gives 13 ÷ 9, because Ada opened the app three times and Eve twice.` },
     },
 
     { // 6 — TECHNIQUE / metric SQL #2: median first-response time
@@ -268,6 +325,63 @@ export const caseChatMessagingLesson = {
           fx: [{ pulse: '#frt-c13', tone: 'warn' }, { pulse: 'reply rate 3 of 4', at: 400 }] },
       ],
       scene: { view: 'frt', note: 'Median first-response time over four DMs: 12, 90 and 3 minutes and one unanswered chat.' },
+      task: { kind: 'sql', title: 'Median first-response time over 1:1 chats',
+        prompt: `<code>fct_messages</code> here holds the 3 March partition. For each <b>1:1 chat</b> (<code>conv_kind = 'dm'</code>), the first-response time is the minutes from its first message to the first message by <b>the other person</b>. Return <b>one row</b>, columns <code>dm_chats</code> (DMs in the table), <code>replied</code> (DMs with a reply) and <code>median_frt_min</code> (the median over the replied DMs). SQLite has no <code>MEDIAN</code> or <code>percentile_cont</code>: number the values with a window function and take the middle one (or the mean of the middle two).`,
+        setup: `CREATE TABLE fct_messages (sent_date TEXT, message_id INTEGER, conversation_key TEXT, sender_key INTEGER,
+  seq INTEGER, sent_at TEXT, conv_kind TEXT, msg_kind TEXT);
+INSERT INTO fct_messages VALUES
+ ('2026-03-03', 104, 'c11', 3, 1, '2026-03-03 09:00:00', 'dm', 'user'),
+ ('2026-03-03', 105, 'c11', 4, 2, '2026-03-03 10:30:00', 'dm', 'user'),
+ ('2026-03-03', 106, 'c10', 1, 1, '2026-03-03 11:00:00', 'dm', 'user'),
+ ('2026-03-03', 107, 'c10', 1, 2, '2026-03-03 11:01:00', 'dm', 'user'),
+ ('2026-03-03', 108, 'c10', 2, 3, '2026-03-03 11:12:00', 'dm', 'user'),
+ ('2026-03-03', 109, 'c20', NULL, NULL, '2026-03-03 12:00:00', 'group', 'system'),
+ ('2026-03-03', 110, 'c20', 1, 4, '2026-03-03 12:05:00', 'group', 'user'),
+ ('2026-03-03', 111, 'c20', 4, 5, '2026-03-03 12:06:00', 'group', 'user'),
+ ('2026-03-03', 112, 'c12', 4, 1, '2026-03-03 14:00:00', 'dm', 'user'),
+ ('2026-03-03', 113, 'c12', 2, 2, '2026-03-03 14:03:00', 'dm', 'user'),
+ ('2026-03-03', 114, 'c13', 1, 1, '2026-03-03 16:00:00', 'dm', 'user'),
+ ('2026-03-03', 115, 'c20', 2, 6, '2026-03-03 18:30:00', 'group', 'user'),
+ ('2026-03-03', 116, 'c10', 2, 4, '2026-03-03 20:00:00', 'dm', 'user'),
+ ('2026-03-03', 117, 'c10', 1, 5, '2026-03-03 21:30:00', 'dm', 'user');`,
+        tables: ['fct_messages'],
+        starter: `SELECT conversation_key, sender_key, sent_at,
+  LEAD(sent_at) OVER (PARTITION BY conversation_key
+                      ORDER BY seq) AS next_at
+FROM fct_messages
+WHERE conv_kind = 'dm'
+ORDER BY conversation_key, seq;`,
+        solution: `WITH first_msg AS (
+  SELECT conversation_key, sender_key, sent_at
+  FROM (SELECT m.*, ROW_NUMBER() OVER (PARTITION BY conversation_key
+                                       ORDER BY seq) AS rn
+        FROM fct_messages m
+        WHERE conv_kind = 'dm')
+  WHERE rn = 1),
+frt AS (
+  SELECT f.conversation_key,
+    (strftime('%s', MIN(r.sent_at)) - strftime('%s', f.sent_at)) / 60.0 AS frt_min
+  FROM first_msg f
+  LEFT JOIN fct_messages r
+    ON r.conversation_key = f.conversation_key
+   AND r.sender_key <> f.sender_key
+  GROUP BY f.conversation_key, f.sent_at),
+ranked AS (
+  SELECT frt_min,
+    ROW_NUMBER() OVER (ORDER BY frt_min) AS rn,
+    COUNT(*) OVER () AS n
+  FROM frt
+  WHERE frt_min IS NOT NULL)
+SELECT (SELECT COUNT(*) FROM frt) AS dm_chats,
+  (SELECT COUNT(*) FROM frt WHERE frt_min IS NOT NULL) AS replied,
+  (SELECT AVG(frt_min) FROM ranked
+   WHERE rn IN ((n + 1) / 2, (n + 2) / 2)) AS median_frt_min;`,
+        hints: [
+          'The starter’s <code>LEAD</code> pairs Ada’s 11:00 in c10 with her own 11:01. The reply is the earliest message <b>from someone else</b>: find each chat’s opener, then <code>MIN(sent_at)</code> over messages with a different <code>sender_key</code>.',
+          'Use a <code>LEFT JOIN</code> so c13 (no reply) is still counted in <code>dm_chats</code>, with a NULL time; leave it out of the median.',
+          'Median: <code>ROW_NUMBER() OVER (ORDER BY frt_min) AS rn</code> and <code>COUNT(*) OVER () AS n</code>, then average the rows with <code>rn IN ((n + 1) / 2, (n + 2) / 2)</code>. With integer division that picks the middle row for odd <code>n</code> and the middle two for even <code>n</code>.',
+        ],
+        explain: `4 DMs, 3 replied, median 12 minutes (from 3, 12 and 90). <code>LEAD</code> gives c10 1 minute and the median becomes 3. The mean is 35, pulled up by Dev’s 90-minute reply. Including the group chat c20 adds Dev’s 1-minute reply to Ada and the median falls to 7.5; so does ranking c13’s NULL as a value.` },
     },
 
     { // 7 — NUMBERS / curveball: scale (huge group)

@@ -9,10 +9,11 @@
    Input: a view-snapshot { view, note }.
    Output: { svg, layer, rail, flows, note } (shell contract).
 
-   Views: 'requirements', 'member', 'book', 'relate', 'resolve', 'recap'.
+   Views: 'requirements', 'member', 'book', 'relate', 'resolve', 'query', 'recap'.
    Any unknown view falls through to the 'recap' path. */
 
 import { tableCard, connector, chip, band, caption, assemble, VW } from '../engine/schema2d.js';
+import { grid, sqlCard } from './sql-window-patterns-scene.js';
 
 /* the two real-world entities, built once and reused across the later views */
 const MEMBER_COLS = [
@@ -34,6 +35,16 @@ const LOAN_COLS = [
   { name: 'book_id', type: 'int', fk: true },
   { name: 'checkout_date', type: 'date' },
   { name: 'due_date', type: 'date' },
+];
+/* from the 'query' step on, Loan also records when the book came back */
+const LOAN_COLS_R = [...LOAN_COLS, { name: 'return_date', type: 'date?' }];
+
+/* sample rows for the 'query' view — the same data as the SQL task */
+const MEMBERS = [['Ada', '2'], ['Ben', '1'], ['Cy', '1'], ['Dee', '0'], ['Eve', '0']];
+const LOANS = [
+  ['1', 'Ada', 'Dune', '03-15', '03-10'], ['2', 'Ada', 'Dune', '04-03', 'NULL'], ['3', 'Ada', 'Emma', '04-05', 'NULL'],
+  ['4', 'Ben', 'Ulysses', '03-19', 'NULL'], ['5', 'Cy', 'Beloved', '03-16', '03-14'], ['6', 'Cy', 'Kindred', '04-08', 'NULL'],
+  ['7', 'Eve', 'Emma', '02-15', '02-12'],
 ];
 
 export function renderErBuilderLabScene(snap, opts = {}) {
@@ -114,10 +125,38 @@ export function renderErBuilderLabScene(snap, opts = {}) {
     return assemble({ slug: 'er-builder-lab', aria: 'The Loan associative entity resolving the many-to-many into two one-to-many links', body, note: snap.note });
   }
 
+  /* ── query: member LEFT JOIN loan, the return_date test in ON ─────────── */
+  if (view === 'query') {
+    const mg = grid(24, 84, {
+      name: 'member', icon: 'app', tone: 'accent',
+      cols: [{ h: 'name', w: 70 }, { h: 'on loan', w: 76, end: true }],
+      rows: MEMBERS.map(r => ({ key: 'm-' + r[0].toLowerCase(), c: [r[0], { t: r[1], bg: r[1] === '0' ? 'amber' : 'green' }] })),
+    });
+    const lg = grid(222, 84, {
+      name: 'loan', icon: 'merge', tone: 'amber', delay: 0.3,
+      cols: [{ h: 'loan', w: 46 }, { h: 'member', w: 70 }, { h: 'book', w: 84 }, { h: 'due', w: 62 }, { h: 'return_date', w: 104 }],
+      rows: LOANS.map(r => ({ key: 'l' + r[0], c: r.map((v, j) => j === 4 && v === 'NULL' ? { t: v, bg: 'accent' } : v) })),
+    });
+    body += mg.svg + lg.svg;
+    const q = sqlCard(632, 84, { name: 'on-loan query', w: 384, delay: 0.6, lines: [
+      'SELECT m.name, COUNT(l.loan_id)',
+      'FROM member m',
+      'LEFT JOIN loan l',
+      '  ON l.member_id = m.member_id',
+      ' AND l.return_date IS NULL',
+      'GROUP BY m.member_id, m.name',
+    ] });
+    body += q.svg;
+    body += chip(q.cx, q.bottom + 44, 'WHERE: Eve vanishes', { icon: 'alert', iconVar: '--red', w: 250, delay: 1.2 });
+    body += chip(q.cx, q.bottom + 90, 'COUNT(*): Dee shows 1', { icon: 'alert', iconVar: '--red', w: 250, delay: 1.35 });
+    body += caption(VW / 2, 566, 'Every member keeps a row: the return_date test filters loans in ON, and COUNT(l.loan_id) is 0 when nothing matched.', { delay: 1.6 });
+    return assemble({ slug: 'er-builder-lab', aria: 'Members left-joined to their open loans, with zero counts kept', body, note: snap.note });
+  }
+
   /* ── recap: the finished three-entity model ────────────────────────────── */
-  const member = tableCard(70, 170, { name: 'Member', icon: 'app', tone: 'accent', cols: MEMBER_COLS, w: 240 });
-  const book = tableCard(730, 170, { name: 'Book', icon: 'book', tone: 'violet', cols: BOOK_COLS, w: 240 });
-  const loan = tableCard(390, 310, { name: 'Loan', icon: 'merge', tone: 'green', cols: LOAN_COLS, w: 260, delay: 0.5 });
+  const member = tableCard(70, 120, { name: 'Member', icon: 'app', tone: 'accent', cols: MEMBER_COLS, w: 240 });
+  const book = tableCard(730, 120, { name: 'Book', icon: 'book', tone: 'violet', cols: BOOK_COLS, w: 240 });
+  const loan = tableCard(390, 250, { name: 'Loan', icon: 'merge', tone: 'green', cols: LOAN_COLS_R, w: 260, delay: 0.5 });
   body += member.svg + book.svg + loan.svg;
   body += connector(
     { x: member.right, y: member.rowCy(0), side: 'right' },

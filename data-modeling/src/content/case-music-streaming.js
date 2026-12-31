@@ -194,6 +194,51 @@ export const caseMusicStreamingLesson = {
           fx: [{ pulse: 'Σ over artists 8 ≠ 6', tone: 'warn' }, { cross: 'raw rows for Nova: 7', at: 600 }] },
       ],
       scene: { view: 'streams', note: '10 rows → 9 plays → 6 streams; Nova 4, Kito 2, Lumen 2 (Σ 8, because Tide credits both).' },
+      task: { kind: 'sql', title: 'Streams and listeners per artist, 1 March',
+        prompt: `A <b>stream</b> is a play with <code>ms_played ≥ 30000</code>, counted once per <code>play_id</code>, and credited in full to <b>every</b> artist on the track (<code>bridge_track_artist</code>). This <code>fct_play</code> was appended, not merged, so a retried upload can appear twice. For <b>1 March 2027</b> (<code>play_date</code>), return <b>one row per artist</b> with at least one stream, columns <code>artist</code> (the name), <code>streams</code> and <code>listeners</code> (distinct users with a stream), ordered by <code>streams</code> descending, then <code>artist</code>. Queries run on SQLite in your browser (SQLite dialect).`,
+        setup: `CREATE TABLE dim_artist (artist_id INTEGER PRIMARY KEY, name TEXT);
+INSERT INTO dim_artist VALUES (1, 'Nova'), (2, 'Kito'), (3, 'Lumen');
+CREATE TABLE bridge_track_artist (track_id TEXT, artist_id INTEGER, role TEXT, weight REAL);
+INSERT INTO bridge_track_artist VALUES
+ ('T1', 1, 'primary', 1.0), ('T2', 1, 'primary', 0.5), ('T2', 2, 'featured', 0.5), ('T3', 3, 'primary', 1.0);
+CREATE TABLE fct_play (play_id TEXT, user_id TEXT, track_id TEXT, played_at TEXT, play_date TEXT,
+  ms_played INTEGER, country TEXT, source TEXT);
+INSERT INTO fct_play VALUES
+ ('p0', 'ada',  'T3', '2027-02-28 23:50:00', '2027-02-28', 120000, 'SE', 'playlist'),
+ ('p1', 'ada',  'T1', '2027-03-01 08:00:00', '2027-03-01', 200000, 'SE', 'playlist'),
+ ('p2', 'ada',  'T2', '2027-03-01 08:04:00', '2027-03-01',  12000, 'SE', 'playlist'),
+ ('p3', 'ben',  'T2', '2027-03-01 12:00:00', '2027-03-01',  95000, 'US', 'album'),
+ ('p3', 'ben',  'T2', '2027-03-01 12:00:00', '2027-03-01',  95000, 'US', 'album'),
+ ('p4', 'ben',  'T2', '2027-03-01 12:02:00', '2027-03-01',  95000, 'US', 'album'),
+ ('p5', 'cara', 'T3', '2027-03-01 15:00:00', '2027-03-01',  31000, 'US', 'search'),
+ ('p6', 'cara', 'T1', '2027-03-01 15:01:00', '2027-03-01',  29500, 'US', 'search'),
+ ('p7', 'dev',  'T1', '2027-03-01 18:00:00', '2027-03-01', 180000, 'BR', 'playlist'),
+ ('p8', 'dev',  'T3', '2027-03-01 18:04:00', '2027-03-01',  60000, 'BR', 'playlist'),
+ ('p9', 'eli',  'T3', '2027-03-01 21:00:00', '2027-03-01',  20000, 'US', 'search');`,
+        tables: ['fct_play', 'bridge_track_artist', 'dim_artist'],
+        starter: `SELECT b.artist_id,
+  COUNT(*) AS streams,
+  COUNT(*) AS listeners
+FROM fct_play p
+JOIN bridge_track_artist b ON b.track_id = p.track_id
+GROUP BY b.artist_id;`,
+        solution: `SELECT a.name AS artist,
+  COUNT(DISTINCT p.play_id) AS streams,
+  COUNT(DISTINCT p.user_id) AS listeners
+FROM fct_play p
+JOIN bridge_track_artist b ON b.track_id = p.track_id
+JOIN dim_artist a ON a.artist_id = b.artist_id
+WHERE p.play_date = '2027-03-01'
+  AND p.ms_played >= 30000
+GROUP BY a.name
+ORDER BY streams DESC, artist;`,
+        ordered: true,
+        hints: [
+          'Filter first: <code>play_date = \'2027-03-01\'</code> and <code>ms_played &gt;= 30000</code>. p2, p6 (29.5 s) and p9 are skips.',
+          'p3 is in the table twice. After the bridge join each row is one (play, artist) pair, so <code>COUNT(DISTINCT p.play_id)</code> removes the duplicate without losing Tide’s credit to Kito.',
+          'Listeners are <code>COUNT(DISTINCT p.user_id)</code>; Ben streamed Tide twice but is one listener.',
+        ],
+        explain: `Nova 4 streams and 3 listeners, Kito 2 and 1, Lumen 2 and 2. Counting raw rows gives Nova 5 and Kito 3 (p3 twice); without the 30-second rule Nova has 6. <code>SUM(b.weight)</code> would give Nova 3 and Kito 1, the weighted credit that adds up to the day’s 6 streams; this metric is full credit, so the artists sum to 8.` },
     },
 
     { // 5 — METRIC SQL #2: top-N with ties
@@ -222,6 +267,44 @@ export const caseMusicStreamingLesson = {
           fx: [{ pulse: 'country = where the play happened' }] },
       ],
       scene: { view: 'topn', note: 'US, Mar 1: Glass and Ember tie. RANK ≤ 2 → 3 rows; ROW_NUMBER drops one arbitrarily.' },
+      task: { kind: 'sql', title: 'Top 2 tracks per country, keeping ties',
+        prompt: `From the daily aggregate <code>agg_track_country_day</code>, return the <b>top 2 tracks per country for 1 March 2027</b>, keeping ties: a track is in if <b>fewer than 2 tracks</b> in its country have more streams that day. One row per country and track, columns <code>country</code>, <code>title</code> and <code>streams</code>, ordered by <code>country</code>, then <code>streams</code> descending, then <code>title</code>.`,
+        setup: `CREATE TABLE dim_track (track_id TEXT PRIMARY KEY, title TEXT);
+INSERT INTO dim_track VALUES ('T1', 'Glass'), ('T2', 'Tide'), ('T3', 'Ember'), ('T4', 'Drift');
+CREATE TABLE agg_track_country_day (play_date TEXT, country TEXT, track_id TEXT, streams INTEGER);
+INSERT INTO agg_track_country_day VALUES
+ ('2027-02-28', 'US', 'T4', 50000), ('2027-02-28', 'US', 'T2', 30000), ('2027-02-28', 'GB', 'T3', 9900),
+ ('2027-03-01', 'US', 'T2', 41200), ('2027-03-01', 'US', 'T1', 38900),
+ ('2027-03-01', 'US', 'T3', 38900), ('2027-03-01', 'US', 'T4', 12050),
+ ('2027-03-01', 'GB', 'T1',  9000), ('2027-03-01', 'GB', 'T2',  9000),
+ ('2027-03-01', 'GB', 'T3',  7500), ('2027-03-01', 'GB', 'T4',  3000),
+ ('2027-03-01', 'SE', 'T1',  5100), ('2027-03-01', 'SE', 'T3',  4200),
+ ('2027-03-01', 'SE', 'T2',  2050), ('2027-03-01', 'SE', 'T4',  1900);`,
+        tables: ['agg_track_country_day', 'dim_track'],
+        starter: `SELECT a.country, t.title, a.streams,
+  ROW_NUMBER() OVER (PARTITION BY a.country
+                     ORDER BY a.streams DESC) AS rn
+FROM agg_track_country_day a
+JOIN dim_track t ON t.track_id = a.track_id
+WHERE a.play_date = '2027-03-01'
+ORDER BY a.country, a.streams DESC;`,
+        solution: `SELECT country, title, streams
+FROM (
+  SELECT a.country, t.title, a.streams,
+    RANK() OVER (PARTITION BY a.country
+                 ORDER BY a.streams DESC) AS rnk
+  FROM agg_track_country_day a
+  JOIN dim_track t ON t.track_id = a.track_id
+  WHERE a.play_date = '2027-03-01') r
+WHERE rnk <= 2
+ORDER BY country, streams DESC, title;`,
+        ordered: true,
+        hints: [
+          'The starter numbers rows with <code>ROW_NUMBER</code>: in the US, Glass and Ember tie on 38,900, and <code>rn &lt;= 2</code> keeps only one of them.',
+          '“Fewer than 2 tracks have more streams” is exactly <code>RANK() &lt;= 2</code>. Wrap the window in a subquery and filter outside it; SQLite has no <code>QUALIFY</code>.',
+          'Check Great Britain: Glass and Tide tie for first. <code>DENSE_RANK() &lt;= 2</code> would also let Ember (7,500) in.',
+        ],
+        explain: `GB returns Glass and Tide (tied first), SE Glass and Ember, and the US three rows: Tide, then Ember and Glass tied second. <code>ROW_NUMBER</code> drops one of the US tied tracks; <code>DENSE_RANK</code> adds Ember in GB because it has no gap after a tie; leaving out the date filter ranks 28 February too, and Drift’s 50,000 that day would top the US list.` },
     },
 
     { // 6 — METRIC SQL #3: retention

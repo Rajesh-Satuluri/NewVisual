@@ -212,6 +212,60 @@ export const caseEcommerceOrdersLesson = {
           fx: [{ pulse: 'aggregate at the line grain', tone: 'good' }] },
       ],
       scene: { view: 'gmv', note: 'Daily GMV and net revenue from fct_order_lines and fct_refunds; joining shipments inflates 3 March to $170.00.' },
+      task: { kind: 'sql', title: 'Shipped GMV and net revenue, 3 and 4 March',
+        prompt: `<code>fct_order_lines</code> has one row per order line; <code>gross_usd</code> was converted at load with the order’s stored rate (<code>gross_local</code> is in the order’s <code>currency</code>). <code>fct_refunds</code> has one row per refund of a line, and <code>shipment_items</code> one row per line (or part of a line) in a shipment. For orders placed on <b>3 and 4 March 2026</b>, counting <b>only lines that have shipped</b> (at least one <code>shipment_items</code> row), return one row per <code>order_date</code>, columns <code>order_date</code>, <code>gmv</code> (Σ <code>gross_usd</code>) and <code>net</code> (GMV minus every refund against those lines, dated by the order), rounded to 2 decimals and ordered by <code>order_date</code>. Queries run on SQLite in your browser (SQLite dialect).`,
+        setup: `CREATE TABLE fct_order_lines (order_date TEXT, order_id TEXT, line_no INTEGER, customer_key INTEGER,
+  product_key INTEGER, qty INTEGER, currency TEXT, gross_local REAL, gross_usd REAL);
+INSERT INTO fct_order_lines VALUES
+ ('2026-02-28', 'O0998', 1, 4, 105, 1, 'USD', 40.00, 40.00),
+ ('2026-03-03', 'O1001', 1, 1, 101, 2, 'USD', 40.00, 40.00),
+ ('2026-03-03', 'O1001', 2, 1, 102, 1, 'USD', 15.00, 15.00),
+ ('2026-03-03', 'O1002', 1, 2, 103, 1, 'USD', 45.00, 45.00),
+ ('2026-03-03', 'O1002', 2, 2, 102, 1, 'USD', 15.00, 15.00),
+ ('2026-03-04', 'O1003', 1, 1, 104, 1, 'USD', 18.00, 18.00),
+ ('2026-03-04', 'O1004', 1, 3, 102, 2, 'EUR', 28.00, 30.24);
+CREATE TABLE fct_refunds (refund_date TEXT, order_id TEXT, line_no INTEGER, refund_usd REAL);
+INSERT INTO fct_refunds VALUES
+ ('2026-03-06', 'O1002', 1, 45.00),
+ ('2026-03-08', 'O1004', 1, 7.56),
+ ('2026-03-09', 'O1004', 1, 7.56);
+CREATE TABLE shipment_items (shipment_id TEXT, order_id TEXT, line_no INTEGER, qty INTEGER);
+INSERT INTO shipment_items VALUES
+ ('S0', 'O0998', 1, 1),
+ ('S1', 'O1001', 1, 2),
+ ('S2', 'O1001', 2, 1),
+ ('S3', 'O1002', 1, 1),
+ ('S3', 'O1002', 2, 1),
+ ('S5', 'O1004', 1, 1),
+ ('S6', 'O1004', 1, 1);`,
+        tables: ['fct_order_lines', 'fct_refunds', 'shipment_items'],
+        starter: `SELECT f.order_date,
+  SUM(f.gross_local) AS gmv,
+  SUM(f.gross_local) AS net
+FROM fct_order_lines f
+GROUP BY f.order_date
+ORDER BY f.order_date;`,
+        solution: `WITH r AS (
+  SELECT order_id, line_no, SUM(refund_usd) AS refund_usd
+  FROM fct_refunds
+  GROUP BY order_id, line_no)
+SELECT f.order_date,
+  ROUND(SUM(f.gross_usd), 2) AS gmv,
+  ROUND(SUM(f.gross_usd - COALESCE(r.refund_usd, 0)), 2) AS net
+FROM fct_order_lines f
+LEFT JOIN r ON r.order_id = f.order_id AND r.line_no = f.line_no
+WHERE f.order_date BETWEEN '2026-03-03' AND '2026-03-04'
+  AND EXISTS (SELECT 1 FROM shipment_items s
+              WHERE s.order_id = f.order_id AND s.line_no = f.line_no)
+GROUP BY f.order_date
+ORDER BY f.order_date;`,
+        ordered: true,
+        hints: [
+          'Sum <code>gross_usd</code>, not <code>gross_local</code>: Cleo’s €28.00 is $30.24.',
+          '“Has shipped” is a filter, not a join: <code>EXISTS (SELECT 1 FROM shipment_items s WHERE s.order_id = f.order_id AND s.line_no = f.line_no)</code>. Cleo’s two bottles went in two parcels, so a join repeats her line.',
+          'Refunds too: O1004’s line was refunded in two parts. Sum <code>fct_refunds</code> per <code>(order_id, line_no)</code> first, then <code>LEFT JOIN</code>, so each line stays one row.',
+        ],
+        explain: `3 March: $115.00 GMV, $70.00 net. 4 March: $30.24 and $15.12 (O1003 has not shipped yet). Joining <code>shipment_items</code> instead of using <code>EXISTS</code> counts Cleo’s line once per parcel ($60.48), and joining the two raw refund rows does the same. Join shipments on <code>order_id</code> alone and every O1001 line pairs with both of its shipments: the $170 trap from the lesson grows to $230 here, because O1002’s shipment holds two lines.` },
     },
 
     { // 5 — TECHNIQUE / metric SQL #2: repeat-purchase rate
@@ -241,6 +295,45 @@ export const caseEcommerceOrdersLesson = {
           fx: [{ pulse: 'SCD2 customer?' }, { pulse: 'say it: do fully refunded', at: 400 }] },
       ],
       scene: { view: 'repeat', note: 'Repeat-purchase rate for 1–7 March: Ada 2 orders, Ben 1, Cleo 1 → 33.3%.' },
+      task: { kind: 'sql', title: 'Repeat-purchase rate, 1 to 7 March',
+        prompt: `Of the customers who placed at least one order between <b>1 and 7 March 2026</b> (inclusive, <code>order_date</code>), what share placed <b>two or more distinct orders</b> in that window? <code>fct_order_lines</code> is at <b>line</b> grain; <code>dim_customer</code> lists every customer, including those who never ordered. Return <b>one row</b>, columns <code>customers</code>, <code>repeaters</code> and <code>repeat_rate_pct</code> = <code>ROUND(100.0 * repeaters / customers, 1)</code>.`,
+        setup: `CREATE TABLE dim_customer (customer_key INTEGER PRIMARY KEY, customer_id INTEGER, name TEXT, country TEXT, first_order_date TEXT);
+INSERT INTO dim_customer VALUES
+ (1, 9001, 'Ada',  'US', '2026-03-03'),
+ (2, 9002, 'Ben',  'US', '2026-03-03'),
+ (3, 9003, 'Cleo', 'DE', '2026-03-04'),
+ (4, 9004, 'Dee',  'US', '2026-02-28'),
+ (5, 9005, 'Eve',  'GB', NULL);
+CREATE TABLE fct_order_lines (order_date TEXT, order_id TEXT, line_no INTEGER, customer_key INTEGER,
+  product_key INTEGER, qty INTEGER, currency TEXT, gross_local REAL, gross_usd REAL);
+INSERT INTO fct_order_lines VALUES
+ ('2026-02-28', 'O0998', 1, 4, 105, 1, 'USD', 40.00, 40.00),
+ ('2026-03-03', 'O1001', 1, 1, 101, 2, 'USD', 40.00, 40.00),
+ ('2026-03-03', 'O1001', 2, 1, 102, 1, 'USD', 15.00, 15.00),
+ ('2026-03-03', 'O1002', 1, 2, 103, 1, 'USD', 45.00, 45.00),
+ ('2026-03-03', 'O1002', 2, 2, 102, 1, 'USD', 15.00, 15.00),
+ ('2026-03-04', 'O1003', 1, 1, 104, 1, 'USD', 18.00, 18.00),
+ ('2026-03-04', 'O1004', 1, 3, 102, 2, 'EUR', 28.00, 30.24),
+ ('2026-03-08', 'O1007', 1, 4, 101, 1, 'USD', 20.00, 20.00);`,
+        tables: ['fct_order_lines', 'dim_customer'],
+        starter: `SELECT customer_key, COUNT(*) AS orders
+FROM fct_order_lines
+GROUP BY customer_key;`,
+        solution: `WITH per_cust AS (
+  SELECT customer_key, COUNT(DISTINCT order_id) AS orders
+  FROM fct_order_lines
+  WHERE order_date BETWEEN '2026-03-01' AND '2026-03-07'
+  GROUP BY customer_key)
+SELECT COUNT(*) AS customers,
+  SUM(orders >= 2) AS repeaters,
+  ROUND(100.0 * SUM(orders >= 2) / COUNT(*), 1) AS repeat_rate_pct
+FROM per_cust;`,
+        hints: [
+          'Build one row per customer first, for orders inside the window only: Dee ordered on 28 February and 8 March, both outside it.',
+          'At line grain an order count is <code>COUNT(DISTINCT order_id)</code>. <code>COUNT(*)</code> counts lines, and Ben’s one order has two.',
+          'The denominator is customers who ordered in the window, not every row of <code>dim_customer</code> (Eve never ordered).',
+        ],
+        explain: `3 customers, 1 repeater (Ada), 33.3%. <code>COUNT(*)</code> makes Ben a repeater (66.7%); dropping the window makes Dee one too (2 of 4, 50%); dividing by all of <code>dim_customer</code> gives 1 of 5.` },
     },
 
     { // 6 — NUMBERS / curveball: scale (flash sale hot SKU)

@@ -1,4 +1,4 @@
-/* catalog.js — Data Modeling curriculum (119 concepts, 11 sections).
+/* catalog.js — Data Modeling curriculum (122 concepts, 11 sections).
    Sibling course to db-scale; shares the Designed-to-Scale engine. 'built' marks
    lessons with a full implementation; the rest are navigable placeholders. */
 export const CATALOG = [
@@ -719,6 +719,24 @@ export const CATALOG = [
         "title": "End-to-End Model Simulator",
         "icon": "🎛️",
         "built": true
+      },
+      {
+        "slug": "sql-practice-joins",
+        "title": "SQL Practice: Joins & Aggregates",
+        "icon": "🧮",
+        "built": true
+      },
+      {
+        "slug": "sql-practice-windows",
+        "title": "SQL Practice: Window Functions",
+        "icon": "🪟",
+        "built": true
+      },
+      {
+        "slug": "sql-practice-metrics",
+        "title": "SQL Practice: Product Metrics",
+        "icon": "📈",
+        "built": true
       }
     ]
   },
@@ -784,5 +802,5 @@ export const CATALOG = [
   }
 ];
 
-export const TOTAL = 119;
-export const BUILT_COUNT = 119;
+export const TOTAL = 122;
+export const BUILT_COUNT = 122;
