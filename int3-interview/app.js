@@ -12,7 +12,7 @@
   var ALL = [];
   TOPICS.forEach(function (t) {
     (QMAP[t.id] || []).forEach(function (row, i) {
-      ALL.push({ id: row[0], d: row[1], q: row[2], topic: t, n: i + 1 });
+      ALL.push({ id: row[0], d: row[1], q: row[2], topic: t, n: i + 1, sc: row[3] === 'S' || t.id === 't16' || t.id === 't20' });
     });
   });
   var BY_ID = {};
@@ -68,7 +68,7 @@
       '<div class="qa-head" tabindex="0" role="button" aria-expanded="false">' +
       '<span class="qa-num">' + x.id.replace('t', '').replace('-', '.') + '</span>' +
       '<span class="qa-q">' + esc(x.q) + '</span>' +
-      '<span class="badge ' + x.d + '">' + x.d + '</span><span class="caret">▾</span></div>' +
+      (x.sc ? '<span class="badge scen">scenario</span>' : '') + '<span class="badge ' + x.d + '">' + x.d + '</span><span class="caret">▾</span></div>' +
       '<div class="qa-body">' +
       (showSrc ? '<div class="qa-src"><a href="#' + x.topic.id + '">' + x.topic.icon + ' ' + esc(x.topic.label) + '</a></div>' : '') +
       answerHtml(x) +
@@ -112,7 +112,7 @@
       '<div class="stats">' + stat(ALL.length, 'Questions') + stat(answered, 'Answers ready') + stat(TOPICS.length, 'Topics') +
       stat(known, 'You know') + stat(review, 'To review') + '</div>' +
       '<div class="section-h">How to use this</div><div class="howto"><ol>' +
-      '<li><b>Study Hub</b>: browse or search all questions. Filter by level, topic or your status.</li>' +
+      '<li><b>Study Hub</b>: browse or search all questions. Filter by level, topic, your status, or <b>Scenarios only</b> for the experienced-level scenario drills.</li>' +
       '<li>Open a question and say the <b>30-second answer</b> out loud before you read the detail.</li>' +
       '<li>Mark each one <b>✓ I know this</b> or <b>🔖 Review later</b>. Progress is saved in this browser.</li>' +
       '<li><b>Mock Interview</b>: random questions against a timer. Answer first, then reveal.</li>' +
@@ -130,12 +130,12 @@
       '<div class="mini-bar"><span style="width:' + (qs.length ? k / qs.length * 100 : 0) + '%"></span></div></a>';
   }
 
-  var studyState = { d: 'all', topic: 'all', status: 'all', query: '' };
+  var studyState = { d: 'all', topic: 'all', status: 'all', type: 'all', query: '' };
   function viewList(opts) {
     var fixedTopic = opts.topic || null;
     var title = opts.title, sub = opts.sub, tag = opts.tag;
-    var st = opts.reviewOnly ? { d: 'all', topic: 'all', status: 'review', query: '' } : studyState;
-    if (fixedTopic) st = { d: 'all', topic: fixedTopic.id, status: 'all', query: '' };
+    var st = opts.reviewOnly ? { d: 'all', topic: 'all', status: 'review', type: 'all', query: '' } : studyState;
+    if (fixedTopic) st = { d: 'all', topic: fixedTopic.id, status: 'all', type: 'all', query: '' };
     view.innerHTML =
       '<div class="hero"><div class="hero-tag">' + tag + '</div><h1>' + esc(title) + '</h1><p>' + sub + '</p></div>' +
       '<div class="controls">' +
@@ -146,6 +146,9 @@
       (fixedTopic ? '' : '<select class="select" data-f="topic"><option value="all">All topics</option>' + TOPICS.map(function (t) {
         return '<option value="' + t.id + '"' + (st.topic === t.id ? ' selected' : '') + '>' + t.id.slice(1) + ' · ' + esc(t.label) + '</option>';
       }).join('') + '</select>') +
+      '<select class="select" data-f="type">' + [['all', 'All question types'], ['scen', 'Scenarios only'], ['concept', 'Concepts only']].map(function (o) {
+        return '<option value="' + o[0] + '"' + (st.type === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+      }).join('') + '</select>' +
       (opts.reviewOnly ? '' : '<select class="select" data-f="status">' + [['all', 'Any status'], ['new', 'Not marked yet'], ['known', 'Known'], ['review', 'Review later']].map(function (o) {
         return '<option value="' + o[0] + '"' + (st.status === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
       }).join('') + '</select>') +
@@ -161,6 +164,7 @@
         return (st.d === 'all' || x.d === st.d) &&
           (st.topic === 'all' || x.topic.id === st.topic) &&
           (st.status === 'all' || stt === st.status) &&
+          (st.type === 'all' || (st.type === 'scen') === x.sc) &&
           (!q || (x.q + ' ' + plain(a.s) + ' ' + plain(a.a) + ' ' + plain(a.tip)).toLowerCase().indexOf(q) >= 0);
       });
       if (!fixedTopic) rows.sort(function (a, b) { return a.topic.id.localeCompare(b.topic.id) || a.n - b.n; });
@@ -187,7 +191,7 @@
   }
 
   // Mock interview
-  var mock = { topics: 'all', d: 'all', deck: [], i: 0, revealed: false, got: 0, again: 0, t0: 0, timer: null };
+  var mock = { topics: 'all', d: 'all', type: 'all', deck: [], i: 0, revealed: false, got: 0, again: 0, t0: 0, timer: null };
   function viewMock() {
     view.innerHTML =
       '<div class="hero"><div class="hero-tag">Practice</div><h1>Mock Interview</h1>' +
@@ -197,9 +201,12 @@
         return '<option value="' + t.id + '"' + (mock.topics === t.id ? ' selected' : '') + '>' + esc(t.label) + '</option>'; }).join('') + '</select>' +
       '<div class="chips" id="m-d">' + ['all', 'easy', 'medium', 'hard'].map(function (d) {
         return '<button class="chip ' + (mock.d === d ? 'active' : '') + '" data-v="' + d + '">' + (d === 'all' ? 'All levels' : d[0].toUpperCase() + d.slice(1)) + '</button>'; }).join('') + '</div>' +
+      '<select class="select" id="m-type">' + [['all', 'All question types'], ['scen', 'Scenarios only'], ['concept', 'Concepts only']].map(function (o) {
+        return '<option value="' + o[0] + '"' + (mock.type === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
       '<button class="btn primary" id="m-start">Start new round</button></div>' +
       '<div id="mock-card"></div>';
     $('#m-topic').addEventListener('change', function (e) { mock.topics = e.target.value; });
+    $('#m-type').addEventListener('change', function (e) { mock.type = e.target.value; });
     $('#m-d').querySelectorAll('.chip').forEach(function (b) {
       b.addEventListener('click', function () { mock.d = b.getAttribute('data-v'); $('#m-d').querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('active', c === b); }); });
     });
@@ -209,7 +216,7 @@
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function startRound() {
     mock.deck = shuffle(ALL.filter(function (x) {
-      return (mock.topics === 'all' || x.topic.id === mock.topics) && (mock.d === 'all' || x.d === mock.d);
+      return (mock.topics === 'all' || x.topic.id === mock.topics) && (mock.d === 'all' || x.d === mock.d) && (mock.type === 'all' || (mock.type === 'scen') === x.sc);
     }).map(function (x) { return x.id; }));
     mock.i = 0; mock.got = 0; mock.again = 0; mock.revealed = false; mock.t0 = Date.now();
     drawMock();

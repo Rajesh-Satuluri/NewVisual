@@ -56,7 +56,11 @@ window.INT3_QUESTIONS = {
     ['t02-11','medium','What do the pipeline Settings tabs contain?'],
     ['t02-12','medium','What options are in the pipeline menu (⋮) and when would you use each?'],
     ['t02-13','hard','Why should dimensions be loaded before measure groups (facts)?'],
-    ['t02-14','medium','What is Connection Mode and how do you create a connector?']
+    ['t02-14','medium','What is Connection Mode and how do you create a connector?'],
+    ['t02-15', 'medium', "You changed and published a pipeline in a connected group, but the old logic still runs. Why?", 'S'],
+    ['t02-16', 'medium', "The same file layout arrives in 5 regional SFTP folders. How do you design the stores, nodes and pipelines?", 'S'],
+    ['t02-17', 'medium', "The customer moves from SFTP to ADLS. What changes in your pipelines and what stays the same?", 'S'],
+    ['t02-18', 'easy', "A data node with a wildcard path also picks up an old file. How do you fix it?", 'S']
   ],
   t03: [
     ['t03-01','easy','What transformer types are available in Int3?'],
@@ -70,7 +74,11 @@ window.INT3_QUESTIONS = {
     ['t03-09','hard','Which Airflow operators appear in logs, and what does each do?'],
     ['t03-10','medium','Append vs Overwrite output mode: what is the risk of each?'],
     ['t03-11','hard','What is Task Merge Optimization (MERGETRANSFORMERTASKS)?'],
-    ['t03-12','medium','How do Skip Transformer and Skip Pipeline work, and why use them?']
+    ['t03-12','medium','How do Skip Transformer and Skip Pipeline work, and why use them?'],
+    ['t03-13', 'hard', "You must get an API token, then pull data from a REST API. Which transformers, in what order?", 'S'],
+    ['t03-14', 'medium', "Business wants an email with row counts only when errors are above zero. How?", 'S'],
+    ['t03-15', 'medium', "A Python transformer on 5 million rows runs out of memory. What do you change?", 'S'],
+    ['t03-16', 'hard', "A procedure should run after the load only if the load succeeded and a flag is set. How?", 'S']
   ],
   t04: [
     ['t04-01','easy','What happens in the backend when you Publish and Execute a pipeline?'],
@@ -82,7 +90,10 @@ window.INT3_QUESTIONS = {
     ['t04-07','medium','What are Transformer Pools?'],
     ['t04-08','medium','Can you open the Airflow UI directly? Where do you see DAGs?'],
     ['t04-09','hard','What custom Spark settings would you tune, and why?'],
-    ['t04-10','medium','Where does the user code actually run, and where can you see the full generated script?']
+    ['t04-10','medium','Where does the user code actually run, and where can you see the full generated script?'],
+    ['t04-11', 'medium', "Many PySpark tasks stay \"deferred\" for 30 minutes during the batch. Why, and what do you do?", 'S'],
+    ['t04-12', 'hard', "A job works on small data but fails with out-of-memory or \"executor lost\" at month-end volume. What do you change?", 'S'],
+    ['t04-13', 'medium', "Your shared library function fails with ModuleNotFoundError in Int3. What do you check?", 'S']
   ],
   t05: [
     ['t05-01','easy','What parameter types does Int3 support?'],
@@ -96,7 +107,12 @@ window.INT3_QUESTIONS = {
     ['t05-09','medium','How do event-based triggers work with multiple upstream pipelines?'],
     ['t05-10','medium','What timezone do schedules use, and what goes wrong if you forget?'],
     ['t05-11','hard','How can a pipeline in one tenant trigger a pipeline in another tenant?'],
-    ['t05-12','medium','What is a Response Variable?']
+    ['t05-12','medium','What is a Response Variable?'],
+    ['t05-13', 'medium', "The same logic must run for 40 dealers with different filters. Iterator parameter or a loop in code?", 'S'],
+    ['t05-14', 'hard', "A pipeline should start only after 3 upstream pipelines all succeed. What happens if one is late?", 'S'],
+    ['t05-15', 'easy', "A schedule set for \"6 AM\" runs at the wrong time. Why?", 'S'],
+    ['t05-16', 'hard', "A value created in one step (for example batch_id) must be used by later pipelines. How?", 'S'],
+    ['t05-17', 'medium', "Dev and prod need different Snowflake schemas and mail lists without code changes. How?", 'S']
   ],
   t06: [
     ['t06-01','easy','Where do you monitor pipeline runs?'],
@@ -110,7 +126,11 @@ window.INT3_QUESTIONS = {
     ['t06-09','hard','You get "Upstream Pipeline not found in downstream PipelineSchedule". What does it mean?'],
     ['t06-10','medium','GraphCube upload times out. What do you change?'],
     ['t06-11','medium','What are the most common causes of PySpark transformer failures?'],
-    ['t06-12','medium','How do you verify that data actually reached the GraphCube?']
+    ['t06-12','medium','How do you verify that data actually reached the GraphCube?'],
+    ['t06-13', 'medium', "The pipeline shows success but the output folder is empty. What do you check?", 'S'],
+    ['t06-14', 'easy', "You fixed the code and reran, but you get the same error. What did you miss?", 'S'],
+    ['t06-15', 'medium', "The task log shows IndentationError, but your code looks fine. Why?", 'S'],
+    ['t06-16', 'hard', "A Spark job failed with no clear error in Task Logs. Where do you look next?", 'S']
   ],
   t07: [
     ['t07-01','easy','How do you move pipelines from dev to prod?'],
@@ -122,7 +142,10 @@ window.INT3_QUESTIONS = {
     ['t07-07','hard','What do you check after importing a package into a new tenant?'],
     ['t07-08','medium','How do you safely change or remove a production pipeline?'],
     ['t07-09','medium','How would you version-control Int3 work when there is no file to commit?'],
-    ['t07-10','hard','What environment-specific values typically break after migration?']
+    ['t07-10','hard','What environment-specific values typically break after migration?'],
+    ['t07-11', 'hard', "An import with \"Replace\" overwrote a colleague's changes in the target tenant. How do you recover and prevent it?", 'S'],
+    ['t07-12', 'medium', "After import, pipelines show unresolved entities. Walk through the fix.", 'S'],
+    ['t07-13', 'medium', "Only 2 of 50 pipelines in a group changed. How do you promote just those?", 'S']
   ],
   t08: [
     ['t08-01','easy','What is the o9 Data Lake?'],
@@ -132,7 +155,10 @@ window.INT3_QUESTIONS = {
     ['t08-05','medium','Why does one dataset show up as several part-*.parquet files?'],
     ['t08-06','medium','What is the Shared folder in the Data Lake?'],
     ['t08-07','medium','How would you check data inside archived parquet files from an old batch?'],
-    ['t08-08','hard','Overwrite vs append vs merge for Delta tables: how do you choose?']
+    ['t08-08','hard','Overwrite vs append vs merge for Delta tables: how do you choose?'],
+    ['t08-09', 'medium', "An output in Append mode doubled the data after a rerun. How do you fix and clean up?", 'S'],
+    ['t08-10', 'hard', "A Delta table read fails after someone deleted files in its folder. What do you do?", 'S'],
+    ['t08-11', 'easy', "File Preview won't open a 50 MB file. How else do you check the data?", 'S']
   ],
   t09: [
     ['t09-01','easy','What is EKG and why do o9 projects use it?'],
@@ -148,7 +174,11 @@ window.INT3_QUESTIONS = {
     ['t09-11','hard','How are deletions propagated to GraphCube?'],
     ['t09-12','medium','What is a batch_id and how is it used?'],
     ['t09-13','medium','Where is the EKG schema and how are tables named?'],
-    ['t09-14','hard','How would you add a new column end to end through the layers?']
+    ['t09-14','hard','How would you add a new column end to end through the layers?'],
+    ['t09-15', 'hard', "A row exists in Snowflake but not in GraphCube. Trace it layer by layer.", 'S'],
+    ['t09-16', 'medium', "Business wants a derived attribute from a mapping file. Which layer do you put it in, and why?", 'S'],
+    ['t09-17', 'medium', "You need to stop one interface for a week without breaking the batch. How?", 'S'],
+    ['t09-18', 'medium', "A fact load fails because it refers to members that aren't in the dimension yet. How do you fix the load order?", 'S']
   ],
   t10: [
     ['t10-01','easy','What is the EKG Configurator?'],
@@ -164,7 +194,10 @@ window.INT3_QUESTIONS = {
     ['t10-11','hard','What does "Is High Code" mean and why is it critical?'],
     ['t10-12','medium','How do you add a custom attribute using the Configurator?'],
     ['t10-13','medium','What are Batch Analytics and the Time Master utility?'],
-    ['t10-14','medium','How does the SAP adapter change the standard EKG flow?']
+    ['t10-14','medium','How does the SAP adapter change the standard EKG flow?'],
+    ['t10-15', 'medium', "You edited a generated pipeline; after regenerating, your changes were gone. Why, and how do you prevent it?", 'S'],
+    ['t10-16', 'hard', "A new entity needs onboarding through the Configurator. Walk through the steps.", 'S'],
+    ['t10-17', 'medium', "One column's mapping changed. Regenerate, or edit the code?", 'S']
   ],
   t11: [
     ['t11-01','easy','What validations does the IN layer run?'],
@@ -176,7 +209,11 @@ window.INT3_QUESTIONS = {
     ['t11-07','medium','How are error records returned to the customer?'],
     ['t11-08','hard','How do you design error thresholds that stop a batch?'],
     ['t11-09','medium','What does fix_column_mismatch do and what is the risk?'],
-    ['t11-10','medium','How do you investigate why rows were rejected?']
+    ['t11-10','medium','How do you investigate why rows were rejected?'],
+    ['t11-11', 'hard', "30% of rows were rejected after a source change, and the batch carried on. How do you find the rule and decide what to do?", 'S'],
+    ['t11-12', 'medium', "Business says the rejected rows are valid (a new item not yet in master data). How do you handle it?", 'S'],
+    ['t11-13', 'easy', "Codes must be trimmed and upper-cased before validation. Where do you do it?", 'S'],
+    ['t11-14', 'medium', "Duplicate key rows arrive from the source. Which one is kept, and how do you make that predictable?", 'S']
   ],
   t12: [
     ['t12-01','medium','How would you design a weekly batch end to end?'],
@@ -190,7 +227,11 @@ window.INT3_QUESTIONS = {
     ['t12-09','hard','How do you design failure notifications for a 400-pipeline batch?'],
     ['t12-10','medium','What post-load steps run in GraphCube after data is loaded?'],
     ['t12-11','hard','How do you check source data freshness before a batch runs?'],
-    ['t12-12','medium','How do you reconcile counts between source, Delta and GraphCube?']
+    ['t12-12','medium','How do you reconcile counts between source, Delta and GraphCube?'],
+    ['t12-13', 'hard', "5 regions load in parallel, but the post-load procedures must wait for all of them. Design it.", 'S'],
+    ['t12-14', 'hard', "Some feeds refreshed and some didn't. Business wants a partial load. Design it.", 'S'],
+    ['t12-15', 'hard', "One failing dealer shouldn't fail the whole run. How do you design for that?", 'S'],
+    ['t12-16', 'medium', "The business asks for an extra ad hoc weekly run on a Wednesday. How do you do it safely?", 'S']
   ],
   t13: [
     ['t13-01','easy','Explain dimensions, attributes, measures and measure groups.'],
@@ -202,7 +243,11 @@ window.INT3_QUESTIONS = {
     ['t13-07','medium','What is time rollover and why does a batch need it?'],
     ['t13-08','hard','What does "null out" before load mean and when is it needed?'],
     ['t13-09','medium','What are Disable/Enable Plan and sync steps in solution batches?'],
-    ['t13-10','medium','Where do you check loaded dimensions and measures in the UI?']
+    ['t13-10','medium','Where do you check loaded dimensions and measures in the UI?'],
+    ['t13-11', 'medium', "The load succeeded, but a measure is blank at the aggregated level. Why?", 'S'],
+    ['t13-12', 'medium', "A fact load rejects rows with \"member not found\". What do you check?", 'S'],
+    ['t13-13', 'hard', "You must clear last week's data for one version before reloading. How?", 'S'],
+    ['t13-14', 'hard', "The planners' numbers differ from the file you loaded. List the possible causes in order.", 'S']
   ],
   t14: [
     ['t14-01','easy','How are inputs and outputs named in a PySpark transformer?'],
@@ -216,7 +261,12 @@ window.INT3_QUESTIONS = {
     ['t14-09','medium','How do you log useful information from a transformer?'],
     ['t14-10','medium','Broadcast join: when and why?'],
     ['t14-11','hard','Window functions: give an Int3-relevant example.'],
-    ['t14-12','medium','What Python-level mistakes break PySpark transformers?']
+    ['t14-12','medium','What Python-level mistakes break PySpark transformers?'],
+    ['t14-13', 'medium', "A join with a mapping table produced more rows than the input. Why, and how do you fix it?", 'S'],
+    ['t14-14', 'hard', "A Spark job is slow because one dealer holds most of the data. How do you fix the skew?", 'S'],
+    ['t14-15', 'medium', "Write code to keep only the latest record per key from a history feed.", 'S'],
+    ['t14-16', 'medium', "Dates arrive in mixed formats. How do you handle them?", 'S'],
+    ['t14-17', 'hard', "Compare this week's file with last week's and output only the changed rows (net change).", 'S']
   ],
   t15: [
     ['t15-01','medium','How can Int3 read data from Snowflake?'],
@@ -226,7 +276,11 @@ window.INT3_QUESTIONS = {
     ['t15-05','medium','How does the SFTP to Data Lake transfer work?'],
     ['t15-06','medium','How do you handle optional or missing source files?'],
     ['t15-07','medium','How is SAP data brought into o9 with EKG?'],
-    ['t15-08','medium','How do you write data back to a customer system (outbound)?']
+    ['t15-08','medium','How do you write data back to a customer system (outbound)?'],
+    ['t15-09', 'medium', "The Snowflake pull takes 40 minutes. How do you speed it up?", 'S'],
+    ['t15-10', 'hard', "An SFTP file can arrive up to 2 hours late. Wait, then alert. Design it.", 'S'],
+    ['t15-11', 'medium', "SAP sends material numbers with leading zeros that don't match the o9 items. How do you fix it?", 'S'],
+    ['t15-12', 'medium', "The customer wants an outbound file with a header and trailer record. How?", 'S']
   ],
   t21: [
     ['t21-01','easy','What are a Project, a Solution and a Config Block in o9 Config 2.0, and how do they relate?'],
@@ -371,7 +425,9 @@ window.INT3_QUESTIONS = {
     ['t17-05','medium','Tell me about a production issue you solved.'],
     ['t17-06','medium','How do you work with planners and functional consultants?'],
     ['t17-07','medium','How do you handle unclear or changing requirements?'],
-    ['t17-08','easy','What questions should you ask the interviewer?']
+    ['t17-08','easy','What questions should you ask the interviewer?'],
+    ['t17-09', 'hard', "An SSIS package does a lookup, a conditional split and an SCD. How do you rebuild it in Int3?", 'S'],
+    ['t17-10', 'hard', "You must migrate 30 SSIS packages to Int3. What's your plan?", 'S']
   ],
   t18: [
     ['t18-01','easy','Give me a 2-minute overview of the integration project you worked on.'],
@@ -385,7 +441,10 @@ window.INT3_QUESTIONS = {
     ['t18-09','hard','Why was the solution designed with the EKG layers instead of direct loads?'],
     ['t18-10','hard','What were the biggest technical challenges in the project?'],
     ['t18-11','medium','What would you improve in that design if you rebuilt it?'],
-    ['t18-12','medium','How did you work with the planning (functional) team and the source-system team?']
+    ['t18-12','medium','How did you work with the planning (functional) team and the source-system team?'],
+    ['t18-13', 'hard', "Tell me about the hardest production issue on this project.", 'S'],
+    ['t18-14', 'medium', "How did you make sure of data quality in your project?", 'S'],
+    ['t18-15', 'hard', "The client wants the weekly batch time cut in half. What would you do?", 'S']
   ],
   t19: [
     ['t19-01','medium','Explain the weekly batch step by step.'],
@@ -439,6 +498,20 @@ window.INT3_QUESTIONS = {
     ['t20-19','hard','The auto-retrigger keeps re-running the same failing pipeline. How do you stop and fix it?'],
     ['t20-20','medium','You need to re-load one interface for a past week. How?'],
     ['t20-21','hard','You must move a change from the test tenant to the batch tenant safely. Walk me through it.'],
-    ['t20-22','medium','The weekly batch overran into Monday business hours. What do you do now and later?']
+    ['t20-22','medium','The weekly batch overran into Monday business hours. What do you do now and later?'],
+    ['t20-23', 'hard', "The intra-day batch runs longer than its interval and overlaps the next run. What happens, and how do you fix it?", 'S'],
+    ['t20-24', 'medium', "A dealer was deactivated, but their old inventory is still in GraphCube. Why?", 'S'],
+    ['t20-25', 'medium', "A Snowflake view returned 0 rows for one feed this week. What does the batch do, and what should you do?", 'S'],
+    ['t20-26', 'hard', "The monthly time rollover ran twice. What's the impact?", 'S'],
+    ['t20-27', 'medium', "A planner says the KPI dashboard didn't update after the weekly batch. Trace it.", 'S'],
+    ['t20-28', 'medium', "The error report shows a spike in ODM rejects for the parts master. Investigate.", 'S'],
+    ['t20-29', 'hard', "Add a new Snowflake feed to the weekly pull. Walk through the steps in your project.", 'S'],
+    ['t20-30', 'hard', "In the test tenant, jobs fail with ModuleNotFoundError only for the larger Spark sizes. Why?", 'S'],
+    ['t20-31', 'hard', "A post-load procedure failed for one of the dealer groups. Can you rerun only that group?", 'S'],
+    ['t20-32', 'hard', "The open PO numbers in GraphCube are double what's expected after the intra-day run. Investigate.", 'S'],
+    ['t20-33', 'hard', "The weekly batch must skip the full tenant backup once because of a platform issue. How, and what's the risk?", 'S'],
+    ['t20-34', 'hard', "A new measure must be loaded in both the weekly and the intra-day batch. What changes?", 'S'],
+    ['t20-35', 'medium', "The business reports that outbound dealer BOM files are missing rows. Trace it.", 'S'],
+    ['t20-36', 'hard', "Reconciliation shows 1,000 rows in Snowflake, 950 in ODM and 900 in GraphCube. Explain each gap.", 'S']
   ]
 };

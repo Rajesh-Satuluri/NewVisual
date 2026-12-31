@@ -99,6 +99,7 @@ nav { padding: 8px 8px; }
 .badge.easy { color: var(--easy); background: color-mix(in srgb, var(--easy) 14%, transparent); }
 .badge.medium { color: var(--medium); background: color-mix(in srgb, var(--medium) 14%, transparent); }
 .badge.hard { color: var(--hard); background: color-mix(in srgb, var(--hard) 14%, transparent); }
+.badge.scen { color: var(--accent, #7c5cff); background: color-mix(in srgb, var(--accent, #7c5cff) 14%, transparent); }
 .caret { color: var(--muted); transition: transform .2s; flex-shrink: 0; }
 .qa.open .caret { transform: rotate(180deg); }
 .qa-body { display: none; padding: 2px 18px 16px; border-top: 1px solid var(--line); }
