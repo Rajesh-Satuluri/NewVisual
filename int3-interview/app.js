@@ -14,11 +14,42 @@
   var DIFF_ORDER = { easy: 0, medium: 1, hard: 2 };
   var STORE_KEY = 'int3-prep-progress-v1';
 
+  // Site structure: modules -> topics -> sections. Question ids never change (progress is keyed by id).
+  var STRUCT = window.INT3_STRUCTURE || null;
+  var HIDDEN = (STRUCT && STRUCT.hidden) || {};
+  var REDIRECT = (STRUCT && STRUCT.redirect) || {};
+  var TR_TOPIC = (STRUCT && STRUCT.translatorTopic) || 't30';
+  if (STRUCT) {
+    var ROWS = {};
+    Object.keys(QMAP).forEach(function (k) { QMAP[k].forEach(function (r) { ROWS[r[0]] = r; }); });
+    var nt = [], nq = {};
+    STRUCT.modules.forEach(function (m) {
+      m.topics.forEach(function (t) {
+        var rows = [];
+        t.sections.forEach(function (sec) { sec.ids.forEach(function (id) { var r = ROWS[id]; if (r) rows.push([r[0], r[1], r[2], (r[3] === 'S' || t.allscen) ? 'S' : '', sec.name]); }); });
+        nt.push({ id: t.id, icon: t.icon, label: t.label, group: m.num + ' · ' + m.name, num: t.num });
+        nq[t.id] = rows;
+      });
+    });
+    // Safety net: questions not yet placed in structure.js still show, in a 'More' section of their old topic's new home.
+    var placed = {};
+    Object.keys(nq).forEach(function (k) { nq[k].forEach(function (r) { placed[r[0]] = 1; }); });
+    Object.keys(QMAP).forEach(function (old) {
+      var home = nq[REDIRECT[old]] ? REDIRECT[old] : (nt[0] && nt[0].id);
+      QMAP[old].forEach(function (r) { if (!placed[r[0]] && !HIDDEN[r[0]] && home) nq[home].push([r[0], r[1], r[2], r[3] === 'S' ? 'S' : '', 'More']); });
+    });
+    TOPICS = nt; QMAP = nq;
+    TOPSET = {}; (window.INT3_TOP || []).forEach(function (id) { TOPSET[HIDDEN[id] || id] = 1; });
+  }
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
   // Flatten questions
   var ALL = [];
   TOPICS.forEach(function (t) {
     (QMAP[t.id] || []).forEach(function (row, i) {
-      ALL.push({ id: row[0], d: row[1], q: row[2], topic: t, n: i + 1, sc: row[3] === 'S' || t.id === 't16' || t.id === 't20', top: !!TOPSET[row[0]] });
+      ALL.push({ id: row[0], d: row[1], q: row[2], topic: t, n: i + 1, sec: row[4] || '',
+        num: t.num ? t.num + '.' + pad2(i + 1) : row[0].replace('t', '').replace('-', '.'),
+        sc: row[3] === 'S' || (!STRUCT && (t.id === 't16' || t.id === 't20')), top: !!TOPSET[row[0]] });
     });
   });
   var BY_ID = {};
@@ -26,7 +57,13 @@
 
   // Progress store
   function loadProg() { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { return {}; } }
-  var PROG = loadProg();
+  function migrateProg(p) {
+    var changed = false;
+    Object.keys(HIDDEN).forEach(function (h) { if (p[h] && !p[HIDDEN[h]]) { p[HIDDEN[h]] = p[h]; changed = true; } });
+    if (changed) { try { localStorage.setItem(STORE_KEY, JSON.stringify(p)); } catch (e) {} }
+    return p;
+  }
+  var PROG = migrateProg(loadProg());
   function saveProg() { try { localStorage.setItem(STORE_KEY, JSON.stringify(PROG)); } catch (e) {} updateProgress(); refreshNavChecks(); }
   var TS_KEY = 'int3-prep-progress-ts';
   function loadTs() { try { return JSON.parse(localStorage.getItem(TS_KEY)) || {}; } catch (e) { return {}; } }
@@ -72,7 +109,7 @@
       section('Start', link('home', '🏠', 'Home') + link('dashboard', '📊', 'Dashboard') + link('study', '📚', 'Study Hub', ALL.length) + link('top60', '★', 'Top 60 must-know', 60) +
         link('mock', '🎯', 'Mock Interview') + link('review', '🔖', 'Marked for Review') + link('cheatsheet', '📝', 'Cheat Sheet') + link('project', '🗺️', 'Project Story') + link('gotchas', '⚠️', 'Docs disagree & don\'t say', (GOT.conflicts.length + GOT.dontSay.length) || ''));
     groups.forEach(function (g) {
-      html += section(g, byGroup[g].map(function (t) { return link(t.id, t.icon, t.label, (QMAP[t.id] || []).length, topicDone(t)); }).join(''));
+      html += section(g, byGroup[g].map(function (t) { return link(t.id, t.icon, (t.num ? t.num + ' ' : '') + t.label, (QMAP[t.id] || []).length, topicDone(t)); }).join(''));
     });
     var nav = $('#nav');
     nav.innerHTML = html;
@@ -137,20 +174,33 @@
   }
 
   // ---------- Q&A rendering ----------
+  // Old ids written in answers (t28-18, "question 21.33") are shown as the new number and link to the question.
+  function refTarget(id) { id = HIDDEN[id] || id; return BY_ID[id] || null; }
+  function xrefHtml(html) {
+    return String(html || '').replace(/(<pre[\s\S]*?<\/pre>|<code[\s\S]*?<\/code>|<[^>]+>)|\bt(\d\d)-(\d\d)\b|\bquestion (\d\d)\.(\d\d)\b/g, function (m, tag, a1, b1, a2, b2) {
+      if (tag) return tag.charAt(1) === 'p' || tag.charAt(1) === 'c' ? xrefText(tag) : tag;
+      var y = refTarget('t' + (a1 || a2) + '-' + (b1 || b2));
+      if (!y) return m;
+      return '<a class="xref" href="#' + y.topic.id + '?open=' + y.id + '" title="' + esc(y.q) + '">' + (a2 ? 'question ' : '') + y.num + '</a>';
+    });
+  }
+  function xrefText(text) {
+    return String(text).replace(/\bt(\d\d)-(\d\d)\b/g, function (m, a, b) { var y = refTarget('t' + a + '-' + b); return y ? y.num : m; });
+  }
   function answerHtml(x) {
     var a = ANS[x.id];
     if (!a) return '<p class="empty">Answer coming soon.</p>';
-    return (a.s ? '<div class="short"><b class="lbl">30-second answer</b>' + a.s + '</div>' : '') +
-      '<div class="detail">' + (a.a || '') + '</div>' +
-      (PLINES[x.id] ? '<div class="myproj"><b class="lbl">🏭 In my project</b>' + PLINES[x.id] + '</div>' : '') +
-      (a.tip ? '<div class="tip">💡 <b>Interview tip:</b> ' + a.tip + '</div>' : '');
+    return (a.s ? '<div class="short"><b class="lbl">30-second answer</b>' + xrefHtml(a.s) + '</div>' : '') +
+      '<div class="detail">' + xrefHtml(a.a || '') + '</div>' +
+      (PLINES[x.id] ? '<div class="myproj"><b class="lbl">🏭 In my project</b>' + xrefHtml(PLINES[x.id]) + '</div>' : '') +
+      (a.tip ? '<div class="tip">💡 <b>Interview tip:</b> ' + xrefHtml(a.tip) + '</div>' : '');
   }
   function qaCard(x, showSrc) {
     var st = PROG[x.id] || '';
     return '<div class="qa ' + st + '" data-id="' + x.id + '">' +
       '<div class="qa-head" tabindex="0" role="button" aria-expanded="false">' +
-      '<span class="qa-num">' + x.id.replace('t', '').replace('-', '.') + '</span>' +
-      '<span class="qa-q">' + esc(x.q) + '</span>' +
+      '<span class="qa-num" title="Question id ' + x.id + '">' + x.num + '</span>' +
+      '<span class="qa-q">' + xrefText(esc(x.q)) + '</span>' +
       (x.top ? '<span class="badge top" title="Top 60 must-know">★ top 60</span>' : '') + (x.sc ? '<span class="badge scen">scenario</span>' : '') + '<span class="badge ' + x.d + '">' + x.d + '</span><span class="caret">▾</span></div>' +
       '<div class="qa-wrap"><div class="qa-body">' +
       (showSrc ? '<div class="qa-src"><a href="#' + x.topic.id + '">' + x.topic.icon + ' ' + esc(x.topic.label) + '</a></div>' : '') +
@@ -202,13 +252,17 @@
       '<li>Day before the interview: read the <b>Cheat Sheet</b> and your <b>Review</b> list.</li>' +
       '<li><b>Project Story</b>: the pitch, architecture and batch flows for explaining your own project.</li>' +
       '<li>Some answers go beyond the o9 Academy docs. Those parts are tagged <em class="uv">(not in the source docs, verify)</em> or say <i>general knowledge, verify on your tenant</i>. Confirm them on your tenant before you rely on them.</li></ol></div>' +
-      '<div class="section-h">Topics</div><div class="topic-grid">' + TOPICS.map(topicCard).join('') + '</div>';
+      '<div class="section-h">Modules</div>' + (function () {
+        var gs = [], by = {};
+        TOPICS.forEach(function (t) { if (!by[t.group]) { by[t.group] = []; gs.push(t.group); } by[t.group].push(t); });
+        return gs.map(function (g) { return '<div class="mod-h">' + esc(g) + '</div><div class="topic-grid">' + by[g].map(topicCard).join('') + '</div>'; }).join('');
+      })();
     function stat(v, l) { return '<div class="stat"><span class="v">' + v + '</span><span class="l">' + l + '</span></div>'; }
   }
   function topicCard(t) {
     var qs = QMAP[t.id] || [];
     var k = qs.filter(function (r) { return PROG[r[0]] === 'known'; }).length;
-    return '<a class="topic-card" href="#' + t.id + '"><div class="t">' + t.icon + ' ' + esc(t.label) + '</div>' +
+    return '<a class="topic-card" href="#' + t.id + '"><div class="t">' + t.icon + ' ' + (t.num ? '<span class="tnum">' + t.num + '</span> ' : '') + esc(t.label) + '</div>' +
       '<div class="m"><span>' + esc(t.group) + '</span><span>' + k + '/' + qs.length + '</span></div>' +
       '<div class="mini-bar"><span style="width:' + (qs.length ? k / qs.length * 100 : 0) + '%"></span></div></a>';
   }
@@ -239,7 +293,7 @@
         return '<button class="chip ' + (st.d === d ? 'active' : '') + '" data-v="' + d + '">' + (d === 'all' ? 'All levels' : d[0].toUpperCase() + d.slice(1)) + '</button>';
       }).join('') + '</div>' +
       (fixedTopic ? '' : '<select class="select" data-f="topic"><option value="all">All topics</option>' + TOPICS.map(function (t) {
-        return '<option value="' + t.id + '"' + (st.topic === t.id ? ' selected' : '') + '>' + t.id.slice(1) + ' · ' + esc(t.label) + '</option>';
+        return '<option value="' + t.id + '"' + (st.topic === t.id ? ' selected' : '') + '>' + (t.num || t.id.slice(1)) + ' · ' + esc(t.label) + '</option>';
       }).join('') + '</select>') +
       '<select class="select" data-f="type">' + [['all', 'All question types'], ['top', '★ Top 60 must-know'], ['scen', 'Scenarios only'], ['concept', 'Concepts only']].map(function (o) {
         return '<option value="' + o[0] + '"' + (st.type === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
@@ -248,7 +302,7 @@
         return '<option value="' + o[0] + '"' + (st.status === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
       }).join('') + '</select>') +
       '</div>' +
-      (fixedTopic && fixedTopic.id === 't30' && TR ? trBlock() : '') +
+      (fixedTopic && fixedTopic.id === TR_TOPIC && TR ? trBlock() : '') +
       '<div class="count-row"><span id="count"></span><span><button class="btn small" id="expand">Expand all</button> <button class="btn small" id="collapse">Collapse all</button></span></div>' +
       '<div id="list"></div>';
     var listEl = $('#list');
@@ -270,10 +324,16 @@
           typeOk(st.type, x) &&
           (!q || (x.q + ' ' + plain(a.s) + ' ' + plain(a.a) + ' ' + plain(a.tip)).toLowerCase().indexOf(q) >= 0);
       });
-      if (!fixedTopic) rows.sort(function (a, b) { return a.topic.id.localeCompare(b.topic.id) || a.n - b.n; });
+      if (!fixedTopic) rows.sort(function (a, b) { return TOPICS.indexOf(a.topic) - TOPICS.indexOf(b.topic) || a.n - b.n; });
       else rows.sort(function (a, b) { return a.n - b.n; });
       $('#count').textContent = rows.length + ' question' + (rows.length === 1 ? '' : 's');
-      listEl.innerHTML = rows.length ? rows.map(function (x) { return qaCard(x, !fixedTopic); }).join('') :
+      var secCount = {}; if (fixedTopic) rows.forEach(function (x) { secCount[x.sec] = (secCount[x.sec] || 0) + 1; });
+      var lastSec = null;
+      listEl.innerHTML = rows.length ? rows.map(function (x) {
+        var head = '';
+        if (fixedTopic && x.sec && x.sec !== lastSec) { lastSec = x.sec; head = '<div class="qa-sec"><span>' + esc(x.sec) + '</span><span class="qa-sec-n">' + secCount[x.sec] + '</span></div>'; }
+        return head + qaCard(x, !fixedTopic);
+      }).join('') :
         '<div class="empty">' + (opts.reviewOnly ? 'Nothing marked for review yet. Use “🔖 Review later” on any question.' : 'No questions match your filters.') + '</div>';
     }
     $('.search').addEventListener('input', function (e) { st.query = e.target.value; render(); });
@@ -301,7 +361,7 @@
       '<p>One random question at a time. Answer out loud before you reveal, then be honest with yourself: did you get it?</p></div>' +
       '<div class="controls">' +
       '<select class="select" id="m-topic"><option value="all">All topics</option>' + TOPICS.map(function (t) {
-        return '<option value="' + t.id + '"' + (mock.topics === t.id ? ' selected' : '') + '>' + esc(t.label) + '</option>'; }).join('') + '</select>' +
+        return '<option value="' + t.id + '"' + (mock.topics === t.id ? ' selected' : '') + '>' + (t.num ? t.num + ' · ' : '') + esc(t.label) + '</option>'; }).join('') + '</select>' +
       '<div class="chips" id="m-d">' + ['all', 'easy', 'medium', 'hard'].map(function (d) {
         return '<button class="chip ' + (mock.d === d ? 'active' : '') + '" data-v="' + d + '">' + (d === 'all' ? 'All levels' : d[0].toUpperCase() + d.slice(1)) + '</button>'; }).join('') + '</div>' +
       '<select class="select" id="m-type">' + [['all', 'All question types'], ['top', '★ Top 60 must-know'], ['scen', 'Scenarios only'], ['concept', 'Concepts only']].map(function (o) {
@@ -372,7 +432,7 @@
         body: plain(a.s) + ' ' + plain(a.a) + ' ' + plain(PLINES[x.id] || '') + ' ' + plain(a.tip), hash: '#' + x.topic.id + '?open=' + x.id });
     });
     if (TR) TR.groups.forEach(function (g) { g.rows.forEach(function (r) {
-      SIDX.push({ type: 'Cheat Sheet', icon: '🔁', title: r[0] + ' → ' + r[1], sub: 'SSIS translator · ' + g.name, body: plain(r[2] + ' ' + (r[3] || '')), hash: '#t30' }); }); });
+      SIDX.push({ type: 'Cheat Sheet', icon: '🔁', title: r[0] + ' → ' + r[1], sub: 'SSIS translator · ' + g.name, body: plain(r[2] + ' ' + (r[3] || '')), hash: '#' + TR_TOPIC }); }); });
     CHEAT.forEach(function (c, ci) {
       c.items.forEach(function (it) { SIDX.push({ type: 'Cheat Sheet', icon: c.icon, title: c.title, body: plain(it), hash: '#cheatsheet?sec=' + ci }); });
     });
@@ -557,8 +617,8 @@
   }
 
   function qLinks(ids) {
-    return (ids || []).filter(function (id) { return BY_ID[id]; }).map(function (id) { var x = BY_ID[id];
-      return '<a class="g-q" href="#' + x.topic.id + '?open=' + id + '">' + id.replace('t', '').replace('-', '.') + ' ' + esc(x.q.length > 70 ? x.q.slice(0, 68) + '…' : x.q) + '</a>'; }).join('');
+    return (ids || []).map(function (id) { return HIDDEN[id] || id; }).filter(function (id) { return BY_ID[id]; }).map(function (id) { var x = BY_ID[id];
+      return '<a class="g-q" href="#' + x.topic.id + '?open=' + id + '">' + x.num + ' ' + esc(x.q.length > 70 ? x.q.slice(0, 68) + '…' : x.q) + '</a>'; }).join('');
   }
   function viewGotchas() {
     var C = GOT.conflicts, D = GOT.dontSay;
@@ -672,7 +732,7 @@
             l.followups.map(function (f) { return '<div class="px-fu"><div class="px-fq">Q: ' + esc(f.q) + '</div><div>' + f.a + '</div>' + (f.ids && f.ids.length ? '<div class="g-qs">' + qLinks(f.ids) + '</div>' : '') + '</div>'; }).join('') + '</details>';
         }).join('') + '</div>';
     }
-    h += '<div class="section-h">Practise</div><div class="topic-grid">' + TOPICS.filter(function (t) { return t.group === 'My Project'; }).map(topicCard).join('') + '</div>';
+    h += '<div class="section-h">Practise</div><div class="topic-grid">' + TOPICS.filter(function (t) { return t.group === 'My Project' || / · My Project$/.test(t.group); }).map(topicCard).join('') + '</div>';
     view.innerHTML = h;
     var panel = view.querySelector('#px-layer-panel');
     function showLayer(name, box) {
@@ -704,10 +764,15 @@
     var full = (location.hash || '#home').slice(1) || 'home', qi = full.indexOf('?');
     var h = qi >= 0 ? full.slice(0, qi) : full, params = {};
     if (qi >= 0) full.slice(qi + 1).split('&').forEach(function (kv) { var p = kv.split('='); params[decodeURIComponent(p[0])] = decodeURIComponent((p[1] || '').replace(/\+/g, ' ')); });
+    if (params.open && HIDDEN[params.open]) params.open = HIDDEN[params.open];
     var t = TOPICS.filter(function (x) { return x.id === h; })[0];
+    if (!t && /^t\d\d$/.test(h) && STRUCT) {
+      var oq = params.open && BY_ID[params.open], tgt = oq ? oq.topic.id : REDIRECT[h];
+      if (tgt) { location.replace('#' + tgt + (params.open ? '?open=' + params.open : '')); return; }
+    }
     var titles = { dashboard: 'Dashboard', search: 'Search everything', home: 'Home', study: 'Study Hub', mock: 'Mock Interview', review: 'Marked for Review', cheatsheet: 'Cheat Sheet', project: 'Project Story', top60: 'Top 60 must-know', gotchas: 'Docs disagree & don\'t say' };
     if (t) {
-      viewList({ topic: t, tag: t.group + ' · Topic ' + t.id.slice(1), title: t.icon + ' ' + t.label,
+      viewList({ topic: t, tag: t.group + ' · Topic ' + (t.num || t.id.slice(1)), title: t.icon + ' ' + t.label,
         sub: (QMAP[t.id] || []).length + ' questions in this topic.' });
       $('#topbar-title').textContent = t.label;
     } else if (h === 'study') {
@@ -783,7 +848,7 @@
   });
   // Called by sync.js after progress is merged from the cloud or a backup file.
   window.INT3_APP = { reload: function () {
-    PROG = loadProg(); updateProgress(); refreshNavChecks();
+    PROG = migrateProg(loadProg()); updateProgress(); refreshNavChecks();
     var y = window.scrollY, open = [].map.call(document.querySelectorAll('.qa.open'), function (c) { return c.getAttribute('data-id'); });
     var h = ((location.hash || '#home').slice(1) || 'home').split('?')[0];
     if (h === 'mock' || h === 'search') return;

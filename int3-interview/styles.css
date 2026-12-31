@@ -398,3 +398,12 @@ a.db-row:hover { background: var(--panel2); }
 .px-sqlh { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
 .px-card pre { overflow-x: auto; }
 em.uv { white-space: normal; overflow-wrap: anywhere; }
+
+/* Topic sub-sections and cross-references */
+.qa-sec { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 22px 2px 8px; padding-bottom: 6px;
+  border-bottom: 1px solid var(--line, rgba(127,127,127,.25)); font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted, #8a8f98); }
+.qa-sec:first-child { margin-top: 4px; }
+.qa-sec-n { font-weight: 600; letter-spacing: 0; text-transform: none; font-size: 11.5px; opacity: .8; }
+a.xref { font-family: ui-monospace, Menlo, monospace; font-size: .92em; font-weight: 600; text-decoration: none; border-bottom: 1px dashed currentColor; }
+.topic-card .tnum { font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; opacity: .7; margin-right: 2px; }
+.mod-h { margin: 18px 2px 8px; font-size: 13px; font-weight: 700; color: var(--accent2); letter-spacing: .04em; }
