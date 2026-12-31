@@ -187,7 +187,7 @@ function renderSqlTask(t, key, prev, onResult) {
       const parts = [];
       for (const n of names) {
         const r = await runSql(t.setup, `SELECT * FROM ${n}`);
-        parts.push(h('details.task__tbl', [h('summary', [h('code', n), h('span', ` ${r.rows.length} row${r.rows.length === 1 ? '' : 's'}`)]), table(r, 12)]));
+        parts.push(h('details.task__tbl', [h('summary', [h('code', n), h('span', ` ${r.rows.length} row${r.rows.length === 1 ? '' : 's'}`)]), table(r, 30)]));
       }
       schema.replaceChildren(h('div.task__schema-h', 'Tables (click to peek):'), ...parts);
     } catch (e) { schema.replaceChildren(h('div.task__err', e.message)); }
