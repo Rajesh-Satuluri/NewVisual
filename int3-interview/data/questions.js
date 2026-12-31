@@ -2,6 +2,7 @@
 // Each entry: [id, difficulty, question]. Answers live in data/answers-*.js keyed by id.
 window.INT3_TOPICS = [
   { id: 't01', icon: '🧭', group: 'Foundation', label: 'o9 Platform & Int 3.0 Overview' },
+  { id: 't30', icon: '🔁', group: 'Foundation', label: 'SSIS & SQL → Int3 Translator' },
   { id: 't02', icon: '🧱', group: 'Foundation', label: 'Building Blocks: Stores, Nodes, Pipelines' },
   { id: 't03', icon: '⚙️', group: 'Foundation', label: 'Transformers & Operators' },
   { id: 't04', icon: '🚀', group: 'Runtime', label: 'Runtime: Airflow, Spark & Kubernetes' },
@@ -469,6 +470,18 @@ window.INT3_QUESTIONS = {
     ['t29-28','hard','A purge-members button locked the tenant during business hours. What do you change?','S'],
     ['t29-29','medium','Rapid fire: name every field binding type and give one line on each.'],
     ['t29-30','hard','"Walk me through the most complex action button you built." Give a model answer.']
+  ],
+  t30: [
+    ['t30-01','easy','SSIS project, package and SSISDB catalog: what are the Int3 equivalents?'],
+    ['t30-02','easy','Connection managers vs data stores: how do they map, and where do secrets live in each?'],
+    ['t30-03','medium','SSIS sources and destinations vs Int3 data nodes: what does a data node describe that an SSIS source does not?'],
+    ['t30-04','medium','Control flow vs data flow: how do Int3 pipelines, connectors and transformers divide the same work?'],
+    ['t30-05','hard','SSIS data flow buffers vs Spark DataFrames: explain lazy evaluation, partitions and actions in SSIS terms.'],
+    ['t30-06','medium','SQL Server Agent jobs and job steps vs Int3 timer and event triggers: how do you schedule and chain work?'],
+    ['t30-07','hard','Precedence constraints (success, failure, completion, AND/OR) vs Int3 event triggers (All/Any) and conditional transformers.'],
+    ['t30-08','medium','SSIS variables, parameters and environments vs Int3 param sets and {{ }} substitution.'],
+    ['t30-09','medium','Deploying an .ispac to SSISDB vs Publish in Int3: what actually happens at deploy time?'],
+    ['t30-10','medium','SSIS catalog reports and logging vs Monitor Logs, Task Logs and Spark logs: where do you look when something fails?']
   ],
   t16: [
     ['t16-01','hard','Design an integration for a new customer feed from scratch.'],

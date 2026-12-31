@@ -6,6 +6,7 @@
   var CHEAT = window.INT3_CHEATSHEET || [];
   var PROJ = window.INT3_PROJECT || null;
   var PX = window.INT3_PROJECT_X || null;
+  var TR = window.INT3_TRANSLATOR || null;
   var TOPSET = {}; (window.INT3_TOP || []).forEach(function (id) { TOPSET[id] = 1; });
   var PLINES = window.INT3_PROJECT_LINES || {};
   var GOT = window.INT3_GOTCHAS || { conflicts: [], dontSay: [] };
@@ -214,6 +215,15 @@
   var topState = { d: 'all', topic: 'all', status: 'all', type: 'top', query: '' };
   function typeOk(ty, x) { return ty === 'all' || (ty === 'top' ? x.top : (ty === 'scen') === x.sc); }
   var studyState = { d: 'all', topic: 'all', status: 'all', type: 'all', query: '' };
+  function trBlock() {
+    var n = TR.groups.reduce(function (a, g) { return a + g.rows.length; }, 0);
+    return '<details class="tr-wrap" open><summary>🔁 SSIS / SQL → Int3 translator <span class="muted tr-count">' + n + ' rows</span></summary>' +
+      '<p class="px-intro">' + esc(TR.intro) + '</p><input class="search tr-filter" type="search" placeholder="Filter the table, e.g. lookup, agent, merge…" />' +
+      TR.groups.map(function (g, gi) {
+        return '<div class="tr-group" id="tr-g' + gi + '"><div class="px-sub">' + esc(g.name) + '</div><div class="table-wrap"><table class="tr-table"><tr><th>SSIS / SQL</th><th>Int3</th><th>Where / how</th><th>Note</th></tr>' +
+          g.rows.map(function (r) { return '<tr class="tr-row"><td><b>' + esc(r[0]) + '</b></td><td>' + esc(r[1]) + '</td><td>' + esc(r[2]) + '</td><td class="muted">' + esc(r[3] || '') + '</td></tr>'; }).join('') + '</table></div></div>';
+      }).join('') + '</details>';
+  }
   function viewList(opts) {
     var fixedTopic = opts.topic || null;
     var title = opts.title, sub = opts.sub, tag = opts.tag;
@@ -237,9 +247,17 @@
         return '<option value="' + o[0] + '"' + (st.status === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
       }).join('') + '</select>') +
       '</div>' +
+      (fixedTopic && fixedTopic.id === 't30' && TR ? trBlock() : '') +
       '<div class="count-row"><span id="count"></span><span><button class="btn small" id="expand">Expand all</button> <button class="btn small" id="collapse">Collapse all</button></span></div>' +
       '<div id="list"></div>';
     var listEl = $('#list');
+    var trf = view.querySelector('.tr-filter');
+    if (trf) trf.addEventListener('input', function () {
+      var q = trf.value.trim().toLowerCase(), shown = 0;
+      view.querySelectorAll('.tr-row').forEach(function (r) { var ok = !q || r.textContent.toLowerCase().indexOf(q) >= 0; r.style.display = ok ? '' : 'none'; if (ok) shown++; });
+      view.querySelectorAll('.tr-group').forEach(function (g) { g.style.display = g.querySelector('.tr-row:not([style*="none"])') ? '' : 'none'; });
+      view.querySelector('.tr-count').textContent = shown + ' rows';
+    });
     function render() {
       var q = st.query.toLowerCase();
       var rows = ALL.filter(function (x) {
@@ -352,6 +370,8 @@
       SIDX.push({ type: x.sc ? 'Scenario' : 'Question', icon: x.topic.icon, title: x.q, sub: x.topic.label + ' · ' + x.d + (x.top ? ' · top 60' : ''),
         body: plain(a.s) + ' ' + plain(a.a) + ' ' + plain(PLINES[x.id] || '') + ' ' + plain(a.tip), hash: '#' + x.topic.id + '?open=' + x.id });
     });
+    if (TR) TR.groups.forEach(function (g) { g.rows.forEach(function (r) {
+      SIDX.push({ type: 'Cheat Sheet', icon: '🔁', title: r[0] + ' → ' + r[1], sub: 'SSIS translator · ' + g.name, body: plain(r[2] + ' ' + (r[3] || '')), hash: '#t30' }); }); });
     CHEAT.forEach(function (c, ci) {
       c.items.forEach(function (it) { SIDX.push({ type: 'Cheat Sheet', icon: c.icon, title: c.title, body: plain(it), hash: '#cheatsheet?sec=' + ci }); });
     });
