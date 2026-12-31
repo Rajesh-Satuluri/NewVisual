@@ -425,7 +425,17 @@ window.INT3_QUESTIONS = {
     ['t28-05','hard',"Write an evaluatemember scope that sets a monthly active flag from each SKU's launch and withdrawal dates."],
     ['t28-06','hard','A planner enters 1,200 at category × quarter level. Show the result with a basis measure, with only a null basis measure, and with neither.'],
     ['t28-07','medium','What is RESPREAD, when do you need it, and how do you write it?'],
-    ['t28-08','medium','Predict the result: CopyToLeaves vs DistributeToLeaves for a Min price measure and for a Units measure.']
+    ['t28-08','medium','Predict the result: CopyToLeaves vs DistributeToLeaves for a Min price measure and for a Units measure.'],
+    ['t28-09','medium','Write an active rule so Revenue = Units × Price recalculates automatically. What triggers it, and what does it cost in performance?'],
+    ['t28-10','hard','Delete one version\'s data for one brand, then reload it. Write the exact sequence and say what to check at each step.','S'],
+    ['t28-11','medium','Call a procedure that takes an array parameter from IBPL. Write the call and explain how the array is passed.'],
+    ['t28-12','hard','Rewrite a regular scope as a block scope. What changes, and what do the docs disagree on?'],
+    ['t28-13','hard','Find the bug: this scope ran without error but changed 0 rows.','S'],
+    ['t28-14','hard','Find the bug: this Cartesian scope created millions of new intersections.','S'],
+    ['t28-15','hard','Find the bug: an approval scope nulled out the rows that were not approved.','S'],
+    ['t28-16','hard','Find the bug: a spread created values where none should exist. Fix it with an assortment basis.','S'],
+    ['t28-17','medium','Write security rules: write access only for one region, and read access denied for one SKU.'],
+    ['t28-18','hard','Security: explain the parallel-hierarchy trap and fix it with deny plus except.','S']
   ],
   t16: [
     ['t16-01','hard','Design an integration for a new customer feed from scratch.'],
