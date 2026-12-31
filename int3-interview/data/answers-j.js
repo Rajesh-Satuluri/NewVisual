@@ -3,10 +3,10 @@ Object.assign(window.INT3_ANSWERS, {
   /* ================= t23: Scopes, Rules & Named Sets ================= */
   't23-01': {
     s: 'A rule is a formula that applies a business calculation or condition to measures. A scope is the boundary of that rule: the set of grains (intersections) where it applies. A rule always lives inside a scope.',
-    a: `<p><b>Rule:</b> a formula or calculation that imposes a business condition, for example <code>Measure.[Total Bill] = Measure.[Unit Price] * Measure.[Order Quantity]</code>.</p>
+    a: `<p><b>Rule:</b> a formula or calculation that imposes a business condition, for example <code>Measure.[Total Bill] = Measure.[Unit Price ($)] * Measure.[Order Quantity]</code>.</p>
 <p><b>Scope:</b> the boundary of the rule. It lists the dimensions and members (the grains) where the rule runs. A rule is always bound by a scope, and that scope is the same for every version.</p>
 <pre><code>Scope: (&amp;CWV * [Product].[Product Name] * [Customer].[Account] * [Time].[Quarter]);
-    Measure.[Total Bill] = Measure.[Unit Price] * Measure.[Order Quantity];
+    Measure.[Total Bill] = Measure.[Unit Price ($)] * Measure.[Order Quantity];
 end scope;</code></pre>
 <ul>
 <li>The part in brackets after <code>Scope:</code> is a cross product (<code>*</code>) of level attributes and member sets. It works like the WHERE clause plus the grain.</li>
@@ -23,30 +23,30 @@ end scope;</code></pre>
 <tr><th>Type</th><th>Used for</th></tr>
 <tr><td><b>Regular</b></td><td>General calculations on intersections that already exist. The most common type.</td></tr>
 <tr><td><b>Cartesian</b></td><td>Inserting new intersections for every combination of the listed members and assigning a value (usually a constant).</td></tr>
-<tr><td><b>Recurrence</b></td><td>Loop calculations, where one period depends on the previous one (for example, ending stock becomes the next opening stock).</td></tr>
+<tr><td><b>Recurrence</b></td><td>Loop calculations, where one period depends on the previous one (for example, ending stock becomes the next opening stock <em class="uv">(not in the source docs, verify)</em>).</td></tr>
 <tr><td><b>Block</b></td><td>Running a set of rules in a fixed sequence.</td></tr>
 <tr><td><b>Procedure</b></td><td>Defining the scopes used when a procedure runs.</td></tr>
 <tr><td><b>Spread</b></td><td>Disaggregation: a value entered at a higher level is pushed down to the leaf level by Copy To Leaves or Distribute To Leaves.</td></tr>
 </table>
-<p>Syntax differs only in the keyword: <code>Scope:</code>, <code>Cartesian Scope:</code>, <code>Spread Scope:</code> and so on, always closed with <code>end scope;</code>.</p>
+<p>The tutorials show three keywords: <code>Scope:</code>, <code>Cartesian Scope:</code> and <code>Spread Scope:</code>, each block closed with <code>end scope;</code>. The syntax of the other types is not shown.</p>
 <p><b>SQL analogy:</b> Regular ≈ <code>UPDATE</code>, Cartesian ≈ <code>INSERT ... SELECT</code> from a cross join, Recurrence ≈ a running-total loop or recursive CTE, Block ≈ a stored procedure with ordered steps, Spread ≈ an allocation query.</p>`,
     tip: 'You do not need to explain every type in depth. Know Regular, Cartesian and Spread well, and name the other three with one line each.'
   },
   't23-03': {
     s: 'A regular scope lists the grains in brackets and then assigns measures, for example cutting a shipping cost by 10% for one product category. It only updates intersections that already have data. It does not create missing intersections, so those are skipped.',
-    a: `<p>Example: reduce Shipping Cost by 10% for every product in one category, in the current working view.</p>
+    a: `<p>Example from the course: reduce Shipping Cost by 10% for every Scooter product, in the current working view.</p>
 <pre><code>Scope: ([Version].[Version Name].[CurrentWorkingView]
-      * [Product].[Product Category].[Electric].relatedmembers([Product Name])
+      * [Product].[Product Category].[Scooter].relatedmembers([Product Name])
       * [Customer].[Account]
       * [Time].[Quarter]);
     Measure.[Shipping Cost] = Measure.[Shipping Cost] - (Measure.[Shipping Cost] * 0.1);
 end scope;</code></pre>
 <ul>
 <li><code>relatedmembers([Product Name])</code> walks down the hierarchy from the category to its products.</li>
-<li>You can filter in the scope, for example <code>[Time].[Quarter].filter(#.[Quarter$IsCurrent] == True)</code> or <code>[Customer].[Channel].filter(#.Name != "Direct Stores").relatedmembers([Account])</code>.</li>
+<li>You can filter in the scope, for example <code>[Time].[Quarter].filter(#.[Quarter$IsCurrent] == True)</code> or <code>[Customer].[Channel].filter(#.Name != "Company Owned Outlet").relatedmembers([Account])</code>.</li>
 <li>Several measures can be assigned in one scope, one line each.</li>
 </ul>
-<p><b>Missing intersections:</b> a Regular scope works only on intersections that already exist in the measure group. If there is no row for a product, account and quarter, the rule does nothing there. It does not insert a row. To create new intersections you use a <b>Cartesian scope</b>.</p>
+<p><b>Missing intersections:</b> the course says that to insert or create new intersections you use a <b>Cartesian scope</b>. So a Regular scope is for intersections that already exist: if there is no row for a product, account and quarter, it does not insert one. <em class="uv">(not in the source docs, verify)</em></p>
 <p><b>Good habit:</b> run a <code>Select</code> with the same scope and measures first, to see the current values. Then run the scope, then run the select again.</p>`,
     tip: 'Say "Regular is UPDATE, not INSERT". Interviewers often ask this as a trick question, because people expect the rule to fill empty cells.'
   },
@@ -58,13 +58,13 @@ end scope;</code></pre>
 <tr><td>Typical value</td><td>A formula on other measures</td><td>A constant (for example a new demand number)</td></tr>
 <tr><td>SQL analogy</td><td><code>UPDATE ... WHERE</code></td><td><code>INSERT ... SELECT</code> from a <code>CROSS JOIN</code></td></tr>
 </table>
-<p>Example: record demand of 356 for one category, one new country and one week, where no data existed yet.</p>
-<pre><code>Cartesian Scope: (&amp;CWV
-      * [Product].[Product Category].[Electric]
-      * [Region].[Country].[Mexico]
-      * [Time].[Week].filter(#.DisplayName contains "2025-FW19"));
+<p>Example from the course: record demand of 356 for the Adventure category in Brazil, a new country, for the first week of May 2025, where no data existed yet. The Demand Planning measure group is at Product Category × Week × Country.</p>
+<pre><code>Cartesian Scope: ([Version].[Version Name].[CurrentWorkingView]
+      * [Product].[Product Category].[Adventure]
+      * [Region].[Country].[Brazil] * [Time].[Week].[05-04-2025]);
     Measure.[Demand Quantity] = 356;
 end scope;</code></pre>
+<p>Other course examples pick the week with <code>[Time].[Week].filter(#.DisplayName contains "2025-FW21")</code>.</p>
 <p><b>The risk:</b> the scope is a cross product. If you write <code>[Product].[Product Name] * [Customer].[Account] * [Time].[Week]</code> without filters, it creates a row for every product, every account and every week. Most of those combinations are not real business, and the model becomes large and slow. Because a scope commits to the live server, you can't simply roll it back.</p>
 <p><b>Safe use:</b> only for small, explicit member sets. Filter every dimension to the exact members. Run a <code>Select</code> with a count first to see how many intersections you will create.</p>`,
     tip: 'Tell a short story: an unfiltered Cartesian on a large dimension is like a cross join with no ON clause. Then say how you guard it: explicit members and a count check first.'
@@ -73,15 +73,15 @@ end scope;</code></pre>
     s: 'Spreading is disaggregation: a value entered or loaded at a higher level, such as year or category, is pushed down to the leaf level. Copy To Leaves gives every child the same value. Distribute To Leaves splits the value across the children so they add up to the parent.',
     a: `<p><b>Spreading</b> always moves a value from a higher-level intersection down to the granular (leaf) intersections of the measure group. It is set up on the measure: in the Designer, open the measure group, click the measure, then the <b>Spreading</b> icon, and choose the basis and the spreading type.</p>
 <ul>
-<li><b>Copy To Leaves:</b> each leaf gets the same value as the parent. Use it for prices, rates, percentages or flags. Example: a category-level price copied to every product in the category.</li>
-<li><b>Distribute To Leaves:</b> the parent value is divided between the leaves, so the leaves sum back to the parent. Use it for additive quantities like demand, forecast or budget. The split follows a <b>basis measure</b> (proportions), or an equal split when no proportion is available.</li>
+<li><b>Copy To Leaves:</b> each leaf gets the same value as the parent. The exercise copies a category-level Demand Quantity so that every product of the category inherits the same value. It suits prices, rates, percentages or flags. <em class="uv">(not in the source docs, verify)</em></li>
+<li><b>Distribute To Leaves:</b> the parent value is divided between the leaves, so the leaves sum back to the parent. It suits additive quantities like demand, forecast or budget. <em class="uv">(not in the source docs, verify)</em> The split follows a <b>basis measure</b> (proportions). The exercises also ask for an equal split across the items of a group.</li>
 </ul>
 <p>Example: a planner types 1,200 units for a category for a year.</p>
 <ul>
 <li>Copy To Leaves: every product, every week shows 1,200 (the total is now far too big).</li>
 <li>Distribute To Leaves: the 1,200 is split across products and weeks, and the total stays 1,200.</li>
 </ul>
-<p>Spreading runs when a user edits a value at an aggregate level, when you run a <code>Spread Scope</code>, and when you load a fact file at a higher level than the measure grain.</p>
+<p>Spreading runs when you run a <code>Spread Scope</code>, and when you load a fact file at a higher level than the measure grain (the course loads a Week × Country demand file into a Week × Product Category × Country measure group). It also runs when a user edits a value at an aggregate level. <em class="uv">(not in the source docs, verify)</em></p>
 <p><b>SQL analogy:</b> Distribute To Leaves is an allocation query, <code>parent_value * child_weight / SUM(child_weight)</code>. Copy To Leaves is a join that repeats the parent value on every child row.</p>`,
     tip: 'Give the "quantities distribute, rates copy" rule of thumb. Using Copy To Leaves on a quantity is a classic mistake that multiplies totals.'
   },
@@ -90,7 +90,7 @@ end scope;</code></pre>
     a: `<p>When a measure uses <b>Distribute To Leaves</b>, the platform needs proportions. You set them on the measure's Spreading settings:</p>
 <ul>
 <li><b>Basis Measure:</b> the measure whose values at the leaf level give the split. If product A has 30 and product B has 70 in the basis, a parent value of 1,000 becomes 300 and 700.</li>
-<li><b>Null Basis Measure:</b> the fallback basis, used when the basis measure is null or zero for the children. Without a fallback there is nothing to split by.</li>
+<li><b>Null Basis Measure:</b> the fallback basis, used when the basis measure is null or zero for the children. Without a fallback there is nothing to split by. <em class="uv">(not in the source docs, verify)</em></li>
 </ul>
 <p><b>A common setup:</b> Order Forecast has basis = <i>Order Forecast</i> (itself) and null basis = <i>Demand Quantity</i>.</p>
 <ol>
@@ -99,10 +99,10 @@ end scope;</code></pre>
 </ol>
 <p><b>Other options from the exercises:</b></p>
 <ul>
-<li>An equal split, when no basis is defined.</li>
+<li>An equal split of the category value across the products of the group.</li>
 <li>A conditional split, where only leaves with an "active" flag measure = 1 get a share.</li>
-<li>A separate proportion measure (for example Requirement), with a second proportion measure as the null basis when the first is all null or zero.</li>
-<li>Respread with a different basis measure, then compare the results.</li>
+<li>A separate proportion measure (Requirement). Then set all Requirement values to nulls or zeros, define another proportion (AvgRequirement) and spread again.</li>
+<li>Respread with a different basis measure (DemandProduct), then compare the results.</li>
 </ul>`,
     tip: 'The "second spread keeps the current shape" point is what interviewers look for. It shows you understand why the forecast does not jump back to the demand pattern.'
   },
@@ -122,7 +122,7 @@ end scope;</code></pre>
 <pre><code>Select ([Region].[Country] * &amp;PlanningWeeks * [Product].[Product Category] * &amp;CWV
         * {Measure.[Demand Quantity], Measure.[Order Forecast]});</code></pre>
 <p>Compare the forecast shape with Demand Quantity after the first run, and with the previous forecast after the second run.</p>
-<p><b>Difference from a regular scope:</b> a regular scope at the Year level would assign at that level only. Spread scope is the explicit instruction to disaggregate.</p>`,
+<p><b>Difference from a regular scope:</b> a regular scope at the Year level would assign at that level only. <em class="uv">(not in the source docs, verify)</em> Spread scope is the explicit instruction to disaggregate.</p>`,
     tip: 'Mention that the spreading behaviour comes from the measure settings, not from the statement. The statement only says where and how much.'
   },
   't23-08': {
@@ -130,7 +130,7 @@ end scope;</code></pre>
     a: `<p><b>Named set:</b> a variable whose type is a member set. It gives a short name to a group of members, so queries and rules don't repeat long expressions.</p>
 <p><b>Key properties:</b></p>
 <ul>
-<li><b>Global:</b> defined once and usable in any query, rule, action button or widget in the tenant.</li>
+<li><b>Global:</b> defined once and used across the tenant. The course uses them in queries, scopes, active rules and action button rules.</li>
 <li><b>Persistent while the server runs:</b> it exists as long as the GraphCube server is running.</li>
 <li><b>Dynamic:</b> the members are re-evaluated. If members are added or deleted, or attributes change (for example a new current week), the result of the set changes without editing it.</li>
 <li><b>Used with <code>&amp;</code>:</b> <code>&amp;CWV</code>, <code>&amp;PlanningQuarters</code>, <code>&amp;CurrentWeek</code>.</li>
@@ -172,7 +172,7 @@ end scope;</code></pre>
 <p><b>Where:</b> Designer → Rule tab → Active Rules → add a rule file → add entries, each with a Scope and one or more Formulas.</p>
 <p><b>Example chain</b> (scope <code>&amp;CWV * &amp;AllAccounts * &amp;AllProducts * &amp;PlanningQuarters</code>):</p>
 <pre><code>Measure.[Total Bill] = if (~IsNull(Measure.[Actual Delivery Date]))
-    then Measure.[Unit Price] * Measure.[Order Quantity] else null;
+    then Measure.[Unit Price ($)] * Measure.[Order Quantity] else null;
 Measure.[Discount] = if (Measure.[Expected Delivery Date] &lt; Measure.[Actual Delivery Date])
     then datediff(Measure.[Expected Delivery Date], Measure.[Actual Delivery Date], [Day]) * 0.01 * Measure.[Total Bill]
     else 0;
@@ -191,7 +191,7 @@ Measure.[Bill Payable] = Measure.[Total Bill] - Measure.[Discount];</code></pre>
 <tr><th>Tool</th><th>Triggered by</th><th>Use it for</th></tr>
 <tr><td><b>Active rule</b></td><td>Any change to a right-hand-side measure</td><td>Simple derived measures that must always be correct: Total Bill, Bill Payable, a status text.</td></tr>
 <tr><td><b>Action button</b></td><td>A user click, on demand</td><td>Planner decisions: approve and copy revised values, apply a discount, create a new product, recalculate for selected rows. Can take user inputs (FieldBindings).</td></tr>
-<tr><td><b>Procedure</b></td><td>Called from a button, another rule or a batch</td><td>Larger logic with several ordered steps (Procedure and Block scopes), reused from several places.</td></tr>
+<tr><td><b>Procedure</b></td><td>Called from a button, another rule or a batch <em class="uv">(not in the source docs, verify)</em></td><td>Larger logic with several ordered steps (Procedure and Block scopes), reused from several places.</td></tr>
 <tr><td><b>Int3 ExecuteQuery</b></td><td>The pipeline, after a load step</td><td>Post-load work in the batch: run IBPL, <code>save();</code>, sync external, run a plugin or a procedure, with no user involved. It has an asynchronous option and an optional response variable for the next step.</td></tr>
 </table>
 <p><b>How I decide:</b></p>
@@ -211,8 +211,8 @@ Measure.[Bill Payable] = Measure.[Total Bill] - Measure.[Discount];</code></pre>
 <li><b>Preview with a Select:</b> run <code>Select</code> with the same scope and measures to see the current values and how many intersections you will touch. Save the output if you might need to restore values.</li>
 <li><b>Tight scope:</b> filter versions (<code>&amp;CWV</code>), time (<code>&amp;CurrentQuarter</code>) and members. Never run an unfiltered Cartesian.</li>
 <li><b>Keep the old value:</b> copy the measure to a backup measure first, for example <code>Measure.[Order Quantity Backup] = Measure.[Order Quantity];</code>, so you can copy it back.</li>
-<li><b>Test on a non-live copy:</b> a development tenant, or a scenario version instead of the current working view (general knowledge, verify on your tenant).</li>
-<li><b>Backup:</b> for big changes, take a Full Tenant Backup first. In Int3 batches the FullTenantBackup transformer does this before the load.</li>
+<li><b>Test on a non-live copy:</b> a development tenant, or a scenario version instead of the current working view. <em class="uv">(not in the source docs, verify)</em></li>
+<li><b>Backup:</b> for big changes, take a Full Tenant Backup first. Int3 has a FullTenantBackup transformer, and in the DP and Retail DP batches the first step is a Full Tenant Backup (daily by default).</li>
 <li><b>Check after:</b> run the same Select again and compare.</li>
 </ol>
 <p>The same applies to action buttons and active rules. Once they run, the data has changed.</p>`,
@@ -230,11 +230,11 @@ Measure.[Bill Payable] = Measure.[Total Bill] - Measure.[Discount];</code></pre>
     Measure.[Order Quantity] = if (Measure.[Order Qty Approval] == true)
         then Measure.[Revised Order Quantity];
 end scope;</code></pre>
-<p><b>Rows not approved:</b> the condition is false and there is no <code>else</code>, so Order Quantity stays as it was. Only the ticked rows change. The training exercise asks you to leave some boxes unticked and compare.</p>
-<p><b>Safer variant:</b> write the else branch explicitly, so the intent is clear to the next developer and does not depend on how the engine treats a missing else (general knowledge, verify on your tenant):</p>
+<p><b>Rows not approved:</b> the training exercise asks you to leave some boxes unticked, compare and work out the reason. The likely reason: the condition is false and there is no <code>else</code>, so Order Quantity stays as it was. <em class="uv">(not in the source docs, verify)</em></p>
+<p><b>Safer variant:</b> write the else branch explicitly, so the intent is clear to the next developer and does not depend on how the engine treats a missing else <em class="uv">(not in the source docs, verify)</em>:</p>
 <pre><code>Measure.[Order Quantity] = if (Measure.[Order Qty Approval] == true)
     then Measure.[Revised Order Quantity] else Measure.[Order Quantity];</code></pre>
-<p>A similar pattern with <code>coalesce(Measure.[Revised Unit Price], Measure.[Unit Price])</code> copies the revised value only where one was entered.</p>
+<p>A similar pattern with <code>Measure.[Unit Price ($)] = coalesce(Measure.[Revised Unit Price], Measure.[Unit Price ($)]);</code> (the Update Unit Price action button) copies the revised value only where one was entered.</p>
 <p><b>SQL analogy:</b> <code>UPDATE ... SET qty = revised_qty WHERE approved = 1</code>.</p>`,
     tip: 'Mention that you would also clear the approval flag afterwards (or in the same button), so a second click does not reapply old approvals.'
   },
@@ -245,9 +245,9 @@ end scope;</code></pre>
 <ul>
 <li><b>Slowness:</b> the rule chain recalculates for every loaded intersection, and the load and the rules compete for the server.</li>
 <li><b>Plan engine left off:</b> solution batches run a <b>Disable Plan</b> step before bulk loads so rules don't fire after every change, and an <b>Enable Plan</b> step afterwards, which processes the pending changes. If the batch failed between the two, or Enable Plan was skipped, derived measures are stale.</li>
-<li><b>Load order:</b> if facts arrive in several files, the rule may fire on partial inputs, for example before the delivery dates are loaded (general knowledge, verify on your tenant).</li>
+<li><b>Load order:</b> if facts arrive in several files, the rule may fire on partial inputs, for example before the delivery dates are loaded. <em class="uv">(not in the source docs, verify)</em></li>
 <li><b>Scope gaps:</b> the active rule's scope may not cover the new data, for example a scope limited to quarters up to the current one, or members missing from a named set.</li>
-<li><b>Missing intersections:</b> the rule only updates intersections that exist, so outputs stay empty where inputs were loaded at another grain.</li>
+<li><b>Missing intersections:</b> the rule only updates intersections that exist, so outputs stay empty where inputs were loaded at another grain. <em class="uv">(not in the source docs, verify)</em></li>
 </ul>
 <p><b>How to check and fix:</b></p>
 <ol>
@@ -263,7 +263,7 @@ end scope;</code></pre>
     a: `<p><b>Option 1: load at the higher level and let the platform spread.</b> Define spreading on the target measure (for example Distribute To Leaves with a basis and a null basis measure). Then load the fact file with category instead of product. The platform disaggregates the value to the leaves. The training does exactly this with a higher-level demand file.</p>
 <ul><li>Pros: the split logic lives in the model, and planners see the same behaviour as when they type at category level.</li>
 <li>Cons: the result depends on what is in the basis measure at load time. The second load keeps the existing shape.</li></ul>
-<p><b>Option 2: separate measure group at the source grain.</b> Create a measure group at Version × Category × Week, load there as-is, then run a step that pushes the value down. In Int3 this is an <b>ExecuteQuery</b> step after the load running a spread scope, or a regular scope that copies or allocates by a proportion measure.</p>
+<p><b>Option 2: separate measure group at the source grain.</b> Create a measure group at Version × Category × Week, load there as-is, then run a step that pushes the value down. In Int3 this could be an <b>ExecuteQuery</b> step after the load running a spread scope, or a regular scope that copies or allocates by a proportion measure. <em class="uv">(not in the source docs, verify)</em></p>
 <ul><li>Pros: the raw source value is kept for reconciliation, and the split runs at a known time in the batch.</li></ul>
 <p><b>Option 3: disaggregate in Int3 before loading.</b> In PySpark or SQL, join the category rows to a proportion table (history, or an equal split) and write product-level rows to the LSU node. The same idea as aggregating day to week in a transform, but downwards.</p>
 <ul><li>Pros: full control and testable. Cons: the split logic lives outside the model, so it must match what planners expect.</li></ul>
@@ -279,7 +279,7 @@ end scope;</code></pre>
 <p><b>Widget types:</b></p>
 <ul>
 <li><b>Pivot:</b> grid with rows, columns and measures. The main planning grid, and it can be editable.</li>
-<li><b>Chart:</b> line, bar, or member stacked (one series per member of an attribute), with primary and secondary axes and drill levels on the X axis.</li>
+<li><b>Chart:</b> the measure Type defaults to Line and can be changed to Member Stacked (values split by the members of an attribute, such as Product Category). It has Primary and Secondary Axis panes and X-Axis Levels (for example Week and Quarter, one marked Is Default).</li>
 <li><b>Bubble Chart:</b> exactly three measures, one for the X axis, one for the Y axis and one for the bubble size.</li>
 <li><b>Geo Map</b>, <b>Pie</b>, <b>Waterfall</b> (for example a bill breakdown), <b>KPI</b> tiles.</li>
 <li><b>Master Data widget:</b> shows dimension members, used for example to maintain products.</li>
@@ -301,9 +301,9 @@ end scope;</code></pre>
 <li>Optional: create a <b>measure group header</b> (for example "Pricing") and drag related measures under it.</li>
 <li><b>Preview</b>, then <b>Save</b>. The pivot appears in the Widget Library.</li>
 </ol>
-<p><b>Why Version Name is mandatory:</b> Version Name is the default grain of every measure group. The same intersection has one value in the current working view and other values in each scenario. Without a Version filter the report would not know which version to read. The platform therefore requires Version Name in the widget filters.</p>
+<p><b>Why Version Name is mandatory:</b> the course states the rule ("the Version Name attribute is mandatory in the widget filters") and that Version Name is the default grain of every measure group. The likely reason: the same intersection has one value in the current working view and other values in each scenario, so the report must know which version to read. <em class="uv">(not in the source docs, verify)</em></p>
 <p>The same rule applies to charts, bubble charts and other widgets.</p>`,
-    tip: 'Link Version to Int3: your fact files always carry Version.[Version Name] as the first key column, for the same reason.'
+    tip: 'Link Version to Int3: every lab fact file carries a Version.[Version Name] column, for the same reason.'
   },
   't24-03': {
     s: 'A member filter is a fixed restriction: the user only sees those members and can\'t change it. A default value expression is just the starting selection: the user can pick other members. A measure filter, set in Data Properties, hides rows based on a measure condition, such as shipping cost under 12,000.',
@@ -312,35 +312,35 @@ end scope;</code></pre>
 <tr><td>Filters on</td><td>Members of a level attribute</td><td>Members of a level attribute</td><td>Measure values</td></tr>
 <tr><td>Can the user change it?</td><td>No, it is fixed</td><td>Yes, it is only the default</td><td>No, part of the report definition</td></tr>
 <tr><td>Where</td><td>Gear on the attribute in the Filter pane → Member Filter</td><td>Gear on the attribute in the Filter pane → Default Value Expression</td><td><b>Data Properties</b> of the widget → Measure Filter</td></tr>
-<tr><td>Example</td><td><code>[Customer].[Channel].[Direct Stores]</code></td><td><code>[Product].[Product Category].[Standard]</code></td><td><code>Measure.[Shipping Cost] &lt; 12000</code></td></tr>
+<tr><td>Example</td><td><code>[Customer].[Channel].[Company-Owned Outlet]</code></td><td><code>[Product].[Product Category].[Cruiser]</code></td><td><code>Measure.[Shipping Cost] &lt; 12000</code></td></tr>
 </table>
 <ul>
 <li><b>Member filter:</b> use it when a report must only ever show one slice, for example a report just for one channel. The filter dropdown then offers only that member.</li>
 <li><b>Default value expression:</b> use it to open the report on a useful slice while still letting the planner switch.</li>
 <li><b>Measure filter:</b> use it for exception reports, for example only rows above a threshold.</li>
 </ul>
-<p>End users also have their own <b>value filters</b> (manage value filters) at run time. Those are personal and not part of the widget design.</p>
+<p>End users also have their own <b>value filters</b> (manage value filters) at run time. Those are set in the view, not in the widget design.</p>
 <p><b>SQL analogy:</b> member filter ≈ a hard-coded WHERE on a dimension key, default value ≈ a report parameter with a default, measure filter ≈ HAVING.</p>`,
     tip: 'The SQL mapping (fixed WHERE, parameter default, HAVING) makes this answer easy to remember and easy for the interviewer to follow.'
   },
   't24-04': {
-    s: 'Conditional formatting is defined on the measure itself at plan level, so it is global. It only shows in a report if the widget property "Show Conditional Format of Measures" is ticked. That missing tick is the usual reason it doesn\'t appear.',
+    s: 'Conditional formatting is defined on the measure itself at plan level, so it is global. It only shows in a report if the widget property "Show Conditional Format of Measures" is ticked. So check that tick first when it doesn\'t appear.',
     a: `<p><b>Where it is defined:</b> on the <b>measure</b>, not on the report.</p>
 <ol>
-<li>Designer → config block → MG tab → plan → measure group → select the measure (for example Unit Price).</li>
+<li>Designer → config block → MG tab → plan → measure group → select the measure (for example Unit Price ($)).</li>
 <li>Gear icon → Edit Measure → <b>+</b> next to <b>Conditional Formula</b>.</li>
-<li>Enter a condition, for example <code>Measure.[Unit Price] &lt; 6000</code>, and pick a foreground and background colour (or an indicator icon). Add more conditions with + (for example <code>&gt; 6000</code> in another colour).</li>
+<li>Enter a condition, for example <code>Measure.[Unit Price ($)] &lt; 6000</code>, and pick a foreground and background colour (or an indicator icon). Add more conditions with + (for example <code>&gt; 6000</code> in another colour).</li>
 <li>Save the measure.</li>
 </ol>
 <p>Because it sits on the measure at plan level, it applies <b>globally</b>, to every report that uses that measure.</p>
 <p><b>Why it might not show:</b></p>
 <ul>
-<li>The widget does not have <b>Show Conditional Format of Measures</b> ticked in its <b>Widget Properties</b>. This is the most common reason.</li>
-<li>The report shows a calculated measure that only looks like the original, so the measure's formatting does not apply (general knowledge, verify on your tenant).</li>
+<li>The widget does not have <b>Show Conditional Format of Measures</b> ticked in its <b>Widget Properties</b>. The course says this option must be selected for the formatting to be visible, so check it first.</li>
+<li>The report shows a calculated measure that only looks like the original, so the measure\'s formatting does not apply. <em class="uv">(not in the source docs, verify)</em></li>
 <li>The condition never matches the data, for example the wrong threshold, or nulls.</li>
 <li>The report was not previewed and saved after the change, or the user's view was not refreshed.</li>
 </ul>
-<p>For a "red if negative, green if positive" bar on a calculated difference, you typically create the difference as a real measure so it can carry its own formatting (general knowledge, verify on your tenant).</p>`,
+<p>For a "red if negative, green if positive" bar on a calculated difference, you typically create the difference as a real measure so it can carry its own formatting. <em class="uv">(not in the source docs, verify)</em> (The assignment only says the delta is not in the model and must be created by the learner.)</p>`,
     tip: 'Say both halves together: defined on the measure (global), switched on per widget. That covers the most common support question in one sentence.'
   },
   't24-05': {
@@ -358,9 +358,9 @@ end scope;</code></pre>
 <li>Quick report-only maths, such as a gap: <code>Measure.[Supply] - Measure.[Consumption]</code>.</li>
 <li>"Renaming" a measure in one report: add a calculated measure whose formula is just <code>Measure.[Bill Payable]</code>, with the display name "Customer Invoice", and remove the original.</li>
 </ul>
-<p>If the value is needed in a rule, an export, an Int3 download (LSD) or several reports, it should be a model measure.</p>
+<p>If the value is needed in a rule, an export, an Int3 download or several reports, it should be a model measure.</p>
 <p><b>SQL analogy:</b> a calculated measure is like a computed column in one report's SELECT. A model measure is a real table column.</p>`,
-    tip: 'Mention the Int3 angle: a GraphCube download can only extract model measures, so anything the business needs downstream must be in the model.'
+    tip: 'Mention the Int3 angle: a GraphCube download is an IBPL query on the model, and a calculated measure lives only inside one report. So anything the business needs downstream should be a model measure.'
   },
   't24-06': {
     s: 'An action button is a widget that lets a user run a rule or procedure on demand, often with inputs and selected rows. An active rule runs automatically whenever its input measures change. So the difference is user-triggered versus automatic.',
@@ -396,7 +396,7 @@ end scope;</code></pre>
 <li>Rule: "Update Unit Price" copies a revised price into the unit price, or "Add New Product" creates a member from typed inputs.</li>
 <li>Widget: "Order Quantity to Supply" copies the economic order quantity to Supply for the rows the planner ticked.</li>
 </ul>
-<p>For an integration developer, the <b>Integration</b> type is the link to data loading: a planner can start a data pull from the UI instead of waiting for the scheduled batch. The exact setup depends on the tenant (general knowledge, verify on your tenant).</p>`,
+<p>For an integration developer, the <b>Integration</b> type is the link to data loading. The Int3 tutorial also shows a pipeline triggered from an action button: the button\'s dropdown or picklist is mapped to a pipeline parameter, converted with <code>o9_tocsvstring</code>. The tutorial does not say which button type it uses.</p>`,
     tip: 'Know the Rule and Widget types in detail, because almost every example uses them. Mention Integration as the bridge to your Int3 work.'
   },
   't24-08': {
@@ -407,8 +407,8 @@ end scope;</code></pre>
 <li><b>RuleOptions:</b> the logic. You add <b>IBPLRules</b> (scope statements, createmember and so on) and JavaScript rules. Mustache placeholders here receive the FieldBinding values.</li>
 <li><b>FieldBindings:</b> the input fields of the form. They capture user choices (members, filters, typed values, ticked rows) so the rule runs only for that data.</li>
 <li><b>DataSources:</b> named IBPL queries that build a list from what the user picked in another field, for example the products of the chosen category. A FieldBinding of type dataSource then refers to it by key.</li>
-<li><b>Navigation:</b> navigation behaviour linked to the button, such as taking the user to another view (general knowledge, verify on your tenant).</li>
-<li><b>NiFi:</b> settings for NiFi-based integration flows, used with integration-style buttons (general knowledge, verify on your tenant).</li>
+<li><b>Navigation:</b> navigation behaviour linked to the button, such as taking the user to another view. <em class="uv">(not in the source docs, verify)</em> The course lists the tab but does not explain it.</li>
+<li><b>NiFi:</b> settings for NiFi-based integration flows, used with integration-style buttons. <em class="uv">(not in the source docs, verify)</em> The course lists the tab but does not explain it.</li>
 </ul>
 <p><b>Order I fill them in:</b> Options → FieldBindings → DataSources (if cascading lists are needed) → RuleOptions → Config messages → save → bind to a report.</p>
 <p>A button with no FieldBindings still works: the form shows only Submit and Close, and the rule runs on its fixed scope.</p>`,
@@ -420,7 +420,7 @@ end scope;</code></pre>
 <tr><th>Type</th><th>What it captures</th><th>Use case</th></tr>
 <tr><td><b>Member</b></td><td>Members chosen from a dropdown, read from the GraphCube server (DimensionName plus LevelAttributeName)</td><td>Pick the product category and parent for a new product.</td></tr>
 <tr><td><b>Filter</b></td><td>The report's current filters, shown in the button. They can be changed or frozen.</td><td>Apply a new discount to whatever the planner has filtered in the view.</td></tr>
-<tr><td><b>Literal</b></td><td>A value the user types (string, number, date)</td><td>The name of a new product, a discount %, or a date with a date picker.</td></tr>
+<tr><td><b>Literal</b></td><td>A value the user types (the course uses type string)</td><td>The name of a new product. The assignments also ask for a typed discount value and a date picker for a delivery date.</td></tr>
 <tr><td><b>DataSource</b></td><td>A list filled by an IBPL data source, cascaded from another field (<code>cascadeFrom</code>)</td><td>Pick a Year, then see only its Quarters. Pick a Category, then see only its products.</td></tr>
 <tr><td><b>ParentAttribute</b></td><td>The members of one level attribute from the rows the user ticked in the widget</td><td>Copy the economic order quantity to Supply for the ticked parts, weeks and suppliers.</td></tr>
 <tr><td><b>ParentTuple</b></td><td>The ticked rows as unique combinations across dimensions (a TuplesList with keys such as PartKey, WeekKey, SupplierKey)</td><td>The same copy, but only for the exact ticked rows.</td></tr>
@@ -439,7 +439,7 @@ end scope;</code></pre>
     Measure.[Bill Payable] = Measure.[Total Bill] - Measure.[Discount];
 end scope;</code></pre>
 <p><b>2. <code>{{X}}</code></b>: inserts the raw value, with nothing added. Use it for constants and typed values, where a <code>.filter</code> would be wrong.</p>
-<pre><code>Measure.[Approved Forecast] = {{UserEnteredValue}};
+<pre><code>Measure.[Approved Consensus Forecast] = {{UserEnteredValue}}
 
 createmember (Product.[All Products] = {,"{{AllProducts}}"},
               Product.[Product Category] = {,"{{ProductCategory}}"},
@@ -530,7 +530,7 @@ end scope;
 <li>If the calculation is long, put it in a procedure and call that from the button, so the same logic can be reused.</li>
 <li>Remember the change is committed straight away. Test on a few rows in a non-live tenant first.</li>
 <li>If dependent measures should follow, check whether active rules will fire, or add those rules to the button in the right order.</li>
-<li><b>Int3 link:</b> the same rule without the mustache parts can run for all rows in the nightly batch through an ExecuteQuery step. The button is for planner-driven reruns in between.</li>
+<li><b>Int3 link:</b> the same rule without the mustache parts can run for all rows in the nightly batch through an ExecuteQuery step. The button is for planner-driven reruns in between. <em class="uv">(not in the source docs, verify)</em></li>
 </ul>`,
     tip: 'Start with "Widget type plus parentTuple", then explain the parentAttribute cross-product risk. Ending with the batch rerun via ExecuteQuery links it to the role.'
   }

@@ -34,7 +34,7 @@ Object.assign(window.INT3_ANSWERS, {
   },
   't20-03': {
     s: 'In our design the freshness check warns but does not stop the batch, so it runs anyway. I look at which views are stale. If they are non-critical, the batch reloads last week\'s data for them, which is acceptable. If a critical feed is stale, I talk to the source team and the planning lead and decide whether to delay or rerun that interface later.',
-    a: `<p><b>How the check works</b>: before the pull, the batch reads a signal view in Snowflake that holds a data-ready timestamp per interface. It keeps only the interfaces due for this cadence and compares each timestamp with the last batch\'s start time. Stale ones are written to a signal history table and listed in an email.</p>
+    a: `<p><b>How the check works</b>: before the pull, the batch reads a signal view in Snowflake that holds a data-ready timestamp per interface. It keeps only the interfaces due for this cadence and compares each timestamp with the time in the last batch id (written by the previous batch end step). Stale ones are written to a signal history table and listed in an email.</p>
 <p><b>Confirm</b></p>
 <ul>
 <li>The signal-check email, or Data Explorer: <code>SELECT * FROM &lt;signal history table&gt; WHERE batchid = '&lt;id&gt;' AND type = 'NOT REFRESHED'</code>.</li>
@@ -54,7 +54,7 @@ Object.assign(window.INT3_ANSWERS, {
 <ol>
 <li><b>No new dealer data</b>: the signal check found no dealers with a data-ready timestamp newer than the last run. The end-or-continue step then ends the batch. This is normal.</li>
 <li>The source refresh is <b>late</b>, so the timestamps were not updated yet.</li>
-<li>The last-run batch id used for comparison is <b>wrong</b> (for example after a manual run), so everything looks old.</li>
+<li>The <b>last-run signal snapshot</b> used for comparison is wrong (for example after a manual or aborted run). The intra-day check compares the current dealer signal rows with the snapshot saved by the previous run, so nothing looks new.</li>
 <li>The cadence configuration excludes the interface for this time slot.</li>
 </ol>
 <p><b>Confirm</b></p>
@@ -63,17 +63,17 @@ Object.assign(window.INT3_ANSWERS, {
 <li>The batch parameter set: the inventory and open-order dealer list values written by that step.</li>
 <li>The signal history table rows for that batch id.</li>
 </ul>
-<p><b>Fix</b>: if data really is late, the next 4-hourly run picks it up. If the comparison batch id is wrong, correct it with the team\'s procedure.</p>
+<p><b>Fix</b>: if data really is late, the next 4-hourly run picks it up. If the last-run snapshot is wrong, correct it with the team\'s procedure.</p>
 <p><b>Prevent</b>: include the dealer counts in the summary email, so "no data" is visible and not mistaken for a failure.</p>`,
     tip: 'Distinguish "batch ended early by design" from "batch failed". Many candidates assume every short run is a bug.'
   },
   't20-05': {
-    s: 'The pull decrypts an encrypted private key stored in protected parameters with a passphrase, then connects with key-pair auth. A decryption error means the key payload or the passphrase in the protected parameters is wrong, truncated or was rotated. I check with the admin, update the protected values, and rerun the pull.',
+    s: 'The pull decrypts an encrypted private key, stored as a protected system-defined value, with a passphrase, then connects with key-pair auth. A decryption error means the key payload or the passphrase is wrong, truncated or was rotated. I check with the admin, update the protected values, and rerun the pull.',
     a: `<p><b>Likely causes</b></p>
 <ol>
 <li>The <b>key or passphrase was rotated</b> in Snowflake and the protected parameters were not updated.</li>
 <li>The key value was pasted <b>incomplete</b> or with extra line breaks or headers. The code adds the PEM header itself, so a value that already has a header breaks it.</li>
-<li>Parameters were <b>not resolved</b> after a package import (protected values do not travel).</li>
+<li>Values were <b>not resolved</b> after a package import: secrets such as data store passwords show up as unresolved entities and must be entered again.</li>
 </ol>
 <p><b>Confirm</b></p>
 <ul>
@@ -92,8 +92,8 @@ Object.assign(window.INT3_ANSWERS, {
 <li><b>Dealer list</b>: was the dealer in the run\'s inventory dealer list? If not, the source did not flag new data for it.</li>
 <li><b>Pull</b>: the pull query is filtered to the dealer list. Check the row count in the pull Task Logs.</li>
 <li><b>IN validation</b>: <code>SELECT * FROM IN_Error_Info WHERE batch_id = '&lt;id&gt;'</code> filtered to that dealer. Mandatory, datatype, master-data or duplicate failures?</li>
-<li><b>ODM</b>: for intra-day runs, ODM first <b>deletes all existing rows for the listed dealers</b>, then inserts the new valid rows. If every new row was rejected, the dealer ends up with nothing. That explains "missing".</li>
-<li><b>LSU / net change</b>: deletions for the dealer are sent as null rows, which clears it in GraphCube.</li>
+<li><b>ODM</b>: for intra-day inventory, ODM first <b>deletes all existing rows for the listed dealer-stores</b>, then inserts the new valid rows (the PO stream only appends). If every new row was rejected, the dealer ends up with nothing. That explains "missing".</li>
+<li><b>LSU / net change</b>: in the inventory net-change step, keys that disappeared are sent as null rows, which clears them in GraphCube.</li>
 <li><b>Post-load procedures</b>: did the procedure set for that dealer run?</li>
 </ol>
 <p><b>Fix</b>: correct the source or the rule and re-run for that dealer. In an emergency, re-load the previous good data.</p>
@@ -105,7 +105,7 @@ Object.assign(window.INT3_ANSWERS, {
     a: `<p><b>Impact</b></p>
 <ul>
 <li>The LSU pipeline produces the load-ready file and pushes it to GraphCube through a connector. If it fails, that dimension or measure group is not updated.</li>
-<li>Dimensions load before facts, so a failed dimension LSU can make fact loads reject members or never start.</li>
+<li>Dimensions load before facts and the gate pipelines wait on them, so a failed dimension LSU stops its fact loads from starting.</li>
 <li>Post-load procedures and the batch end wait on it, so the tenant stays inactive.</li>
 </ul>
 <p><b>Confirm the cause</b></p>
@@ -120,7 +120,7 @@ Object.assign(window.INT3_ANSWERS, {
   },
   't20-08': {
     s: 'The weekly batch sets the tenant inactive at the start and only reactivates it at the end, so a failure leaves planners locked out. Best fix is to recover the batch so it reaches its end step. If we decide to abandon the run, I run the set-tenant-active step manually, clear the batch status through the agreed procedure, and tell the planners.',
-    a: `<p><b>Why it happens</b>: the batch sets the tenant inactive and takes a full tenant backup before loading, so planners do not edit data while it changes. Reactivation is one of the last steps. Any failure in between leaves it inactive.</p>
+    a: `<p><b>Why it happens</b>: the batch sets the tenant inactive and takes a tenant backup before loading. Reactivation is one of the last steps. Any failure in between leaves it inactive.</p>
 <p><b>Decide quickly</b></p>
 <ul>
 <li><b>Recoverable soon</b>: rerun from the failed step and let the batch finish normally. Everything is cleaned up by the end steps.</li>
@@ -136,10 +136,11 @@ Object.assign(window.INT3_ANSWERS, {
     tip: 'Mention that you would communicate with the planners. Leaving a tenant locked is a business outage.'
   },
   't20-09': {
-    s: 'A monthly timer sets a flag on the first of the month, and the next intra-day batch reads it to run the month-first-day process. If it did not run, either the timer did not fire, the flag was not set, or the intra-day batch that should consume it did not run or failed. I check the timer run, the flag value, and the intra-day run logs, then run the process manually in a quiet window.',
+    s: 'A monthly timer sets a flag at 00:00 UTC on the first of the month, but only if the 1st is a weekday, and the next intra-day batch reads it to run the month-first-day process. If it did not run, either the 1st was a weekend, the timer did not fire, the flag was not set, or the intra-day batch that should consume it did not run or failed. I check the timer run, the flag value, and the intra-day run logs, then run the process manually in a quiet window.',
     a: `<p><b>Where it can break</b></p>
 <ol>
 <li><b>Timer</b>: the monthly pipeline (cron on day 1, UTC) did not run, for example it was unpublished or disabled. Check Scheduling Info and Monitor Logs.</li>
+<li><b>Weekday rule</b>: the timer pipeline only sets the flag when the 1st is Monday to Friday; on a weekend it ends without setting it. (The weekly batch has its own monthly flag and month-first-day steps.)</li>
 <li><b>Flag</b>: it ran but did not update the daily-process status parameter, or something reset it.</li>
 <li><b>Consumer</b>: the intra-day batch that checks the flag aborted (because the weekly batch was running), ended early, or failed before the daily-process step.</li>
 <li><b>Branch</b>: the conditional step read the flag but took the skip branch.</li>
@@ -169,7 +170,7 @@ Object.assign(window.INT3_ANSWERS, {
     tip: 'Mention idempotency. A step that can be re-run safely is the root fix for most duplicate problems.'
   },
   't20-11': {
-    s: 'Outbound records are marked as processed after a successful send. If the file went twice, either the flag update failed after the first send, the outbound pipeline was rerun manually, or two outbound runs overlapped. I check the processed-flag step logs, the run history, and the outbound folder timestamps.',
+    s: 'After the Snowflake write, each outbound marks the inbound batches it covered as processed in a batch status table. If the file went twice, either the flag update failed after the first send, the outbound pipeline was rerun manually, or two outbound runs overlapped. I check the processed-flag step logs, the run history, and the outbound folder timestamps.',
     a: `<p><b>Likely causes</b></p>
 <ol>
 <li>The <b>update-processed-flag step failed</b> or was skipped after the file was written, so the next scheduled outbound run picked the same records again.</li>
@@ -181,18 +182,18 @@ Object.assign(window.INT3_ANSWERS, {
 <ul>
 <li>Monitor Logs for the outbound start, the file pipelines and the flag-update pipelines, with timestamps.</li>
 <li>File Browser: the outbound folder, and the archive, to compare the two files.</li>
-<li>Query the outbound control or flag table: are the records still unprocessed, or marked twice?</li>
+<li>Query the batch status table: are the batch ids for that business object still unprocessed?</li>
 </ul>
 <p><b>Fix</b>: tell the receiving team which file is the duplicate, correct the flags, and confirm the next run is clean.</p>
 <p><b>Prevent</b>: write the file and update the flag as one logical unit (update the flag only after a confirmed write, and make the receiver idempotent with a file id), and guard against overlapping outbound runs.</p>`,
     tip: 'Say you would inform the receiving system owner straight away. Outbound mistakes affect another team.'
   },
   't20-12': {
-    s: 'Most source queries are SELECT *, so the new column is pulled into the parquet. The IN step aligns columns to its defined field list and drops anything not defined, so nothing breaks but the column is ignored. To use it, I add it to the IN, ODM and LSU field lists (in the Configurator if generated), map it to the GraphCube attribute or measure, regenerate or update, and test.',
+    s: 'For the 9 of 24 source queries that are SELECT *, the new column is pulled into the parquet. The IN step aligns columns to its defined field list, which should drop anything not defined, so nothing breaks but the column is ignored. To use it, I add it to the IN, ODM and LSU field lists (in the Configurator if generated), map it to the GraphCube attribute or measure, regenerate or update, and test.',
     a: `<p><b>What happens today</b></p>
 <ul>
-<li>The Snowflake pull uses <code>SELECT *</code> for most views, so the extra column lands in the IN parquet files.</li>
-<li>The IN validation calls a column-alignment function that adds missing defined columns and <b>drops undefined ones</b>. The batch keeps working and the column is silently ignored.</li>
+<li>The Snowflake pull uses <code>SELECT *</code> for 9 of the 24 views, so for those the extra column lands in the IN parquet files.</li>
+<li>The IN validation calls a column-alignment library function, understood to add missing defined columns and <b>drop undefined ones</b>. <em class="uv">(not in the source docs, verify)</em> The batch keeps working and the column is silently ignored.</li>
 <li>If the source <b>renamed or removed</b> a column instead, mandatory or datatype checks fail, or the column comes through as null.</li>
 <li>For queries with an explicit column list, the new column is not pulled at all.</li>
 </ul>
@@ -244,7 +245,7 @@ Object.assign(window.INT3_ANSWERS, {
 <ol>
 <li><b>Which set and which procedure</b>: Monitor Logs show each procedure task with start and end times. Compare with previous batches.</li>
 <li><b>Data volume</b>: did one set get a large new dealer or a big history load? Check row counts by dealer in <code>BatchDetailsNew</code> or the ODM tables.</li>
-<li><b>Imbalance</b>: dealers are split into five sets. If the split is by count, not by volume, one set can carry most of the data.</li>
+<li><b>Imbalance</b>: dealers are mapped to five sets and to dealer groups inside each set by a mapping table, and new dealers are added to set 1 automatically. If the mapping ignores volume, one set can carry most of the data.</li>
 <li><b>Contention</b>: another batch, a manual job or heavy planner activity on GraphCube at the same time.</li>
 <li><b>Change</b>: a procedure or plugin was modified by the functional team, or the model grew.</li>
 </ol>
@@ -275,18 +276,18 @@ Object.assign(window.INT3_ANSWERS, {
 </ul>
 <p><b>Recover the data</b></p>
 <ul>
-<li>The Delta tables (IN/ODM/LSU) only hold the latest run, because they are overwritten.</li>
+<li>The weekly IN and ODM Delta tables only hold the latest run, because they are overwritten.</li>
 <li>Snowflake still has the source data. You can re-pull for a past period if the views keep history.</li>
 <li>The full tenant backup holds the GraphCube state.</li>
 </ul>`,
-    tip: 'Explain that files are moved, not copied. That is why a failed batch leaves no archive.'
+    tip: 'Explain that the archive is the last step, so a failed batch leaves no archive. Whether the archive step moves or copies files is not stated in the docs; check it on your tenant.'
   },
   't20-17': {
-    s: 'Net change compares the current LSU result with the last-run copy and sends only differences. If nothing was sent, either the current result did not actually change (the change was filtered out or rejected earlier), or the last-run copy was refreshed before the upload, so it already equals the current data. I compare the two tables directly.',
+    s: 'Net change compares the current LSU result with the last-run copy and sends only differences. If nothing was sent, either the current result did not actually change (the change was filtered out or rejected earlier), or the last-run copy already equals the current data. In our design the last run is a GraphCube (LSD) download, so a stale or wrong download is the main suspect. I compare the two tables directly.',
     a: `<p><b>Likely causes</b></p>
 <ol>
 <li><b>The change never reached LSU</b>: the row was rejected in IN/ODM (check the error tables), filtered by a date window, or the source change was in a column that is not mapped.</li>
-<li><b>Last-run copy already updated</b>: a previous failed run refreshed the last-run table but did not upload. Now current equals last, so EXCEPT returns nothing. This is the classic net-change bug.</li>
+<li><b>Last-run copy already updated</b>: in designs that keep their own last-run table, a failed run can refresh it without uploading. Then current equals last, so EXCEPT returns nothing. In our design the last run is the LSD download, so this applies only if the download ran after a partial upload. <em class="uv">(not in the source docs, verify)</em></li>
 <li><b>The comparison ignores the column</b>: the changed field was dropped from the compared column list.</li>
 <li><b>The LSD download is stale or wrong</b>: the GraphCube download used as last run did not reflect the true state.</li>
 </ol>
@@ -306,7 +307,7 @@ Object.assign(window.INT3_ANSWERS, {
 <ol>
 <li><b>Master data first</b>: the dealer\'s locations and customer/sales-domain records must arrive in the dimension feeds, otherwise fact rows fail the master-data check.</li>
 <li><b>Source side</b>: the dealer appears in the inventory, open order and BOM views, and in the signal view used by the intra-day batch.</li>
-<li><b>Configuration</b>: any parameter lists of dealers (dealer sets for parallel procedures, mail or B2B lists) are updated. Rebalance the sets if it is a large dealer.</li>
+<li><b>Configuration</b>: the post-load step adds new dealers to set 1 of the dealer-group mapping automatically; move a large dealer to a better set if needed. Update any other dealer lists (mail or B2B lists).</li>
 <li><b>Security</b>: customer access levels or planner access for the new dealer in the planning model.</li>
 <li><b>Outbound</b>: if the dealer receives B2B files, add it to the outbound configuration.</li>
 <li><b>Test</b>: in the test tenant, run the dimensions and one intra-day cycle for the dealer and check GraphCube.</li>
@@ -319,13 +320,13 @@ Object.assign(window.INT3_ANSWERS, {
     a: `<p><b>How the template works</b>: a pipeline reads a parameter set listing pipelines that may be retriggered. It reruns their latest failed run through the rerun-latest-run API, records what it retriggered and skipped, and sends emails (retriggered, skipped because not needed, skipped because already triggered).</p>
 <p><b>Stop the loop now</b></p>
 <ul>
-<li>Remove the pipeline from the to-be-retriggered list, or add it to the not-to-be-retriggered list in the parameter set.</li>
-<li>Or disable the auto-retrigger schedule temporarily, and kill any running retrigger execution.</li>
+<li>Remove the pipeline from the to-be-retriggered list (the code checks only that whitelist and the already-retriggered list; the not-to-be-retriggered list in the set is not read), or set the batch-active flags to false.</li>
+<li>If it is scheduled, disable its schedule temporarily (in our tenant it was Manual).</li>
 </ul>
 <p><b>Fix the cause</b>: open the failing pipeline\'s Task Logs. Data, code and permission errors are not transient, so retrying cannot help.</p>
 <p><b>Design improvements</b></p>
 <ul>
-<li>A maximum retry count per pipeline per batch, tracked in the parameter set or a table.</li>
+<li>A retry count per pipeline per batch (today it only checks the already-retriggered list, which is never reset by the code).</li>
 <li>Retry only error types that are known to be transient: timeouts, cluster capacity, temporary API errors.</li>
 <li>Never retry steps that are not idempotent (appends, outbound sends) without their preparation steps.</li>
 <li>Alert a human after the first failed retry.</li>
