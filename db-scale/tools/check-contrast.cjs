@@ -20,7 +20,7 @@ const only = flag('--only') ? new Set(flag('--only').split(',')) : null;
 const every = +(flag('--every') || 1);
 const storeKey = 'dbs:theme';   // both apps share the theme key
 
-const MIME = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml' };
+const MIME = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
 const srv = http.createServer((q, s) => {
   let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html';
   const f = path.join(appDir, p);

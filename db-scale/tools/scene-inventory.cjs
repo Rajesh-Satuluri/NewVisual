@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
 const slug = process.argv[2];
 const appDir = path.resolve(process.argv[3] || path.join(__dirname, '..'));
 if (!slug) { console.error('usage: scene-inventory.cjs <lesson-slug> [appDir]'); process.exit(2); }
-const MIME = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html' };
+const MIME = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.wasm': 'application/wasm' };
 const srv = http.createServer((q, s) => {
   let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html';
   const f = path.join(appDir, p);
