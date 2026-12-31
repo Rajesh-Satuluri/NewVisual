@@ -96,6 +96,20 @@ export const METRICS = {
   icStep:  { label: 'Framework step', fmt: v => v, ic: 'listOrdered' },
   icRound: { label: 'Round type', fmt: v => v, ic: 'target' },
   // ── /DM4-E ──
+  // ── DM5-C ──
+  pjTrap:    { label: 'Trap', fmt: v => v, ic: 'alert' },
+  pjPattern: { label: 'Pattern', fmt: v => v, ic: 'search' },
+  // ── /DM5-C ──
+  // ── DM5-D ──
+  pwPattern: { label: 'Pattern', fmt: v => v, ic: 'layers' },
+  pwTrap:    { label: 'Trap', fmt: v => v, ic: 'alert' },
+  pwTasks:   { label: 'Tasks here', fmt: v => v, ic: 'target' },
+  // ── /DM5-D ──
+  // ── DM5-E ──
+  pmQuestion: { label: 'Question', fmt: v => v, ic: 'search' },
+  pmAnswer:   { label: 'Answer', fmt: v => v, ic: 'check' },
+  pmTrap:     { label: 'Trap', fmt: v => v, ic: 'alert' },
+  // ── /DM5-E ──
 
   memtable:  { label: 'MemTable keys', fmt: v => v, ic: 'listOrdered' },
   sstables:  { label: 'SSTables', fmt: v => v, ic: 'file' },
