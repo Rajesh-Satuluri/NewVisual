@@ -315,7 +315,6 @@ window.INT3_STRUCTURE = {
        "name": "How it works",
        "ids": [
         "t05-02",
-        "t05-07",
         "t05-09",
         "t05-06",
         "t05-11"
@@ -417,6 +416,40 @@ window.INT3_STRUCTURE = {
         "t07-12",
         "t07-13",
         "t07-11"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "m03-05",
+     "icon": "🔑",
+     "label": "Integration Security: Credentials & Tenant Access",
+     "num": "3.5",
+     "allscen": false,
+     "sections": [
+      {
+       "name": "Concepts",
+       "ids": [
+        "t34-01",
+        "t34-02",
+        "t34-03",
+        "t34-04"
+       ]
+      },
+      {
+       "name": "How it works",
+       "ids": [
+        "t05-07",
+        "t34-06",
+        "t15-02"
+       ]
+      },
+      {
+       "name": "Scenarios",
+       "ids": [
+        "t34-05",
+        "t34-07",
+        "t34-08"
        ]
       }
      ]
@@ -678,8 +711,7 @@ window.INT3_STRUCTURE = {
         "t15-05",
         "t15-06",
         "t15-07",
-        "t15-08",
-        "t15-02"
+        "t15-08"
        ]
       },
       {
@@ -1210,19 +1242,34 @@ window.INT3_STRUCTURE = {
     {
      "id": "m07-06",
      "icon": "🔐",
-     "label": "Data Security",
+     "label": "Data Security & Access Control",
      "num": "7.6",
      "allscen": false,
      "sections": [
       {
        "name": "Concepts",
        "ids": [
-        "t21-34"
+        "t33-01",
+        "t33-03",
+        "t33-08",
+        "t33-10",
+        "t21-34",
+        "t33-06",
+        "t33-07"
+       ]
+      },
+      {
+       "name": "How it works",
+       "ids": [
+        "t33-02",
+        "t33-09"
        ]
       },
       {
        "name": "Hands-on & coding",
        "ids": [
+        "t33-04",
+        "t33-05",
         "t28-17",
         "t25-17"
        ]
@@ -1231,7 +1278,9 @@ window.INT3_STRUCTURE = {
        "name": "Scenarios",
        "ids": [
         "t21-49",
-        "t28-18"
+        "t28-18",
+        "t33-11",
+        "t33-12"
        ]
       }
      ]
@@ -1946,6 +1995,8 @@ window.INT3_STRUCTURE = {
   "t19": "m12-02",
   "t20": "m12-04",
   "t32": "m09-01",
+  "t33": "m07-06",
+  "t34": "m03-05",
   "t31": "m12-03"
  },
  "translatorTopic": "m01-02"

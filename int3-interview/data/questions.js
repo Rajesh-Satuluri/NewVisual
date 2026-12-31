@@ -27,6 +27,8 @@ window.INT3_TOPICS = [
   { id: 't28', icon: '🧩', group: 'o9 Platform', label: 'Scopes & Rules Coding Lab' },
   { id: 't29', icon: '🛠️', group: 'o9 Platform', label: 'Action Buttons: Hands-on & Support' },
   { id: 't32', icon: '🐍', group: 'o9 Platform', label: 'Python Plugins' },
+  { id: 't33', icon: '🔐', group: 'o9 Platform', label: 'Data Security & Access Control' },
+  { id: 't34', icon: '🔑', group: 'Runtime', label: 'Integration Security' },
   { id: 't16', icon: '🧩', group: 'Interview Day', label: 'Scenario & Design Questions' },
   { id: 't17', icon: '🎤', group: 'Interview Day', label: 'SSIS to Int3 & Behavioural' },
   { id: 't18', icon: '🗺️', group: 'My Project', label: 'Project Overview: How to Explain It' },
@@ -809,6 +811,30 @@ window.INT3_QUESTIONS = {
     ["t32-38", "hard", "Two teams' heavy plugins compete for the shared cluster and both get slow or stuck. How do you handle it?", "S"],
     ["t32-39", "hard", "Your batches call a GraphCube procedure named MasterGraphPlugin at the end of a load. How would you explain and troubleshoot that step?", "S"],
     ["t32-40", "hard", "Code review: critique a plugin script that loops over rows, reads a CSV, hard-codes paths and has no logging.", "S"]
+  ],
+  t33: [
+    ["t33-01", "easy", "The o9 access model: UI roles vs data roles vs data security rules. How do they combine for one user?"],
+    ["t33-02", "medium", "Give a planner access end to end: Authorization Groups (UI and DATA tabs), user assignment, workspace roles and the rules."],
+    ["t33-03", "easy", "What does a new user see by default, and why can they read dimensions but not measures?"],
+    ["t33-04", "medium", "Read the data security rule syntax part by part: grant/deny, read/write, rule name, roles, entity type and using scope."],
+    ["t33-05", "medium", "Entity types in security rules: dimension, attribute, levelattribute, members, measure, plan and model. When do you use each?"],
+    ["t33-06", "hard", "Grant vs deny, and the .except() pattern: how do you combine them, and which wins when rules overlap?"],
+    ["t33-07", "hard", "Only one dimension is allowed in a rule's scope. How do you handle security by region and brand together?"],
+    ["t33-08", "medium", "Why does resetaccesscontrol matter, and why does my project's weekly batch run it just before reactivating the tenant?"],
+    ["t33-09", "medium", "What access does a user need to create members or edit a measure through an action button?"],
+    ["t33-10", "medium", "Action buttons cannot be restricted by user roles. What are the workarounds?"],
+    ["t33-11", "hard", "A planner can open the workspace, but the pivot is empty. Debug it.", "S"],
+    ["t33-12", "hard", "After a master data load, users see members they should not. Why, and how do you fix it?", "S"]
+  ],
+  t34: [
+    ["t34-01", "easy", "How does Int3 protect secrets like passwords and SAS keys in data stores?"],
+    ["t34-02", "medium", "Data Lake implicit authentication vs explicit credentials: what is the difference, and why is explicit off by default?"],
+    ["t34-03", "medium", "Why are secrets and workspace parameters not carried in packages, and what do you re-enter after a migration?"],
+    ["t34-04", "medium", "The integration user (etluser) and its roles: why does a full tenant backup need UserManagementAdmin?"],
+    ["t34-05", "hard", "SetTenantInactive and SetTenantActive as access control during a batch: who can still work, and what if the batch fails midway?", "S"],
+    ["t34-06", "medium", "API calls from transformers: how should the API key be stored and rotated?"],
+    ["t34-07", "hard", "Snowflake key-pair auth with an encrypted PEM: where do the key and passphrase live, and what do you check on a decryption error?", "S"],
+    ["t34-08", "hard", "Code review: find the security problems in a transformer (key in code, secret in logs, over-privileged user).", "S"]
   ],
   t31: [
     ["t31-01", "easy", "Walk me through an ODM validate transformer from your project, block by block."],
