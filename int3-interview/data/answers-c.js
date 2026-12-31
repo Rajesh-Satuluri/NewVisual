@@ -131,7 +131,7 @@ GROUP BY 1, 2;</pre>
   't09-09': {
     s: 'Because each GraphCube entity needs its own load file, and one source table often contributes to several of them. A part master, for example, adds members to the Item dimension from several facts, and each needs its own LSU output.',
     a: `<p>LSU pipelines are organised by <b>target</b> (one GraphCube dimension or measure group), while ODM tables are organised by <b>source subject</b>. So the mapping is one-to-many.</p>
-<p><b>Example from a manufacturing aftermarket project:</b> the part master ODM table fed about 16 LSU pipelines:</p>
+<p><b>Example from a manufacturing aftermarket project:</b> the part master ODM table was referenced by about 16 LSU pipelines. One was the main Item load; about 11 others took the part numbers a fact uses, kept only those missing from the part master, and added them with placeholder attributes:</p>
 <ul>
 <li>The main Item dimension load with all attributes.</li>
 <li>Item members referenced by dealer inventory, open purchase orders, BOMs, supersessions and so on. Each fact needs its items to exist before it loads, and each has its own grain and filters.</li>

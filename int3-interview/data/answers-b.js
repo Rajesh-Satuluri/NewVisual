@@ -34,7 +34,7 @@ Object.assign(window.INT3_ANSWERS, {
 <p><b>Typical uses</b>:</p>
 <ul>
 <li>Downloading several GraphCube dimensions, each to its own folder.</li>
-<li>Pulling many source tables or views with the same extraction code. On a manufacturing aftermarket project, a single "pull" pipeline iterated over about 30 source queries.</li>
+<li>Pulling many source tables or views with the same extraction code. On a manufacturing aftermarket project, a single "pull" pipeline iterated over 24 source queries, one run per query.</li>
 <li>Processing a list of business units, regions or file types.</li>
 </ul>
 <p><b>Points to remember</b>:</p>

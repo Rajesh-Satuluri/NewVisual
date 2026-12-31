@@ -5,6 +5,9 @@
   var ANS = window.INT3_ANSWERS || {};
   var CHEAT = window.INT3_CHEATSHEET || [];
   var PROJ = window.INT3_PROJECT || null;
+  var TOPSET = {}; (window.INT3_TOP || []).forEach(function (id) { TOPSET[id] = 1; });
+  var PLINES = window.INT3_PROJECT_LINES || {};
+  var GOT = window.INT3_GOTCHAS || { conflicts: [], dontSay: [] };
   var DIFF_ORDER = { easy: 0, medium: 1, hard: 2 };
   var STORE_KEY = 'int3-prep-progress-v1';
 
@@ -12,7 +15,7 @@
   var ALL = [];
   TOPICS.forEach(function (t) {
     (QMAP[t.id] || []).forEach(function (row, i) {
-      ALL.push({ id: row[0], d: row[1], q: row[2], topic: t, n: i + 1, sc: row[3] === 'S' || t.id === 't16' || t.id === 't20' });
+      ALL.push({ id: row[0], d: row[1], q: row[2], topic: t, n: i + 1, sc: row[3] === 'S' || t.id === 't16' || t.id === 't20', top: !!TOPSET[row[0]] });
     });
   });
   var BY_ID = {};
@@ -63,8 +66,8 @@
     var html = '<div class="nav-tools"><input class="nav-filter" type="text" placeholder="Filter topics…  ( / )" aria-label="Filter topics" />' +
       '<button class="icon-btn nav-collapse-all" title="Collapse / expand all sections" aria-label="Collapse or expand all sections">⇕</button></div>' +
       '<a class="nav-link nav-search-link" data-h="search" href="#search"><span class="ic">🔎</span><span class="lbl">Search everything</span><span class="n kbd-hint">Ctrl K</span></a>' +
-      section('Start', link('home', '🏠', 'Home') + link('dashboard', '📊', 'Dashboard') + link('study', '📚', 'Study Hub', ALL.length) +
-        link('mock', '🎯', 'Mock Interview') + link('review', '🔖', 'Marked for Review') + link('cheatsheet', '📝', 'Cheat Sheet') + link('project', '🗺️', 'Project Story'));
+      section('Start', link('home', '🏠', 'Home') + link('dashboard', '📊', 'Dashboard') + link('study', '📚', 'Study Hub', ALL.length) + link('top60', '★', 'Top 60 must-know', 60) +
+        link('mock', '🎯', 'Mock Interview') + link('review', '🔖', 'Marked for Review') + link('cheatsheet', '📝', 'Cheat Sheet') + link('project', '🗺️', 'Project Story') + link('gotchas', '⚠️', 'Docs disagree & don\'t say', (GOT.conflicts.length + GOT.dontSay.length) || ''));
     groups.forEach(function (g) {
       html += section(g, byGroup[g].map(function (t) { return link(t.id, t.icon, t.label, (QMAP[t.id] || []).length, topicDone(t)); }).join(''));
     });
@@ -136,6 +139,7 @@
     if (!a) return '<p class="empty">Answer coming soon.</p>';
     return (a.s ? '<div class="short"><b class="lbl">30-second answer</b>' + a.s + '</div>' : '') +
       '<div class="detail">' + (a.a || '') + '</div>' +
+      (PLINES[x.id] ? '<div class="myproj"><b class="lbl">🏭 In my project</b>' + PLINES[x.id] + '</div>' : '') +
       (a.tip ? '<div class="tip">💡 <b>Interview tip:</b> ' + a.tip + '</div>' : '');
   }
   function qaCard(x, showSrc) {
@@ -144,7 +148,7 @@
       '<div class="qa-head" tabindex="0" role="button" aria-expanded="false">' +
       '<span class="qa-num">' + x.id.replace('t', '').replace('-', '.') + '</span>' +
       '<span class="qa-q">' + esc(x.q) + '</span>' +
-      (x.sc ? '<span class="badge scen">scenario</span>' : '') + '<span class="badge ' + x.d + '">' + x.d + '</span><span class="caret">▾</span></div>' +
+      (x.top ? '<span class="badge top" title="Top 60 must-know">★ top 60</span>' : '') + (x.sc ? '<span class="badge scen">scenario</span>' : '') + '<span class="badge ' + x.d + '">' + x.d + '</span><span class="caret">▾</span></div>' +
       '<div class="qa-wrap"><div class="qa-body">' +
       (showSrc ? '<div class="qa-src"><a href="#' + x.topic.id + '">' + x.topic.icon + ' ' + esc(x.topic.label) + '</a></div>' : '') +
       answerHtml(x) +
@@ -206,12 +210,15 @@
       '<div class="mini-bar"><span style="width:' + (qs.length ? k / qs.length * 100 : 0) + '%"></span></div></a>';
   }
 
+  var topState = { d: 'all', topic: 'all', status: 'all', type: 'top', query: '' };
+  function typeOk(ty, x) { return ty === 'all' || (ty === 'top' ? x.top : (ty === 'scen') === x.sc); }
   var studyState = { d: 'all', topic: 'all', status: 'all', type: 'all', query: '' };
   function viewList(opts) {
     var fixedTopic = opts.topic || null;
     var title = opts.title, sub = opts.sub, tag = opts.tag;
     var st = opts.reviewOnly ? { d: 'all', topic: 'all', status: 'review', type: 'all', query: '' } : studyState;
     if (fixedTopic) st = { d: 'all', topic: fixedTopic.id, status: 'all', type: 'all', query: '' };
+    if (opts.topOnly) st = topState;
     view.innerHTML =
       '<div class="hero"><div class="hero-tag">' + tag + '</div><h1>' + esc(title) + '</h1><p>' + sub + '</p></div>' +
       '<div class="controls">' +
@@ -222,7 +229,7 @@
       (fixedTopic ? '' : '<select class="select" data-f="topic"><option value="all">All topics</option>' + TOPICS.map(function (t) {
         return '<option value="' + t.id + '"' + (st.topic === t.id ? ' selected' : '') + '>' + t.id.slice(1) + ' · ' + esc(t.label) + '</option>';
       }).join('') + '</select>') +
-      '<select class="select" data-f="type">' + [['all', 'All question types'], ['scen', 'Scenarios only'], ['concept', 'Concepts only']].map(function (o) {
+      '<select class="select" data-f="type">' + [['all', 'All question types'], ['top', '★ Top 60 must-know'], ['scen', 'Scenarios only'], ['concept', 'Concepts only']].map(function (o) {
         return '<option value="' + o[0] + '"' + (st.type === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
       }).join('') + '</select>' +
       (opts.reviewOnly ? '' : '<select class="select" data-f="status">' + [['all', 'Any status'], ['new', 'Not marked yet'], ['known', 'Known'], ['review', 'Review later']].map(function (o) {
@@ -240,7 +247,7 @@
         return (st.d === 'all' || x.d === st.d) &&
           (st.topic === 'all' || x.topic.id === st.topic) &&
           (st.status === 'all' || stt === st.status) &&
-          (st.type === 'all' || (st.type === 'scen') === x.sc) &&
+          typeOk(st.type, x) &&
           (!q || (x.q + ' ' + plain(a.s) + ' ' + plain(a.a) + ' ' + plain(a.tip)).toLowerCase().indexOf(q) >= 0);
       });
       if (!fixedTopic) rows.sort(function (a, b) { return a.topic.id.localeCompare(b.topic.id) || a.n - b.n; });
@@ -277,7 +284,7 @@
         return '<option value="' + t.id + '"' + (mock.topics === t.id ? ' selected' : '') + '>' + esc(t.label) + '</option>'; }).join('') + '</select>' +
       '<div class="chips" id="m-d">' + ['all', 'easy', 'medium', 'hard'].map(function (d) {
         return '<button class="chip ' + (mock.d === d ? 'active' : '') + '" data-v="' + d + '">' + (d === 'all' ? 'All levels' : d[0].toUpperCase() + d.slice(1)) + '</button>'; }).join('') + '</div>' +
-      '<select class="select" id="m-type">' + [['all', 'All question types'], ['scen', 'Scenarios only'], ['concept', 'Concepts only']].map(function (o) {
+      '<select class="select" id="m-type">' + [['all', 'All question types'], ['top', '★ Top 60 must-know'], ['scen', 'Scenarios only'], ['concept', 'Concepts only']].map(function (o) {
         return '<option value="' + o[0] + '"' + (mock.type === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
       '<button class="btn primary" id="m-start">Start new round</button></div>' +
       '<div id="mock-card"></div>';
@@ -292,7 +299,7 @@
   function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function startRound() {
     mock.deck = shuffle(ALL.filter(function (x) {
-      return (mock.topics === 'all' || x.topic.id === mock.topics) && (mock.d === 'all' || x.d === mock.d) && (mock.type === 'all' || (mock.type === 'scen') === x.sc);
+      return (mock.topics === 'all' || x.topic.id === mock.topics) && (mock.d === 'all' || x.d === mock.d) && typeOk(mock.type, x);
     }).map(function (x) { return x.id; }));
     mock.i = 0; mock.got = 0; mock.again = 0; mock.revealed = false; mock.t0 = Date.now();
     drawMock();
@@ -341,12 +348,14 @@
     });
     ALL.forEach(function (x) {
       var a = ANS[x.id] || {};
-      SIDX.push({ type: x.sc ? 'Scenario' : 'Question', icon: x.topic.icon, title: x.q, sub: x.topic.label + ' · ' + x.d,
-        body: plain(a.s) + ' ' + plain(a.a) + ' ' + plain(a.tip), hash: '#' + x.topic.id + '?open=' + x.id });
+      SIDX.push({ type: x.sc ? 'Scenario' : 'Question', icon: x.topic.icon, title: x.q, sub: x.topic.label + ' · ' + x.d + (x.top ? ' · top 60' : ''),
+        body: plain(a.s) + ' ' + plain(a.a) + ' ' + plain(PLINES[x.id] || '') + ' ' + plain(a.tip), hash: '#' + x.topic.id + '?open=' + x.id });
     });
     CHEAT.forEach(function (c, ci) {
       c.items.forEach(function (it) { SIDX.push({ type: 'Cheat Sheet', icon: c.icon, title: c.title, body: plain(it), hash: '#cheatsheet?sec=' + ci }); });
     });
+    GOT.conflicts.forEach(function (c, i) { SIDX.push({ type: 'Gotcha', icon: '⚖️', title: plain(c.title), body: plain([c.a && c.a.claim, c.b && c.b.claim, c.say].join(' · ')), hash: '#gotchas?g=c' + i }); });
+    GOT.dontSay.forEach(function (d, i) { SIDX.push({ type: 'Gotcha', icon: '🚫', title: 'Don\'t say: ' + plain(d.wrong), body: plain([d.right, d.why].join(' · ')), hash: '#gotchas?g=d' + i }); });
     if (PROJ) {
       var P = PROJ;
       if (P.intro) SIDX.push({ type: 'Project', icon: '🗺️', title: 'Project pitch', body: plain(P.intro), hash: '#project' });
@@ -392,7 +401,7 @@
   var searchState = { q: '', type: 'All' };
   function viewSearch(q0) {
     if (q0 != null) searchState.q = q0;
-    var TYPES = ['All', 'Topic', 'Question', 'Scenario', 'Cheat Sheet', 'Project'];
+    var TYPES = ['All', 'Topic', 'Question', 'Scenario', 'Gotcha', 'Cheat Sheet', 'Project'];
     var total = buildIndex().length;
     view.innerHTML =
       '<div class="hero"><div class="hero-tag">🔎 · Search</div><h1>Search everything</h1>' +
@@ -451,6 +460,7 @@
     var groups = [], gl = {};
     TOPICS.forEach(function (t) { if (!gl[t.group]) { gl[t.group] = []; groups.push(t.group); } });
     ALL.forEach(function (x) { gl[x.topic.group].push(x); });
+    var top = bucket(ALL.filter(function (x) { return x.top; }));
     var scen = bucket(ALL.filter(function (x) { return x.sc; })), conc = bucket(ALL.filter(function (x) { return !x.sc; }));
     var diffs = ['easy', 'medium', 'hard'].map(function (d) { return { d: d, b: bucket(ALL.filter(function (x) { return x.d === d; })) }; });
     var topicStats = TOPICS.map(function (t) { return { t: t, b: bucket(ALL.filter(function (x) { return x.topic.id === t.id; })) }; });
@@ -490,7 +500,7 @@
       '<div class="db-legend"><span><i class="k"></i>Known ' + known + '</span><span><i class="r"></i>Review ' + review + '</span><span><i class="n"></i>Not marked ' + fresh + '</span></div></div>' +
       '<div class="db-panel"><h3>By area</h3>' + groups.map(function (g) { var t0 = TOPICS.filter(function (t) { return t.group === g; })[0]; return bar(esc(g), bucket(gl[g]), '#' + t0.id); }).join('') + '</div></div>' +
       '<div class="section-h">At a glance</div><div class="db-stats">' +
-      stat(known, 'Known') + stat(review, 'To review') + stat(scen.got + '/' + scen.total, 'Scenarios known', scen.pct + '%') +
+      stat(top.got + '/' + top.total, 'Top 60 known', top.pct + '%') + stat(known, 'Known') + stat(review, 'To review') + stat(scen.got + '/' + scen.total, 'Scenarios known', scen.pct + '%') +
       stat(diffs[2].b.got + '/' + diffs[2].b.total, 'Hard known', diffs[2].b.pct + '%') +
       stat(mockAll, 'Mock answers', mockAll ? Math.round(mockGot / mockAll * 100) + '% got it' : 'none yet') +
       stat(streak, 'Day streak', activeDays + ' active day' + (activeDays === 1 ? '' : 's')) + '</div>' +
@@ -501,6 +511,7 @@
       '<div class="db-panel"><h3>🎚️ By level and type</h3>' + diffs.map(function (x) { return bar(x.d[0].toUpperCase() + x.d.slice(1), x.b); }).join('') +
       bar('Scenario questions', scen) + bar('Concept questions', conc) + '</div></div>' +
       '<div class="db-grid2"><div class="db-panel"><h3>▶ Recommended next</h3>' +
+      (top.got < top.total ? '<a class="db-next" href="#top60"><span class="ic">★</span><span class="b"><span class="t">Top 60 must-know</span><span class="d">' + top.got + ' of ' + top.total + ' known. Cover these before anything else.</span></span><span class="ar">→</span></a>' : '') +
       (started ? '<a class="db-next" href="#' + started.t.id + '"><span class="ic">' + started.t.icon + '</span><span class="b"><span class="t">Finish: ' + esc(started.t.label) + '</span><span class="d">' + started.b.got + ' of ' + started.b.total + ' known. You have already started this one.</span></span><span class="ar">→</span></a>' : '') +
       (next && (!started || next.t.id !== started.t.id) ? '<a class="db-next" href="#' + next.t.id + '"><span class="ic">' + next.t.icon + '</span><span class="b"><span class="t">' + esc(next.t.label) + '</span><span class="d">Your lowest topic: ' + next.b.got + ' of ' + next.b.total + ' known.</span></span><span class="ar">→</span></a>' : '') +
       (review ? '<a class="db-next" href="#review"><span class="ic">🔖</span><span class="b"><span class="t">Go through your review list</span><span class="d">' + review + ' question' + (review === 1 ? '' : 's') + ' marked “Review later”.</span></span><span class="ar">→</span></a>' : '') +
@@ -523,6 +534,27 @@
     $('#db-date').addEventListener('change', function (e) { try { e.target.value ? localStorage.setItem(DATE_KEY, e.target.value) : localStorage.removeItem(DATE_KEY); } catch (er) {} viewDashboard(); });
   }
 
+  function qLinks(ids) {
+    return (ids || []).filter(function (id) { return BY_ID[id]; }).map(function (id) { var x = BY_ID[id];
+      return '<a class="g-q" href="#' + x.topic.id + '?open=' + id + '">' + id.replace('t', '').replace('-', '.') + ' ' + esc(x.q.length > 70 ? x.q.slice(0, 68) + '…' : x.q) + '</a>'; }).join('');
+  }
+  function viewGotchas() {
+    var C = GOT.conflicts, D = GOT.dontSay;
+    view.innerHTML = '<div class="hero"><div class="hero-tag">⚠️ · Avoid traps</div><h1>Docs disagree &amp; don\'t say</h1>' +
+      '<p>Two kinds of trap. First, places where the o9 docs contradict each other or the real project setup, with a safe way to answer. Second, common wrong answers, each with the right version and its source.</p></div>' +
+      (C.length + D.length ? '' : '<div class="empty">Content coming soon.</div>') +
+      (C.length ? '<div class="section-h">⚖️ Where the sources disagree (' + C.length + ')</div>' + C.map(function (c, i) {
+        return '<div class="g-card" data-g="c' + i + '"><h3>' + c.title + '</h3><div class="g-sides">' +
+          ['a', 'b'].map(function (k) { var s = c[k] || {}; return '<div class="g-side"><div class="g-claim">' + (s.claim || '') + '</div><div class="g-src">📄 ' + (s.src || '') + '</div></div>'; }).join('<div class="g-vs">vs</div>') +
+          '</div>' + (c.say ? '<div class="g-say"><b class="lbl">🗣️ What to say</b>' + c.say + '</div>' : '') +
+          (c.ids && c.ids.length ? '<div class="g-qs">' + qLinks(c.ids) + '</div>' : '') + '</div>';
+      }).join('') : '') +
+      (D.length ? '<div class="section-h">🚫 Don\'t say this (' + D.length + ')</div>' + D.map(function (d, i) {
+        return '<div class="g-card" data-g="d' + i + '"><div class="g-wrong">✗ ' + d.wrong + '</div><div class="g-right">✓ ' + d.right + '</div>' +
+          (d.why ? '<div class="g-why">' + d.why + '</div>' : '') + '<div class="g-src">📄 ' + (d.src || '') + '</div>' +
+          (d.ids && d.ids.length ? '<div class="g-qs">' + qLinks(d.ids) + '</div>' : '') + '</div>';
+      }).join('') : '');
+  }
   function viewCheat() {
     view.innerHTML = '<div class="hero"><div class="hero-tag">Last-minute revision</div><h1>Cheat Sheet</h1>' +
       '<p>The facts worth having at your fingertips. Read this the night before.</p></div>' +
@@ -558,7 +590,7 @@
     var h = qi >= 0 ? full.slice(0, qi) : full, params = {};
     if (qi >= 0) full.slice(qi + 1).split('&').forEach(function (kv) { var p = kv.split('='); params[decodeURIComponent(p[0])] = decodeURIComponent((p[1] || '').replace(/\+/g, ' ')); });
     var t = TOPICS.filter(function (x) { return x.id === h; })[0];
-    var titles = { dashboard: 'Dashboard', search: 'Search everything', home: 'Home', study: 'Study Hub', mock: 'Mock Interview', review: 'Marked for Review', cheatsheet: 'Cheat Sheet', project: 'Project Story' };
+    var titles = { dashboard: 'Dashboard', search: 'Search everything', home: 'Home', study: 'Study Hub', mock: 'Mock Interview', review: 'Marked for Review', cheatsheet: 'Cheat Sheet', project: 'Project Story', top60: 'Top 60 must-know', gotchas: 'Docs disagree & don\'t say' };
     if (t) {
       viewList({ topic: t, tag: t.group + ' · Topic ' + t.id.slice(1), title: t.icon + ' ' + t.label,
         sub: (QMAP[t.id] || []).length + ' questions in this topic.' });
@@ -567,6 +599,11 @@
       viewList({ tag: '★ Review · All topics', title: 'Study Hub',
         sub: 'Every interview question in one place. Filter by level, topic, your status or a keyword.' });
       $('#topbar-title').textContent = titles.study;
+    } else if (h === 'top60') {
+      viewList({ topOnly: true, tag: '★ Start here', title: 'Top 60 must-know',
+        sub: 'The 60 questions most likely to come up. If you only have a day or two, learn these first, then move on to the scenarios in your project topics.' });
+      $('#topbar-title').textContent = titles.top60;
+    } else if (h === 'gotchas') { viewGotchas(); $('#topbar-title').textContent = titles.gotchas;
     } else if (h === 'review') {
       viewList({ reviewOnly: true, tag: 'Your list', title: 'Marked for Review', sub: 'Questions you flagged with “🔖 Review later”.' });
       $('#topbar-title').textContent = titles.review;
@@ -585,6 +622,10 @@
       if (card) { card.classList.add('open', 'flash'); card.querySelector('.qa-head').setAttribute('aria-expanded', true);
         setTimeout(function () { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
         setTimeout(function () { card.classList.remove('flash'); }, 1800); }
+    }
+    if (params.g) {
+      var gc = view.querySelector('[data-g="' + params.g + '"]');
+      if (gc) { gc.classList.add('flash'); setTimeout(function () { gc.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60); setTimeout(function () { gc.classList.remove('flash'); }, 1800); }
     }
     if (params.sec != null) {
       var cs = view.querySelectorAll('.cheat')[+params.sec];
