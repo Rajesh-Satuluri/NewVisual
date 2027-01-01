@@ -1,6 +1,7 @@
 import { MODULES, ALL_MODULES, modulesFor, renderNav, updateProgress } from './components/nav.js';
 import { DP_PAGES, domainOf, DOMAIN_HOME } from './components/dp-curriculum.js';
 import { initTabs, initIQ } from './components/module-shell.js';
+import { initIQEdits } from './components/iq-edits.js';
 import { initCommandPalette } from './components/command-palette.js';
 import { initKeyboard } from './components/keyboard.js';
 import { renderPager } from './components/pager.js';
@@ -164,6 +165,7 @@ async function navigate(id) {
     cleanupFn = (dpItem ? m.mount(canvas, dpItem) : m.mount(canvas)) || null;
     initTabs(canvas); initIQ(canvas);
     if (mod) {
+      try { initIQEdits(canvas, id); } catch (e) { console.error('IQ edits', e); }
       enhanceModule(id);
       canvas.querySelectorAll('canvas:not([aria-label])').forEach(c => {
         c.setAttribute('role', 'img');

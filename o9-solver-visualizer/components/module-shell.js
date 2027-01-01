@@ -74,14 +74,14 @@ export function createIQSection(questions) {
   return `
     <div class="section-header">
       <div class="section-title">Interview Questions</div>
-      <div class="section-desc">Senior Data Engineering level (4–8 years experience)</div>
+      <div class="section-desc">Model answers with a one-line tip to say out loud. Press ✎ to edit any question or answer in your own words.</div>
     </div>
     <div class="iq-list">
       ${questions.map((q, i) => `
         <div class="iq-item">
-          <div class="iq-question" role="button" tabindex="0" aria-expanded="false" aria-controls="iqa-${i}">
+          <div class="iq-question">
             <span class="q-num">Q${String(i+1).padStart(2,'0')}</span>
-            <span style="flex:1">${q.q}</span>
+            <span style="flex:1" role="button" tabindex="0" aria-expanded="false" aria-controls="iqa-${i}">${q.q}</span>
             <span class="q-chevron" aria-hidden="true">▼</span>
           </div>
           <div class="iq-answer-wrap">
@@ -106,11 +106,13 @@ export function initIQ(container) {
   const toggle = q => {
     const item = q.closest('.iq-item');
     const nowOpen = item.classList.toggle('open');
-    q.setAttribute('aria-expanded', nowOpen ? 'true' : 'false');
+    item.querySelector('[role="button"]')?.setAttribute('aria-expanded', nowOpen ? 'true' : 'false');
   };
+  container.querySelectorAll('.iq-answer pre').forEach(p => p.setAttribute('tabindex', '0'));
   container.querySelectorAll('.iq-question').forEach(q => {
-    q.addEventListener('click', () => toggle(q));
+    q.addEventListener('click', e => { if (!e.target.closest('.iqe-tools')) toggle(q); });
     q.addEventListener('keydown', e => {
+      if (e.target.getAttribute('role') !== 'button') return;
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(q); }
     });
   });

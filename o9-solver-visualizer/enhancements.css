@@ -1534,7 +1534,7 @@ body.cmdk-open { overflow: hidden; }
   transition:border-color .12s, background .12s;
 }
 .iqe-btn:hover { border-color:var(--accent); }
-.iqe-save { background:var(--accent); color:#1a1200; border-color:var(--accent); }
+.iqe-save { background:var(--accent); color:#fff; border-color:var(--accent); }
 .iqe-save:hover { filter:brightness(1.07); }
 .iqe-reset { color:var(--red); }
 .iqe-reset:hover { border-color:var(--red); background:rgba(239,68,68,.1); }
@@ -2005,3 +2005,17 @@ body[data-domain="dp"] .domain-switch button.active { background: #0F766E; }
 [data-theme="light"] .dp-built        { color: #0F766E; }
 [data-theme="light"] .dpmm .dpmm-unl  { color: #0369A1; }
 [data-theme="light"] .rv-stat-label   { color: var(--text2); }
+/* ── Interview Q&A hub (components/iq-hub.js) ─────────────────────────────── */
+.iqh .study-results .iq-list { padding: 0; }
+.iqh .iq-question .q-num { min-width: 34px; }
+.iqh .iq-question .diff-badge { margin-left: 8px; }
+.iqh a.study-chip { display: inline-flex; align-items: center; }
+.iqh-links { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--text3); }
+.iqh-links a { border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; color: var(--accent-text); text-decoration: none; font-weight: 600; }
+.iqh-links a:hover { background: var(--accent-lo); }
+@media (max-width: 700px) {
+  .iqh .iq-question { flex-wrap: wrap; }
+  .iqh .iq-question .q-text { flex-basis: calc(100% - 50px) !important; }
+  .iqh .study-select { width: 100%; }
+}
+.iq-question [role="button"]:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; border-radius: 4px; }
