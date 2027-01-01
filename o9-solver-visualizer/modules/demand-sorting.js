@@ -5,13 +5,52 @@ import { sortDemands } from '../sim/scs-engine.js';
 
 export const IQ = [
   { q: 'List the demand sort keys the solver applies, in order. What breaks a tie at each level?',
-    a: 'Five keys, applied in strict order: <strong>1) Demand Priority</strong> (lower number = higher priority); <strong>2) Fair-Share Priority</strong> — used only when priority is NULL or tied; <strong>3) Due Date</strong> — ascending, earlier bucket first, used when fair-share ties; <strong>4) Quantity</strong> — ascending, <em>lower quantity planned first</em>, used when due dates tie; <strong>5) Key sort on the remaining Demand Node Components</strong> — ascending key, in configured order. The solver only consults the next key when all earlier keys are equal.',
+    a: `<p><strong>Five keys, applied strictly in order; the solver only looks at the next key when every earlier key is equal.</strong></p>
+<table>
+<tr><th>#</th><th>Key</th><th>Direction</th><th>Used when</th></tr>
+<tr><td>1</td><td>Demand Priority</td><td>Lower number first</td><td>Always</td></tr>
+<tr><td>2</td><td>Fair-Share Priority</td><td>Lower number first</td><td>Priority is NULL or tied</td></tr>
+<tr><td>3</td><td>Due Date</td><td>Earlier bucket first</td><td>Fair-share ties</td></tr>
+<tr><td>4</td><td>Quantity</td><td><strong>Smaller first</strong></td><td>Due dates tie</td></tr>
+<tr><td>5</td><td>Key sort on remaining Demand Node Components</td><td>Ascending key, in configured order</td><td>Everything above ties</td></tr>
+</table>
+<p><strong>Example (the tool's worked network):</strong></p>
+<ul>
+<li><strong>Priority decides most of it:</strong> D1 (priority 1) goes first, D3 (3) and D5 (4) go late in the order.</li>
+<li><strong>Due date breaks the tie:</strong> D4 and D2 are both priority 2; D4 is due day 3 and D2 day 9, so D4 is planned before D2.</li>
+<li><strong>Final order:</strong> D1, D4, D2, D3, D5.</li>
+</ul>
+<p><strong>The common mistake:</strong> quantity is <em>ascending</em>. On a tie, the smaller order is planned first, not the larger one.</p>
+<p><strong>Key takeaway:</strong> priority → fair-share → due date → quantity (smallest first) → key sort.</p>`,
     tip: 'The one candidates get wrong: quantity is ASCENDING — the SMALLER order is planned first on a tie, not the larger.' },
   { q: 'The config property names don’t match their labels. What are the gotchas?',
-    a: 'Two are counter-intuitive. <strong>Demand Priority</strong> is driven by the config property <code>Demand Layer Measure</code>. <strong>Fair-Share Priority</strong> is driven by the config property <code>Demand Priority Measure</code> (note: "Priority Measure" ⇒ <em>fair-share</em>, not the primary priority). Quantity is driven by <code>Demand Qty Measure Name</code>, and the final key sort walks the <code>Demand Node Components</code> in configured order.',
+    a: `<p><strong>Two property names point at a different key than they suggest: <code>Demand Layer Measure</code> drives Demand Priority, and <code>Demand Priority Measure</code> drives Fair-Share Priority.</strong></p>
+<table>
+<tr><th>Sort key</th><th>Config property</th></tr>
+<tr><td>Demand Priority</td><td><code>Demand Layer Measure</code></td></tr>
+<tr><td>Fair-Share Priority</td><td><code>Demand Priority Measure</code> ⚠</td></tr>
+<tr><td>Quantity</td><td><code>Demand Qty Measure Name</code></td></tr>
+<tr><td>Key sort</td><td><code>Demand Node Components</code>, walked in configured order</td></tr>
+</table>
+<p><strong>Why does this matter?</strong></p>
+<ul>
+<li><strong>A classic misconfiguration:</strong> someone maps the business priority to <code>Demand Priority Measure</code> because of its name. It then only acts as the fair-share tie-breaker, and the real primary priority is whatever <code>Demand Layer Measure</code> points to.</li>
+<li><strong>The symptom:</strong> orders seem to be planned in the "wrong" sequence even though the priority values look right.</li>
+<li><strong>Debugging:</strong> when the plan order looks wrong, check which measure each property points to before questioning the solver.</li>
+</ul>
+<p><strong>Key takeaway:</strong> "Layer" means priority, and "Priority Measure" means fair-share.</p>`,
     tip: 'Flagging that "Demand Priority Measure" configures the FAIR-SHARE key shows real config-level familiarity.' },
   { q: 'Why does the sort order matter so much to the final plan — isn’t it just presentation?',
-    a: 'No — it is the single most consequential input to an order-by-order heuristic. The solver plans each demand <strong>to completion before the next</strong>, consuming scarce material and capacity as it goes. So the demand that sorts first gets first claim on the on-hand stock and the best (JIT) capacity; later demands see only what remains and are pushed to Build-Ahead, Build-Late, or short. Re-sort the demands and you re-decide who is met on time.',
+    a: `<p><strong>No. In an order-by-order heuristic the sort is the allocation: whichever demand sorts first gets first claim on stock and capacity, and later demands only see what remains.</strong></p>
+<p><strong>How it works:</strong></p>
+<ul>
+<li><strong>Planned to completion:</strong> each demand is fully planned (JIT, build-ahead, build-late) before the next one starts.</li>
+<li><strong>Consumption is permanent:</strong> stock, material and capacity used by an earlier demand are not given back for a later one.</li>
+<li><strong>Later demands get the leftovers:</strong> they are pushed to build-ahead, build-late, or short.</li>
+</ul>
+<p><strong>Example (the tool's worked network):</strong> D5 sorts last (priority 4). By the time it is planned, earlier orders have used the wheels, so 50 of its 60 units go short with the cause MaterialShort at WHEEL. Give D5 priority 1 and the engine plans it second: D5 becomes fully on time, and D3 goes <strong>40 units short</strong> instead.</p>
+<p><strong>Why does this matter?</strong> The sort is the single most consequential input to an order-by-order plan. Getting priorities right is a business decision about who waits when supply is short.</p>
+<p><strong>Key takeaway:</strong> re-sort the demands and you re-decide who is met on time.</p>`,
     tip: 'Say "the sort is the allocation" — in OBO, ordering the demands IS rationing the scarce supply.' },
 ];
 

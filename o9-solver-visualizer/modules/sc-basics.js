@@ -4,13 +4,46 @@ import { gloss } from '../components/glossary-tooltip.js';
 
 export const IQ = [
   { q: 'In one sentence, what problem does a supply chain planning solver actually solve?',
-    a: 'It <strong>matches time-phased supply to prioritised demand across a network of constraints</strong> — deciding what to make, move and buy, <em>where</em> and <em>when</em>, so that the most important orders are met as close to on-time as the network physically allows.',
+    a: `<p><strong>It matches time-phased supply to prioritised demand across a network of constraints, deciding what to make, move and buy, where and when, so that the most important orders are met as close to on time as the network physically allows.</strong></p>
+<ul>
+<li><strong>What:</strong> which items and quantities to make, move or buy.</li>
+<li><strong>Where:</strong> at which plant, warehouse or supplier, and along which lane.</li>
+<li><strong>When:</strong> in which time bucket, respecting lead times.</li>
+<li><strong>Within constraints:</strong> finite capacity, available material, lot sizes and the planning horizon.</li>
+<li><strong>For whom first:</strong> demand priority decides who gets scarce supply.</li>
+</ul>
+<p><strong>Example (the tool's worked network):</strong> five orders for two bikes compete for one assembly line, one weld cell, stocked wheels and bought steel. The solver decides, for each order, the supply and timing. Result: 190 of 280 units on time, 10 late and 80 short, each late or short quantity with a named cause.</p>
+<p><strong>Key takeaway:</strong> it is a matching problem over what, where and when, under constraints and priorities.</p>`,
     tip: 'Frame it as a matching problem over three axes: WHAT (item), WHERE (node/lane) and WHEN (time bucket). The solver answers all three at once.' },
   { q: 'Demand "pulls" and supply "pushes". Which direction does the o9 solver traverse, and why?',
-    a: 'It traverses <strong>backward — from the customer (downstream) toward the supplier (upstream)</strong>. It starts at the demand, asks the immediate upstream node for the quantity needed, and recurses up the network until it reaches a node that can supply (on-hand, an expected receipt, or fresh production/procurement). Supply is then confirmed forward. Backward traversal is what lets it honour the due date: it works out the latest feasible start that still arrives on time.',
+    a: `<p><strong>Backward: from the customer demand (downstream) toward the supplier (upstream). The solver is pulled by orders, which is what lets it honour due dates.</strong></p>
+<p><strong>How it works:</strong></p>
+<ul>
+<li><strong>Start at the demand:</strong> the solver takes one demand at its customer-facing node and due date.</li>
+<li><strong>Ask upstream:</strong> whatever the node cannot cover from stock becomes a requirement on the node above it (the supplying plant, the component, the supplier), offset by lead time.</li>
+<li><strong>Recurse until supply is found:</strong> on-hand stock, an expected receipt, or new production or procurement.</li>
+<li><strong>Confirm forward:</strong> once the supply is found, quantities and dates are confirmed back down the chain to the demand.</li>
+</ul>
+<p><strong>Example (order D1 in the tool's worked network):</strong> D1 needs 80 bikes at the DC on day 9. The DC covers 30 from stock and asks the plant for 50 by day 7; the plant asks assembly, which asks for frames and wheels by day 6; frames ask welding, which asks for steel by day 4. The steel purchase is found, and supply flows forward: steel → frames → bikes → DC on day 9.</p>
+<p><strong>Why does this matter?</strong> Backward traversal gives the <em>latest</em> feasible start that still arrives on time, so the plan builds just in time instead of as early as possible. A push (forward) plan fills capacity first and hopes demand matches.</p>
+<p><strong>Key takeaway:</strong> demand-driven, backward propagation, then forward confirmation.</p>`,
     tip: 'Say "demand-driven, backward propagation" — the solver is pulled by orders, not pushed by capacity.' },
   { q: 'What are the three network types an o9 model is built from, and which SCOR operation does each map to?',
-    a: '<strong>Manufacturing</strong> (the SCOR <em>MAKE</em> operation — transform components into product, via BOM + Routing); <strong>Distribution</strong> (SCOR <em>DELIVER</em> — move an item between locations, via Bill of Distribution + Transport Mode); and <strong>Procurement</strong> (SCOR <em>SOURCE</em> — buy from a supplier). A real network chains all three: buy raw material → make the product → distribute it to the customer.',
+    a: `<p><strong>Manufacturing (SCOR MAKE), Distribution (SCOR DELIVER) and Procurement (SCOR SOURCE). A real network chains all three: buy raw material, make the product, distribute it to the customer.</strong></p>
+<table>
+<tr><th>Network type</th><th>SCOR</th><th>What it does</th><th>Building blocks</th></tr>
+<tr><td>Manufacturing</td><td>MAKE</td><td>Transforms components into a product</td><td>BOM + Routing</td></tr>
+<tr><td>Distribution</td><td>DELIVER</td><td>Moves an item between locations</td><td>Bill of Distribution + Transport Mode</td></tr>
+<tr><td>Procurement</td><td>SOURCE</td><td>Buys an item from a supplier</td><td>Supplier / procurement lane</td></tr>
+</table>
+<p><strong>Example (the tool's worked network):</strong></p>
+<ul>
+<li><strong>Procurement:</strong> steel tubes are bought from two suppliers (BUY-S1, BUY-S2).</li>
+<li><strong>Manufacturing:</strong> steel is welded into frames; frames and wheels are assembled into bikes at the plant.</li>
+<li><strong>Distribution:</strong> finished bikes move from the plant to the DC (MOVE-A, MOVE-B), where customer orders sit.</li>
+</ul>
+<p><strong>Why does this matter?</strong> The solver plans across all three in one backward pass. A late bike at the DC can be caused by transport lead time, assembly capacity or a supplier, and the root cause names which.</p>
+<p><strong>Key takeaway:</strong> MAKE, MOVE, BUY — each with its own master data, all chained in one plan.</p>`,
     tip: 'Anchor each to a verb — MAKE / MOVE / BUY — and name one building block for each (BOM, BOD, Supplier).' },
 ];
 

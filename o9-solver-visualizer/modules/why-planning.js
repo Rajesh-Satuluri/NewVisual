@@ -4,13 +4,48 @@ import { gloss } from '../components/glossary-tooltip.js';
 
 export const IQ = [
   { q: 'In plain terms, why can’t a supply chain just produce each order the instant it arrives — why is a plan needed at all?',
-    a: 'Because two hard facts of the physical world make "make it now" impossible. First, <strong>lead time</strong>: making, moving, or buying anything takes time, so supply has to be <em>started before</em> the due date — nothing is instant. Second, <strong>finite capacity</strong>: a factory or resource can only do so much in a given period (a <em>bucket</em>), and in the solver that capacity even <em>expires</em> at the end of its bucket. Put together, when demand in a period exceeds what can be made in that period, the work has to be shifted earlier (<strong>build-ahead</strong>) or later (<strong>build-late</strong>) — and deciding how to do that across thousands of items and periods is exactly the job a planning solver exists to automate.',
+    a: `<p><strong>Because two physical facts make "make it now" impossible: everything takes time (lead time) and every resource can only do so much per period (finite capacity). A plan decides how to shift work in time around those two limits.</strong></p>
+<ul>
+<li><strong>Lead time:</strong> making, moving or buying anything takes time, so supply has to be <em>started before</em> the due date.</li>
+<li><strong>Finite capacity:</strong> a line or resource has a fixed amount it can do in each bucket, and in the solver unused capacity expires at the end of its bucket; it cannot be saved for later.</li>
+<li><strong>The consequence:</strong> when demand in a bucket exceeds what can be made in that bucket, work must move earlier (<strong>build-ahead</strong>) or later (<strong>build-late</strong>), or the demand goes short.</li>
+<li><strong>Scale:</strong> doing that across thousands of items, locations and days is what a planning solver automates.</li>
+</ul>
+<p><strong>Example (the tool's worked network):</strong> the assembly line LINE-1 can build 60 units a day and is fully used on days 6 and 7. Order D3 (70 units, due day 10) cannot get all its assembly capacity in time, so 60 units arrive on time and <strong>10 arrive one day late</strong>; the solver records the cause as CapacityShort at LINE-1.</p>
+<p><strong>Why does this matter?</strong> Without a plan, the first order to arrive would take the capacity and the late ones would simply fail. A plan decides <em>in advance</em> who gets the scarce time and material, and shows which orders will be late and why.</p>
+<p><strong>Key takeaway:</strong> lead time means start early; capacity means you cannot do everything at once. Planning is the shifting in time that those two forces require.</p>`,
     tip: 'Two words carry the whole answer: lead time (nothing is instant) and capacity (you can’t do it all at once). The plan is the shifting-in-time those two forces require.' },
   { q: 'When two orders need the same scarce supply, how is the conflict resolved — and why does that make the planning result order-dependent?',
-    a: 'By <strong>priority</strong>. The solver plans demands <strong>one at a time, in priority order</strong> (order-by-order); the higher-priority demand is planned <em>first</em> and consumes the scarce, Just-In-Time supply, so whatever is left for the lower-priority demand may force it to build ahead, build late, or go short. This is why the outcome is order-dependent: a demand’s fate often has nothing to do with the demand itself — it depends on what the earlier, higher-priority demands already took. (A secondary <strong>fair-share</strong> rule splits supply proportionally among equal-priority demands.)',
+    a: `<p><strong>By priority: the solver plans demands one at a time in priority order, so the higher-priority demand takes the scarce supply first and the next one only sees what is left.</strong></p>
+<p><strong>How it works:</strong></p>
+<ul>
+<li><strong>Sequential planning:</strong> demands are sorted (priority first, then tie-breakers such as due date) and planned one by one, order-by-order.</li>
+<li><strong>First come, first served on supply:</strong> each demand consumes stock, capacity and material; those are gone for every demand planned after it.</li>
+<li><strong>Fallbacks for the later demand:</strong> if Just-In-Time supply is gone, it tries to build ahead, then build late, and only then goes short.</li>
+<li><strong>Fair share:</strong> a secondary rule can split supply proportionally among demands of equal priority.</li>
+</ul>
+<p><strong>Example (the tool's worked network):</strong> the solver plans D1, D4, D2, D3, D5 in that order. D1 (priority 1) is fully on time. D5 (priority 4) is planned last, finds the wheels already used by earlier orders, and <strong>50 of its 60 units go short</strong> with the cause MaterialShort at WHEEL. Nothing about D5 itself is wrong; it simply came last.</p>
+<p><strong>Why is the result order-dependent?</strong> A demand's outcome often depends on what the earlier, higher-priority demands already consumed, not on the demand itself. Change one priority and several other orders can change too.</p>
+<p><strong>What is the trade-off?</strong> Sequential planning is fast and explainable (every shortage traces to a priority and a constraint), but it does not rebalance globally: a low-priority order can go short even where a different allocation would have served everyone a little late.</p>
+<p><strong>Key takeaway:</strong> scarcity plus sequence means priority decides who waits.</p>`,
     tip: 'Scarcity + sequence = priority decides who waits. The loser isn’t "worse" — it just arrived later in the priority order after the stock was gone.' },
   { q: 'What is the difference between an "unconstrained" plan and a "constrained" plan, and why is the unconstrained one a useful fiction?',
-    a: 'An <strong>unconstrained</strong> plan pretends a resource is <em>infinite</em>: every demand is simply built Just-In-Time on its own due date, limited only by lead time. A <strong>constrained</strong> plan must <em>fit</em> each demand into the real, finite capacity available each bucket — so it opens overtime, shifts work to build-ahead and build-late buckets, and, when the window is exhausted, declares a <strong>shortage</strong> with a root-cause reason. The unconstrained run is a useful fiction because it shows the <em>demand signal in its purest form</em> (what you’d need if nothing got in the way), which is the baseline the constrained run is measured against.',
+    a: `<p><strong>An unconstrained plan assumes resources are infinite, so every demand is built Just-In-Time limited only by lead time. A constrained plan has to fit each demand into the real capacity and material available, so it shifts work in time and reports shortages.</strong></p>
+<table>
+<tr><th></th><th>Unconstrained</th><th>Constrained</th></tr>
+<tr><td>Capacity</td><td>Infinite</td><td>Finite per bucket</td></tr>
+<tr><td>Timing</td><td>Every demand Just-In-Time</td><td>JIT where possible, then build-ahead, build-late</td></tr>
+<tr><td>Outcome</td><td>Everything on time (if lead time allows)</td><td>On time, late or short, each with a root cause</td></tr>
+<tr><td>Answers</td><td>"What would we need?"</td><td>"What can we actually do?"</td></tr>
+</table>
+<p><strong>Why is the unconstrained plan useful?</strong></p>
+<ul>
+<li><strong>Pure demand signal:</strong> it shows what the business would need if nothing got in the way.</li>
+<li><strong>Baseline:</strong> comparing it with the constrained plan shows exactly where and when capacity or material is the bottleneck.</li>
+<li><strong>Capacity decisions:</strong> the gap is the case for overtime, a new shift or more supplier volume.</li>
+</ul>
+<p><strong>Example (the tool's worked network):</strong> constrained, only 190 of 280 units are on time: 10 are late and 80 are short. Rerun with unlimited capacity and unlimited wheels and everything is on time except the rush order D4 (due day 3): its lead time is simply too long, and no amount of capacity can fix that.</p>
+<p><strong>Key takeaway:</strong> run both; the difference between them is where the constraints bite.</p>`,
     tip: 'Unconstrained = fantasy, everything JIT, shows pure demand. Constrained = reality, must fit capacity → build-ahead / late / short. You run both to see the gap.' },
 ];
 

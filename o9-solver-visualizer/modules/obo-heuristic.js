@@ -5,13 +5,45 @@ import { sortDemands } from '../sim/scs-engine.js';
 
 export const IQ = [
   { q: 'Is the o9 Supply Chain Solver an optimiser (LP/MIP) or a heuristic, and why does it matter?',
-    a: 'It is a <strong>heuristic</strong>. It plans one demand at a time, in a fixed priority order, honouring hard constraints and relaxing soft ones per the Objective Rank List — rather than solving one global cost function. This makes it fast and predictable at the scale of a real network, and fully explainable: every unit traces to a priority and a constraint. The trade-off is a good, rule-consistent plan, not a provably optimal one.',
+    a: `<p><strong>It is a heuristic: it plans one demand at a time in a fixed priority order, honouring hard constraints and relaxing soft ones according to the Objective Rank List, instead of solving one global cost function.</strong></p>
+<ul>
+<li><strong>Order-by-order (OBO):</strong> each demand is planned to completion before the next one starts.</li>
+<li><strong>Hard constraints:</strong> things that cannot be violated, such as lead time and finite capacity, are always respected.</li>
+<li><strong>Soft constraints:</strong> things that may bend when needed (for example lot sizes or lateness) are relaxed in the order the Objective Rank List gives.</li>
+<li><strong>No hidden cost model:</strong> the ranked objectives <em>are</em> the objective; nothing overrules them behind the scenes.</li>
+</ul>
+<p><strong>Why does it matter?</strong></p>
+<ul>
+<li><strong>For explaining results:</strong> you explain a plan by walking the priority order and the constraints, not by reading shadow prices.</li>
+<li><strong>For changing results:</strong> you change a plan by changing priorities, limits or the Objective Rank List, not cost weights.</li>
+<li><strong>For expectations:</strong> the plan is consistent with the rules, not provably optimal.</li>
+</ul>
+<p><strong>What is the trade-off?</strong> Speed, scale and explainability, in exchange for global optimality: a higher-priority demand keeps its supply even where reallocating it would serve more units overall.</p>
+<p><strong>Key takeaway:</strong> a rules-driven, sequential heuristic — the ranked list is the objective.</p>`,
     tip: 'Say “the Objective Rank List IS the objective” — there is no hidden cost model overruling the order.' },
   { q: 'Two equally-shippable demands need the same scarce stock on the same day. Which one is served, and why?',
-    a: 'The <strong>higher-priority</strong> demand, because it is planned first. Planning is strictly sequential: the first demand consumes the available stock, and the next demand sees only what remains. Quantity, due date and key are tie-breakers <em>after</em> priority (and fair-share priority).',
+    a: `<p><strong>The higher-priority demand, because it is planned first. Planning is strictly sequential: the first demand consumes the stock, and the next one sees only what remains.</strong></p>
+<p><strong>How the order is decided:</strong></p>
+<ul>
+<li><strong>Priority first:</strong> a lower priority number means a higher priority and an earlier turn.</li>
+<li><strong>Tie-breakers after priority:</strong> fair-share priority, then due date, then quantity, then a key sort on the demand's remaining dimensions.</li>
+<li><strong>Then consumption:</strong> the demand planned first takes what it needs; the one after it gets the remainder, then tries build-ahead, build-late, or goes short.</li>
+</ul>
+<p><strong>Example (the tool's worked network):</strong> D4 and D2 both have priority 2. D4 is due on day 3 and D2 on day 9, so the due-date tie-breaker puts D4 first. The full planning order is D1, D4, D2, D3, D5.</p>
+<p><strong>Why does this matter?</strong> Reorder the demands and you change who is met on time. In an interview, the point to make is that the loser is not "worse": it simply came later in the sequence, after the stock was gone.</p>
+<p><strong>Key takeaway:</strong> priority decides the turn; the turn decides who gets scarce supply.</p>`,
     tip: 'This is the whole point of OBO — reorder the demands and you change who is met on time.' },
   { q: 'What are the three timing phases the solver tries for each demand, and in what order?',
-    a: '<strong>JIT → Build-Ahead → Build-Late.</strong> It first tries to arrive exactly on the due date (JIT). If that is infeasible it builds earlier and carries stock, up to the Build-Ahead Limit. If still unmet it allows late supply up to the Build-Late Limit, minimising lateness. Past the Build-Late Limit the demand is short and gets an RCA reason.',
+    a: `<p><strong>JIT, then Build-Ahead, then Build-Late. The solver first tries to deliver exactly on the due date, then earlier (carrying stock), then later (minimising lateness); anything left after that is short.</strong></p>
+<ul>
+<li><strong>JIT (Just-In-Time):</strong> supply arrives exactly on the due date.</li>
+<li><strong>Build-Ahead:</strong> if JIT is infeasible, build earlier and carry the stock, up to the Build-Ahead Limit (BAL).</li>
+<li><strong>Build-Late:</strong> if still unmet, allow late supply, as little late as possible, up to the Build-Late Limit (BLL).</li>
+<li><strong>Short:</strong> whatever is still unmet past the BLL is short, with a root-cause reason.</li>
+</ul>
+<p><strong>Example (the tool's worked network, BAL 2 days, BLL 3 days):</strong> D3 needs 70 units on day 10. JIT fails for part of it because the assembly line is full on day 7 (CapacityShort at LINE-1), and building ahead hits a steel lead time and a wheel shortage. So 60 units arrive on time and <strong>10 arrive one day late</strong>, on day 11 — within the BLL.</p>
+<p><strong>What is the trade-off?</strong> BAL and BLL let planners trade service level against inventory and shortages: a bigger BAL means more stock carried, a bigger BLL means later but fewer short orders. The solver logic itself does not change.</p>
+<p><strong>Key takeaway:</strong> on time if possible, early if needed, late as a last resort, short only past the limits.</p>`,
     tip: 'BAL and BLL are how planners trade service level against inventory and shortages without changing solver logic.' },
 ];
 

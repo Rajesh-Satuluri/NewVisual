@@ -4,13 +4,56 @@ import { gloss } from '../components/glossary-tooltip.js';
 
 export const IQ = [
   { q: 'What is a "net requirement", and how is it computed from demand and inventory?',
-    a: 'The <strong>net requirement</strong> is the quantity the solver must actually <em>create or source</em> after using what it already has. The formula is <code>net requirement = max(0, demand − on-hand + safety stock)</code>. If a demand of 100 meets 30 units of <strong>on-hand</strong> stock and no safety stock, the net requirement is 70 — only that 70 triggers new supply. The <code>max(0, …)</code> matters: if on-hand already covers the demand, the net requirement is zero and the solver creates nothing.',
-    tip: 'Say the formula verbatim — max(0, demand − on-hand + safety stock) — then give the 100/30 → 70 example. The max(0,…) is the detail interviewers listen for.' },
+    a: `<p><strong>The net requirement is the quantity the solver must actually create or source after using what it already has: <code>net requirement = max(0, demand − on-hand + safety stock)</code>.</strong></p>
+<ul>
+<li><strong>Demand:</strong> what is needed at this node and date.</li>
+<li><strong>On-hand:</strong> stock already available, used first.</li>
+<li><strong>Safety stock:</strong> a buffer the node must keep, so it adds to what is needed.</li>
+<li><strong>The max(0, …):</strong> if on-hand already covers the demand (plus buffer), the net requirement is zero and nothing new is created. It never goes negative.</li>
+</ul>
+<p><strong>Example (the tool's worked network):</strong> order D1 needs 80 units of Bike A at the DC, which holds 30 on-hand and has no safety stock. Net requirement = max(0, 80 − 30 + 0) = <strong>50</strong>. Only those 50 trigger new supply, and the pegging confirms it: 30 units come from stock and 50 are moved in from the plant.</p>
+<p><strong>Why does this matter?</strong></p>
+<ul>
+<li><strong>It propagates:</strong> the 50 becomes the demand on the plant, where its own on-hand is netted again, and so on up the chain. Netting happens at every level, not just the top.</li>
+<li><strong>It avoids overbuilding:</strong> gross demand would have triggered 80 units of new supply for 50 units of real need.</li>
+</ul>
+<p><strong>Key takeaway:</strong> gross demand minus what you have, plus the buffer you must keep, floored at zero.</p>`,
+    tip: 'Say the formula — max(0, demand − on-hand + safety stock) — then give a quick example. The max(0,…) is the detail interviewers listen for.' },
   { q: 'What does "lead-time offset" mean, and why does the solver plan <em>backward</em> from the due date?',
-    a: 'The <strong>lead-time offset</strong> is the act of stepping <em>backward</em> over working days from the demand’s due date by the total lead time, to find the date production or an order must <strong>start</strong>. The solver plans backward — customer → distribution → plant → supplier — precisely so that the supply <em>arrives</em> Just-In-Time on the due date: you work out when it’s needed, then subtract the time it takes, repeatedly up the chain. Planning forward from today couldn’t guarantee the arrival date; planning backward from the due date, with lead-time offsets at each hop, does.',
+    a: `<p><strong>A lead-time offset is stepping back from the date something is needed by the time it takes to make, move or buy it, to find when that activity must start. The solver plans backward from the due date so that supply arrives Just-In-Time.</strong></p>
+<p><strong>How it works:</strong></p>
+<ul>
+<li><strong>Start at the due date:</strong> the customer demand sets when the finished item must be at the customer-facing node.</li>
+<li><strong>Subtract each lead time, hop by hop:</strong> customer → distribution → plant → supplier. Each hop's start date becomes the need date for the hop above it.</li>
+<li><strong>Working days:</strong> the offset steps over the calendar's working days, not plain calendar days.</li>
+</ul>
+<p><strong>Example (order D1 in the tool's worked network, due day 9):</strong></p>
+<table>
+<tr><th>Step</th><th>Lead time</th><th>Completes</th><th>Starts</th></tr>
+<tr><td>Move Bike A plant → DC</td><td>2 days</td><td>day 9</td><td>day 7</td></tr>
+<tr><td>Assemble Bike A</td><td>1 day</td><td>day 7</td><td>day 6</td></tr>
+<tr><td>Weld frames</td><td>2 days</td><td>day 6</td><td>day 4</td></tr>
+<tr><td>Buy steel (supplier 1)</td><td>2 days</td><td>day 4</td><td>day 2</td></tr>
+</table>
+<p><strong>Why backward, not forward?</strong> Planning forward from today builds everything as early as possible, which carries inventory and still cannot promise a specific arrival date. Planning backward starts from the date that matters to the customer and gives the <em>latest</em> start that still arrives on time.</p>
+<p><strong>What if the offset lands before today?</strong> Then JIT is impossible; the solver reports a lead-time problem for that part. In the worked network, the rush order D4 is due on day 3 and its chain cannot start early enough, so it goes short with the cause LeadTimePlanBeforeCurrent.</p>
+<p><strong>Key takeaway:</strong> subtract lead time at every hop, starting from the due date, so arrival is just in time.</p>`,
     tip: 'Backward pass = start from the due date and subtract lead time at each hop up the chain, so arrival is JIT. "Offset" = stepping back over working days.' },
   { q: 'In one line each: what are a BOM, a routing, and pegging?',
-    a: 'A <strong>BOM (Bill of Materials)</strong> is the <em>recipe</em> — which components, and how many, go into one unit of a parent item. A <strong>routing</strong> is the <em>process</em> — the ordered operations, and the resources they use, needed to build the item. <strong>Pegging</strong> is the <em>audit trail</em> — the traceable link from a demand back to the exact supply (and the material and capacity) that was used to fill it. BOM = what it’s made of; routing = how it’s made; pegging = proof of which supply met which demand.',
+    a: `<p><strong>A BOM says what an item is made of, a routing says how and where it is made, and pegging records which supply actually met which demand.</strong></p>
+<ul>
+<li><strong>BOM (Bill of Materials):</strong> the recipe — which components, and how many of each, go into one unit of the parent item.</li>
+<li><strong>Routing:</strong> the process — the operations needed to build the item and the resources (lines, machines) they use.</li>
+<li><strong>Pegging:</strong> the audit trail — the link from a demand back to the exact supply, material and capacity used to fill it.</li>
+</ul>
+<p><strong>Example (the tool's worked network):</strong></p>
+<ul>
+<li><strong>BOM:</strong> one Bike A = 1 frame + 1 wheel set; one frame = 2 steel tubes.</li>
+<li><strong>Routing:</strong> Bike A is assembled on the assembly line LINE-1; frames are welded in the weld cell.</li>
+<li><strong>Pegging:</strong> order D1 is traced to 30 bikes from DC stock plus 50 assembled on day 7, back to the frames, wheels and steel they used.</li>
+</ul>
+<p><strong>Key differences:</strong> the BOM and routing are <em>inputs</em> (master data the solver plans with); pegging is an <em>output</em> the solver produces after planning.</p>
+<p><strong>Key takeaway:</strong> BOM = what, routing = how, pegging = which supply served which demand.</p>`,
     tip: 'Three nouns, three roles: BOM = recipe (what), routing = process (how), pegging = trace (which supply → which demand).' },
 ];
 

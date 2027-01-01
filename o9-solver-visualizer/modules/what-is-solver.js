@@ -3,21 +3,48 @@ import { EventPacket, drawRoundRect } from '../components/canvas-primitives.js';
 import { gloss } from '../components/glossary-tooltip.js';
 
 export const IQ = [
-  {
-    q: 'What is the o9 Supply Chain Solver, architecturally?',
-    a: 'It is a heuristic planning engine packaged as a <strong>global plugin inside the o9 GraphCube server</strong> (<code>o9.GraphCube.Plugins.SupplyChainSolver</code>). A global plugin is server-side code that does specialised computation that is hard or impossible in the rules framework. It reads the planning model (demand, supply, network, constraints) from the GraphCube, computes a time-phased plan, and writes the results back as measures. It is not a separate product or an external optimiser — it runs in-process against the in-memory cube.',
-    tip: 'Say "it’s a GraphCube server plugin, not an LP solver" — it signals you know where it runs and what it is.'
-  },
-  {
-    q: 'What are the two ways the solver can be invoked, and which is typical?',
-    a: 'A plugin can run <strong>(1) as part of active rules</strong> via the <code>declare plugin</code> command, or <strong>(2) as a standalone execution</strong> via the <code>exec the plugin</code> command. SCS is <em>most often run standalone</em>: in that mode it reads its inputs from the GraphCube, does the computation, and writes the output back — and exactly which measures it reads and where it writes are defined by the <strong>SCS configuration</strong> (so different instances can have different I/O).',
-    tip: 'Mention that the config — not hard-coded wiring — defines the solver’s input/output measures; that’s why one tenant can run many SCS instances.'
-  },
-  {
-    q: 'Why is SCS a heuristic rather than a cost-minimising optimiser?',
-    a: 'Because it plans order-by-order against a ranked list of objectives (the Objective Rank List) instead of solving one global cost function. This is fast and predictable at the scale of a real network (millions of order/lane/day combinations), and it is explainable: every decision traces to a priority and a constraint. The trade-off is that it finds a good, rule-consistent plan — not a provably optimal one.',
-    tip: 'Mention explainability and scale as the reasons a heuristic is chosen over an LP/MIP in practice.'
-  },
+  { q: 'What is the o9 Supply Chain Solver, architecturally?',
+    a: `<p><strong>It is a heuristic planning engine packaged as a global plugin inside the o9 GraphCube server (<code>o9.GraphCube.Plugins.SupplyChainSolver</code>). It runs in-process against the in-memory cube; it is not a separate product or an external optimiser.</strong></p>
+<ul>
+<li><strong>Global plugin:</strong> server-side code for specialised computation that would be hard or impossible to express in the rules framework.</li>
+<li><strong>Reads:</strong> the planning model from the GraphCube — demand, supply, network, constraints.</li>
+<li><strong>Computes:</strong> a time-phased, constrained plan.</li>
+<li><strong>Writes back:</strong> the results as measures in the GraphCube, where planners see them in the UI.</li>
+<li><strong>Configured, not hard-wired:</strong> the SCS configuration defines which measures it reads and writes.</li>
+</ul>
+<p><strong>Why does this matter?</strong></p>
+<ul>
+<li><strong>No data movement:</strong> running inside the cube avoids exporting the model to an external solver and importing results back.</li>
+<li><strong>Several instances:</strong> because inputs and outputs come from configuration, one tenant can run different SCS setups (for example, a constrained and an unconstrained run).</li>
+</ul>
+<p><strong>Key takeaway:</strong> a GraphCube server plugin that reads the model, plans, and writes measures back — not an LP solver bolted on outside.</p>`,
+    tip: 'Say "it’s a GraphCube server plugin, not an LP solver" — it signals you know where it runs and what it is.' },
+  { q: 'What are the two ways the solver can be invoked, and which is typical?',
+    a: `<p><strong>A plugin can run as part of active rules (the <code>declare plugin</code> command) or as a standalone execution (the <code>exec the plugin</code> command). SCS is most often run standalone.</strong></p>
+<ul>
+<li><strong>Active rules (<code>declare plugin</code>):</strong> the plugin takes part in the rules framework, running as part of rule evaluation.</li>
+<li><strong>Standalone (<code>exec the plugin</code>):</strong> an explicit execution. SCS reads its inputs from the GraphCube, computes the plan and writes the outputs back.</li>
+<li><strong>Configuration decides the I/O:</strong> in either mode, the SCS configuration defines exactly which measures are read and where results are written.</li>
+</ul>
+<p><strong>Why is standalone typical?</strong> A supply plan is a heavy, batch computation run at defined points (for example, a nightly or weekly planning run), not something to recompute on every cell edit. Running it explicitly gives control over when it runs and on which data.</p>
+<p><strong>Key takeaway:</strong> two modes, standalone is the norm, and the configuration — not hard-coded wiring — defines the solver's inputs and outputs.</p>`,
+    tip: 'Mention that the config — not hard-coded wiring — defines the solver’s input/output measures; that’s why one tenant can run many SCS instances.' },
+  { q: 'Why is SCS a heuristic rather than a cost-minimising optimiser?',
+    a: `<p><strong>Because it plans order-by-order against a ranked list of objectives (the Objective Rank List) instead of minimising one global cost function. That makes it fast at real-network scale and fully explainable; the price is a good, rule-consistent plan rather than a provably optimal one.</strong></p>
+<p><strong>Advantages:</strong></p>
+<ul>
+<li><strong>Scale and speed:</strong> real networks have millions of order, lane and day combinations; a sequential heuristic handles them in predictable time.</li>
+<li><strong>Explainability:</strong> every unit traces to a priority and a constraint, so a planner can see why an order is late.</li>
+<li><strong>Predictability:</strong> the same inputs give the same plan, and a priority change has a traceable effect.</li>
+</ul>
+<p><strong>Disadvantages:</strong></p>
+<ul>
+<li><strong>Not globally optimal:</strong> once a higher-priority demand takes supply, it is not reconsidered, even if another allocation would serve more orders.</li>
+<li><strong>Order-dependent:</strong> results hinge on demand sorting.</li>
+</ul>
+<p><strong>Example (the tool's worked network):</strong> the low-priority order D5 goes 50 units short because earlier orders used the wheels. An optimiser minimising total shortage might have spread the wheels differently; SCS deliberately does not, because priority 1–3 orders come first by design.</p>
+<p><strong>Key takeaway:</strong> a heuristic trades provable optimality for speed, scale and explainability.</p>`,
+    tip: 'Mention explainability and scale as the reasons a heuristic is chosen over an LP/MIP in practice.' },
 ];
 
 export function mount(container) {

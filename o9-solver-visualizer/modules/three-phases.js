@@ -4,13 +4,53 @@ import { gloss } from '../components/glossary-tooltip.js';
 
 export const IQ = [
   { q: 'Walk through the three timing phases the solver tries for a single demand.',
-    a: '<strong>JIT → Build-Ahead → Build-Late.</strong> For each demand, during its backward traversal, the solver first tries to arrive <em>exactly on the due date</em> (JIT). If capacity/material make that infeasible, it looks <strong>earlier</strong>, one bucket at a time, carrying the stock — up to the <strong>Build-Ahead Limit (BAL)</strong>. If still unmet, it does a second pass looking <strong>later</strong>, one bucket at a time, minimising lateness — up to the <strong>Build-Late Limit (BLL)</strong>. Anything still unmet past the BLL is <strong>short</strong>, with an RCA reason.',
+    a: `<p><strong>JIT, then Build-Ahead in the same pass, then Build-Late in a second pass; anything still unmet is short.</strong></p>
+<p><strong>How it works:</strong></p>
+<ol>
+<li><strong>JIT:</strong> during the backward traversal, the solver tries to have supply arrive exactly on the due date.</li>
+<li><strong>Build-Ahead:</strong> if capacity or material make that infeasible, it looks <em>earlier</em>, one bucket at a time, carrying the stock forward, up to the Build-Ahead Limit (BAL).</li>
+<li><strong>Build-Late (second pass):</strong> for whatever is still unmet, it looks <em>later</em>, one bucket at a time, choosing the least-late option, up to the Build-Late Limit (BLL).</li>
+<li><strong>Short:</strong> anything unmet past the BLL is short and gets a root-cause (RCA) reason.</li>
+</ol>
+<p><strong>Example (order D3 in the tool's worked network: 70 units, due day 10, BAL 2, BLL 3):</strong></p>
+<table>
+<tr><th>Phase</th><th>What happened</th></tr>
+<tr><td>JIT</td><td>Blocked for part of the quantity: the assembly line is full on day 7 (CapacityShort at LINE-1)</td></tr>
+<tr><td>Build-Ahead</td><td>Blocked too: a steel supplier's lead time and the wheel shortage stop earlier builds</td></tr>
+<tr><td>Build-Late</td><td>Succeeds: the remaining 10 units arrive on day 11, one day late</td></tr>
+</table>
+<p>Result: 60 on time, 10 late, none short.</p>
+<p><strong>Key takeaway:</strong> JIT and build-ahead happen in one pass; build-late is a separate pass for the leftover quantity.</p>`,
     tip: 'Stress that JIT and build-ahead happen in one pass, and build-late is a separate second pass for the leftover quantity.' },
   { q: 'What do BAL and BLL let a planner trade off, without touching solver logic?',
-    a: 'They bound how far the solver may bend time. A larger <strong>BAL</strong> permits more pre-building → higher on-time service but more carried inventory. A larger <strong>BLL</strong> permits more lateness → fewer hard shortages but later deliveries. Tightening them does the reverse. So BAL/BLL are the dials for trading <strong>service level ⇄ inventory ⇄ shortage</strong> — pure configuration, the heuristic is unchanged.',
+    a: `<p><strong>They bound how far the solver may bend time, so they are the dials for trading service level against inventory against shortages, with the heuristic itself unchanged.</strong></p>
+<table>
+<tr><th>Change</th><th>Gain</th><th>Cost</th></tr>
+<tr><td>Larger BAL (Build-Ahead Limit)</td><td>More demand met on time</td><td>More inventory carried, for longer</td></tr>
+<tr><td>Smaller BAL</td><td>Less inventory</td><td>More late or short demand</td></tr>
+<tr><td>Larger BLL (Build-Late Limit)</td><td>Fewer hard shortages</td><td>Later deliveries</td></tr>
+<tr><td>Smaller BLL</td><td>No very late deliveries</td><td>More demand reported short</td></tr>
+</table>
+<p><strong>Example (the tool's worked network, BAL 2, BLL 3):</strong> D3's last 10 units arrive one day late, inside the 3-day BLL. With a BLL of 0 the solver would not be allowed to deliver late, and those 10 units would be reported short instead.</p>
+<p><strong>When to use which:</strong></p>
+<ul>
+<li><strong>Perishable or expensive-to-hold items:</strong> keep BAL small.</li>
+<li><strong>Customers who accept a short delay:</strong> a generous BLL keeps orders alive instead of cancelling them.</li>
+<li><strong>Customers who reject late deliveries:</strong> a small BLL shows the true shortage so it can be escalated.</li>
+</ul>
+<p><strong>Key takeaway:</strong> BAL and BLL are configuration, not logic: the service, inventory and shortage control panel.</p>`,
     tip: 'Frame BAL/BLL as the service-vs-inventory-vs-shortage control surface.' },
   { q: 'If build-ahead could also satisfy the demand, why would the solver ever choose to go late?',
-    a: 'It wouldn’t, for the same quantity — build-ahead is tried first and is preferred over lateness. Build-late only fires for the portion of the demand that <em>no</em> JIT or in-limit build-ahead bucket could cover (e.g. every earlier bucket up to the BAL is capacity-full, or the lead time runs before plan start). Among the late options it then picks the <strong>least-late</strong> feasible bucket.',
+    a: `<p><strong>It wouldn't, for the same quantity: build-ahead is tried first and preferred over lateness. Build-late only fires for the part of a demand that no JIT or in-limit build-ahead bucket could cover.</strong></p>
+<p><strong>When build-late fires:</strong></p>
+<ul>
+<li><strong>Every earlier bucket is blocked:</strong> all buckets back to the BAL are full on capacity or lack material.</li>
+<li><strong>Lead time runs out:</strong> building earlier would need to start before the plan's start date.</li>
+<li><strong>Then least-late first:</strong> among the late options it picks the earliest feasible bucket, up to the BLL.</li>
+</ul>
+<p><strong>It works per quantity, not per demand:</strong> one demand can be split, part on time and part late.</p>
+<p><strong>Example (the tool's worked network):</strong> D3 (70 units, due day 10) gets 60 units on time. For the last 10, JIT is blocked by the full assembly line and building ahead is blocked by steel lead time and the wheel shortage, so only then are they built late — on day 11, the least-late feasible day.</p>
+<p><strong>Key takeaway:</strong> late is the last resort, decided per unit of quantity, and always the least-late option available.</p>`,
     tip: 'Key nuance: it’s per-quantity — part of a demand can be JIT while the remainder is built late.' },
 ];
 
