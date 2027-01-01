@@ -3,14 +3,71 @@ import { drawRoundRect, drawArrow } from '../components/canvas-primitives.js';
 
 export const IQ = [
   { q: 'A constrained run leaves a demand short. What exactly does RCA give the planner, and what does a single RCA record contain?',
-    a: 'When a demand is <strong>not met or is delayed</strong>, SCS performs <strong>Root Cause Analysis</strong> — it "provides visibility on the root causes as to why the demands are not planned on the preferred path." The point is actionability: <em>"If materials are short, they can negotiate better with their suppliers. If capacity is short, then they can see if some processes need to be outsourced."</em> Each RCA record names the binding constraint and its size. The material example writes these columns: <strong>Constraint Item, Constraint Loc, Activity, Problem Type, Constraint bucket, DemandID, Demand Due, Demand Item, Demand Loc, RCA Qty</strong> (for a capacity record the first two columns become a single <strong>Constraint Resource</strong>). The <strong>Problem Type</strong> is the root cause (e.g. <code>MaterialShort</code>, <code>CapacityShort</code>), the <strong>RCA Qty</strong> is how much was short/late, and the <strong>Constraint bucket</strong> is where the constraint actually bit. Shortness and lateness themselves are written to the Delivery Plan measures — <strong>Total Short Quantity</strong>, <strong>Total Late Quantity</strong>, <strong>Weighted Late Quantity</strong> (Σ late qty × buckets-from-current) — and the committed/available bucket to the <strong>Commit Date</strong> measure.',
+    a: `<p><strong>Root Cause Analysis tells the planner <em>which</em> constraint stopped a demand from being planned on its preferred path, <em>where</em> and <em>when</em> it bit, and <em>by how much</em>. Each RCA record names that constraint and ties it to the demand.</strong></p>
+<p><strong>What a record contains (material example):</strong></p>
+<ul>
+<li><strong>Constraint Item / Constraint Loc:</strong> where the constraint is. For a capacity record these become a single <strong>Constraint Resource</strong>.</li>
+<li><strong>Activity:</strong> the activity involved.</li>
+<li><strong>Problem Type:</strong> the root cause, such as <code>MaterialShort</code> or <code>CapacityShort</code>.</li>
+<li><strong>Constraint bucket:</strong> when the constraint bit.</li>
+<li><strong>DemandID, Demand Due, Demand Item, Demand Loc:</strong> the affected demand.</li>
+<li><strong>RCA Qty:</strong> how much was short or late because of it.</li>
+</ul>
+<p><strong>Why it matters:</strong> it makes the shortage actionable — a material shortage points to a supplier conversation, a capacity shortage to options such as outsourcing a process.</p>
+<p><strong>Example (the tool's worked network):</strong></p>
+<table>
+<tr><th>Demand</th><th>Problem Type</th><th>Constraint</th><th>Bucket</th><th>Qty</th></tr>
+<tr><td>D3</td><td>CapacityShort</td><td>LINE-1</td><td>day 7</td><td>10 late</td></tr>
+<tr><td>D4</td><td>LeadTimePlanBeforeCurrent</td><td>ASSY-B</td><td>day 1</td><td>30 short</td></tr>
+<tr><td>D5</td><td>MaterialShort</td><td>WHEEL</td><td>day 9</td><td>50 short</td></tr>
+</table>
+<p><strong>Where the quantities also show up:</strong> shortness and lateness are written to the Delivery Plan (Total Short, Total Late, Weighted Late Quantity), and the committed bucket to Commit Date.</p>
+<p><strong>Key takeaway:</strong> RCA = which constraint bound this demand, where, when and by how much — Problem Type, Constraint bucket and RCA Qty, tied to the DemandID.</p>`,
     tip: 'Lead with "RCA = WHICH constraint bound this demand, and by how much." Then name the record columns: Problem Type + Constraint bucket + RCA Qty, pegged to the DemandID.' },
   { q: 'What is the difference between a Material Short and a Capacity Short problem type, and how does the reported quantity differ for CapacityShort vs RegularCapacityShort?',
-    a: 'RCA groups problem types into three broad constraints: <strong>Material</strong>, <strong>Capacity</strong> and <strong>Storage</strong>. A <strong>Material Constraint</strong> ("problems caused due to Material") covers <code>MaterialShort</code>, <code>LeadTimePlanBeforeCurrent</code>, <code>FrozenPeriod</code>, <code>Effectiveness</code>, <code>NoBuild</code>, <code>Holiday</code> and others — <em>"the actual material shortages at most upstream nodes are reported as MaterialShort."</em> A <strong>Capacity Constraint</strong> ("problems caused due to Capacity or Resource") takes <code>CapacityShort</code>, <code>RegularCapacityShort</code> or <code>ARCConstraint</code>. The reported quantity differs: for <strong>CapacityShort</strong> "only the regular capacity band is defined as available capacity"; for <strong>RegularCapacityShort</strong> the demand is short "<em>after utilizing regular and overtime capacity bands</em>", and the constraint "is reported in terms of the units of Regular Capacity at JIT time bucket required to build the order on time." <code>ARCConstraint</code> is reported "just for visibility" when Alternate Resource Consolidation forces a delay — adding capacity would not help.',
+    a: `<p><strong>RCA groups problem types into Material, Capacity and Storage constraints. Material problems come from material (MaterialShort, lead time, frozen periods and similar); capacity problems mean a resource is full. CapacityShort counts only the regular band as available, while RegularCapacityShort means the demand is short even after regular <em>and</em> overtime bands.</strong></p>
+<p><strong>Material constraint types:</strong></p>
+<ul>
+<li><strong><code>MaterialShort</code>:</strong> the actual shortage, reported at the most upstream nodes.</li>
+<li><strong>Others in the group:</strong> <code>LeadTimePlanBeforeCurrent</code>, <code>FrozenPeriod</code>, <code>Effectiveness</code>, <code>NoBuild</code>, <code>Holiday</code> and more.</li>
+</ul>
+<p><strong>Capacity constraint types:</strong></p>
+<table>
+<tr><th>Type</th><th>Meaning</th><th>Reported quantity</th></tr>
+<tr><td><code>CapacityShort</code></td><td>The resource is short</td><td>Only the regular capacity band counts as available</td></tr>
+<tr><td><code>RegularCapacityShort</code></td><td>Short after using regular and overtime bands</td><td>Units of Regular capacity needed at the JIT bucket to build the order on time</td></tr>
+<tr><td><code>ARCConstraint</code></td><td>Alternate Resource Consolidation forced a delay</td><td>Reported for visibility only — adding capacity would not help</td></tr>
+</table>
+<p><strong>Example (the tool's worked network):</strong> D5 is short because there are not enough wheel sets left for it — <code>MaterialShort</code> at WHEEL. D3 is late because the assembly line is full on day 7 — <code>CapacityShort</code> at LINE-1. D4 falls in the material group too, as <code>LeadTimePlanBeforeCurrent</code>: its chain would have to start before the plan's first day.</p>
+<p><strong>Key differences:</strong> material can be carried over between buckets, so a material shortage is about quantity arriving in time; capacity expires every bucket, so a capacity shortage is about a full resource at a specific time.</p>
+<p><strong>Key takeaway:</strong> Material = short at an upstream material node; Capacity = the resource is full; RegularCapacityShort = even overtime was exhausted, expressed as Regular capacity needed at JIT.</p>`,
     tip: 'Material = short at the upstream material node (can be carried over); Capacity = the resource is full (expires per bucket). RegularCapacityShort means even overtime bands were exhausted, and the qty is expressed as Regular capacity needed at JIT.' },
   { q: 'Walk through the RCA "flavors" (Pegging, Additive, OBO, Cascading, WIP, SS) and where RCA sits in the solver execution order. Why does OBO/Additive RCA exist at all when there is already Pegging RCA?',
-    a: 'SCS supports several RCA variants: <strong>Pegging-Based Constraint Report</strong>, <strong>Additive RCA</strong>, <strong>OBO RCA</strong>, <strong>Cascading RCA</strong>, <strong>WIP RCA</strong> and <strong>SS RCA</strong>. They differ in how they release supply and report: <strong>Additive</strong> "unplans demands / releases all supplies at once" and gives <em>aggregate</em> constraints for a <em>set</em> of short/late demands (avoiding double-counting), whereas <strong>OBO</strong> ("one-by-one") "unplans demands / releases supplies one by one." <strong>Cascading</strong> extends OBO to report not just at the JIT bucket but at JIT+1, JIT+2 … up to a limit. Pegging RCA has a real limitation — <em>"if it finds a suitable pegging, it doesn\'t report RCA"</em> — so a short/late demand can end up with <em>no</em> RCA; "this is one of the reasons why OBO RCA originated," and OBO "theoretically supersedes the traditional pegging based OBO RCA." In the solver order (per Debug), RCA runs late: <strong>WIP planning &amp; WIP RCA</strong> (step 4) → Demand Planning → SS Planning → <strong>OBO RCA</strong> (step 14) → Peggings → <strong>Additive Demand RCA</strong> (17) → <strong>SS RCA</strong> (18) → RCA Peggings → <strong>Zero-qty Additive RCA</strong> (20). All RCAs honour the Objective Rank List — <em>"If ORL is {Late, Band} then RCA will also report accordingly, opening up bands prior to lateness."</em>',
-    tip: 'Key insight: Pegging RCA can miss a root cause when it finds any valid pegging — OBO/Additive re-plan unconstrained to always surface a cause. Additive = aggregate/additive for a set; OBO = one-by-one; Cascading = OBO across JIT+n buckets.' },
+    a: `<p><strong>SCS has six RCA variants. They exist because Pegging-based RCA has a gap: if it finds any suitable pegging it reports nothing, so a short or late demand can end up with no root cause. OBO and Additive RCA unplan demands and release supply so that a cause is still reported.</strong></p>
+<table>
+<tr><th>Variant</th><th>How it works</th></tr>
+<tr><td>Pegging-Based Constraint Report</td><td>Derives causes from the pegging; reports nothing when a suitable pegging exists</td></tr>
+<tr><td>OBO RCA</td><td>Unplans demands and releases supplies one by one</td></tr>
+<tr><td>Additive RCA</td><td>Unplans demands and releases all supplies at once, giving aggregate constraints for a <em>set</em> of short or late demands without double-counting</td></tr>
+<tr><td>Cascading RCA</td><td>Extends OBO to report at JIT+1, JIT+2 … up to a limit, not only at the JIT bucket</td></tr>
+<tr><td>WIP RCA</td><td>Root causes for WIP</td></tr>
+<tr><td>SS RCA</td><td>Root causes for safety stock</td></tr>
+</table>
+<p><strong>Why OBO exists:</strong> the pegging gap is one of the reasons OBO RCA was created, and OBO theoretically supersedes the traditional pegging-based report.</p>
+<p><strong>Where RCA runs in the solver order:</strong></p>
+<ol>
+<li><strong>Step 4:</strong> WIP planning and WIP RCA.</li>
+<li><strong>Then:</strong> demand planning and safety stock planning.</li>
+<li><strong>Step 14:</strong> OBO RCA.</li>
+<li><strong>Step 15:</strong> peggings.</li>
+<li><strong>Step 17:</strong> Additive demand RCA.</li>
+<li><strong>Step 18:</strong> SS RCA.</li>
+<li><strong>Step 19:</strong> RCA peggings.</li>
+<li><strong>Step 20:</strong> zero-quantity Additive RCA.</li>
+</ol>
+<p><strong>All variants honour the Objective Rank List:</strong> with an ORL of {Late, Band}, RCA also opens bands before reporting lateness.</p>
+<p><strong>Key takeaway:</strong> pegging RCA can miss a cause when any valid pegging exists; OBO (one by one) and Additive (all at once, for a set) re-plan to always find one, and Cascading extends OBO across later buckets.</p>`,
+    tip: 'Key insight: Pegging RCA can miss a root cause when it finds any valid pegging — OBO/Additive re-plan to always surface a cause. Additive = aggregate/additive for a set; OBO = one-by-one; Cascading = OBO across JIT+n buckets.' },
 ];
 
 // ── RCA model (grounded in the SCS_Output wiki worked examples) ──────────────

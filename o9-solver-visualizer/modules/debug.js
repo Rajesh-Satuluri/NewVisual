@@ -3,13 +3,63 @@ import { drawRoundRect } from '../components/canvas-primitives.js';
 
 export const IQ = [
   { q: 'After a solver run, what are the three core correctness checks you use to quickly validate that the plan is sane, and what does each one mean?',
-    a: 'The quick validity gate is three things that must <strong>not</strong> be present. The wiki\'s sanity-check script reports six items — <em>Demand Supportability, Detailed Statistics of Demand, Negative on Hand, Capacity Overload, Sigma Pegging = Plan across all, BOH and ER stats</em> — but when you <em>interpret the output</em> only three are hard correctness checks: <strong>1) Negative On Hand</strong> — no material node may show a projected on-hand below zero (you cannot consume stock you do not have); <strong>2) Capacity Overload</strong> — no resource bucket may be loaded beyond its available capacity; <strong>3) Σ Pegging = Plan</strong> — the sum of the peggings must reconcile to the plan quantity across <em>all</em>, with no mismatch. The wiki is explicit: <em>"There should not be Negative on Hand, or Capacity Overload, or Sigma Pegging = Plan mismatch"</em>. Supportability and the demand statistics are project-specific, and <em>"No problem on BOH and ER as well"</em> — those are context, not pass/fail gates.',
-    tip: 'Name the three in one breath — Negative On Hand, Capacity Overload, Σ Pegging = Plan — and quote the line: "there should not be ... mismatch". Flag that supportability + stats are project-specific, not correctness gates.' },
+    a: `<p><strong>Three things must <em>not</em> be present: negative on hand, capacity overload, and a mismatch between the sum of peggings and the plan. The sanity-check script reports more, but those other items are context, not pass/fail checks.</strong></p>
+<p><strong>The three hard checks:</strong></p>
+<ol>
+<li><strong>No Negative On Hand:</strong> no material node may show projected on-hand below zero — you cannot consume stock you do not have.</li>
+<li><strong>No Capacity Overload:</strong> no resource bucket may be loaded beyond its available capacity.</li>
+<li><strong>Σ Pegging = Plan:</strong> the peggings must add up to the planned quantity, across all of the plan.</li>
+</ol>
+<p><strong>What the script reports in total:</strong> Demand Supportability, Detailed Statistics of Demand, Negative on Hand, Capacity Overload, Sigma Pegging = Plan across all, and BOH and ER stats. Supportability and the demand statistics are project-specific, and BOH / ER should simply show no problems.</p>
+<p><strong>Example (the tool's worked network):</strong></p>
+<ul>
+<li><strong>On hand:</strong> no node goes below zero on any day.</li>
+<li><strong>Capacity:</strong> LINE-1 peaks at exactly its 60 per day on days 6 and 7 — full, never over.</li>
+<li><strong>Pegging:</strong> for every demand, the quantity pegged at the demand equals what was delivered — D1's 30 from stock plus 50 moved in equals its 80.</li>
+</ul>
+<p><strong>Key takeaway:</strong> no negative on hand, no capacity overload, no Σ pegging ≠ plan mismatch; supportability and statistics are context.</p>`,
+    tip: 'Name the three in one breath — Negative On Hand, Capacity Overload, Σ Pegging = Plan. Flag that supportability + stats are project-specific, not correctness gates.' },
   { q: 'Walk through the order in which the SCS solver executes internally when you invoke it.',
-    a: 'The wiki lists the plugin\'s internal order as roughly 23 steps. <strong>Setup:</strong> (1) start of plugin execution &amp; parameter/config validation, (2) delete/truncate of output tables, (3) data loading from LS into SCS memory (demand &amp; network data). <strong>Planning:</strong> (4) WIP planning &amp; WIP RCA (WIP RCA is flag-based), (6) Demand Planning / OBO plan, (8) Safety Stock Planning, (10) RePlanning of late &amp; short demands (flag-based), (12) Push Planning for no-carry resolution (flag-based), (13) Min Res utilization. Notice <strong>Excess cleanup (flag-based)</strong> is interleaved at steps <strong>5, 7, 9, 11</strong> — it "can occur at different stages", which is why it is not a single line. <strong>RCA &amp; output:</strong> (14) OBO RCA and Replan In OBO RCA, (15) Peggings, (16) Exports (write output from SCS back to LS), (17) Additive Demand RCA &amp; exports, (18) SS RCA &amp; exports, (19) RCA Peggings &amp; exports (flag-based), (20) Zero-qty additive RCA &amp; exports. <strong>Finish:</strong> (21) finished solver run with a summary of records written and time per main stage, (22) active rule execution starts (LS incremental plan), (23) plugin execution finished — the <em>"Total Solver run time"</em> is the actual plugin time, and the gap to overall time is the post-solver LS incremental / active-rule work.',
+    a: `<p><strong>About 23 steps in four stages: setup, planning, RCA / peggings / exports, and finish. Excess clean-up is flag-based and recurs between the planning phases rather than sitting at one step.</strong></p>
+<table>
+<tr><th>Stage</th><th>Steps</th></tr>
+<tr><td>Setup</td><td>(1) start and parameter / config validation · (2) delete or truncate output tables · (3) load demand and network data from LS into SCS memory</td></tr>
+<tr><td>Planning</td><td>(4) WIP planning and WIP RCA (flag-based) · (6) demand planning / OBO plan · (8) safety stock planning · (10) re-planning of late and short demands (flag-based) · (12) push planning for no-carry resolution (flag-based) · (13) min resource utilisation</td></tr>
+<tr><td>Excess clean-up</td><td>Flag-based, at steps (5), (7), (9) and (11) — between the planning phases</td></tr>
+<tr><td>RCA and output</td><td>(14) OBO RCA and replan in OBO RCA · (15) peggings · (16) exports back to LS · (17) Additive demand RCA and exports · (18) SS RCA and exports · (19) RCA peggings and exports (flag-based) · (20) zero-quantity Additive RCA and exports</td></tr>
+<tr><td>Finish</td><td>(21) run summary: records written and time per main stage · (22) active rule execution (LS incremental plan) · (23) plugin finished</td></tr>
+</table>
+<p><strong>Points worth calling out:</strong></p>
+<ul>
+<li><strong>Demand before safety stock:</strong> demand planning (6) runs before safety stock planning (8).</li>
+<li><strong>Peggings before exports:</strong> step 15 comes before step 16.</li>
+<li><strong>Run time vs overall time:</strong> "Total Solver run time" is the plugin itself; the gap to the overall time is the LS incremental plan and active-rule work after the solver.</li>
+</ul>
+<p><strong>Key takeaway:</strong> setup → plan (WIP, demand, SS, replan, push, min-res) → RCA, peggings, exports → finish, with excess clean-up recurring at 5, 7, 9 and 11.</p>`,
     tip: 'Group it: setup → plan (WIP, Demand/OBO, SS, Replan, Push, MinRes) → RCA/Peggings/Exports → finish. Call out that Excess cleanup is flag-based and recurs between the planning phases (5/7/9/11), and that Peggings (15) come before Exports (16).' },
   { q: 'A run looks finished but you need to read what the solver actually did and where the time went. What outputs and debug handles does SCS give you?',
-    a: 'Two families. <strong>Runtime metrics</strong> are printed in the log after a run: <em>Total Plan Time</em> is from WIP planning to the end of OBO RCA; <em>Total WIP Plan Time</em>, <em>Total Demand Plan Time</em> (start to finish of plan generation), <em>Total Demand RePlan Time</em>, <em>Total Inventory Plan Time</em> (safety-stock planning), <em>Total Write Time</em> (export plan through end of demand peggings), <em>Total Additive RCA Time</em>, <em>Total ZeroQty RCA Time</em>, and <em>Total Solver Run Time</em> (the whole run). Reading these tells you which stage dominates — e.g. if Demand Planning is slow, the log even prints "Planned N out of M demands", and you can cap it with <code>No Of Demands To Plan</code>. <strong>Debug handles (traces)</strong> let you follow a specific object: <em>Demand Trace</em> (set &gt; 0 on an order to log its full supply-chain traversal for material &amp; capacity), <em>Material Node Trace</em>, <em>Capacity Trace</em>, <em>Safety Stock Trace</em>, and <em>WIP Trace</em> (Production / Consumption / Capacity) — plus Excess Clean-up, Min Utilization and Push Planning traces for those specific workflows. The wiki warns traces are <em>performance intensive and should never be used in production</em>.',
+    a: `<p><strong>Runtime metrics in the log tell you <em>where the time went</em>; traces tell you <em>why</em> a specific demand, node or resource was planned the way it was.</strong></p>
+<p><strong>Runtime metrics (printed after a run):</strong></p>
+<table>
+<tr><th>Metric</th><th>Covers</th></tr>
+<tr><td>Total Plan Time</td><td>WIP planning to the end of OBO RCA</td></tr>
+<tr><td>Total WIP / Demand / Demand RePlan Time</td><td>Each planning stage</td></tr>
+<tr><td>Total Inventory Plan Time</td><td>Safety stock planning</td></tr>
+<tr><td>Total Write Time</td><td>Plan export through the end of demand peggings</td></tr>
+<tr><td>Total Additive RCA / ZeroQty RCA Time</td><td>The RCA passes</td></tr>
+<tr><td>Total Solver Run Time</td><td>The whole run</td></tr>
+</table>
+<p>If demand planning dominates, the log also prints "Planned N out of M demands", and <code>No Of Demands To Plan</code> can cap the number planned.</p>
+<p><strong>Traces (follow one object):</strong></p>
+<ul>
+<li><strong>Demand Trace:</strong> set &gt; 0 on an order to log its full supply chain traversal for material and capacity.</li>
+<li><strong>Material Node, Capacity and Safety Stock Traces:</strong> follow a node, a resource, or safety stock planning.</li>
+<li><strong>WIP Trace:</strong> production, consumption and capacity for WIP.</li>
+<li><strong>Workflow traces:</strong> for excess clean-up, min utilisation and push planning.</li>
+</ul>
+<p><strong>Caveat:</strong> traces are performance-intensive and should never be used in production.</p>
+<p><strong>Example (the tool's engine, which logs every decision like a demand trace):</strong> D1's trace for steel reads: need 68 on day 4 → split 41 / 27 between the suppliers → supplier 2 fails on lead time → 18 fall back to supplier 1. That is the kind of "why" a Demand Trace answers.</p>
+<p><strong>Key takeaway:</strong> runtime metrics show where time goes; traces show why a specific object went the way it did — and never trace in production.</p>`,
     tip: 'Separate the two: runtime metrics (Total Plan / Write / Solver Run Time) tell you WHERE time goes; traces (Demand Trace, Capacity Trace, WIP Trace, …) tell you WHY a specific demand went the way it did. End with the "never in production" caveat for traces.' },
 ];
 

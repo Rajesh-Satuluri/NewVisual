@@ -150,3 +150,25 @@ test('A4 How It Solves answers quote the engine correctly', async () => {
   for (const id of ['STEEL', 'WHEEL']) assert.ok(!WORKED.nodes.find(n => n.id === id).ss);
   quotes(await mod('excess-cleanup'), ['66 steel tubes and 10 wheel sets are left unused', 'neither node has a safety stock', 'does not run a clean-up pass']);
 });
+
+test('A5 Outputs & Diagnostics answers quote the engine correctly', async () => {
+  const row = id => { const d = del(id); return `<td>${id}</td><td>${d.qty}</td><td>${d.onTime + d.late}</td><td>${d.onTime}</td><td>${d.late}</td><td>${d.short}</td>`; };
+  quotes(await mod('solver-outputs'), [row('D1'), row('D3'), row('D4'), row('D5'), 'Weighted Late Quantity is 10 × 1 = 10', 'cumulative lead time 5 days, cumulative yield 0.9, level 3', '4th (D1, D4, D2, D3, D5)']);
+  assert.equal(lane('WELD-F').leadTime + lane('ASSY-A').leadTime + lane('MOVE-A').leadTime, 5);
+  assert.ok(!lane('ASSY-A').yield && !lane('MOVE-A').yield);
+  assert.equal(plan.meta.demandOrder.indexOf('D3'), 3);
+  const r = id => rca(id);
+  quotes(await mod('rca'), [
+    `<td>D3</td><td>${r('D3').problemType}</td><td>${r('D3').at}</td><td>day ${r('D3').day}</td><td>${r('D3').qtyLate} late</td>`,
+    `<td>D4</td><td>${r('D4').problemType}</td><td>${r('D4').at}</td><td>day ${r('D4').day}</td><td>${r('D4').qtyShort} short</td>`,
+    `<td>D5</td><td>${r('D5').problemType}</td><td>${r('D5').at}</td><td>day ${r('D5').day}</td><td>${r('D5').qtyShort} short</td>`]);
+  // the three sanity checks hold on the worked plan
+  assert.ok(plan.inventory.every(i => i.eoh >= 0), 'no negative on hand');
+  assert.ok(plan.capacity.every(c => c.used <= c.capacity), 'no capacity overload');
+  assert.equal(Math.max(...plan.capacity.filter(c => c.resource === 'LINE-1').map(c => c.used)), 60);
+  for (const d of plan.delivery) {
+    const pegged = plan.pegging.filter(p => p.demand === d.demand && p.depth === 0).reduce((a, p) => a + p.qty, 0);
+    assert.equal(pegged, d.onTime + d.late, `Σ pegging = plan for ${d.demand}`);
+  }
+  quotes(await mod('debug'), ['peaks at exactly its 60 per day on days 6 and 7', '30 from stock plus 50 moved in equals its 80', 'need 68 on day 4 → split 41 / 27', '18 fall back to supplier 1']);
+});

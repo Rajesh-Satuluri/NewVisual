@@ -3,13 +3,66 @@ import { drawRoundRect, easeCubicOut } from '../components/canvas-primitives.js'
 
 export const IQ = [
   { q: 'After a constrained SCS run, which output plans does the solver write, and what is the difference between the Demand Fulfilment Report and the Delivery Plan?',
-    a: 'A successful run writes several plan/report tables. The <strong>Demand Fulfilment Report</strong> "<em>outlines the quantity of demand satisfied by the solver for an Order based on the available Inventory</em>" — its edge property <code>Demand Fulfilment Quantity</code> (SUM) stores, per Order/Demand, the amount that was <strong>fulfilled</strong> after the solver runs successfully. The <strong>Delivery Plan</strong> goes further: it is the key plan-analysis artefact that splits each demand into "<em>the quantity that is met on time in full, the quantity that is short and the quantity that is fulfilled late</em>". So fulfilment answers <em>how much did we satisfy</em>; the Delivery Plan answers <em>how well</em> — on-time vs late vs short. Alongside these the solver writes the <strong>Flow Plans</strong> (Material Consumption / Material Production / Capacity Consumption / Storage), the <strong>Inventory Plan</strong> (BOH / EOH profile per material node), and the <strong>Feasible WIP Plan Export</strong>. Root-cause (RCA) output is a separate concern.',
+    a: `<p><strong>The Demand Fulfilment Report says <em>how much</em> of each order was satisfied; the Delivery Plan says <em>how well</em> — splitting each demand into met on time, late and short. Alongside them the solver writes the Flow Plans, the Inventory Plan and the Feasible WIP Plan Export.</strong></p>
+<ul>
+<li><strong>Demand Fulfilment Report:</strong> per order, the quantity satisfied from the available supply, stored in the edge property <code>Demand Fulfilment Quantity</code> (SUM).</li>
+<li><strong>Delivery Plan:</strong> the main plan-analysis output — per demand, the quantity met on time in full, the quantity late and the quantity short.</li>
+<li><strong>Flow Plans:</strong> Material Consumption, Material Production, Capacity Consumption and Storage.</li>
+<li><strong>Inventory Plan:</strong> the BOH and EOH profile of each material node.</li>
+<li><strong>Feasible WIP Plan Export:</strong> how much WIP is feasible.</li>
+<li><strong>RCA output:</strong> a separate set of root-cause records.</li>
+</ul>
+<p><strong>Example (the tool's worked network):</strong></p>
+<table>
+<tr><th>Demand</th><th>Quantity</th><th>Fulfilled</th><th>On time</th><th>Late</th><th>Short</th></tr>
+<tr><td>D1</td><td>80</td><td>80</td><td>80</td><td>0</td><td>0</td></tr>
+<tr><td>D3</td><td>70</td><td>70</td><td>60</td><td>10</td><td>0</td></tr>
+<tr><td>D4</td><td>30</td><td>0</td><td>0</td><td>0</td><td>30</td></tr>
+<tr><td>D5</td><td>60</td><td>10</td><td>10</td><td>0</td><td>50</td></tr>
+</table>
+<p>The Fulfilled column is the fulfilment view. It shows D3 fully satisfied, but only the Delivery Plan columns reveal that 10 of its units are late.</p>
+<p><strong>Key takeaway:</strong> fulfilment = how much; Delivery Plan = on time, late or short; plus the flow, inventory and WIP plans.</p>`,
     tip: 'Fulfilment = "how much satisfied" (one quantity per order); Delivery Plan = "how well" (met-on-time / late / short split). Then name the flow, inventory and WIP plans.' },
   { q: 'A demand ends up partly short and partly late. Walk through the Delivery Plan measures that capture this, including how Weighted Late Quantity and Maximum Lateness Buckets are computed.',
-    a: 'When a <strong>constrained</strong> plan runs, "<em>chances are that some demands may be short, or built late</em>", and SCS writes this into the Delivery Plan measures. The core four: <strong>Total MetOnTime Quantity</strong> (units satisfied in the JIT bucket), <strong>Total Short Quantity</strong> (quantity that could not be satisfied), <strong>Total Late Quantity</strong> (units built later than the requested time), and <strong>Weighted Late Quantity</strong> = <code>Sum(late qty × time buckets from current)</code> — the wiki example: <em>10 units late by 1 bucket and 1 unit late by 2 buckets ⇒ 10×1 + 1×2 = 12</em>. <strong>Maximum Lateness Buckets</strong> reports the largest lateness when a demand is split: <em>demand incident on T1, met partially in T2/T3/T4 ⇒ T4−T1 = 3</em>. There is also <strong>Commit Date</strong> (the committed bucket — last late bucket, or Target, or the max of the two) and <strong>Demand Planning Sequence</strong> (the order the solver planned the demands in). Post-processing rollups add counts — <em>Total Late Quantity Count</em>, <em>Total Short Quantity Count</em>, <em>Total Fulfilled Quantity</em>, etc.',
+    a: `<p><strong>Three raw quantities — Total MetOnTime, Total Late and Total Short — plus two lateness measures: Weighted Late Quantity (late quantity weighted by how many buckets late) and Maximum Lateness Buckets (the worst lateness of a split demand).</strong></p>
+<table>
+<tr><th>Measure</th><th>Meaning</th></tr>
+<tr><td>Total MetOnTime Quantity</td><td>Units satisfied in the JIT bucket</td></tr>
+<tr><td>Total Late Quantity</td><td>Units supplied later than requested</td></tr>
+<tr><td>Total Short Quantity</td><td>Units that could not be satisfied</td></tr>
+<tr><td>Weighted Late Quantity</td><td><code>Σ (late qty × buckets late)</code></td></tr>
+<tr><td>Maximum Lateness Buckets</td><td>Last bucket in which the demand is met, minus the bucket it was due in</td></tr>
+<tr><td>Commit Date</td><td>The committed bucket: the last late bucket, the target, or the later of the two</td></tr>
+<tr><td>Demand Planning Sequence</td><td>The order in which the solver planned the demands</td></tr>
+</table>
+<p><strong>Worked calculations (from the documentation's examples):</strong></p>
+<ul>
+<li><strong>Weighted Late Quantity:</strong> 10 units late by 1 bucket and 1 unit late by 2 buckets → 10 × 1 + 1 × 2 = <strong>12</strong>.</li>
+<li><strong>Maximum Lateness Buckets:</strong> a demand due in T1 and met partly in T2, T3 and T4 → T4 − T1 = <strong>3</strong>.</li>
+</ul>
+<p><strong>Example (the tool's worked network):</strong> D3 has 60 met on time and 10 late by one day, so its Weighted Late Quantity is 10 × 1 = 10 and its maximum lateness is 1. Its planning sequence position is 4th (D1, D4, D2, D3, D5).</p>
+<p><strong>Post-processing rollups</strong> add counts such as Total Late Quantity Count, Total Short Quantity Count and Total Fulfilled Quantity.</p>
+<p><strong>Key takeaway:</strong> on-time, late and short are the raw quantities; Weighted Late = Σ late qty × buckets late; Max Lateness = last met bucket minus due bucket.</p>`,
     tip: 'Met-on-time / Short / Late are the raw quantities; Weighted Late = Σ(late qty × buckets late) = 12 in the example; Max Lateness Buckets = last-met-bucket minus incidence bucket.' },
   { q: 'Contrast the Flow Plans with the Inventory Plan, and say what the Feasible WIP Plan Export and the Where-Used report each add.',
-    a: 'The <strong>Flow Plans</strong> describe the <em>aggregate flow of goods across material nodes</em> and come in four: <strong>Material Consumption Plan</strong> (a row = "<em>in bucket T an activity A will consume N quantities of Item I … at Location L</em>"), <strong>Material Production Plan</strong> (produce N), <strong>Capacity Consumption Plan</strong> (consume C capacity of Resource R), and the <strong>Storage Plan</strong>. The <strong>Inventory Plan</strong> is the stock view at each material node: <strong>Beginning On Hand</strong> and <strong>Ending On Hand</strong> so planners see the profile — <em>what comes in as supply, what goes out as demand, what remains</em>. It is deliberately <em>not</em> written for a node with no demand, no consumption flow and no production flow incident on it. The <strong>Feasible WIP Plan Export</strong> tells the business "<em>how much WIP is feasible in constrained WIP planning</em>" via three measures — <strong>Feasible OnTime</strong>, <strong>Feasible Late</strong> (subject to WIP BLL) and <strong>InFeasible/Short</strong> (e.g. a 100-unit WIP that only plans 50 ⇒ 50 OnTime, 50 Infeasible). The <strong>Where-Used</strong> report is a structural traversal between two material nodes giving <strong>Cumulative Lead Time</strong>, <strong>Cumulative Yield</strong> (two 0.8 activities ⇒ 0.64) and <strong>Level</strong> (number of activities between them). RCA output is covered separately.',
+    a: `<p><strong>Flow Plans describe movement — what is consumed, produced, loaded on capacity and stored, per bucket. The Inventory Plan describes stock — beginning and ending on hand at each material node. The Feasible WIP Plan Export shows how much WIP can actually be planned, and Where-Used gives structural totals between two nodes.</strong></p>
+<p><strong>Flow Plans (the aggregate flow of goods):</strong></p>
+<ul>
+<li><strong>Material Consumption Plan:</strong> in bucket T, activity A consumes N units of item I at location L.</li>
+<li><strong>Material Production Plan:</strong> in bucket T, activity A produces N units.</li>
+<li><strong>Capacity Consumption Plan:</strong> in bucket T, activity A uses C capacity of resource R.</li>
+<li><strong>Storage Plan:</strong> storage used.</li>
+</ul>
+<p><strong>Inventory Plan:</strong> Beginning On Hand and Ending On Hand per material node and bucket — what comes in, what goes out, what remains. It is not written for a node with no demand, no consumption flow and no production flow.</p>
+<p><strong>Feasible WIP Plan Export:</strong> three measures — Feasible OnTime, Feasible Late (subject to WIP BLL) and InFeasible/Short. A 100-unit WIP that can only plan 50 gives 50 OnTime and 50 InFeasible.</p>
+<p><strong>Where-Used report:</strong> a structural traversal between two material nodes, giving:</p>
+<ul>
+<li><strong>Cumulative Lead Time:</strong> the lead times added along the path.</li>
+<li><strong>Cumulative Yield:</strong> the yields multiplied — two activities at 0.8 give 0.64.</li>
+<li><strong>Level:</strong> the number of activities between the two nodes.</li>
+</ul>
+<p><strong>Example (the tool's worked network):</strong> from steel to Bike A at the DC the path is weld (2 days, yield 0.9), assemble (1 day) and move (2 days): cumulative lead time 5 days, cumulative yield 0.9, level 3.</p>
+<p><strong>Key takeaway:</strong> flow = movement, inventory = stock, Feasible WIP = on time / late / infeasible, Where-Used = cumulative lead time, yield and level.</p>`,
     tip: 'Flow = movement (consume / produce / capacity / storage); Inventory = stock (BOH → EOH, skipped for nodes with no flow); Feasible WIP = ontime/late/infeasible; Where-Used = cumulative LT, yield, level between two nodes.' },
 ];
 
