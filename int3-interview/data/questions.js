@@ -118,7 +118,9 @@ window.INT3_QUESTIONS = {
     ["t04-25", "hard", "Rerun vs Execute in Airflow terms: what does the rerunlatestrun API do, and when is it safe?"],
     ["t04-26", "hard", "How does an iterator parameter set become mapped Airflow tasks (Mapped operator, map_index)?"],
     ["t04-27", "hard", "The weekly batch didn't start on Saturday. Walk through the Airflow-side checks.", "S"],
-    ["t04-28", "hard", "Airflow shows the task succeeded, but the Int3 UI still shows the pipeline running. Why, and what do you do?", "S"]
+    ["t04-28", "hard", "Airflow shows the task succeeded, but the Int3 UI still shows the pipeline running. Why, and what do you do?", "S"],
+    ["t04-29", "medium", "What does DagInit's PAUSE CHECK do, and what happens if you pause a pipeline while it is running?"],
+    ["t04-30", "hard", "What is the batch cut-off check in DagInit ('batch has been running since … / batch cut off time 24')?"]
   ],
   t05: [
     ['t05-01','easy','What parameter types does Int3 support?'],
@@ -883,7 +885,10 @@ window.INT3_QUESTIONS = {
     ["t36-27", "hard", "The same pipeline took 3 minutes last week and 25 minutes today. How do you compare the two logs?", "S"],
     ["t36-28", "hard", "The log says Error Count: 0, but the business says duplicate parts were dropped. Who is right?", "S"],
     ["t36-29", "hard", "A run used a batch ID from a different date than the run itself. How do you investigate it from the logs?", "S"],
-    ["t36-30", "hard", "Interview: walk me through a log you debugged in your project.", "S"]
+    ["t36-30", "hard", "Interview: walk me through a log you debugged in your project.", "S"],
+    ["t36-31", "medium", "Walk through a GraphCube load (O9UploadDsvOperator) log: what happens in each of its six steps?"],
+    ["t36-32", "hard", "The LSU log shows a WARN 'Aborting the hierarchy check … Item cannot be found in hierarchy_info', and the step succeeded with 0 errors. Is that a problem?", "S"],
+    ["t36-33", "hard", "Trace one dataset's row count through the logs of every layer: ODM, LSU and the GraphCube load.", "S"]
   ],
   t35: [
     ["t35-01", "easy", "Why is Time special in the model: the Time dimension type, Primary Time dimension, user-supplied date keys and sorting by key?"],
