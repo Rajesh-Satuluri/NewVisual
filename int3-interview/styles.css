@@ -436,3 +436,23 @@ details.myproj .np-tag { font-size: 10px; text-transform: none; letter-spacing: 
 .ek-C, .px-num.ek-n-C { background: #8b5cf6; } .ek-D, .px-num.ek-n-D { background: #10b981; } .ek-B, .px-num.ek-n-B { background: #f59e0b; }
 .px-grid.ek-3 { grid-template-columns: 1fr 1fr 1fr; }
 @media (max-width: 900px) { .ek-diagram { grid-template-columns: 1fr; } .ek-arrow { transform: rotate(90deg); } .px-grid.ek-3 { grid-template-columns: 1fr; } }
+/* Spread calculator (topic 7.3) */
+.sc-wrap { background: var(--panel); border: 1px solid var(--accent); border-radius: 12px; margin: 6px 0 14px; }
+.sc-wrap > summary { cursor: pointer; padding: 12px 16px; font-weight: 700; list-style: none; }
+.sc-wrap > summary::-webkit-details-marker { display: none; }
+.sc-wrap[open] > summary { border-bottom: 1px solid var(--line); }
+.sc-body { padding: 12px 16px; }
+.sc-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.sc-note { color: var(--muted); font-size: 13.5px; margin: 6px 0 10px; }
+.sc-ctl { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 10px; }
+.sc-ctl label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); }
+.sc-ctl .sc-parent { width: 140px; background: transparent; border: 1px solid var(--line); border-radius: 8px; color: var(--text); padding: 7px 10px; font: inherit; }
+.sc-tablewrap { overflow-x: auto; }
+.sc-table { border-collapse: collapse; width: 100%; min-width: 520px; }
+.sc-table th, .sc-table td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; font-size: 13.5px; }
+.sc-table input { width: 100%; min-width: 70px; background: transparent; border: 1px solid var(--line); border-radius: 6px; color: var(--text); padding: 4px 6px; font: inherit; }
+.sc-res { font-weight: 700; color: var(--accent2); white-space: nowrap; }
+.sc-res.sc-none { color: var(--muted); font-weight: 400; }
+.sc-del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; }
+.sc-why { margin: 10px 0 6px 18px; font-size: 13.5px; }
+.sc-foot { font-size: 12px; color: var(--muted); margin: 6px 0 0; }

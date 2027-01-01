@@ -307,10 +307,12 @@
       }).join('') + '</select>') +
       '</div>' +
       (fixedTopic && fixedTopic.id === TR_TOPIC && TR ? trBlock() : '') +
+      (fixedTopic && fixedTopic.id === 'm07-03' && window.INT3_SPREAD_CALC ? window.INT3_SPREAD_CALC.html() : '') +
       (fixedTopic && EKG && EKG_TOPICS.indexOf(fixedTopic.id) >= 0 ? '<a class="ekg-banner" href="#ekg"><span class="eb-ic">🧬</span><span><b>New to EKG? Read "How EKG works" first.</b><br><span class="eb-sub">Both tenants in one diagram, each Configurator setting mapped to your generated code, Tasks 1 to 22, one change traced end to end, and the traps.</span></span><span class="eb-go">→</span></a>' : '') +
       '<div class="count-row"><span id="count"></span><span><button class="btn small" id="projtog">🏭 ' + (PROJ_OPEN ? 'Close' : 'Open') + ' project boxes</button> <button class="btn small" id="expand">Expand all</button> <button class="btn small" id="collapse">Collapse all</button></span></div>' +
       '<div id="list"></div>';
     var listEl = $('#list');
+    if (window.INT3_SPREAD_CALC) window.INT3_SPREAD_CALC.bind(view);
     var trf = view.querySelector('.tr-filter');
     if (trf) trf.addEventListener('input', function () {
       var q = trf.value.trim().toLowerCase(), shown = 0;
