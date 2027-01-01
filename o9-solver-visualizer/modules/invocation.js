@@ -3,13 +3,70 @@ import { drawRoundRect, drawArrow, GlowNode, PulseRing, easeInOut } from '../com
 
 export const IQ = [
   { q: 'In how many ways can the Supply Chain Solver be invoked, and what does each component of the command-line <code>exec plugin</code> signature mean?',
-    a: 'The wiki states the solver can be invoked in <strong>two ways</strong>: via the <strong>Command Line</strong> and via a configured <strong>Action Button</strong> in a Workspace (plus <em>NamedSets</em> as a helper for the command signature). The command-line form is: <pre><code>exec plugin instance SupplyChainSolver for Measures {[Demand Quantity]} using scope (...) arguments {([Material Constrained], "true"), ([Capacity Constrained], "true"), ([Plan Type], "Delete_Plan")}</code></pre> <strong><code>instance SupplyChainSolver</code></strong> is the user-given alias of the plugin instance (defined in the plugin tab of SCS Config; <em>no hyphens</em> allowed in the name — <code>Test_SCS</code> is fine, <code>Test-SCS</code> errors). <strong><code>for Measures {[Demand Quantity]}</code></strong> names the demand measure the solver is primarily solving. <strong><code>using scope (...)</code></strong> sets the demand scope — a set of Orders, Items, Locations or combinations. <strong><code>arguments { ... }</code></strong> are runtime overrides of the config-file settings, comma-separated as <code>([Parameter Name], "Value")</code> — and <em>parameter names are case-sensitive</em>. For the Action Button: <em>Workspace → Designer → Edit Reports → Action Button → Add New Action Button</em>, configure and Save; later click it in a Workspace, Submit, then confirm success via the <strong>bell icon</strong> on the top-right.',
+    a: `<p><strong>Two ways: from the command line with an <code>exec plugin</code> statement, or from an Action Button configured in a Workspace (NamedSets can help build the command). The command has four parts: the instance, the demand measure, the scope and the arguments.</strong></p>
+<pre><code>exec plugin instance SupplyChainSolver for Measures {[Demand Quantity]} using scope (...) arguments {([Material Constrained], "true"), ([Capacity Constrained], "true"), ([Plan Type], "Delete_Plan")}</code></pre>
+<table>
+<tr><th>Part</th><th>Meaning</th></tr>
+<tr><td><code>instance SupplyChainSolver</code></td><td>The user-given alias of the plugin instance, defined in the plugin tab of SCS Config. No hyphens: <code>Test_SCS</code> works, <code>Test-SCS</code> errors</td></tr>
+<tr><td><code>for Measures {[Demand Quantity]}</code></td><td>The demand measure the solver primarily solves</td></tr>
+<tr><td><code>using scope (...)</code></td><td>The demand scope — a set of orders, items, locations or combinations</td></tr>
+<tr><td><code>arguments { ... }</code></td><td>Runtime overrides of the config settings, comma-separated as <code>([Parameter Name], "Value")</code>. Parameter names are case-sensitive</td></tr>
+</table>
+<p><strong>Action Button route:</strong></p>
+<ol>
+<li><strong>Create:</strong> Workspace → Designer → Edit Reports → Action Button → Add New Action Button; configure and save.</li>
+<li><strong>Run:</strong> click the button in the Workspace and submit.</li>
+<li><strong>Confirm:</strong> check success with the bell icon at the top right.</li>
+</ol>
+<p><strong>Common mistakes:</strong> a hyphen in the instance name, and an argument name with the wrong case.</p>
+<p><strong>Key takeaway:</strong> command line or action button; instance / for Measures / using scope / arguments, with case-sensitive argument names.</p>`,
     tip: 'Say "two ways — command line and action button" first, then rattle off instance / for Measures / using scope / arguments, and flag that argument names are case-sensitive.' },
   { q: 'Explain the <code>[Material Constrained]</code> / <code>[Capacity Constrained]</code> flag matrix — what is an Unconstrained vs Constrained vs fully-constrained plan?',
-    a: 'Two boolean arguments drive the planning mode. <strong>Unconstrained (False / False):</strong> SCS assumes enough material/lot is available on the <em>most upstream material node</em> and <em>no dearth of capacity</em>, so the demand is satisfied on its specified date — Lead Time, effectivity and holidays are still honoured. Used for MRP-style visibility of total supply at each level. <strong>Material Constrained (True / False):</strong> the solver solves demands <em>adhering to available Material</em>. <strong>Capacity Constrained (False / True):</strong> the solver solves demands <em>adhering to available capacity</em>. <strong>Fully constrained (True / True):</strong> a "<em>fully constrained plan (material and capacity constrained)</em>" — the solver adheres to both. A Constrained plan shows <em>how much demand will be satisfied using existing supply and capacity</em>. (The wiki also documents a third "Constrained Unconstrained" parameter for a constrained-then-unconstrained run, but notes it is <strong>not recommended and will be deprecated soon</strong>.)',
+    a: `<p><strong>Two Boolean arguments set the planning mode: both false gives an unconstrained plan (assume enough material and capacity), either one true constrains that resource, and both true gives a fully constrained plan.</strong></p>
+<table>
+<tr><th>Material Constrained</th><th>Capacity Constrained</th><th>Plan</th><th>The solver…</th></tr>
+<tr><td>False</td><td>False</td><td>Unconstrained</td><td>Assumes enough material at the most upstream node and no shortage of capacity; demand is met on its date. Lead time, effectivity and holidays are still honoured</td></tr>
+<tr><td>True</td><td>False</td><td>Material constrained</td><td>Plans within available material</td></tr>
+<tr><td>False</td><td>True</td><td>Capacity constrained</td><td>Plans within available capacity</td></tr>
+<tr><td>True</td><td>True</td><td>Fully constrained</td><td>Plans within both</td></tr>
+</table>
+<p><strong>What each is for:</strong></p>
+<ul>
+<li><strong>Unconstrained:</strong> MRP-style visibility of the total supply needed at each level.</li>
+<li><strong>Constrained:</strong> how much demand can actually be satisfied with existing supply and capacity.</li>
+</ul>
+<p><strong>Example (the tool's worked network, approximated by lifting limits in the engine):</strong></p>
+<ul>
+<li><strong>Fully constrained:</strong> 190 of 280 units on time; D3 late, D4 and D5 short.</li>
+<li><strong>Capacity unlimited:</strong> D3 becomes fully on time; D5 is still short of wheels.</li>
+<li><strong>Capacity and wheels unlimited:</strong> everything is on time except D4 — because lead time is still honoured, and D4's chain cannot start in time.</li>
+</ul>
+<p><strong>Deprecated option:</strong> a third "Constrained Unconstrained" parameter (a constrained then unconstrained run) is documented but not recommended and due to be deprecated.</p>
+<p><strong>Key takeaway:</strong> False/False = unconstrained, True/False = material, False/True = capacity, True/True = fully constrained — and lead time binds even when unconstrained.</p>`,
     tip: 'Memorise the four-corner matrix: False/False = unconstrained, True/False = material, False/True = capacity, True/True = fully constrained. Constrained = "fit to what exists", unconstrained = "assume infinite".' },
   { q: 'What is an <strong>Incremental Plan</strong> (<code>INCREMENTAL_PLAN</code>), and how does it differ from a full plan run?',
-    a: 'The <code>[Plan Type]</code> argument set to <strong><code>INCREMENTAL_PLAN</code></strong> runs <strong>net-change planning</strong>. The basic rule is to <strong>handle exceptions while minimizing the impact on existing commitments</strong>: instead of re-planning the whole network, SCS keeps the <em>previous (full) plan under consideration</em> and only unplans/replans the <strong>orders and supplies that are marked</strong> for incremental planning (via measures like <code>Incremental_allowed</code> on demand and <code>Supply Changed</code> / <code>Capacity Changed</code> on supply). Planners use it to respond to a <em>rush order arriving at the last moment</em>, a forecast change, or supply/capacity changes — frequently to <em>expedite supply to meet demands that are short or late</em>. The supply/capacity measures must be included in the plugin command alongside the demand measure, e.g. <code>for Measures {[Demand Quantity], [Expected Receipts], [BOH], [Capacity Availability]}</code> with <code>([Plan Type], "INCREMENTAL_PLAN")</code>. Note the wiki warns that <code>[Delete SCS Plan Data For Version]</code> has <strong>no impact</strong> during an incremental run. It also supports Flow-Plan Override (WIP/flow-plan delta tables), Persistent SCS (warm-start the in-memory state) and Class-Based incremental planning.',
+    a: `<p><strong><code>[Plan Type]</code> = <code>INCREMENTAL_PLAN</code> runs net-change planning: it keeps the previous full plan and only unplans and replans the orders and supplies that are marked for it, handling exceptions while minimising the impact on existing commitments.</strong></p>
+<p><strong>How it works:</strong></p>
+<ul>
+<li><strong>Keeps the previous plan:</strong> the earlier full plan stays under consideration.</li>
+<li><strong>Marked demand:</strong> orders flagged through measures such as <code>Incremental_allowed</code>.</li>
+<li><strong>Marked supply:</strong> supplies and capacity flagged through <code>Supply Changed</code> and <code>Capacity Changed</code>.</li>
+<li><strong>Only those move:</strong> everything not marked is preserved.</li>
+<li><strong>Measures in the command:</strong> the supply and capacity measures must be listed with the demand measure, for example <code>for Measures {[Demand Quantity], [Expected Receipts], [BOH], [Capacity Availability]}</code> with <code>([Plan Type], "INCREMENTAL_PLAN")</code>.</li>
+</ul>
+<p><strong>When to use it:</strong> a rush order arriving at the last moment, a forecast change, or a supply or capacity change — often to expedite supply for demands that are short or late.</p>
+<p><strong>Key differences:</strong></p>
+<table>
+<tr><th></th><th>Full plan</th><th>Incremental plan</th></tr>
+<tr><td>Scope</td><td>Re-sorts and re-plans everything</td><td>Only marked orders and supplies</td></tr>
+<tr><td>Existing commitments</td><td>Can all change</td><td>Preserved unless marked</td></tr>
+</table>
+<p><strong>Notes:</strong></p>
+<ul>
+<li><strong><code>[Delete SCS Plan Data For Version]</code>:</strong> has no impact during an incremental run.</li>
+<li><strong>Related features:</strong> Flow-Plan Override (WIP / flow-plan delta tables), Persistent SCS (warm-start of the in-memory state) and class-based incremental planning.</li>
+</ul>
+<p><strong>Key takeaway:</strong> net change — only marked orders and supplies move, everything else is preserved.</p>`,
     tip: 'Lead with "net change — minimise impact on existing commitments". Only marked orders/supplies move; everything else is preserved. Contrast with a full plan that re-sorts and re-plans everything.' },
 ];
 

@@ -172,3 +172,11 @@ test('A5 Outputs & Diagnostics answers quote the engine correctly', async () => 
   }
   quotes(await mod('debug'), ['peaks at exactly its 60 per day on days 6 and 7', '30 from stock plus 50 moved in equals its 80', 'need 68 on day 4 → split 41 / 27', '18 fall back to supplier 1']);
 });
+
+test('A6 Invocation answers quote the engine correctly', async () => {
+  const capOnly = variant(w => w.resources.forEach(r => (r.capacity = 1e6)));
+  assert.equal(dv(capOnly, 'D3').onTime, 70); assert.ok(dv(capOnly, 'D5').short > 0); assert.equal(rca('D5').problemType, 'MaterialShort');
+  const unc = variant(w => { w.resources.forEach(r => (r.capacity = 1e6)); w.nodes.find(n => n.id === 'WHEEL').boh = 1e6; });
+  assert.deepEqual(unc.delivery.filter(d => d.short || d.late).map(d => d.demand), ['D4']);
+  quotes(await mod('invocation'), ['190 of 280 units on time; D3 late, D4 and D5 short', 'D3 becomes fully on time; D5 is still short of wheels', 'everything is on time except D4']);
+});
