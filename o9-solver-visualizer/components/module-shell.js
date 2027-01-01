@@ -109,7 +109,10 @@ export function initIQ(container) {
     item.querySelector('[role="button"]')?.setAttribute('aria-expanded', nowOpen ? 'true' : 'false');
   };
   container.querySelectorAll('.iq-answer pre').forEach(p => p.setAttribute('tabindex', '0'));
-  container.querySelectorAll('.iq-question').forEach(q => {
+  // Skip rows that manage their own toggle (the Interview Q&A hub) and rows
+  // already bound — a second handler would open and instantly re-close them.
+  container.querySelectorAll('.iq-question:not([data-own-toggle]):not([data-iq-bound])').forEach(q => {
+    q.dataset.iqBound = '1';
     q.addEventListener('click', e => { if (!e.target.closest('.iqe-tools')) toggle(q); });
     q.addEventListener('keydown', e => {
       if (e.target.getAttribute('role') !== 'button') return;

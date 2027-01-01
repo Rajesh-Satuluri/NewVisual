@@ -112,7 +112,7 @@ export function mountIQHub(container, cfg) {
       <div class="iq-list">
         ${rows.map(x => `
           <div class="iq-item${x.edited ? ' iqe-edited' : ''}" data-mid="${esc(x.moduleId)}" data-idx="${x.idx}">
-            <div class="iq-question">
+            <div class="iq-question" data-own-toggle>
               <span class="q-num">${esc(x.num)}</span>
               <span class="q-text" style="flex:1" role="button" tabindex="0" aria-expanded="false">${x.q}</span>
               <span class="diff-badge diff-${x.level}">${x.level}</span>
