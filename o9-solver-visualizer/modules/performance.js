@@ -2,15 +2,53 @@ import { createModuleShell, createIQSection } from '../components/module-shell.j
 import { drawRoundRect } from '../components/canvas-primitives.js';
 
 export const IQ = [
-  { q: 'What are telescopic (time-varying) buckets, and why does the SCS bucket the near term finely and the far term coarsely?',
-    a: 'A <strong>telescopic bucket profile</strong> varies the <em>width</em> of planning buckets across the horizon: the <strong>near term</strong> is bucketed in <strong>days</strong>, the <strong>mid term</strong> in <strong>weeks</strong>, and the <strong>far term</strong> in <strong>months</strong>. The reasoning is that compute scales with the <strong>number of buckets</strong>, and precision is only worth paying for where decisions are actually committed. Near-term buckets drive imminent releases, shipments and sequencing, so they need day-level resolution; far-term buckets only shape rough-cut capacity and long-lead procurement, where a monthly total is enough and daily detail is noise against forecast error. Collapsing the far horizon into wide buckets cuts the model size dramatically — a 90-day horizon that is <strong>90 daily buckets</strong> when flat becomes roughly <strong>27 buckets</strong> (14 daily + 10 weekly + 3 monthly) when telescopic, about <strong>3.3× fewer</strong>, with the near-term precision untouched.',
-    tip: 'One line: "fine near, coarse far — compute ∝ bucket count, and only the near term needs daily precision."' },
-  { q: 'How does segmentation give the solver parallelism, and what forces work back into a single serial lane?',
-    a: 'The solver looks for parts of the network that share <strong>no supply and no capacity</strong> — those are <strong>independent subproblems</strong>. Independent segments can be solved <strong>in parallel</strong> on separate lanes because nothing one does changes the feasibility of another, so wall-clock time drops toward the slowest segment rather than the sum. What <strong>breaks</strong> that independence is a <strong>shared resource</strong>: a common component, a shared machine or capacity pool, or a pegging link that crosses the boundary. Any demand that competes for the same constrained supply must be solved in a consistent <strong>priority order</strong>, so those pieces are pulled back into a <strong>serial</strong> pass. The more a model decomposes into truly independent islands, the more parallel speedup is available; a densely shared network serializes.',
-    tip: 'Parallel when segments share nothing; shared supply/capacity (or a crossing peg) forces a serial, priority-ordered pass.' },
-  { q: 'What does memoization buy the solver, and what is the tradeoff?',
-    a: '<strong>Memoization</strong> (caching) stores the result of a subproblem the <strong>first</strong> time it is computed so that later <strong>identical</strong> requests return the cached answer instead of recomputing. In planning this hits repeated work like the same <strong>BOM explosion</strong>, the same <strong>lead-time offset</strong>, or the same <strong>peg computation</strong> that recurs across demands or passes. The win is eliminating redundant recomputation; the <strong>tradeoff is memory</strong> — the cache must hold those results, and it only pays off when subproblems genuinely repeat and their inputs are stable. If almost every subproblem is unique, the cache is overhead; where structure repeats (common sub-assemblies, shared routings), it is a large saving.',
-    tip: 'Compute once, reuse on identical inputs — trades memory for recomputation; only pays when subproblems actually repeat.' },
+  { q: 'What are telescopic buckets, and how do they change capacity and build-ahead / build-late behaviour?',
+    a: `<p><strong>Telescopic buckets make the planning bucket coarser further out in the horizon — for example weeks, then months, then quarters — so a long horizon can be planned without paying for detail nobody needs, which saves runtime.</strong></p>
+<p><strong>Example grain (from the documentation):</strong> the first 4 weeks at week level, the next 8 weeks at month level, the next 12 weeks at quarter level.</p>
+<p><strong>How SCS behaves with telescopic buckets (TB):</strong></p>
+<ul>
+<li><strong>Capacity:</strong> the capacity balance holds at TB grain; capacity is aggregated and available from the TB's start boundary, anywhere within the TB.</li>
+<li><strong>Material:</strong> feasibility is still checked at the finer bucket, to avoid negative on-hand inside a TB.</li>
+<li><strong>Build-ahead search:</strong> skips to the end of the previous TB.</li>
+<li><strong>Build-late search:</strong> skips to the start of the next TB.</li>
+</ul>
+<p><strong>Examples (from the documentation):</strong></p>
+<ul>
+<li><strong>Capacity aggregation:</strong> demand of 100 in W13; the resource has 50 in W13 and 50 in W15, both inside TB9. The 100 units are available from TB9's start, so the demand is planned on time — the same as entering 100 on TB9 directly.</li>
+<li><strong>Build-ahead:</strong> a demand due in W14 that cannot be fully met asks for material at W11, the boundary of the previous TB, and then at W7, rather than searching W13, W12, W11 one by one.</li>
+</ul>
+<p><strong>What is the trade-off?</strong> Runtime and a longer horizon, in exchange for less precision in the far buckets.</p>
+<p><strong>Key takeaway:</strong> fine near, coarse far; capacity pools across a telescopic bucket, and build-ahead / build-late jump between bucket boundaries.</p>`,
+    tip: 'One line: "coarser buckets further out cut runtime; capacity is pooled over a telescopic bucket, and BAL/BLL searches jump to TB boundaries."' },
+  { q: 'How does segmentation give the solver parallelism, and what makes two parts of the network independent?',
+    a: `<p><strong>Supply chains are independent if they share no capacity and no material. Each independent part can be configured as a segment with its own ID, and the solver plans segments in parallel across the available threads.</strong></p>
+<p><strong>How it works:</strong></p>
+<ol>
+<li><strong>Identify segments (optional run):</strong> the static network is loaded, disconnected components are found, and each material node is written out with a segment ID (1, 2, 3 …). The demand's segment ID is set outside the plugin, from its material node.</li>
+<li><strong>Segmentation run:</strong> segments are planned according to CPU availability — with 10 segments and 5 threads, 5 are planned in parallel, and each freed thread picks up the next segment. Memory stays contained.</li>
+</ol>
+<p><strong>Splitting large segments:</strong> identify-segments also finds nodes that could be split:</p>
+<ul>
+<li><strong>Heuristic:</strong> split the node with the most connections.</li>
+<li><strong>Never split:</strong> activity nodes.</li>
+<li><strong>Split order:</strong> capacity, then storage, then material nodes.</li>
+<li><strong>Controls:</strong> <code>Segment Split Min Edge Count Limit</code> (default 500) and <code>Segment Split Max Node Count Limit</code> (default 5000).</li>
+</ul>
+<p><strong>Recommendation:</strong> create a copy of the SupplyChainSolver instance named Identify_Segments for the identification run.</p>
+<p><strong>Key takeaway:</strong> no shared capacity or material = independent segment; segments run in parallel, one per free thread.</p>`,
+    tip: 'Independent = no shared capacity or material. Identify Segments writes a segment ID per material node; the run plans N segments on N threads, the next one as a thread frees up.' },
+  { q: 'What does memoization buy the solver, and what is the trade-off?',
+    a: `<p><strong>Memoization lets SCS remember when a supply path is exhausted, so a later, lower-priority demand at the same node can be shorted straight away instead of searching the whole supply chain again. It saves considerable runtime, at the cost of a very small risk to demand satisfaction.</strong></p>
+<p><strong>How it works (documented example):</strong> D1 (100 units, bucket 5, at node FG_1 / VMI_1) is only partly met — 90 units — because of an upstream material constraint. D2 then asks for 10 units at the same node and bucket, with the same or smaller BAL and BLL. The cache knows the path is exhausted, so D2 is shorted at that node without checking upstream.</p>
+<p><strong>The trade-off — "accidental demand satisfaction":</strong></p>
+<ul>
+<li><strong>Corner case:</strong> D1 (priority 1, bucket 5, BAL 0) is short on capacity; D2 (priority 2, bucket 2) is met through a lot-sized activity that leaves excess; D3 (priority 3, bucket 5, BAL 0) could have used that excess. The cache, remembering D1's failure, shorts D3.</li>
+<li><strong>Measured impact:</strong> in tests on 20 customer datasets, 2 degraded, by 0.002% and 0.007%. Each project judges the trade-off.</li>
+</ul>
+<p><strong>Configuration:</strong> the <code>Use Cache</code> picklist — None, JIT (demand planning), Replan (replanning) or both. Empty on the UI means the default (JIT, Replan). Dynamically: <code>([Use Cache],"JIT,Replan")</code>.</p>
+<p><strong>Limitations:</strong> the cache is not used for hard-pegged demands, plan date offsets, shortages due to storage or max stock, or features that use move-in. Class-based memoization covers the hard-pegging cases.</p>
+<p><strong>Key takeaway:</strong> remember exhausted paths to bail out early — big runtime savings, tiny possible loss of supportability.</p>`,
+    tip: 'Memoization = remember an exhausted supply path, short later demands early. Trade-off: rare "accidental satisfaction" cases lost (0.002–0.007% in 2 of 20 datasets). Use Cache = JIT / Replan.' },
 ];
 
 // ── Telescopic bucket profile (EXACT teaching numbers) ────────────────────────

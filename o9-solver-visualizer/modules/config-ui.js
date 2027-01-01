@@ -3,14 +3,48 @@ import { drawRoundRect, drawArrow } from '../components/canvas-primitives.js';
 
 export const IQ = [
   { q: 'What actually defines a "solver instance" in the SCS — isn\'t there just one solver?',
-    a: 'There is one <strong>engine</strong>, but many <strong>solver instances</strong>. An instance is a <strong>named configuration</strong> that binds three things together: the <strong>Inputs</strong> it reads (which Demand, On-Hand, Capacity and BOM/Routing tables feed it), the <strong>Parameters</strong> that control how it runs (horizon, number of passes, the Objective / Rank List, lot-sizing behaviour, and model flags), and the <strong>Outputs</strong> it writes (Supply Plan, Pegging, Exceptions, RCA). Two instances can run the <em>same</em> engine over the <em>same</em> network and produce completely different plans purely because their configuration differs — one short-horizon daily replenishment run, one long-horizon strategic run. Configuring a solver is choosing that wiring, not changing the algorithm.',
-    tip: 'One line: "one engine, many instances — an instance = a named binding of inputs + parameters + outputs."' },
-  { q: 'How can flipping a single parameter or flag change a whole run?',
-    a: 'Because flags <strong>re-route the data flow</strong>, they do not just tweak a number. Turning on a model flag like <strong>shelf-life</strong> or <strong>lot-based</strong> pulls an extra input (expiry / lot attributes) into the solve and changes how pegging is computed; turning on the <strong>RCA output</strong> flag makes the engine emit an entire additional output table that is otherwise never produced. Parameters like <strong>horizon</strong> and <strong>passes</strong> change the size and the number of optimisation sweeps, which changes both runtime and the final plan. So the mental model is a wiring panel: a flag lights up (or dims) a wire and sometimes a whole box, rather than nudging a dial inside a fixed pipeline.',
-    tip: 'Flags re-wire the flow — they can add an input, add an output table, or add a whole pass.' },
-  { q: 'If you were handed a solver config you\'d never seen, how would you read it?',
-    a: 'Read it in three columns. First the <strong>Inputs</strong>: which demand, on-hand, capacity and BOM/routing tables are bound — that tells you <em>what reality</em> the run sees. Then the <strong>Parameters</strong>: horizon (how far it plans), passes (how hard it optimises), the Objective / Rank List (which soft constraint — Band, Lot, ActivityMarker, Late — it relaxes first when a demand can’t be met), lot-sizing behaviour, and which model flags are on (shelf-life, no-carry, lot-based). Finally the <strong>Outputs</strong>: which tables it writes — at minimum Supply Plan and Pegging, optionally Exceptions and RCA. Inputs tell you what it knows, parameters tell you how it decides, outputs tell you what you can inspect afterwards. Misreads almost always come from an unexpected flag silently adding an input or an output.',
-    tip: 'Three columns: inputs = what it sees, parameters = how it decides, outputs = what you get back.' },
+    a: `<p><strong>There is one SupplyChainSolver plugin, but it can have many configured instances. The configuration of an instance defines which data the solver reads from the GraphCube and where it writes the results, so different instances can have different inputs and outputs.</strong></p>
+<ul>
+<li><strong>Plugin:</strong> <code>o9.GraphCube.Plugins.SupplyChainSolver.SupplyChainSolver</code>.</li>
+<li><strong>Instance:</strong> a configured copy with a unique Instance Name (no hyphens), chosen on the Instance Options tab.</li>
+<li><strong>Invocation Type:</strong> Active — the only option, equivalent to a demand call.</li>
+<li><strong>What an instance holds:</strong> its parameters, the dimensions (nodes) it needs, and the measures and graphs it reads and writes for demand, inventory, manufacturing, distribution and procurement.</li>
+<li><strong>Invoking it:</strong> by name — <code>exec plugin instance &lt;Instance Name&gt; …</code>.</li>
+</ul>
+<p><strong>Example:</strong> the documentation recommends creating a copy of the SupplyChainSolver instance named Identify_Segments, used only for the segment-identification run, alongside the instance used for normal planning.</p>
+<p><strong>Why it matters:</strong> the documentation notes that "the power of SCS lies within the parameters" — two instances on the same network can behave very differently because their configuration differs.</p>
+<p><strong>Key takeaway:</strong> one plugin, many named instances; each instance's configuration decides what it reads, how it plans and what it writes.</p>`,
+    tip: 'One line: "one plugin, many instances — each instance\'s config defines its inputs, parameters and outputs; you invoke it by instance name."' },
+  { q: 'Where are SCS instances configured, and what do the eight tabs of an instance cover?',
+    a: `<p><strong>Instances are managed in the Designer workspace under Edit Model → Rule → Plugins → Global → o9.GraphCubePlugins → SupplyChainSolver, where they can be added, edited or deleted. Each instance has eight tabs.</strong></p>
+<table>
+<tr><th>Tab</th><th>Covers</th></tr>
+<tr><td>Instance Options</td><td>Plugin name, unique instance name, invocation type</td></tr>
+<tr><td>Parameters</td><td>The solver parameters — some exposed in the Parameter UI, some not</td></tr>
+<tr><td>Node</td><td>Dimensions needed for the SCS plugin</td></tr>
+<tr><td>Demand</td><td>Demand with its attributes</td></tr>
+<tr><td>Inventory</td><td>Everything related to inventory input and output</td></tr>
+<tr><td>Manufacturing</td><td>Manufacturing flow plan, pegging, RCA and related graphs</td></tr>
+<tr><td>Distribution</td><td>Like Manufacturing, used when the three activity models are enabled</td></tr>
+<tr><td>Procurement</td><td>Like Manufacturing, used when the three activity models are enabled</td></tr>
+</table>
+<p><strong>Parameters at run time:</strong> most parameters can also be passed dynamically in the plugin command's <code>arguments</code>, overriding the saved config for that run — for example <code>([Use Cache],"JIT,Replan")</code> or <code>([Soft Quarantine Plan], "TRUE")</code>.</p>
+<p><strong>Who can change them:</strong> adding, editing and deleting instances depends on the user's role.</p>
+<p><strong>Key takeaway:</strong> Designer → Rule → Plugins → SupplyChainSolver; eight tabs from Instance Options to Procurement; parameters can be overridden per run.</p>`,
+    tip: 'Name the path (Designer → Edit Model → Rule → Plugins → Global → o9.GraphCubePlugins → SupplyChainSolver) and the eight tabs: Instance Options, Parameters, Node, Demand, Inventory, Manufacturing, Distribution, Procurement.' },
+  { q: 'What did the new SCS Config UI change compared with the legacy one?',
+    a: `<p><strong>The new Config UI puts every configuration property on one page with search, drag-and-drop and direct grain entry, where the legacy UI spread them across many tabs that had to be navigated one by one.</strong></p>
+<table>
+<tr><th>Legacy config UI</th><th>New config UI</th></tr>
+<tr><td>Properties spread over many tabs</td><td>All properties on one page; the tabs (Demand, Inventory …) are shortcuts that jump to the section</td></tr>
+<tr><td>You had to know which tab a property was on, then search there</td><td>One search across all properties; it jumps to the field</td></tr>
+<tr><td>Measures and edge properties selected manually</td><td>Drag and drop, or type to get matching measures and edge properties</td></tr>
+<tr><td>Flag checkboxes far to the right</td><td>Checkboxes to the left of their flags</td></tr>
+<tr><td>Composite nodes: pick dimension, then level attribute, for each component</td><td>Add the relevant grain (level attributes) directly</td></tr>
+</table>
+<p><strong>Example:</strong> to find <code>Soft NoCarry Measure Name</code>, the legacy UI required knowing it is on the Inventory tab; in the new UI you search for it and the page jumps to the field.</p>
+<p><strong>Key takeaway:</strong> one page, global search, drag-and-drop measures, checkboxes next to flags, and direct grain entry for nodes.</p>`,
+    tip: 'One page + search + drag-and-drop + checkbox next to the flag + direct grain entry — versus hunting through tabs in the legacy UI.' },
 ];
 
 // ── Config model (grounded teaching data) ─────────────────────────────────────

@@ -2,15 +2,65 @@ import { createModuleShell, createIQSection } from '../components/module-shell.j
 import { drawRoundRect, drawArrow } from '../components/canvas-primitives.js';
 
 export const IQ = [
-  { q: 'What is an "optimization pass" in the SCS, and what role does demand priority play in it?',
-    a: 'The solver does <strong>not</strong> build a plan in one shot. It runs a sequence of <strong>ordered passes</strong>, each improving the plan a little further. The first and most important input to that sequence is the <strong>sorted demand list</strong> — demands ranked by Demand Fulfillment Priority, then Fair-Share Priority, Due Date and Quantity. Pass one walks that list <strong>top-down</strong> and pegs the scarcest supply to the <strong>highest-priority demand first</strong>, so when supply is short the low-priority demand is the one left unfilled. Later passes (WIP sweep, material reallocation, multipass) refine that plan, but they are <strong>constrained by that priority order</strong>: no later pass is allowed to break a peg it already gave to a higher-priority demand. So demand priority is both the ordering of pass one and the guard-rail on every pass after it. (Don’t confuse this with the <strong>Objective Rank List</strong> — Band, Lot, ActivityMarker, Late — which decides which soft constraint is relaxed <em>while</em> planning each demand.)',
-    tip: 'One line: "Priority ranks the demands; pass 1 pegs top-down; later passes may only improve, never break a higher-priority peg."' },
-  { q: 'What does the "WIP sweep" pass do, and why does the solver sweep before it builds new supply?',
-    a: 'After the greedy priority peg, some demand may still be short. Before the solver creates <strong>new</strong> supply to cover the shortfall, the <strong>WIP sweep</strong> pass looks for supply that <strong>already exists</strong> — work-in-process, on-hand that pass one did not consume, in-transit — and sweeps it into the remaining open demand. It builds new supply only for what is <em>still</em> short after that sweep. The reason is both cost and realism: existing WIP is already paid for and already in the pipeline, so consuming it is cheaper and faster than starting a fresh production or purchase order. Building new supply while usable WIP sits idle would inflate inventory and the objective cost for no benefit.',
-    tip: 'Consume what already exists (WIP / on-hand) before creating anything new — it is cheaper and already in the pipeline.' },
-  { q: 'Once every demand is filled, what is left for the "material reallocation" and "multipass" passes to do?',
-    a: 'Full fill is not the same as the <strong>cheapest</strong> full fill. <strong>Material reallocation</strong> looks for pegs that can be <strong>swapped among equal-fill alternatives</strong> to lower the objective — e.g. a demand pegged to a far or expensive source during the greedy pass is re-pegged to a cheaper, nearer source that was skipped earlier. Fill rate is unchanged; only the <strong>cost of the plan</strong> drops. <strong>Multipass</strong> then repeats the passes until no improving move remains — a <strong>fixed point / convergence</strong>. Each iteration is constrained not to break a higher-priority peg, so the objective is monotonically non-worsening and the loop terminates. Convergence is what lets the solver stop: when a full sweep finds nothing left to improve, the plan is final.',
-    tip: 'Reallocation = same fill, lower cost. Multipass = iterate to a fixed point where no pass improves anything.' },
+  { q: 'What does "Optimize Demand Supportability" do, and how do ReplanAtDeliveryNode and ReplanShortLateDemands differ?',
+    a: `<p><strong>Because planning is order by order, some demands end up short or late even though supply appears later in the run. Optimize Demand Supportability re-plans them at the end: ReplanShortLateDemands fully re-plans the late and short part through the whole supply chain; ReplanAtDeliveryNode is a fast local version that only unplans and re-plans at the delivery node.</strong></p>
+<table>
+<tr><th>Value</th><th>What it does</th><th>Cost</th></tr>
+<tr><td>None (default)</td><td>No re-planning at the end</td><td>—</td></tr>
+<tr><td>ReplanShortLateDemands</td><td>Unplans the late and short part of those demands and re-plans it, traversing the whole supply chain like normal demand planning</td><td>Slower, more thorough</td></tr>
+<tr><td>ReplanAtDeliveryNode</td><td>Unplans the delivery flow plans at the delivery node and re-plans demands there in priority order, using the supplies freed at that node</td><td>Fast; not a deep scan</td></tr>
+</table>
+<p><strong>Rules:</strong></p>
+<ul>
+<li><strong>Combinations:</strong> None is ignored when chosen with another option; when both replan options are chosen, ReplanAtDeliveryNode is ignored.</li>
+<li><strong>Hard-pegged demands:</strong> their delivery flows are never unplanned.</li>
+<li><strong>Intermediate delivery nodes:</strong> only flows for direct demands at the node are unplanned.</li>
+<li><strong><code>Avoid Material Reallocation In Replan</code> = TRUE:</strong> a faster replan, without material reallocation.</li>
+</ul>
+<p><strong>Side benefit:</strong> it also fixes some cases of short or late demands with no RCA — demands that would have found supply during the RCA phase get planned in the replan instead.</p>
+<p><strong>What is the trade-off?</strong> ReplanAtDeliveryNode is fast but less thorough, and can violate a demand's Build Ahead Limit: it may use stock built much earlier for safety stock. The documentation says to use it with caution.</p>
+<p><strong>Key takeaway:</strong> a second chance for short and late demands — full re-plan (thorough, slow) or delivery-node re-plan (fast, local).</p>`,
+    tip: 'Say why it exists (order-by-order leaves some demands short that later supply could meet), then contrast: ReplanShortLateDemands = full traversal; ReplanAtDeliveryNode = local and fast, may break BAL.' },
+  { q: 'What is WIP Sweep (Iterative Deepening), and how is its depth controlled?',
+    a: `<p><strong>WIP Sweep makes the solver use existing inventory — on-hand, expected receipts and WIP — on all available alternate paths, including inventory lying deeper upstream along an alternate, before it starts any fresh production. The depth setting says how many levels upstream the search goes.</strong></p>
+<p><strong>Controls:</strong></p>
+<table>
+<tr><th>Setting</th><th>Scope</th><th>Meaning</th></tr>
+<tr><td><code>Default WIP Sweep Depth</code></td><td>Global: every material node with more than one producing activity</td><td>0 (default) = no iterative deepening; n = search up to n levels deep</td></tr>
+<tr><td><code>WIP Sweep Depth Measure Name</code></td><td>Local, per material node</td><td>Overrides the global depth for that node</td></tr>
+<tr><td><code>Prod Graph WIP Sweep Priority Measure Name</code></td><td>Production edge</td><td>The priority in which activities are followed during the sweep; a negative value blocks traversing upstream through that activity during WIP Sweep</td></tr>
+</table>
+<p><strong>Notes:</strong></p>
+<ul>
+<li><strong>Activity markers:</strong> not recommended together with WIP Sweep; they can be counter-productive.</li>
+<li><strong>No-carry nodes:</strong> a no-carry node in between counts as one of the material nodes in the depth.</li>
+</ul>
+<p><strong>Example (from the documentation):</strong> finished good AB needs components A and B, each with a primary and an alternate BOM (A: A1 primary, A11 alternate). Demand is 100.</p>
+<table>
+<tr><th>Component</th><th>Depth 0</th><th>Depth 1</th></tr>
+<tr><td>A</td><td>Fresh production from A1; A11's inventory left unused</td><td>A11's inventory used first, the rest from A1</td></tr>
+<tr><td>B</td><td>B1's inventory, then fresh production; B11's inventory left unused</td><td>B1 and B11 inventory used, then fresh production; no inventory left</td></tr>
+</table>
+<p><strong>Key takeaway:</strong> WIP Sweep uses existing stock on alternate paths before fresh starts; depth 0 = off, n = levels searched.</p>`,
+    tip: 'WIP Sweep = iterative deepening over alternate paths to use existing inventory before fresh starts. Default WIP Sweep Depth (global, 0 = off) and WIP Sweep Depth Measure (per node) control it.' },
+  { q: 'What is material reallocation, and what does the Multipass Solver add?',
+    a: `<p><strong>Material reallocation is "stealing" a supply already planned for a later consumption to feed a new, earlier one, and creating new supply later for the one that was robbed; the net effect is less inventory build-up and more demands met. The Multipass Solver lets chosen planning steps be run again, in a specified order, to improve supportability, RCA, the safety stock plan and the capacity plan.</strong></p>
+<p><strong>Material reallocation — documented example:</strong> a node has 100 units on hand and a 7-week lead time for new supply. D1 (100, due W10) is higher priority than D2 (100, due W5).</p>
+<ol>
+<li><strong>D1 planned first:</strong> takes the 100 on hand.</li>
+<li><strong>D2 next:</strong> needs material by W5, but new supply takes 7 weeks — it looks short.</li>
+<li><strong>Reallocation:</strong> give the on-hand stock to D2 and create fresh supply for D1 in W10, which is beyond the lead time. Both are met.</li>
+</ol>
+<p><code>Avoid Material Reallocation</code> (default false) turns it off completely.</p>
+<p><strong>Multipass Solver:</strong></p>
+<ul>
+<li><strong>Why:</strong> order-by-order planning and post-plan steps (excess clean-up, min resource utilisation, lot-size consolidation) can leave capacity holes and short demands without a clear RCA.</li>
+<li><strong><code>Use Multipass</code></strong> (default FALSE): when TRUE, the planning steps must be passed explicitly.</li>
+<li><strong><code>Planning Steps</code>:</strong> default WIP, JIT, SS, EXCESS_CLEANUP, REPLAN_SHORT_LATE_DEMANDS; others include SANITY_CHECK, LOT_SIZE_CONSOLIDATION, REPLAN_AT_DELIVERY_NODE, OBO_AND_CASCADE_RCA, UNCONSTRAINED and MIN_RESOURCE_UTILIZATION.</li>
+</ul>
+<p><strong>Multipass example (from the documentation):</strong> D1 (90 of FG1, W1), D2 (20 of FG1, W2) and D3 (50 of FG2, W2) share plant capacity of 110 in W1 and 100 in W2, with a lot size of 100. D1's lot of 100 leaves 10 capacity in W1; D2 needs another lot of 100 in W2, using all of W2; D3 goes short. A later step, excess clean-up by lot-size consolidation, removes the 90 units of FG1 excess by consolidating FG1 production in W1 to 110 units, which still meets the minimum lot size and both FG1 demands.</p>
+<p><strong>Key takeaway:</strong> reallocation = give existing stock to the demand that cannot wait and re-supply the one that can; multipass = re-run chosen steps to close gaps left by order-by-order planning.</p>`,
+    tip: 'Reallocation: D1 (W10) took the on-hand; D2 (W5) is inside the 7-week lead time; swap — on-hand to D2, fresh supply to D1. Multipass: Use Multipass + an explicit list of Planning Steps.' },
 ];
 
 // ── Grounded teaching scenario ────────────────────────────────────────────────

@@ -2,15 +2,68 @@ import { createModuleShell, createIQSection } from '../components/module-shell.j
 import { drawRoundRect, drawArrow } from '../components/canvas-primitives.js';
 
 export const IQ = [
-  { q: 'What is "Remote SCS", and why would you run the solver as a remote engine instead of in-process?',
-    a: 'The SCS is the same solver engine wherever it runs, but in a <strong>Remote SCS</strong> deployment the engine is <strong>decoupled</strong> from the planning platform and invoked across a call boundary — the platform sends the model and parameters out to a dedicated solver service and gets the <strong>plan and pegs</strong> back. You do this to <strong>scale heavy solves onto dedicated compute</strong>, to <strong>isolate</strong> a long optimisation run from the interactive platform, and to run many solves in parallel without starving the UI. The engine, inputs and outputs are identical to an in-process solve; only the <em>where it executes</em> changes.',
-    tip: 'One line: "same engine, run over a call boundary on dedicated compute — decouple + scale + isolate."' },
-  { q: 'How is "Retail SCS" different from a manufacturing SCS deployment?',
-    a: 'Retail networks are <strong>wide and shallow</strong>, not deep: enormous <strong>item × store</strong> cardinality, very shallow bills of material, and the core decision is <strong>replenishment and assortment</strong> on a cadence rather than deep multi-level production. So <strong>Retail SCS</strong> tunes the same engine for <strong>breadth</strong> — one plan fans out to thousands of store/SKU combinations — and leans on segmentation and coarse-far bucketing to keep that breadth tractable. A manufacturing deployment instead goes <em>deep</em>: multi-level BOMs, routings, capacity and yield across few-but-complex items.',
-    tip: 'Retail = wide/shallow, fan-out to many store·SKUs, replenishment-centric. Mfg = deep BOM/routing.' },
-  { q: 'Describe the ML flow around the solver — what feeds in and what comes back?',
-    a: 'ML and the solver form a <strong>closed loop</strong>. ML feeds the solver on the way <em>in</em> — most commonly an <strong>ML-generated demand forecast</strong>, and increasingly <strong>ML-tuned parameters</strong> such as lead times or yields learned from history. The solver turns those inputs into a <strong>plan</strong>. Then <strong>actuals</strong> from execution (what actually shipped, the real lead time, the real yield) flow <em>back</em> and <strong>retrain</strong> the ML models, so the next forecast and the next parameter estimates are better. The solver stays deterministic and auditable; ML improves the <em>inputs</em> it is given, and the feedback of actuals is what makes the loop learn.',
-    tip: 'ML forecasts/tunes → solver plans → actuals feed back and retrain ML. The loop closes on actuals.' },
+  { q: 'What is "Remote SCS", and why would you run the solver on a remote node instead of on the primary server?',
+    a: `<p><strong>Remote SCS runs the Supply Chain Solver plugin on a separate server instead of on the primary GraphCube (LiveServer) server, to relieve its memory and CPU. Inputs and outputs travel as files through shared storage.</strong></p>
+<p><strong>Benefits:</strong></p>
+<ul>
+<li><strong>Cost:</strong> a smaller peak size for the primary LS box, with remote nodes brought up only when needed.</li>
+<li><strong>Scalability:</strong> SCS instances can be replicated and run in parallel.</li>
+</ul>
+<p><strong>How it works:</strong></p>
+<ol>
+<li><strong>Export:</strong> the primary LS receives the exec plugin query, and the SCS instance exports its inputs as CSV or Parquet files.</li>
+<li><strong>Shared storage:</strong> files go to a shared location (for example Azure Files), in a folder named by instance and tracking ID, with In and Out subfolders.</li>
+<li><strong>Remote node:</strong> Kubernetes spins up a node and the query is sent over RabbitMQ; the node restores the transaction from the tracking ID.</li>
+<li><strong>Solve:</strong> SCS parses the files, runs as usual, and writes its outputs as CSV or Parquet to the shared drive.</li>
+<li><strong>Import:</strong> a response goes back over RabbitMQ, and the primary LS reads the output files and injects the data.</li>
+</ol>
+<p><strong>Setup:</strong></p>
+<ul>
+<li><strong>LS System Settings:</strong> <code>EnableRemoteScs</code> = true and <code>RemoteScsSharedPath</code> pointing to the tenant's folder.</li>
+<li><strong>Solver command:</strong> <code>([Execution Mode], EXTERNAL)</code> (PRIMARY runs on the primary server) and <code>([Data Transfer Mode],"Csv")</code> or <code>"Parquet"</code> — case-sensitive.</li>
+</ul>
+<p><strong>Key takeaway:</strong> same solver, run on a remote node via file exchange and RabbitMQ, to offload memory and CPU from the primary server.</p>`,
+    tip: 'Remote SCS = offload the solver from the primary GraphCube server: export CSV/Parquet → shared storage → remote node (Kubernetes + RabbitMQ) → outputs back. Execution Mode EXTERNAL.' },
+  { q: 'How is "Retail SCS" different from a regular SCS deployment?',
+    a: `<p><strong>Retail SCS is a separate plugin for distribution-only supply chains with huge numbers of demands — hundreds of millions. It simplifies the model (no BOM activities, no shelf life or supply code) and plans concurrently, streaming demands from an external data source into parallel threads.</strong></p>
+<p><strong>Simplifying assumptions:</strong></p>
+<ul>
+<li><strong>No BOM activities:</strong> networks are vendor → warehouse → store; one DC can serve many stores.</li>
+<li><strong>Not supported:</strong> constructs such as shelf life and supply code.</li>
+</ul>
+<p><strong>Concurrent planning:</strong></p>
+<ul>
+<li><strong>Source:</strong> demands are stored in Hive or Delta Lake and streamed into LS at execution, in a configurable order (priority, time, item, location).</li>
+<li><strong>Parallelism:</strong> demands with the same priority are planned simultaneously on multiple threads; the number of threads and the demand chunk size (demands per thread) are configured.</li>
+<li><strong>Strict priority:</strong> when the priority or time changes, planning waits for the running chunks to finish, so higher priorities and earlier buckets stay first.</li>
+</ul>
+<p><strong>Key differences:</strong></p>
+<table>
+<tr><th></th><th>Regular SCS</th><th>Retail SCS</th></tr>
+<tr><td>Network</td><td>Manufacturing, distribution and procurement, BOMs</td><td>Distribution only, no BOM</td></tr>
+<tr><td>Demand volume</td><td>Limited by dataset size and performance</td><td>Hundreds of millions, streamed</td></tr>
+<tr><td>Planning</td><td>Order by order</td><td>Concurrent threads per priority</td></tr>
+</table>
+<p><strong>Key takeaway:</strong> Retail SCS = distribution-only, no BOM, demands streamed from Hive / Delta Lake and planned concurrently by priority.</p>`,
+    tip: 'Retail SCS: distribution-only (no BOM, no shelf life / supply code), demands streamed from Hive/Delta Lake, same-priority demands planned in parallel threads with a chunk size.' },
+  { q: 'What is ML Flow for the SCS, and what does it capture for each run?',
+    a: `<p><strong>ML Flow tracks every solver run — its parameters, metrics and run details — so runs can be compared and benchmarked without reading logs. It is a run-tracking dashboard, not a forecasting feature.</strong></p>
+<p><strong>What each run records:</strong></p>
+<table>
+<tr><th>Entity</th><th>Contents</th></tr>
+<tr><td>Parameters</td><td>The inputs to the run — about 140 solver parameters and other model inputs</td></tr>
+<tr><td>Metrics</td><td>Outputs and network details, such as the number of demands and available capacities</td></tr>
+<tr><td>Description</td><td>User details, total run duration and run status</td></tr>
+</table>
+<p><strong>How it is used:</strong></p>
+<ul>
+<li><strong>Navigation:</strong> tenants are listed on the left; each solver run (by Run ID) within the selected tenant on the right.</li>
+<li><strong>Comparison:</strong> compare parameters across two runs, and their run durations, to see which is more efficient.</li>
+<li><strong>Purpose:</strong> benchmark models by data size, solver run time, memory use, numbers of nodes and demands, and report on them.</li>
+</ul>
+<p><strong>Example:</strong> after turning on memoization (<code>Use Cache</code>) for a tenant, compare the run before and after in ML Flow: the parameter difference and the change in run duration are side by side.</p>
+<p><strong>Key takeaway:</strong> ML Flow = a per-run record of parameters, metrics and duration for comparing solver runs.</p>`,
+    tip: 'ML Flow is run tracking, not ML forecasting: ~140 parameters, metrics and run details per solver run, with run-to-run comparison.' },
 ];
 
 export function mount(container) {
