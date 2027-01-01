@@ -317,7 +317,19 @@ window.INT3_QUESTIONS = {
     ['t15-09', 'medium', "The Snowflake pull takes 40 minutes. How do you speed it up?", 'S'],
     ['t15-10', 'hard', "An SFTP file can arrive up to 2 hours late. Wait, then alert. Design it.", 'S'],
     ['t15-11', 'medium', "SAP sends material numbers with leading zeros that don't match the o9 items. How do you fix it?", 'S'],
-    ['t15-12', 'medium', "The customer wants an outbound file with a header and trailer record. How?", 'S']
+    ['t15-12', 'medium', "The customer wants an outbound file with a header and trailer record. How?", 'S'],
+    ["t15-13", "medium", "What actually happens when you call .load() on a Snowflake DataFrame, and when does the query really run?"],
+    ["t15-14", "hard", "How does the Spark Snowflake connector get data out of Snowflake and into parquet files? Walk through it step by step."],
+    ["t15-15", "medium", "query vs dbtable in the Snowflake connector, and what is pushdown? Which filters reach Snowflake?"],
+    ["t15-16", "medium", "Walk through the Snowflake connector options in your sf_options, including preactions, timestamp_type_mapping and insecureMode."],
+    ["t15-17", "medium", "How does Spark write the parquet files: part files, _SUCCESS, overwrite mode and maxRecordsPerFile?"],
+    ["t15-18", "hard", "How do Snowflake data types map to Spark and parquet types? Which ones cause trouble?"],
+    ["t15-19", "hard", "The logged row count doesn't match the rows in the parquet files. Why can that happen with a Snowflake read, and how do you fix it?", "S"],
+    ["t15-20", "hard", "The Snowflake pull fails halfway through an overwrite write. What's left in the folder, and what does the next step read?", "S"],
+    ["t15-21", "medium", "Too many small parquet files vs too few big ones: how do you control the file count from a Snowflake pull?", "S"],
+    ["t15-22", "hard", "Timestamps in the parquet files are shifted by a few hours compared with Snowflake. How do you debug it?", "S"],
+    ["t15-23", "medium", "The pull succeeds with 0 rows, or fails with a warehouse or role error. How do you tell the causes apart?", "S"],
+    ["t15-24", "hard", "How do you use Snowflake query history to investigate your pull (slowness, repeated queries, preactions)?", "S"]
   ],
   t21: [
     ['t21-01','easy','What are a Project, a Solution and a Config Block in o9 Config 2.0, and how do they relate?'],

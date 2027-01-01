@@ -857,13 +857,19 @@ window.INT3_STRUCTURE = {
       {
        "name": "Concepts",
        "ids": [
-        "t15-03"
+        "t15-03",
+        "t15-13"
        ]
       },
       {
        "name": "How it works",
        "ids": [
         "t15-01",
+        "t15-14",
+        "t15-15",
+        "t15-16",
+        "t15-17",
+        "t15-18",
         "t15-04",
         "t15-05",
         "t15-06",
@@ -872,9 +878,20 @@ window.INT3_STRUCTURE = {
        ]
       },
       {
+       "name": "Troubleshooting",
+       "ids": [
+        "t15-19",
+        "t15-20",
+        "t15-21"
+       ]
+      },
+      {
        "name": "Scenarios",
        "ids": [
         "t15-09",
+        "t15-22",
+        "t15-23",
+        "t15-24",
         "t15-11",
         "t15-12",
         "t15-10"
