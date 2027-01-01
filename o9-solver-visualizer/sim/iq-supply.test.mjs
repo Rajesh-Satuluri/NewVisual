@@ -94,3 +94,10 @@ test('A2 Network & Data Model answers quote the engine correctly', async () => {
   quotes(await mod('planning-horizon'), ['days 1–15, current = day 1', 'D4 is due on day 3', 'LeadTimePlanBeforeCurrent']);
   quotes(await mod('network-types'), ['bought from two suppliers']);
 });
+
+test('authenticity pass: replacement examples quote the engine correctly', async () => {
+  assert.equal(rca('D4').at, 'ASSY-B');
+  quotes(await mod('why-planning'), ['give D5 priority 1 and it is fully on time, while D3 goes 40 units short instead']);
+  quotes(await mod('what-is-solver'), ['Give D5 priority 1 and it is fully on time, while D3 goes 40 units short instead']);
+  quotes(await mod('nodes-graphs'), ['MaterialShort at WHEEL', 'resource LINE-1 (CapacityShort)', 'activity ASSY-B (a lead-time cause)']);
+});

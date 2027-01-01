@@ -25,7 +25,7 @@ export const IQ = [
 <li><strong>Confirm forward:</strong> once the supply is found, quantities and dates are confirmed back down the chain to the demand.</li>
 </ul>
 <p><strong>Example (order D1 in the tool's worked network):</strong> D1 needs 80 bikes at the DC on day 9. The DC covers 30 from stock and asks the plant for 50 by day 7; the plant asks assembly, which asks for frames and wheels by day 6; frames ask welding, which asks for steel by day 4. The steel purchase is found, and supply flows forward: steel → frames → bikes → DC on day 9.</p>
-<p><strong>Why does this matter?</strong> Backward traversal gives the <em>latest</em> feasible start that still arrives on time, so the plan builds just in time instead of as early as possible. A push (forward) plan fills capacity first and hopes demand matches.</p>
+<p><strong>Why does this matter?</strong> Backward traversal gives the <em>latest</em> feasible start that still arrives on time, so the plan builds just in time instead of as early as possible.</p>
 <p><strong>Key takeaway:</strong> demand-driven, backward propagation, then forward confirmation.</p>`,
     tip: 'Say "demand-driven, backward propagation" — the solver is pulled by orders, not pushed by capacity.' },
   { q: 'What are the three network types an o9 model is built from, and which SCOR operation does each map to?',

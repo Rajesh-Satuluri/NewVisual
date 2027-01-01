@@ -16,7 +16,7 @@ export const IQ = [
 <li><strong>Activity nodes:</strong> MOVE-A (plant → DC), ASSY-A (assemble), WELD-F (weld frames), BUY-S1 and BUY-S2 (buy steel).</li>
 <li><strong>A path:</strong> Bike A @ DC ← MOVE-A ← Bike A @ plant ← ASSY-A ← Frame + Wheel; Frame ← WELD-F ← Steel ← BUY-S1.</li>
 </ul>
-<p><strong>Why does this matter?</strong> Everything the solver plans is an alternation of these two node types. A shortage is always found at one of them: a material node without enough stock, or an activity node without enough capacity or lead time.</p>
+<p><strong>Why does this matter?</strong> Root causes point at these nodes. In the worked network, D5's shortage names a material node (MaterialShort at WHEEL), while D3's lateness names the resource LINE-1 (CapacityShort) and D4's names the activity ASSY-B (a lead-time cause).</p>
 <p><strong>Key takeaway:</strong> material node = Item × Location, activity node = Activity, linked by FROM / TO / EDGE graphs.</p>`,
     tip: 'Say "material node = Item×Location, activity node = Activity, linked by FROM/TO/EDGE graphs".' },
   { q: 'Name the three input graphs the solver reads, and what each asserts.',
@@ -36,7 +36,7 @@ export const IQ = [
 <li><strong>Production:</strong> ASSY-A produces Bike A at the plant.</li>
 <li><strong>Capacity:</strong> ASSY-A uses 1 unit of the assembly line LINE-1 per bike, and LINE-1 has 60 per day.</li>
 </ul>
-<p><strong>Why does this matter?</strong> A missing or inactive edge is a common cause of wrong plans: without a production edge the solver cannot make the item; without a capacity edge it will plan the activity as if capacity were unlimited.</p>
+<p><strong>Why does this matter?</strong> The solver only knows what these graphs tell it: if an edge is missing or its Association is 0, that consumption, production or capacity link is not used in the plan.</p>
 <p><strong>Key takeaway:</strong> consumption = material in, production = material out, capacity = resource constraint; Association switches an edge on or off.</p>`,
     tip: 'Consumption = material in, Production = material out, Capacity = resource constraint. The Association boolean switches an edge on/off.' },
   { q: 'How does Material Production Priority encode precedence, and what do NULL and negative values mean?',
@@ -52,7 +52,7 @@ export const IQ = [
 <p><strong>Example:</strong> a frame can be welded in-house (priority 0), by a second plant (priority 1) or by a contractor with no priority set (NULL). The solver uses in-house welding first, then the second plant, and the contractor only as a last resort. Set the contractor to −1 and it is never used.</p>
 <p><strong>Why does this matter?</strong></p>
 <ul>
-<li><strong>Switching paths off:</strong> a negative value disables a path without deleting master data, for example while a supplier is under review.</li>
+<li><strong>Switching paths off:</strong> a negative value disables a path without deleting master data.</li>
 <li><strong>A common surprise:</strong> forgetting to set a priority does not make a path "normal"; NULL puts it at the very end.</li>
 </ul>
 <p><strong>Key takeaway:</strong> 0 is top priority, NULL means 32,767, negative means blocked.</p>`,

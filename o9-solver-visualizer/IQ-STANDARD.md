@@ -46,4 +46,5 @@ count.
 ## Checking
 
 `node scripts/iq-depth-report.mjs` reports, per module, which answers do not
-yet follow this shape. It checks structure only, never length.
+yet follow this shape. It checks structure only, never length, and accepts a
+table as the structured part: nothing is added just to pass the check.

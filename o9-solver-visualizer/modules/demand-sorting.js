@@ -34,8 +34,8 @@ export const IQ = [
 </table>
 <p><strong>Why does this matter?</strong></p>
 <ul>
-<li><strong>A classic misconfiguration:</strong> someone maps the business priority to <code>Demand Priority Measure</code> because of its name. It then only acts as the fair-share tie-breaker, and the real primary priority is whatever <code>Demand Layer Measure</code> points to.</li>
-<li><strong>The symptom:</strong> orders seem to be planned in the "wrong" sequence even though the priority values look right.</li>
+<li><strong>Easy to mis-map:</strong> if the business priority is mapped to <code>Demand Priority Measure</code> because of its name, it only acts as the fair-share tie-breaker; the primary priority comes from whatever <code>Demand Layer Measure</code> points to.</li>
+<li><strong>The result:</strong> demands are planned in a sequence that does not match the intended priorities, even though the priority values look right.</li>
 <li><strong>Debugging:</strong> when the plan order looks wrong, check which measure each property points to before questioning the solver.</li>
 </ul>
 <p><strong>Key takeaway:</strong> "Layer" means priority, and "Priority Measure" means fair-share.</p>`,

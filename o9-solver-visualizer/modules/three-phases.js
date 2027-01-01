@@ -32,12 +32,6 @@ export const IQ = [
 <tr><td>Smaller BLL</td><td>No very late deliveries</td><td>More demand reported short</td></tr>
 </table>
 <p><strong>Example (the tool's worked network, BAL 2, BLL 3):</strong> D3's last 10 units arrive one day late, inside the 3-day BLL. With a BLL of 0 the solver would not be allowed to deliver late, and those 10 units would be reported short instead.</p>
-<p><strong>When to use which:</strong></p>
-<ul>
-<li><strong>Perishable or expensive-to-hold items:</strong> keep BAL small.</li>
-<li><strong>Customers who accept a short delay:</strong> a generous BLL keeps orders alive instead of cancelling them.</li>
-<li><strong>Customers who reject late deliveries:</strong> a small BLL shows the true shortage so it can be escalated.</li>
-</ul>
 <p><strong>Key takeaway:</strong> BAL and BLL are configuration, not logic: the service, inventory and shortage control panel.</p>`,
     tip: 'Frame BAL/BLL as the service-vs-inventory-vs-shortage control surface.' },
   { q: 'If build-ahead could also satisfy the demand, why would the solver ever choose to go late?',

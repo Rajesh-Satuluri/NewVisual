@@ -27,14 +27,7 @@ export const IQ = [
 <li><strong>Distribution composite:</strong> BOD + Transport Mode — what moves between which locations, and by which mode.</li>
 <li><strong>Optional:</strong> you can represent activities as a single dimension throughout if you prefer.</li>
 </ul>
-<p><strong>Why is it useful?</strong></p>
-<ul>
-<li><strong>One edge, all the properties:</strong> yield, lead time, lot size and mode live on one activity the solver traverses, instead of being spread across separate objects.</li>
-<li><strong>Reuses existing master data:</strong> the BOM, routing, BOD and transport modes are maintained where they already are, and the composite references them.</li>
-<li><strong>Alternatives stay distinct:</strong> the same BOD shipped by truck or by air becomes two composite activities with different lead times, which the solver can choose between.</li>
-</ul>
-<p><strong>Example:</strong> moving bikes from plant to DC by truck (2 days) and by air (1 day) would be two composite nodes, BOD + Truck and BOD + Air, each with its own lead time and priority.</p>
-<p><strong>What is the trade-off?</strong> Composites make the model richer but larger: every combination of components is another activity node for the solver to consider.</p>
+<p><strong>Why is it useful?</strong> One activity edge carries all the properties of its parts — yield, lead time, lot size, mode — while still being a single node the solver traverses.</p>
 <p><strong>Key takeaway:</strong> composite = one activity node assembled from BOM + Routing (or BOD + Transport Mode).</p>`,
     tip: 'Say "composite = one activity node assembled from BOM+Routing (or BOD+TransMode) component dimensions".' },
   { q: 'A material node has several production edges (alternate producers). How does the solver choose between them?',
@@ -50,7 +43,6 @@ export const IQ = [
 <p><strong>Why does this matter?</strong></p>
 <ul>
 <li><strong>Debugging:</strong> when the "wrong" producer is used, check these four attributes in order before suspecting the solver.</li>
-<li><strong>Time-varying priority:</strong> lets a preferred producer change over the horizon, for example while a new line ramps up.</li>
 </ul>
 <p><strong>Key takeaway:</strong> priority first, proportion second, key third, and — the surprise — the later end date last.</p>`,
     tip: 'Lead with Activity Priority; mention the end-date tie-break last — it surprises people.' },

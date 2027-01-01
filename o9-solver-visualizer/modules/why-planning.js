@@ -12,7 +12,7 @@ export const IQ = [
 <li><strong>Scale:</strong> doing that across thousands of items, locations and days is what a planning solver automates.</li>
 </ul>
 <p><strong>Example (the tool's worked network):</strong> the assembly line LINE-1 can build 60 units a day and is fully used on days 6 and 7. Order D3 (70 units, due day 10) cannot get all its assembly capacity in time, so 60 units arrive on time and <strong>10 arrive one day late</strong>; the solver records the cause as CapacityShort at LINE-1.</p>
-<p><strong>Why does this matter?</strong> Without a plan, the first order to arrive would take the capacity and the late ones would simply fail. A plan decides <em>in advance</em> who gets the scarce time and material, and shows which orders will be late and why.</p>
+<p><strong>Why does this matter?</strong> A plan decides <em>in advance</em> who gets the scarce capacity and material, and shows which orders will be late or short and why.</p>
 <p><strong>Key takeaway:</strong> lead time means start early; capacity means you cannot do everything at once. Planning is the shifting in time that those two forces require.</p>`,
     tip: 'Two words carry the whole answer: lead time (nothing is instant) and capacity (you can’t do it all at once). The plan is the shifting-in-time those two forces require.' },
   { q: 'When two orders need the same scarce supply, how is the conflict resolved — and why does that make the planning result order-dependent?',
@@ -26,7 +26,7 @@ export const IQ = [
 </ul>
 <p><strong>Example (the tool's worked network):</strong> the solver plans D1, D4, D2, D3, D5 in that order. D1 (priority 1) is fully on time. D5 (priority 4) is planned last, finds the wheels already used by earlier orders, and <strong>50 of its 60 units go short</strong> with the cause MaterialShort at WHEEL. Nothing about D5 itself is wrong; it simply came last.</p>
 <p><strong>Why is the result order-dependent?</strong> A demand's outcome often depends on what the earlier, higher-priority demands already consumed, not on the demand itself. Change one priority and several other orders can change too.</p>
-<p><strong>What is the trade-off?</strong> Sequential planning is fast and explainable (every shortage traces to a priority and a constraint), but it does not rebalance globally: a low-priority order can go short even where a different allocation would have served everyone a little late.</p>
+<p><strong>What is the trade-off?</strong> Sequential planning is fast and explainable (every shortage traces to a priority and a constraint), but supply taken by an earlier demand is not reconsidered. Change the priorities and the shortage moves rather than disappears: give D5 priority 1 and it is fully on time, while D3 goes 40 units short instead.</p>
 <p><strong>Key takeaway:</strong> scarcity plus sequence means priority decides who waits.</p>`,
     tip: 'Scarcity + sequence = priority decides who waits. The loser isn’t "worse" — it just arrived later in the priority order after the stock was gone.' },
   { q: 'What is the difference between an "unconstrained" plan and a "constrained" plan, and why is the unconstrained one a useful fiction?',
@@ -42,7 +42,6 @@ export const IQ = [
 <ul>
 <li><strong>Pure demand signal:</strong> it shows what the business would need if nothing got in the way.</li>
 <li><strong>Baseline:</strong> comparing it with the constrained plan shows exactly where and when capacity or material is the bottleneck.</li>
-<li><strong>Capacity decisions:</strong> the gap is the case for overtime, a new shift or more supplier volume.</li>
 </ul>
 <p><strong>Example (the tool's worked network):</strong> constrained, only 190 of 280 units are on time: 10 are late and 80 are short. Rerun with unlimited capacity and unlimited wheels and everything is on time except the rush order D4 (due day 3): its lead time is simply too long, and no amount of capacity can fix that.</p>
 <p><strong>Key takeaway:</strong> run both; the difference between them is where the constraints bite.</p>`,

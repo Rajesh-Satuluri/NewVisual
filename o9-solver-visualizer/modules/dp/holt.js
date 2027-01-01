@@ -103,7 +103,7 @@ export const IQ = [
 <li><strong>Searched values:</strong> on trending E-BIKE, the grid search picks α = 0.4 and β = 0.2.</li>
 <li><strong>Trend error compounds:</strong> with α = 0.3 and β = 0.1, E-BIKE ends at a level of 118.7 and a trend of 2.45 per month, so month 12 is forecast at about 148. A trend that is off by just 1 unit per month would move that month-12 forecast by 12 units.</li>
 </ul>
-<p><strong>What is the trade-off?</strong> Responsiveness versus stability. A high α or β catches real changes sooner but passes noise into the plan, and a jumpy forecast causes nervous replanning downstream.</p>
+<p><strong>What is the trade-off?</strong> Responsiveness versus stability. A high α or β catches real changes sooner but passes more noise into the forecast.</p>
 <p><strong>Key takeaway:</strong> α controls how fast the level reacts, β how fast the slope reacts; tune both on error and validate on a holdout, keeping β small because its mistakes grow with the horizon.</p>`,
     tip: 'Mention that trend errors compound over the horizon (h·b), so a β that looks fine one month ahead can be badly wrong twelve months ahead; damped trend is the usual safeguard.' },
 ];

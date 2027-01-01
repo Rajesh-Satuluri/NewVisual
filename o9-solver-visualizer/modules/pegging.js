@@ -43,7 +43,7 @@ export const IQ = [
 <li><strong>Hard or class-based pegging:</strong> the solver takes the <em>latest</em> supplies instead, so earlier supplies stay free for lower-priority demands that can still be met just in time.</li>
 </ul>
 <p><strong>When to use it:</strong> when lots in one bucket are not interchangeable to the business, for example when the oldest stock should go first. Set the IDs by lot age, as above.</p>
-<p><strong>What is the trade-off?</strong> A Pegging ID is only a tie-breaker. If you need a lot reserved for one specific order regardless of dates, Pegging ID is the wrong tool; that calls for hard or class-based pegging.</p>
+<p><strong>What is the trade-off?</strong> A Pegging ID is only a tie-breaker. If a lot must be reserved for one specific order regardless of dates, that is what a hard peg does (supply committed to one order; see Class-Based Planning).</p>
 <p><strong>Key takeaway:</strong> dates decide first (FIFO); IDs decide only among equals in one bucket.</p>`,
     tip: 'Say the hierarchy out loud: "FIFO across buckets, Pegging ID within a bucket (lower = higher priority), and the gap exception pegs on-hand first regardless of ID."' },
   { q: 'Name the pegging tables SCS produces, what "supply pegged to demand" means in each, and where leftover supply goes.',
@@ -68,7 +68,7 @@ export const IQ = [
 <li><strong>One order, many supplies:</strong> D1 pegs to on-hand stock, a transfer, an assembly, welding and two steel purchases.</li>
 <li><strong>Leftovers:</strong> 66 units of steel and 10 wheels end up unused; in o9 they would be pegged to Inventory Demand.</li>
 </ul>
-<p><strong>What is the trade-off?</strong> The <code>No Peggings</code> flag (TRUE) skips exporting pegging, which speeds up large runs. The cost is losing per-order traceability; constraint reports for non-JIT orders are still exported.</p>
+<p><strong>What is the trade-off?</strong> The <code>No Peggings</code> flag (TRUE) skips exporting pegging as a performance option. The cost is losing per-order traceability; constraint reports for non-JIT orders are still exported.</p>
 <p><strong>Key takeaway:</strong> four tables (material consumption, material production, capacity, storage), all keyed to the order, with leftovers pegged to Inventory Demand.</p>`,
     tip: 'Four tables, all pegged to the Order. BOH pegged = from stock; Expected Receipts pegged = from projected supply; leftover = Inventory Demand.' },
 ];

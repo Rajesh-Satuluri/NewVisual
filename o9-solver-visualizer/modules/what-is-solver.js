@@ -12,11 +12,7 @@ export const IQ = [
 <li><strong>Writes back:</strong> the results as measures in the GraphCube, where planners see them in the UI.</li>
 <li><strong>Configured, not hard-wired:</strong> the SCS configuration defines which measures it reads and writes.</li>
 </ul>
-<p><strong>Why does this matter?</strong></p>
-<ul>
-<li><strong>No data movement:</strong> running inside the cube avoids exporting the model to an external solver and importing results back.</li>
-<li><strong>Several instances:</strong> because inputs and outputs come from configuration, one tenant can run different SCS setups (for example, a constrained and an unconstrained run).</li>
-</ul>
+<p><strong>Why does this matter?</strong> Because inputs and outputs come from the configuration rather than hard-coded wiring, one tenant can run several SCS instances, each reading and writing its own measures.</p>
 <p><strong>Key takeaway:</strong> a GraphCube server plugin that reads the model, plans, and writes measures back — not an LP solver bolted on outside.</p>`,
     tip: 'Say "it’s a GraphCube server plugin, not an LP solver" — it signals you know where it runs and what it is.' },
   { q: 'What are the two ways the solver can be invoked, and which is typical?',
@@ -26,7 +22,6 @@ export const IQ = [
 <li><strong>Standalone (<code>exec the plugin</code>):</strong> an explicit execution. SCS reads its inputs from the GraphCube, computes the plan and writes the outputs back.</li>
 <li><strong>Configuration decides the I/O:</strong> in either mode, the SCS configuration defines exactly which measures are read and where results are written.</li>
 </ul>
-<p><strong>Why is standalone typical?</strong> A supply plan is a heavy, batch computation run at defined points (for example, a nightly or weekly planning run), not something to recompute on every cell edit. Running it explicitly gives control over when it runs and on which data.</p>
 <p><strong>Key takeaway:</strong> two modes, standalone is the norm, and the configuration — not hard-coded wiring — defines the solver's inputs and outputs.</p>`,
     tip: 'Mention that the config — not hard-coded wiring — defines the solver’s input/output measures; that’s why one tenant can run many SCS instances.' },
   { q: 'Why is SCS a heuristic rather than a cost-minimising optimiser?',
@@ -35,14 +30,14 @@ export const IQ = [
 <ul>
 <li><strong>Scale and speed:</strong> real networks have millions of order, lane and day combinations; a sequential heuristic handles them in predictable time.</li>
 <li><strong>Explainability:</strong> every unit traces to a priority and a constraint, so a planner can see why an order is late.</li>
-<li><strong>Predictability:</strong> the same inputs give the same plan, and a priority change has a traceable effect.</li>
+<li><strong>Predictability:</strong> planning follows fixed rules, so the effect of a priority change can be traced.</li>
 </ul>
 <p><strong>Disadvantages:</strong></p>
 <ul>
 <li><strong>Not globally optimal:</strong> once a higher-priority demand takes supply, it is not reconsidered, even if another allocation would serve more orders.</li>
 <li><strong>Order-dependent:</strong> results hinge on demand sorting.</li>
 </ul>
-<p><strong>Example (the tool's worked network):</strong> the low-priority order D5 goes 50 units short because earlier orders used the wheels. An optimiser minimising total shortage might have spread the wheels differently; SCS deliberately does not, because priority 1–3 orders come first by design.</p>
+<p><strong>Example (the tool's worked network):</strong> the low-priority order D5 goes 50 units short because earlier orders used the wheels. SCS does not revisit that allocation; priorities decide. Give D5 priority 1 and it is fully on time, while D3 goes 40 units short instead.</p>
 <p><strong>Key takeaway:</strong> a heuristic trades provable optimality for speed, scale and explainability.</p>`,
     tip: 'Mention explainability and scale as the reasons a heuristic is chosen over an LP/MIP in practice.' },
 ];

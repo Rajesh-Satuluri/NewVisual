@@ -17,7 +17,8 @@ const { DP_ALL_QUESTIONS } = await imp('data/dp-interview-bank.js');
 
 export const CHECKS = {
   'direct answer first': a => /^\s*<p><strong>[^]+?<\/strong>/.test(a),
-  'labelled points': a => (a.match(/<li><strong>(?:(?!<\/strong>).){2,90}:<\/strong>/g) || []).length >= 2,
+  // labelled points, or a table — never padding added just to pass this check
+  'structured points (labelled list or table)': a => (a.match(/<li><strong>(?:(?!<\/strong>).){2,90}:<\/strong>/g) || []).length >= 2 || /<table>/.test(a),
   'no verbatim source quotes': a => !/<em>"[^"]{40,}"<\/em>/.test(a),
 };
 const MODULE_CHECKS = {

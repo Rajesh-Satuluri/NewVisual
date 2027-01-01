@@ -35,7 +35,7 @@ export const IQ = [
 <tr><td>Weld frames</td><td>2 days</td><td>day 6</td><td>day 4</td></tr>
 <tr><td>Buy steel (supplier 1)</td><td>2 days</td><td>day 4</td><td>day 2</td></tr>
 </table>
-<p><strong>Why backward, not forward?</strong> Planning forward from today builds everything as early as possible, which carries inventory and still cannot promise a specific arrival date. Planning backward starts from the date that matters to the customer and gives the <em>latest</em> start that still arrives on time.</p>
+<p><strong>Why backward, not forward?</strong> Planning forward from today could not guarantee the arrival date. Planning backward starts from the due date and gives the <em>latest</em> start that still arrives on time.</p>
 <p><strong>What if the offset lands before today?</strong> Then JIT is impossible; the solver reports a lead-time problem for that part. In the worked network, the rush order D4 is due on day 3 and its chain cannot start early enough, so it goes short with the cause LeadTimePlanBeforeCurrent.</p>
 <p><strong>Key takeaway:</strong> subtract lead time at every hop, starting from the due date, so arrival is just in time.</p>`,
     tip: 'Backward pass = start from the due date and subtract lead time at each hop up the chain, so arrival is JIT. "Offset" = stepping back over working days.' },
