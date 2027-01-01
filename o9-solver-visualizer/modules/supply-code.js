@@ -2,15 +2,61 @@ import { createModuleShell, createIQSection } from '../components/module-shell.j
 import { drawRoundRect, drawArrow } from '../components/canvas-primitives.js';
 
 export const IQ = [
-  { q: 'What is a "supply code" in the SCS, and what is the default rule for which supply can satisfy which demand?',
-    a: 'A <strong>supply code</strong> is a label (an attribute) carried on both <strong>supply</strong> and <strong>demand</strong> that segments one physical material into logically separate pools. By default the rule is <strong>strict matching</strong>: a demand can only be pegged to supply whose supply code <strong>equals</strong> the demand\'s supply code. So the same item, at the same node, in the same bucket can be split into <code>CONTRACT</code>, <code>DEDICATED-A</code> and <code>FREE</code> pools — and a demand tagged <code>DEDICATED-A</code> will <strong>not</strong> consume <code>CONTRACT</code> or <code>FREE</code> supply even though it is physically identical. It is how planners <strong>reserve or ring-fence</strong> inventory and production for a customer, a contract or a channel.',
-    tip: 'One line: "a supply code is a compatibility tag; by default demand only pegs to supply with the exact same code — it partitions one material into reserved pools."' },
-  { q: 'What does "Mix & Match" change, and can you work a short fallback example?',
-    a: '<strong>Mix &amp; Match</strong> relaxes the strict one-to-one match: for a given <em>demand</em> supply code you define a <strong>ranked list</strong> of acceptable <em>supply</em> codes, and the solver tries them <strong>in priority order</strong>. Example — demand <code>D-X</code> (qty 60) is configured as <code>CONTRACT → FREE</code>. Say the node holds <code>CONTRACT = 40</code> and <code>FREE = 50</code>. The solver first takes all <strong>40 from CONTRACT</strong> (the preferred code), then <strong>mixes into FREE for the remaining 20</strong>, leaving <code>FREE = 30</code>. Under <strong>strict</strong> matching the same demand would peg only 40 from CONTRACT and be <strong>20 short</strong> — Mix &amp; Match turns that short into a full fill by allowing the controlled fallback.',
-    tip: 'Mix & Match = a ranked list of acceptable codes per demand code. Preferred first, fall back down the list. Without it, a code mismatch is simply a short.' },
-  { q: 'How does supply-code eligibility interact with the solver\'s normal priority / FIFO selection?',
-    a: 'Supply-code eligibility is a <strong>filter applied first</strong>, before the ordinary selection rules. The solver asks "which supply is this demand <em>allowed</em> to use?" — under strict matching that is the one matching code; under Mix &amp; Match it is the ranked set, considered best-code-first. <strong>Only the code-eligible supply then enters the usual ranking</strong> (priority, FIFO/FEFO, lot selection). So supply codes never <em>re-order</em> priority; they <em>shrink the candidate pool</em> that priority then sorts. A high-priority demand still cannot reach supply whose code it is not eligible for — segmentation beats priority on the <em>eligibility</em> question, and priority decides only among what survives the filter.',
-    tip: 'Eligibility filter first (which supply am I allowed to touch), then normal priority/FIFO ranks what passes. Codes narrow the pool; they don\'t reshuffle priority.' },
+  { q: 'What is a "supply code" in the SCS, and how is it linked to the supply that can satisfy a demand?',
+    a: `<p><strong>A supply code is a property of the demand; a Lot ID is a property of the supply. Lots are mapped to supply codes through a graph, and a demand is met only from lots mapped to the supply codes it accepts, in the order it lists them.</strong></p>
+<ul>
+<li><strong>Purpose:</strong> match demand to supply lots with particular characteristics — for example demands that may only take lots produced at certain factories, or a higher-priced PC that may only use chips of a minimum speed.</li>
+<li><strong>Supply codes as lots:</strong> supply codes are Lot ID members whose Lot Type is the reserved word <code>SupplyCode</code>.</li>
+<li><strong>Lot To Supply Code Mapping Graph:</strong> from Lot ID to supply code, with a Boolean edge. One supply code can map to many lots; a lot maps to only one supply code (later maps for the same lot are ignored).</li>
+<li><strong>Generic lots:</strong> lots not mapped to any supply code.</li>
+<li><strong>On the demand:</strong> a string measure (configured as Acceptable LotSequence Measure Name) holds the accepted codes.</li>
+<li><strong>Switch:</strong> the SupplyCode Plan parameter enables supply code planning.</li>
+</ul>
+<p><strong>Example (from the documentation):</strong> Lot1 and Lot2 are mapped to SC_1. A demand with supply code SC_1 can only be met from Lot1 and Lot2.</p>
+<p><strong>Rules to know:</strong></p>
+<ul>
+<li><strong>Unmapped supply code on a demand:</strong> the demand is shorted (safety stock with such a code is ignored).</li>
+<li><strong>INVALID supply code:</strong> RCA is reported at that node and the solver does not traverse upstream.</li>
+</ul>
+<p><strong>Key takeaway:</strong> supply code on the demand, Lot ID on the supply, a mapping graph between them.</p>`,
+    tip: 'One line: "supply code is a demand property, Lot ID a supply property; the Lot-to-Supply-Code graph decides which lots a demand may use."' },
+  { q: 'How does a demand list several acceptable supply codes, and what does "Mix & Match" supply code planning change?',
+    a: `<p><strong>A demand lists its acceptable codes as a sequence separated by a delimiter, such as <code>SC_1 ~ SC_2</code>, and is met from them in that order. Mix &amp; Match lets one demand be built from components carrying <em>different</em> supply codes at the same time, which the legacy model could not do.</strong></p>
+<p><strong>How the sequence is read (legacy supply code planning):</strong></p>
+<table>
+<tr><th>Demand supply code</th><th>Met from</th></tr>
+<tr><td>SC_1</td><td>Only lots mapped to SC_1</td></tr>
+<tr><td>000SCS_LOT, NULL or ""</td><td>Only generic lots — never lots mapped to other codes</td></tr>
+<tr><td>SC_1 ~ SC_2</td><td>SC_1 first, then SC_2</td></tr>
+<tr><td>SC_1 ~ (or SC_1 ~ 000SCS_LOT)</td><td>SC_1 first, then generic lots</td></tr>
+<tr><td>SC_1 ~ SC_2 ~ SC_3</td><td>SC_1, then SC_2, then SC_3</td></tr>
+</table>
+<p><strong>What Mix &amp; Match changes:</strong></p>
+<ul>
+<li><strong>Legacy:</strong> checks SC_1 along <em>all</em> BOM components, then SC_2 along all of them, one code at a time.</li>
+<li><strong>Mix &amp; Match:</strong> can combine inventories of different codes across the components — for a 3-component BOM holding SC_1, SC_2 and SC_3 inventory respectively, one demand accepting all three can use them together.</li>
+<li><strong>Outputs:</strong> no supply codes are exported; flow plans and peggings use the generic 000SCS_LOT.</li>
+<li><strong>Configuration:</strong> <code>Pegging Id Based Pegging</code> = TRUE, <code>Hard Pegging Algorithm</code> = CLASS_BASED, <code>Lot Label Plan</code> = TRUE (and <code>SupplyCode Plan</code> = FALSE when migrating).</li>
+</ul>
+<p><strong>Key takeaway:</strong> the sequence gives the order of codes; Mix &amp; Match allows different codes across BOM components in one demand.</p>`,
+    tip: 'Sequence = order of acceptable codes (SC_1 ~ SC_2). Mix & Match = codes can be combined across BOM components; outputs go to 000SCS_LOT; needs class-based pegging + Lot Label Plan.' },
+  { q: 'Which outputs are stamped with supply codes, and how does supply-code stamping differ from lot stamping?',
+    a: `<p><strong>In supply code planning, the Demand Fulfilment Report is stamped with the supply code, while solver-created flow plans and peggings carry the configurable supply code (000SCS_LOT) — except at a node where a WIP is defined, which keeps its Lot ID.</strong></p>
+<table>
+<tr><th>Output</th><th>Stamped with</th></tr>
+<tr><td>Demand Fulfilment Report</td><td>Supply code</td></tr>
+<tr><td>Capacity flow plan / pegging</td><td>Configurable supply code (e.g. 000SCS_LOT), except the WIP node (Lot ID)</td></tr>
+</table>
+<p><strong>Grain required:</strong> Lot ID is added to the inventory inputs, the planned-WIP graphs, the production, consumption and capacity plans, the Storage Plan, the Inventory Plan and inventory inputs such as safety stock; and to the Production, Consumption and Capacity Pegging graphs, the Demand Fulfilment Report and Storage Pegging.</p>
+<p><strong>Key differences:</strong></p>
+<ul>
+<li><strong>Lot-based planning:</strong> tracks individual Lot IDs through the plan.</li>
+<li><strong>Supply code planning:</strong> adds the demand-side rule of which supply codes (groups of lots) a demand may use, and reports fulfilment by supply code.</li>
+<li><strong>Mix &amp; Match:</strong> exports no supply codes at all — everything uses 000SCS_LOT.</li>
+</ul>
+<p><strong>Example:</strong> a demand accepting SC_1 ~ SC_2 is met with 40 units from SC_1 lots and 20 from SC_2 lots. The Demand Fulfilment Report shows the split by supply code; the solver's own flow plans show 000SCS_LOT.</p>
+<p><strong>Key takeaway:</strong> fulfilment is reported by supply code; solver-made flows carry the configurable supply code.</p>`,
+    tip: 'Demand Fulfilment Report = by supply code; solver flows/peggings = 000SCS_LOT (WIP nodes keep their Lot ID); Mix & Match exports no supply codes.' },
 ];
 
 // ── Grounded teaching model: one material node, three coded supply pools ───────

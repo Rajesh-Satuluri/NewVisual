@@ -2,15 +2,43 @@ import { createModuleShell, createIQSection } from '../components/module-shell.j
 import { drawRoundRect, drawArrow } from '../components/canvas-primitives.js';
 
 export const IQ = [
-  { q: 'Define yield in the SCS and give the gross-up formula with a worked number.',
-    a: '<strong>Yield</strong> is the fraction of what an activity <em>starts</em> that becomes <strong>good output</strong>. When yield &lt; 1 there are process losses, so to deliver a required good quantity the activity must start <em>more</em> than that. The <strong>gross-up rule</strong> is <code>started input = required good ÷ yield</code> (then rounded up / lot-sized). Worked: to get <strong>100</strong> good units at <strong>80%</strong> yield, the solver must start <code>100 ÷ 0.8 = 125</code>; the <strong>25</strong> unit difference is scrap that is lost. The gross-up <em>propagates</em>: the 125 started becomes the requirement passed to the components, which may themselves have yields.',
-    tip: 'One line: "started = good ÷ yield, rounded up." The scrap is good − started... no — started − good. Say the loss out loud.' },
-  { q: 'A planner leaves a yield blank (NULL) expecting zero output. What actually happens, and how does yield interact with lot sizing?',
-    a: 'A yield of <strong>0 or NULL is treated as 1</strong> (100%, no loss) by the solver — <em>not</em> as zero output. A blank yield therefore means "no gross-up," which is a classic configuration gotcha: the planner sees no scrap and assumes the yield applied, when in fact it was ignored. On ordering: <strong>lot size takes precedence over yield</strong>. The solver <em>lot-sizes the production first</em> (min / multiple / max-lot shape the quantity), and <em>then</em> grosses up for yield as the requirement propagates upstream to components. So you lot-size the clean number, then multiply out the component pulls by yield — not the other way around.',
-    tip: 'Two traps in one: 0/NULL yield ⇒ 1, and lot-size-before-yield. Both are common interview catches.' },
-  { q: 'What does time-varying yield add, and how can it change <em>when</em> the solver chooses to produce?',
-    a: 'Yield need not be a single constant — it can vary <strong>by bucket</strong>: a ramp-up line might yield 70% in week 1, 85% in week 2, 95% thereafter (or temperature/season effects). The solver uses the yield <strong>effective in the bucket where production occurs</strong>. Because a low-yield bucket needs more input for the same good output, producing early on a ramping line costs more material — e.g. 100 good units costs <code>143</code> started at 70% but only <code>106</code> at 95%. That gives the solver a reason to <strong>shift production to a higher-yield bucket</strong> (a form of build-ahead) when capacity and shelf life allow. The input-side analogue is a <strong>time-varying consumption factor</strong>: the component quantity consumed per parent unit can also change by bucket.',
-    tip: 'Time-varying yield makes timing a cost lever: same good qty, different input depending on the bucket you build in.' },
+  { q: 'Define yield in the SCS and give the gross-up calculation with a worked number.',
+    a: `<p><strong>Yield is how much an activity produces into a material node per unit of input. To deliver a required quantity, the requirement passed upstream is the required quantity divided by the yield.</strong></p>
+<ul>
+<li><strong>Production yield:</strong> for unit consumption, the activity produces <em>yield</em> units — for example 0.9 units of M2 per unit of M1 consumed.</li>
+<li><strong>Gross-up:</strong> upstream requirement = required output ÷ yield.</li>
+<li><strong>Consumption quantity per:</strong> the requirement is then multiplied by each component's quantity per.</li>
+</ul>
+<p><strong>Worked example (from the documentation):</strong> an activity must produce a lot-sized 130 units at a yield of 0.8. The upstream requirement is 130 ÷ 0.8 = <strong>162.5</strong>, and with a consumption quantity per of 4 for one component, that component must supply 162.5 × 4 = <strong>650</strong>. The documentation keeps the fractional 162.5.</p>
+<p><strong>The tool's engine:</strong> the weld step has a yield of 0.9; for 30 frames the engine starts 34 welds (30 ÷ 0.9 = 33.3, rounded up to whole units — the engine's simplification).</p>
+<p><strong>Key takeaway:</strong> requirement upstream = output ÷ yield, then × quantity per.</p>`,
+    tip: 'One line: "upstream requirement = required output ÷ yield, then × consumption qty per" — 130 ÷ 0.8 = 162.5, × 4 = 650.' },
+  { q: 'A planner leaves a yield blank (NULL) expecting zero output. What actually happens, and what is the one exception for capacity?',
+    a: `<p><strong>A material production yield or consumption quantity per of 0 or NULL is treated as 1 — not as zero. The exception: a capacity consumption quantity per of 0 can be treated as 0 when the parameter <code>Enable Capacity Zero Qty Per</code> is TRUE.</strong></p>
+<table>
+<tr><th>Value</th><th>Material production / consumption</th><th>Capacity consumption</th></tr>
+<tr><td>0 or NULL</td><td>Treated as 1</td><td>Treated as 1, unless Enable Capacity Zero Qty Per = TRUE (then 0 means 0)</td></tr>
+</table>
+<p><strong>Why it misleads:</strong> a planner who leaves the yield blank expecting losses — or no output — gets a plan with no gross-up at all, because the blank was read as 100%.</p>
+<p><strong>Example:</strong> an activity must produce 100 units and its yield is left NULL. The solver asks for exactly 100 units upstream. Set the yield to 0.8 and it asks for 125.</p>
+<p><strong>The tool's engine</strong> also treats a missing or zero yield as 1.</p>
+<p><strong>Key takeaway:</strong> 0 / NULL quantity per or yield means 1; only capacity quantity per can mean 0, and only with Enable Capacity Zero Qty Per.</p>`,
+    tip: 'Two facts: 0/NULL yield or qty-per ⇒ 1. Capacity qty-per 0 can mean 0 only with Enable Capacity Zero Qty Per = TRUE.' },
+  { q: 'What does time-varying production and consumption add, and which value wins when both a time-varying and a graph value exist?',
+    a: `<p><strong>Production yield, material consumption quantity per and capacity consumption quantity per can all vary by time bucket. Where a time-varying value exists for an activity–node combination in a bucket, it takes precedence over the value on the production or consumption graph; all other buckets use the graph value.</strong></p>
+<p><strong>Why it exists:</strong> processes stabilise and yields improve over time, or decline as infrastructure ages; efficiency gains can also change how much capacity an activity uses.</p>
+<p><strong>The three time-varying measures (Manufacturing tab):</strong></p>
+<table>
+<tr><th>Measure</th><th>Varies</th></tr>
+<tr><td>Prod Graph Time Yield</td><td>Output produced per unit of input</td></tr>
+<tr><td>Consumption Graph Time Qty Per</td><td>Component consumed per unit produced</td></tr>
+<tr><td>Capacity Graph Time Qty Per</td><td>Capacity used per unit produced</td></tr>
+</table>
+<p>They have the same grain as the graphs, plus Time.</p>
+<p><strong>Example (from the documentation):</strong> activity A1 at node M1 has a yield of 1 on the production graph and a time-varying yield of 2 in week 30. Planning in week 30 uses 2; every other week uses 1, unless another time-varying value is given.</p>
+<p><strong>Limitation:</strong> time-varying yields are not supported for co-products (date-effective alternate activities are the workaround).</p>
+<p><strong>Key takeaway:</strong> yield, consumption and capacity quantity per can vary by bucket, and the time-varying value overrides the graph value in its bucket.</p>`,
+    tip: 'Three time-varying measures (yield, consumption qty per, capacity qty per); time-varying beats the graph value in that bucket; not supported for co-products.' },
 ];
 
 // ── Grounded teaching values ──────────────────────────────────────────────────

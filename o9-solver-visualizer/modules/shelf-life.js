@@ -2,15 +2,63 @@ import { createModuleShell, createIQSection } from '../components/module-shell.j
 import { drawRoundRect, drawArrow } from '../components/canvas-primitives.js';
 
 export const IQ = [
-  { q: 'What is "shelf life" in the SCS, and how does the solver enforce it when pegging supply to demand?',
-    a: 'Shelf life is the number of buckets (days / weeks) a lot of material stays <strong>usable after it is produced or received</strong>. Each lot gets an <strong>expiry = production bucket + shelf life</strong>. The solver is <strong>expiry-aware</strong>: a lot <em>cannot peg to any demand due at or after its expiry</em>, and whatever quantity is left when the lot expires is <strong>written off</strong> (expired, lost supply). To avoid that waste the solver prefers <strong>FEFO</strong> — First-Expiry-First-Out — consuming the lot that expires soonest before newer-but-later-expiring lots. FEFO is <em>not</em> the same as FIFO: a lot received later can still expire first.',
-    tip: 'One line: "expiry = made-bucket + shelf life; the solver won’t peg an expired lot and burns soonest-expiry first (FEFO)."' },
-  { q: 'What does Minimum Remaining Shelf Life (MRSL) add beyond simply "not expired"? Work a quick example.',
-    a: '<strong>MRSL</strong> is a rule at the point of consumption/shipment: any lot used must still have at least <strong>N buckets of life LEFT</strong> when it is consumed — not merely be unexpired. It models customers who reject product that is too close to its expiry date. <strong>Example:</strong> a lot produced in W2 with shelf life 5 expires in <strong>W7</strong>. An order due in <strong>W6</strong> leaves <strong>1 bucket</strong> of remaining life (W7−W6). If the customer requires <strong>MRSL = 2</strong>, that lot is <strong>not eligible</strong> even though it has not expired — 1 &lt; 2. The solver must use a fresher lot or report the demand short. So MRSL shrinks the usable window from the front of expiry inward.',
-    tip: 'Not-expired means remaining life &gt; 0. MRSL means remaining life ≥ N. MRSL is strictly tighter.' },
-  { q: 'How does shelf life limit build-ahead, and what does "class-based shelf life" mean?',
-    a: 'Shelf life <strong>caps how early the solver may pre-build</strong>. Normally when capacity is tight the solver builds ahead and carries inventory to the due date. But a pre-built lot must <strong>survive to the due date</strong> — if it would expire before then (or fall below MRSL at the due bucket), building that early is pointless, so shelf life puts a ceiling on build-ahead. For a far-future order, supply may have to wait until it is close enough that it will still be fresh on arrival. <strong>Class-based shelf life</strong> defines the shelf-life rule at a <strong>class / group level</strong> instead of per item: a whole family of materials shares one shelf-life value, configured once on the class, and every member item inherits it — far less maintenance than per-SKU values.',
-    tip: 'Shelf life is a build-ahead ceiling: pre-built stock must still be fresh (and ≥ MRSL) at the due date. Class-based = set it once per family, members inherit.' },
+  { q: 'What is "shelf life" in the SCS, and what are the principles the solver follows?',
+    a: `<p><strong>Shelf life is how long a commodity can be stored before it becomes unfit for use or sale. SCS follows four principles: expired material cannot meet demand; among valid supplies use First-Expired-First-Out; the customer controls freshness with a Minimum Shippable Age; and shelf-life extension or contraction along the chain is respected.</strong></p>
+<p><strong>The four principles:</strong></p>
+<ol>
+<li><strong>No expired material:</strong> expired material cannot be used to satisfy a demand.</li>
+<li><strong>FEFO:</strong> when more than one valid supply can meet a demand, use First-Expired-First-Out wherever possible, to minimise wastage.</li>
+<li><strong>Minimum Shippable Age:</strong> the minimum remaining shelf life the order must have when it ships.</li>
+<li><strong>Extension and contraction:</strong> activities along the chain can extend or shorten shelf life, and planning takes that into account.</li>
+</ol>
+<p><strong>How expiry is modelled:</strong></p>
+<ul>
+<li><strong>Built on supply code planning:</strong> shelf life only works in a supply-code-enabled model (<code>SupplyCode Plan</code> and <code>Shelf Life Plan</code> both TRUE).</li>
+<li><strong>Supply code = expiry:</strong> an Expiry Date attribute property on the supply code gives the bucket in which its lots expire; a lot inherits the expiry of the supply code it is mapped to.</li>
+<li><strong>Unmapped lots:</strong> treated as 000SCS_LOT and expire at the end of the horizon.</li>
+</ul>
+<p><strong>Example (from the documentation):</strong> Lot1 is mapped to supply code ExpiryW302019, whose expiry date is 22 July 2019, so Lot1 expires on 22 July 2019.</p>
+<p><strong>Typical industries:</strong> cosmetics, food and beverages, pharmaceuticals, medical devices and cold chain.</p>
+<p><strong>Key takeaway:</strong> no expired stock, FEFO, Minimum Shippable Age, and shelf-life changes along the chain — with expiry carried by the supply code.</p>`,
+    tip: 'Name the four principles: no expired stock, FEFO, Minimum Shippable Age, extension/contraction. Then: expiry comes from the supply code the lot is mapped to.' },
+  { q: 'What does Minimum Shippable Age add beyond simply "not expired"? Work a quick example.',
+    a: `<p><strong>Minimum Shippable Age (the minimum remaining shelf life) requires a supply to still have that many buckets of life left after the delivery date. A supply code is acceptable only if its expiry is at least the due date plus the Minimum Shippable Age — plus the Build Late Limit when planning late.</strong></p>
+<table>
+<tr><th>Planning</th><th>A supply code is acceptable if</th></tr>
+<tr><td>JIT</td><td>Expiry date ≥ due date + Minimum Shippable Age</td></tr>
+<tr><td>Late</td><td>Expiry date ≥ due date + Minimum Shippable Age + Build Late Limit</td></tr>
+</table>
+<p><strong>Example:</strong> an order is due in W10 with a Minimum Shippable Age of 2 weeks.</p>
+<ul>
+<li><strong>Lot expiring in W11:</strong> not expired at W10, but W11 &lt; W10 + 2 — not acceptable.</li>
+<li><strong>Lot expiring in W12:</strong> W12 ≥ W12 — acceptable.</li>
+<li><strong>Late planning with a BLL of 1:</strong> the lot must expire in W13 or later.</li>
+</ul>
+<p><strong>Notes:</strong></p>
+<ul>
+<li><strong>Acceptable Lot Sequence:</strong> in a shelf-life-enabled model it is ignored; the acceptable supply codes come from expiry and Minimum Shippable Age instead.</li>
+<li><strong>Safety stock:</strong> has its own SS Min Shippable Age.</li>
+</ul>
+<p><strong>Key takeaway:</strong> acceptable = expiry ≥ due + Minimum Shippable Age (+ BLL when late); it is stricter than "not expired".</p>`,
+    tip: 'Quote the rule: expiry ≥ due date + Min Shippable Age (JIT), + BLL for late planning. Stricter than "not expired".' },
+  { q: 'How can an activity change shelf life along the chain, and what does "class-based shelf life" mean?',
+    a: `<p><strong>An activity can extend or contract the shelf life of the material passing through it, through the Shelf Life Buckets (reset) measure. Class-based shelf life is the shelf-life capability rebuilt on the class-based framework, so that material reallocation is supported.</strong></p>
+<p><strong>Shelf Life Buckets (Activity tab):</strong></p>
+<table>
+<tr><th>Value</th><th>Effect</th></tr>
+<tr><td>NULL</td><td>Shelf life is inherited from upstream (for example milk moved from farm to plant keeps its expiry)</td></tr>
+<tr><td>0</td><td>The output expires in the bucket it is produced in</td></tr>
+<tr><td>&gt; 0</td><td>Shelf life is reset: the output expires that many buckets after production</td></tr>
+</table>
+<p><strong>Example (from the documentation):</strong> milk expiring in W10 2020 is used to make cheese in W10 2020. The cheese activity has a reset of 20, so the cheese expires in W30 2020. The end item's shelf life follows the last activity's reset. The reset does not make sense on a distribution activity, where the same item is consumed and produced.</p>
+<p><strong>Class-based shelf life:</strong></p>
+<ul>
+<li><strong>What:</strong> shelf life on the class-based framework, supporting material reallocation.</li>
+<li><strong>Key settings:</strong> <code>Shelf Life Label Plan</code> = TRUE with <code>Supply Code Plan</code>, <code>Lot Label Plan</code> and <code>Shelf Life Plan</code> = FALSE; <code>Pegging Id Based Pegging</code> = TRUE; <code>Hard Pegging Algorithm</code> = CLASS_BASED; <code>Class Based MoveIn</code> = TRUE; <code>Class Based Material Reallocation</code> = CLASSLESS_TO_CLASS, CLASS_TO_CLASSLESS.</li>
+<li><strong>Grain:</strong> Lot ID is removed from the safety stock inputs, the Inventory Plan, the Demand Fulfilment Report and Storage Pegging.</li>
+</ul>
+<p><strong>Key takeaway:</strong> Shelf Life Buckets: NULL inherit, 0 expire now, &gt; 0 reset; class-based shelf life = shelf life with class-based material reallocation.</p>`,
+    tip: 'Shelf Life Buckets: NULL = inherit, 0 = expires in the produced bucket, N = reset to N buckets (milk W10 → cheese W30 with reset 20). Class-based shelf life = same feature on the class-based framework, so reallocation works.' },
 ];
 
 // ── Grounded teaching values ─────────────────────────────────────────────────

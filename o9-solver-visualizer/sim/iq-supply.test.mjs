@@ -180,3 +180,16 @@ test('A6 Invocation answers quote the engine correctly', async () => {
   assert.deepEqual(unc.delivery.filter(d => d.short || d.late).map(d => d.demand), ['D4']);
   quotes(await mod('invocation'), ['190 of 280 units on time; D3 late, D4 and D5 short', 'D3 becomes fully on time; D5 is still short of wheels', 'everything is on time except D4']);
 });
+
+test('A7 Models Supported: engine facts and documented arithmetic quoted in the answers', async () => {
+  const weld = plan.flow.find(x => x.demand === 'D1' && x.source === 'WELD-F');
+  assert.deepEqual([weld.out, weld.qty], [30, 34]);
+  quotes(await mod('yield-time-varying'), ['for 30 frames the engine starts 34 welds', '130 ÷ 0.8 = <strong>162.5</strong>', '162.5 × 4 = <strong>650</strong>']);
+  // documented arithmetic, re-computed so a typo in an answer fails
+  assert.equal(Math.ceil(124 / 10) * 10, 130); assert.equal(130 / 0.8, 162.5); assert.equal(162.5 * 4, 650);
+  assert.equal(Math.ceil(1000 / 0.95 / 100) * 100, 1100); assert.equal(Math.floor(1000 / 0.95), 1052); assert.ok(Math.abs(1100 * 0.95 - 1045) < 1e-9);
+  assert.equal(Math.ceil(550 - 150), 400);
+  quotes(await mod('lot-based'), ['13 × 10 = <strong>130</strong>', '1000 ÷ 0.95 = 1052 activity units', '<strong>1100</strong>', '1100 × 0.95 = 1045']);
+  quotes(await mod('no-carry'), ['550 units of excess', 'consumes 400', '150 units remain']);
+  quotes(await mod('special-models'), ['N = 4 − 3 = 1', 'One manufacturing order of 300 units']);
+});

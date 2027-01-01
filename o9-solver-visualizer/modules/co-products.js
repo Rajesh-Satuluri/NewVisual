@@ -2,15 +2,55 @@ import { createModuleShell, createIQSection } from '../components/module-shell.j
 import { drawRoundRect, drawArrow } from '../components/canvas-primitives.js';
 
 export const IQ = [
-  { q: 'What is a co-product in the SCS, and how does one activity run behave differently from an ordinary one?',
-    a: 'An ordinary production <strong>activity</strong> has one output material — run it once, get one thing. A <strong>co-product</strong> activity produces <strong>several output materials at once, in fixed proportions</strong>: one run yields all its outputs together, and you <em>cannot make one without making the others</em>. Each output carries a <strong>ratio (output/co-product yield)</strong>, so good output of each material = <code>run quantity × that output\'s ratio</code>. Think crude refining (one run → gasoline + diesel + naphtha) or a chemical reaction (main product + by-products). The solver therefore cannot plan each material in isolation — the shared activity ties their supply together.',
-    tip: 'One line: "co-products = one activity, many simultaneous outputs in fixed ratios — you can\'t make one without the rest."' },
-  { q: 'Distinguish primary product, co-product and by-product.',
-    a: 'All three come out of the same joint activity; they differ in <em>intent and value</em>. The <strong>primary (main) product</strong> is the output the activity is normally planned <em>for</em> — the demand that drives how many runs you make. A <strong>co-product</strong> is a genuinely <strong>demanded</strong> joint output of real value that comes along with the primary. A <strong>by-product</strong> is a <strong>low-value</strong> co-output — sometimes with no demand at all, sometimes carrying a negative value or disposal cost (you have to pay to get rid of it). The modelling difference is mostly in valuation and whether the output has its own demand to satisfy, not in the mechanics: all are produced in fixed ratio to the run.',
-    tip: 'Primary = what you run for; co-product = valued tag-along with demand; by-product = low/negative-value tag-along, maybe disposal.' },
-  { q: 'Why is joint production hard to plan, and what happens when two co-outputs have mismatched demand? Work an example.',
-    a: 'Because the outputs are <strong>tied by fixed ratio</strong>, planning to satisfy demand on <em>one</em> output forces production — and therefore inventory — of the <em>others</em>, whether or not they have matching demand. Take ratios <strong>60 A + 30 B + 10 C per run</strong> with demands A=120, B=30, C=10. <strong>Run to satisfy A</strong>: you need 2 runs → A 120 ✓, but B = 60 (30 <strong>excess</strong>) and C = 20 (10 excess). <strong>Run to satisfy B</strong>: 1 run → B 30 ✓, but A = 60 (<strong>short 60</strong>). There is <em>no</em> integer run count that satisfies all three exactly. The solver must balance across all co-outputs of the shared activity, deciding whose demand drives the run count and absorbing the resulting excess (hold / push / scrap) or shortage elsewhere.',
-    tip: 'The trap: demand on co-outputs rarely matches the ratio, so you always over- or under-serve someone. State which demand drives the run count.' },
+  { q: 'What is a co-product in the SCS, and how is it modelled?',
+    a: `<p><strong>A co-product is a second item produced by the same activity that makes the main item — for example scrap produced alongside steel. It is modelled on the production graph, with each output's ratio, and is available only for manufacturing graphs.</strong></p>
+<ul>
+<li><strong>Modelling:</strong> the activity has production edges to several material nodes, each with its yield (ratio).</li>
+<li><strong>Scope:</strong> manufacturing graphs only.</li>
+<li><strong>Independent demand:</strong> the co-product can be sold or processed further, so it can have its own demand.</li>
+<li><strong>Effect on planning:</strong> planning demand for the main item also creates flow plans for the co-products; their surplus is pegged to stock (Inventory Demand).</li>
+</ul>
+<p><strong>Example (from the documentation):</strong> for every 100 units of ore consumed by the steel-making process, 80 units of steel and 20 units of scrap are produced.</p>
+<table>
+<tr><th>Demand</th><th>Production pegging</th></tr>
+<tr><td>80 steel</td><td>80 pegged to steel; 20 scrap pegged to stock (Inventory Demand)</td></tr>
+<tr><td>80 steel + 20 scrap</td><td>80 pegged to steel, 20 to scrap</td></tr>
+<tr><td>80 steel + 10 scrap</td><td>80 to steel, 10 to scrap, 10 scrap to stock</td></tr>
+</table>
+<p><strong>Limitation:</strong> time-varying yields are not supported for co-products; date-effective alternate activities are the workaround.</p>
+<p><strong>Key takeaway:</strong> co-products are extra outputs on the same production activity, in fixed ratios, with surplus pegged to stock.</p>`,
+    tip: 'One line: "co-products = several production edges from one manufacturing activity in fixed ratios (ore → 80 steel + 20 scrap); surplus goes to Inventory Demand."' },
+  { q: 'Demand arrives only for the co-product. What does "No Build" control, and what happens with and without it?',
+    a: `<p><strong>Making the co-product to meet its own demand also makes the main product, often in large, unwanted quantities. The <code>No Build</code> production-graph measure lets planners stop an activity from producing a co-product for orders that use it as their primary path; that demand is then met only from co-product already made for other demands.</strong></p>
+<table>
+<tr><th>No Build</th><th>Behaviour</th></tr>
+<tr><td>TRUE</td><td>For orders using that activity–node edge as their primary path, the activity is not allowed to produce the co-product. Alternates, if configured, are used; otherwise only stock already produced can serve the demand</td></tr>
+<tr><td>FALSE / NULL (default)</td><td>The activity produces the co-product in its yield ratio, whatever node the order is on</td></tr>
+</table>
+<p><strong>Example (from the documentation, ore → 80 steel + 20 scrap):</strong></p>
+<table>
+<tr><th>Demand</th><th>No Build</th><th>Result</th></tr>
+<tr><td>80 scrap only</td><td>FALSE</td><td>80 pegged to scrap; <strong>320 steel</strong> produced and pegged to stock</td></tr>
+<tr><td>80 scrap only, no scrap in stock</td><td>TRUE</td><td>Demand is short; the constraint report shows NoBuild</td></tr>
+<tr><td>80 steel + 80 scrap, no scrap in stock</td><td>TRUE</td><td>80 to steel, 20 to scrap, 60 scrap short (NoBuild)</td></tr>
+</table>
+<p><strong>What is the trade-off?</strong> Without No Build, co-product demand is met but drags large amounts of main product into stock (320 steel for 80 scrap). With it, no unwanted main product is made, but co-product demand beyond what main-product production yields goes short.</p>
+<p><strong>Key takeaway:</strong> No Build stops producing the co-product for its own demand; that demand then lives off what main-product production leaves over.</p>`,
+    tip: 'Quote the 80-scrap case: without No Build you make 320 steel you did not need; with No Build the scrap demand is short with a NoBuild constraint.' },
+  { q: 'What is the difference between a co-product and a by-product in SCS pegging, and how is it configured?',
+    a: `<p><strong>By default every joint output is treated as a co-product, and supplies are pegged to it in proportion. Marking a production edge as a by-product with <code>Is Producing Byproduct</code> = 1 keeps its flow plans but excludes it from pegging.</strong></p>
+<table>
+<tr><th></th><th>Co-product (default)</th><th>By-product</th></tr>
+<tr><td>Setting</td><td><code>Is Producing Byproduct</code> = 0 / NULL</td><td><code>Is Producing Byproduct</code> = 1</td></tr>
+<tr><td>Flow plans</td><td>Created</td><td>Created (unchanged)</td></tr>
+<tr><td>Pegging</td><td>Supplies pegged proportionately to it</td><td>Excluded from consumption and production pegging</td></tr>
+<tr><td>Demand</td><td>Can have its own demand</td><td>Assumed to have no demand</td></tr>
+</table>
+<p><strong>Configuration:</strong> a Boolean measure at grain Item × Location × Activity × Version, set in the Activity tab of the SCS config UI. No extra parameter is needed.</p>
+<p><strong>Example (from the documentation):</strong> a shipment activity produces FG_1 at DC_1 together with two by-products, T&amp;E1 and T&amp;E2. By default the pegging shares supplies across all three; with the by-product flag set on the T&amp;E edges, the pegging shows only FG_1, while the T&amp;E flow plans remain.</p>
+<p><strong>Incremental planning:</strong> co-products are supported in incremental planning with no extra configuration — a change in main-product demand changes the co-products produced too.</p>
+<p><strong>Key takeaway:</strong> co-product = pegged (default); by-product = same flow plans, excluded from pegging, assumed to have no demand.</p>`,
+    tip: 'Default = co-product, pegged proportionately. Is Producing Byproduct = 1 ⇒ flow plans stay, pegging excludes it, and no demand is assumed.' },
 ];
 
 // ── Grounded teaching model: one activity, three co-outputs ───────────────────
