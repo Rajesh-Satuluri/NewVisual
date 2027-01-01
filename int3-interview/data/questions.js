@@ -923,7 +923,15 @@ window.INT3_QUESTIONS = {
     ["t37-17", "medium", "Diagnostics fail on 'Tenant URL and API Key Verification'. What is wrong, and how do you fix it?", "S"],
     ["t37-18", "medium", "Generation succeeded, but an ODM pipeline never runs after its IN pipeline succeeds. Why?", "S"],
     ["t37-19", "hard", "The Instantiation Log shows Failed: 1 for one LSU table after an Incremental Create. How do you debug it?", "S"],
-    ["t37-20", "hard", "Your project has no generated EKG_Initiator group. How would you explain that in an interview, and what are the trade-offs?", "S"]
+    ["t37-20", "hard", "Your project has no generated EKG_Initiator group. How would you explain that in an interview, and what are the trade-offs?", "S"],
+    ["t37-21", "medium", "Which Configurator changes are safe to apply with Incremental Create, and which are risky (new field, data type change, key change, rename, removal)?"],
+    ["t37-22", "medium", "In a project with custom batch control like yours, what must you do after EKG generates a new table's pipelines before the batch actually runs them?"],
+    ["t37-23", "hard", "What is your checklist after a regeneration, before you let the next batch run?"],
+    ["t37-24", "hard", "A regeneration broke the weekly batch. How do you roll back, and what can and cannot be restored?"],
+    ["t37-25", "hard", "After a regeneration, the weekly batch stops at CAT_FlowControl_IN_End and never reaches ODM. What happened, and how do you fix it?", "S"],
+    ["t37-26", "medium", "You notice SUBMISSION has the date format 'yyyy-mm-dd' in a generated ODM transformer. How do you fix it properly and prove the fix?", "S"],
+    ["t37-27", "hard", "A copied transformer in the cutover group behaves differently from the generated one after a Configurator change. How do you handle the drift?", "S"],
+    ["t37-28", "hard", "The business wants to remove a column (or retire an interface) that EKG generated. How do you do it without breaking downstream?", "S"]
   ],
   t35: [
     ["t35-01", "easy", "Why is Time special in the model: the Time dimension type, Primary Time dimension, user-supplied date keys and sorting by key?"],
