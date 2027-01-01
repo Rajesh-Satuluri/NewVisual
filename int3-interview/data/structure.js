@@ -614,12 +614,9 @@ window.INT3_STRUCTURE = {
        "name": "Concepts",
        "ids": [
         "t10-01",
-        "t10-02",
-        "t10-03",
         "t10-05",
         "t10-06",
         "t10-09",
-        "t10-10",
         "t10-13",
         "t10-07",
         "t10-11"
@@ -688,6 +685,58 @@ window.INT3_STRUCTURE = {
         "t11-12",
         "t11-14",
         "t11-11"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "m04-04",
+     "icon": "🚚",
+     "label": "EKG Deployment Tenant & How It Works With the Configurator",
+     "num": "4.4",
+     "allscen": false,
+     "sections": [
+      {
+       "name": "Concepts",
+       "ids": [
+        "t10-02",
+        "t37-01",
+        "t37-02",
+        "t37-03",
+        "t37-04",
+        "t37-05",
+        "t10-03"
+       ]
+      },
+      {
+       "name": "How it works",
+       "ids": [
+        "t37-06",
+        "t10-10",
+        "t37-07",
+        "t37-08",
+        "t37-09",
+        "t37-10",
+        "t37-11",
+        "t37-12"
+       ]
+      },
+      {
+       "name": "Change management",
+       "ids": [
+        "t37-13",
+        "t37-14",
+        "t37-15",
+        "t37-16"
+       ]
+      },
+      {
+       "name": "Scenarios",
+       "ids": [
+        "t37-17",
+        "t37-18",
+        "t37-19",
+        "t37-20"
        ]
       }
      ]
@@ -2149,7 +2198,8 @@ window.INT3_STRUCTURE = {
   "t34": "m03-05",
   "t35": "m06-07",
   "t31": "m12-03",
-  "t36": "m03-06"
+  "t36": "m03-06",
+  "t37": "m04-04"
  },
  "translatorTopic": "m01-02"
 };
