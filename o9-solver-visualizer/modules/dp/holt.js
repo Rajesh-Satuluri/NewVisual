@@ -41,14 +41,71 @@ export function holtStep({ level, trend, actual, alpha, beta }) {
 
 export const IQ = [
   { q: 'Write the double exponential smoothing (Holt) equations.',
-    a: 'Three equations. <strong>Level:</strong> <code>ℓ<sub>t</sub> = α·A<sub>t</sub> + (1 − α)(ℓ<sub>t−1</sub> + b<sub>t−1</sub>)</code>. <strong>Trend:</strong> <code>b<sub>t</sub> = β(ℓ<sub>t</sub> − ℓ<sub>t−1</sub>) + (1 − β)·b<sub>t−1</sub></code>. <strong>Forecast:</strong> <code>F<sub>t+h</sub> = ℓ<sub>t</sub> + h·b<sub>t</sub></code>. The level blends the new actual with where last period\'s level and trend said we would be; the trend blends the latest change in level with the old trend. α and β are both between 0 and 1.',
-    tip: 'Point out that the level update uses ℓ + b, not ℓ — that is what removes the lag of single smoothing.' },
+    a: `<p><strong>Holt's method tracks two smoothed quantities, a level and a trend, and forecasts a straight line: level plus h steps of trend.</strong></p>
+<ul>
+<li><strong>Level:</strong> <code>ℓ<sub>t</sub> = α·A<sub>t</sub> + (1 − α)(ℓ<sub>t−1</sub> + b<sub>t−1</sub>)</code> — blends the new actual with where last period's level <em>plus trend</em> said demand would be.</li>
+<li><strong>Trend:</strong> <code>b<sub>t</sub> = β(ℓ<sub>t</sub> − ℓ<sub>t−1</sub>) + (1 − β)·b<sub>t−1</sub></code> — blends the latest change in level with the old trend.</li>
+<li><strong>Forecast:</strong> <code>F<sub>t+h</sub> = ℓ<sub>t</sub> + h·b<sub>t</sub></code> — h periods ahead.</li>
+<li><strong>Parameters:</strong> α (level) and β (trend) are both between 0 and 1; higher means more reactive.</li>
+</ul>
+<p><strong>Example (one update by hand):</strong> level 100, trend 5, α = 0.3, β = 0.2, and the new actual is 112.</p>
+<ul>
+<li><strong>Forecast made last period:</strong> 100 + 5 = <strong>105</strong>.</li>
+<li><strong>New level:</strong> 0.3 × 112 + 0.7 × 105 = <strong>107.1</strong>.</li>
+<li><strong>New trend:</strong> 0.2 × (107.1 − 100) + 0.8 × 5 = <strong>5.42</strong>.</li>
+<li><strong>Next forecast:</strong> 107.1 + 5.42 = <strong>112.52</strong>.</li>
+</ul>
+<p><strong>Why does this matter?</strong> The level update starts from ℓ + b, not ℓ. That is what removes the lag of single smoothing: the level is projected forward before it is corrected, so it no longer chases a rising series from behind.</p>
+<p><strong>Key takeaway:</strong> two equations update the state, one produces the forecast, and the trend enters both the level update and the forecast.</p>`,
+    tip: 'Write the three lines, then point out that the level update uses ℓ + b, not ℓ — that is what removes the lag of single smoothing.' },
   { q: 'Why does single smoothing fail on trending demand and how does Holt fix it?',
-    a: 'Single smoothing forecasts a flat line at a weighted average of the past, so on rising demand it is always below the latest actuals — a systematic negative bias that grows with the horizon. Holt adds a trend component: the forecast for h periods ahead climbs by h·b. The level no longer chases the data from behind, because each update starts from the projected value ℓ + b.',
-    tip: 'Use the word "bias" — the failure of SES on a trend is systematic, not random.' },
+    a: `<p><strong>Single smoothing forecasts a flat line at a weighted average of the past, so on a rising series it sits below the actuals every period: a systematic bias, not random error. Holt adds a trend term so the forecast climbs with the data.</strong></p>
+<p><strong>How it works:</strong></p>
+<ul>
+<li><strong>Single smoothing (SES):</strong> the forecast for every future month is the current level. On a trend, each new actual is above the level, so the level is always catching up.</li>
+<li><strong>Holt:</strong> keeps a trend b and forecasts ℓ + h·b, so the line slopes. Each level update starts from the projected value ℓ + b, removing the lag.</li>
+<li><strong>The error grows with horizon:</strong> for SES the gap widens by roughly one trend step per month ahead.</li>
+</ul>
+<p><strong>Example (the tool's engine, 6-month holdout, α = 0.3, β = 0.1):</strong></p>
+<table>
+<tr><th>Series</th><th>Model</th><th>WMAPE</th><th>Bias</th></tr>
+<tr><td>E-BIKE @ DC-NORTH (trending)</td><td>Single smoothing</td><td>13.8%</td><td>−11.7% (under-forecast)</td></tr>
+<tr><td>E-BIKE @ DC-NORTH (trending)</td><td>Holt</td><td>7.3%</td><td>+0.5%</td></tr>
+<tr><td>HELMET @ DC-NORTH (stable)</td><td>Single smoothing</td><td>7.1%</td><td>+3.8%</td></tr>
+<tr><td>HELMET @ DC-NORTH (stable)</td><td>Holt</td><td>7.3%</td><td>+4.9%</td></tr>
+</table>
+<p>On E-BIKE the trend term halves the error and the bias all but disappears. On HELMET there is no trend to capture, so the extra parameter adds nothing.</p>
+<p><strong>When to use it:</strong> a clear trend and no seasonality. If the series is seasonal, use Holt–Winters instead; Holt would mistake the seasonal peaks for trend.</p>
+<p><strong>What is the trade-off?</strong></p>
+<ul>
+<li><strong>More to estimate:</strong> a second parameter (β) that can overfit noise on short or stable histories.</li>
+<li><strong>Straight-line extrapolation:</strong> the trend continues forever, so long horizons can overshoot. Many tools offer a damped trend that flattens over the horizon (general practice; this tool's engine does not implement it).</li>
+</ul>
+<p><strong>Key takeaway:</strong> SES on a trend is biased; Holt removes the bias by modelling the slope, and pays for it with one more parameter and the risk of over-extrapolating.</p>`,
+    tip: 'Use the word "bias" — the failure of SES on a trend is systematic, not random. Then name the fix (a trend term) and its risk (over-extrapolation, hence damped trend).' },
   { q: 'What does α = 0.8 mean in Holt\'s method, and how would you set α and β?',
-    a: 'α = 0.8 puts 80% of the weight on the latest actual and 20% on the projected level — a very responsive level that will chase noise. β plays the same role for the trend: a small β (0.05–0.2) gives a stable slope, a large β lets one noisy month swing the trend and therefore every future month. I would grid-search both on one-step-ahead error, then confirm the choice on a holdout — and be wary of a large β, because the trend error is multiplied by h across the horizon.',
-    tip: 'Mention that trend errors compound over the horizon; damped trend is the usual safeguard.' },
+    a: `<p><strong>α = 0.8 puts 80% of the weight on the latest actual and 20% on the projected level, so the level reacts fast but also chases noise. α and β should be chosen by measured error, not by feel.</strong></p>
+<p><strong>What the parameters do:</strong></p>
+<ul>
+<li><strong>α (level):</strong> high α follows recent actuals closely; low α averages over a longer history and is steadier.</li>
+<li><strong>β (trend):</strong> the same idea for the slope. A small β (typically around 0.05–0.2) gives a stable trend; a large β lets one noisy month swing the trend.</li>
+<li><strong>Why β is the riskier one:</strong> the forecast is ℓ + h·b, so any error in the trend is multiplied by the horizon.</li>
+</ul>
+<p><strong>How to set them:</strong></p>
+<ul>
+<li><strong>Search:</strong> try a grid of α and β values and keep the pair with the lowest one-step-ahead error.</li>
+<li><strong>Validate:</strong> confirm the choice on a holdout the search never saw.</li>
+<li><strong>Be wary of large β:</strong> prefer a stable trend unless the data clearly shifts slope.</li>
+</ul>
+<p><strong>Example (the tool's engine):</strong></p>
+<ul>
+<li><strong>Too reactive:</strong> on stable HELMET, raising α from 0.3 to 0.8 roughly doubles the holdout WMAPE, from 7.3% to 14.1%, because the level now chases month-to-month noise.</li>
+<li><strong>Searched values:</strong> on trending E-BIKE, the grid search picks α = 0.4 and β = 0.2.</li>
+<li><strong>Trend error compounds:</strong> with α = 0.3 and β = 0.1, E-BIKE ends at a level of 118.7 and a trend of 2.45 per month, so month 12 is forecast at about 148. A trend that is off by just 1 unit per month would move that month-12 forecast by 12 units.</li>
+</ul>
+<p><strong>What is the trade-off?</strong> Responsiveness versus stability. A high α or β catches real changes sooner but passes noise into the plan, and a jumpy forecast causes nervous replanning downstream.</p>
+<p><strong>Key takeaway:</strong> α controls how fast the level reacts, β how fast the slope reacts; tune both on error and validate on a holdout, keeping β small because its mistakes grow with the horizon.</p>`,
+    tip: 'Mention that trend errors compound over the horizon (h·b), so a β that looks fine one month ahead can be badly wrong twelve months ahead; damped trend is the usual safeguard.' },
 ];
 
 export function mount(container) {

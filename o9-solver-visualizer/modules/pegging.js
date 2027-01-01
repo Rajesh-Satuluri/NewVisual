@@ -3,14 +3,74 @@ import { drawRoundRect, drawArrow } from '../components/canvas-primitives.js';
 
 export const IQ = [
   { q: 'What exactly is pegging in SCS, when does it run, and how does it differ from the Flow Plan?',
-    a: 'Pegging gives <strong>planners the ability to link a demand to the supply that satisfies it</strong>, be it material or capacity. The wiki defines it as <em>"linking the quantities of item/resources that are produced/consumed at various material/capacity nodes across time buckets towards fulfilment of a particular order."</em> The key contrast with the <strong>Flow Plan</strong>: the Flow Plan gives information about the <em>aggregate</em> flow of goods across material nodes, whereas <strong>pegging tells you how many "units" are pegged to individual orders</strong> — the actual supply path a given order took through the network. Crucially, <strong>pegging is a <em>post-process</em></strong>: <em>"computed after the planning run and before the export."</em> It does not change the plan; it explains it. And <em>"SCS uses FIFO (first-in-first-out) pegging to match the producers to consumers on any node (material or capacity)."</em>',
-    tip: 'Lead with: "pegging = links demand ⇄ the supply that fulfils it, as a post-process after planning, using FIFO." Flow Plan = aggregate flow; pegging = per-order traceability.' },
+    a: `<p><strong>Pegging links each demand to the specific supply — material and capacity — that fulfils it, at every level of the network.</strong> It is a post-process: it runs after the planning run finishes and before the results are exported.</p>
+<ul>
+<li><strong>What it records:</strong> for one order, which quantities of which supplies (on-hand stock, expected receipts, new production, transfers, purchases) and which resource capacity were used, and in which bucket.</li>
+<li><strong>When it runs:</strong> after planning. It does not change the plan; it explains it.</li>
+<li><strong>How it matches:</strong> FIFO at every material or capacity node — earlier supply is matched to earlier consumption.</li>
+<li><strong>Flow Plan vs pegging:</strong> the Flow Plan shows the <em>aggregate</em> quantities moving through each node; pegging breaks those quantities down <em>per order</em>.</li>
+</ul>
+<p><strong>Example (the tool's worked network):</strong></p>
+<p>D1 is 80 units of FG-A at the DC, due day 9. Pegging shows <strong>30 units from on-hand stock at the DC</strong> and <strong>50 moved from the plant</strong> on day 9. Following those 50 down the chain: they were assembled on day 7 from 50 on-hand wheels, 20 on-hand frames and 30 frames welded on day 6, and that welding used steel bought on day 4. The Flow Plan would only show 50 units of FG-A moving from plant to DC on day 9, without saying which order they serve.</p>
+<p><strong>Why does this matter?</strong></p>
+<ul>
+<li><strong>Traceability:</strong> a planner can answer "what is this order waiting on?" down to the component or resource.</li>
+<li><strong>Impact analysis:</strong> when a supply slips, pegging shows which orders it was feeding.</li>
+<li><strong>Root cause:</strong> the constraint report for a late or short order is stored with its production pegging.</li>
+</ul>
+<p><strong>Key takeaway:</strong> the Flow Plan tells you <em>how much</em> moves; pegging tells you <em>for whom</em>.</p>`,
+    tip: 'Lead with: "pegging links demand to the supply that fulfils it, as a post-process after planning, using FIFO." Then contrast: Flow Plan = aggregate flow; pegging = per-order traceability.' },
   { q: 'Walk through FIFO pegging versus Preferential (Pegging ID) pegging. When does Pegging ID win, and when is it overruled?',
-    a: 'The solver <strong>always tries to maintain FIFO across the planning horizon</strong>. Preferential pegging is purely an <strong>intra-bucket tie-breaker</strong>: when multiple producers and consumers sit in the <em>same</em> bucket, ties are broken by <em>"assigning the lowest available pegging ID producer to the lowest available pegging ID consumer."</em> For Pegging ID, <strong>lower number = higher priority</strong>, and <em>consumptions do not need a pegging ID — they inherit the demand priority as pegging ID internally</em>. Enable it with the Boolean <code>Pegging Id Based Pegging</code> (default false). <strong>FIFO overrules it</strong>: in the non-chronological case, a BOH lot with pegging ID 1 is still pegged to the <em>earlier-due</em> demand because <em>"the solver will try to maintain the FIFO logic at all the times."</em> There is also the <strong>gap exception</strong>: <em>"In case of a gap between the start bucket and current bucket, irrespective of pegging ID, the onhand supplies get pegged first."</em> Finally, in <strong>Hard pegging / Class-based pegging the solver picks up the <em>latest</em> supplies</strong>, so earlier supplies stay available for lower-priority demands that may be JIT on earlier buckets.',
-    tip: 'Pegging ID only breaks same-bucket ties (lower = higher priority); FIFO always wins across buckets; and the gap exception pegs on-hand first regardless of ID.' },
+    a: `<p><strong>FIFO is the rule across buckets; a Pegging ID only breaks ties between supplies and demands in the same bucket.</strong></p>
+<p><strong>How it works:</strong></p>
+<ul>
+<li><strong>FIFO (default):</strong> at each node, the earliest supply is pegged to the earliest consumption, across the whole horizon.</li>
+<li><strong>Preferential pegging:</strong> switched on with the Boolean <code>Pegging Id Based Pegging</code> (default false). When several producers and consumers fall in the same bucket, the lowest-ID producer is pegged to the lowest-ID consumer. A lower ID means a higher priority.</li>
+<li><strong>Consumers need no ID:</strong> a consumption takes its demand's priority as its pegging ID.</li>
+</ul>
+<p><strong>Example (the module's lot scenario):</strong></p>
+<table>
+<tr><th>On-hand lot (all in W1)</th><th>Age</th><th>Pegging ID</th><th>Pegged to</th></tr>
+<tr><td>Lot2</td><td>150 days</td><td>1</td><td>D1 (priority 1)</td></tr>
+<tr><td>Lot3</td><td>75 days</td><td>2</td><td>D2 (priority 2)</td></tr>
+<tr><td>Lot1</td><td>50 days</td><td>3</td><td>D3 (priority 3)</td></tr>
+</table>
+<p>All three lots sit in the same bucket, so FIFO cannot choose between them. The IDs do: the oldest lot goes to the most important order.</p>
+<p><strong>When is it overruled?</strong></p>
+<ul>
+<li><strong>Across buckets:</strong> FIFO always wins. If the priority-1 order is due <em>after</em> another order, the ID-1 lot is still pegged to the earlier-due order.</li>
+<li><strong>Gap exception:</strong> if there is a gap between the start bucket and the current bucket, on-hand supply is pegged first, whatever its ID.</li>
+<li><strong>Hard or class-based pegging:</strong> the solver takes the <em>latest</em> supplies instead, so earlier supplies stay free for lower-priority demands that can still be met just in time.</li>
+</ul>
+<p><strong>When to use it:</strong> when lots in one bucket are not interchangeable to the business, for example when the oldest stock should go first. Set the IDs by lot age, as above.</p>
+<p><strong>What is the trade-off?</strong> A Pegging ID is only a tie-breaker. If you need a lot reserved for one specific order regardless of dates, Pegging ID is the wrong tool; that calls for hard or class-based pegging.</p>
+<p><strong>Key takeaway:</strong> dates decide first (FIFO); IDs decide only among equals in one bucket.</p>`,
+    tip: 'Say the hierarchy out loud: "FIFO across buckets, Pegging ID within a bucket (lower = higher priority), and the gap exception pegs on-hand first regardless of ID."' },
   { q: 'Name the pegging tables SCS produces, what "supply pegged to demand" means in each, and where leftover supply goes.',
-    a: 'There are four core pegging graphs, all configured on the <strong>Manufacturing tab of the SCS Config UI</strong>, all with the <strong>Demand Node / [Order].[Order Name]</strong> as the "To" side: <strong>(1) Material Consumption Pegging</strong> (<code>Consumption_Pegging</code>) — the consumption path an order takes through intermediate material nodes; edge <em>Material consumption pegged quantity</em>. <strong>(2) Material Production Pegging</strong> — all production activities fulfilling the order, and it stores the constraint report; <em>when BOH is pegged to an order it means the order is fulfilled through existing stock; when Expected Receipts is pegged, it is fulfilled from projected supply</em>. <strong>(3) Capacity Consumption Pegging</strong> — the amount of capacity (<strong>Regular and Flex</strong>) consumed at resources per bucket for a unique order; edge <em>Capacity Pegged Quantity</em>, with <code>Overtime1</code>/<code>Overtime2</code> holding Flex Capacity / Capacity Band info. <strong>(4) Storage Pegging</strong> — unit-space of storage used per bucket, with <em>Band_1 / Band_2 Storage Pegged Quantity</em>. <strong>Leftover supply</strong>: <em>"the unutilized inventory is pegged to <strong>Inventory Demand</strong>"</em>, a mandatory member in the Customer and Order dimensions. For performance, the <strong><code>No Peggings</code></strong> flag (TRUE) skips exporting pegging info (constraint reports for non-JIT orders are still exported).',
-    tip: 'Four tables: Material Consumption, Material Production, Capacity Consumption, Storage — all pegged to the Order. BOH pegged = from stock; ER pegged = from projected supply; leftover = Inventory Demand.' },
+    a: `<p><strong>SCS produces four pegging tables, each linking supply to an order (Demand Node / Order Name), configured on the Manufacturing tab of the SCS Config UI.</strong></p>
+<table>
+<tr><th>Table</th><th>What it links to the order</th><th>Measure</th></tr>
+<tr><td>Material Consumption Pegging</td><td>The path the order takes through intermediate material nodes</td><td>Material consumption pegged quantity</td></tr>
+<tr><td>Material Production Pegging</td><td>Every production activity that fulfils the order; also stores the constraint report</td><td>Pegged production quantity</td></tr>
+<tr><td>Capacity Consumption Pegging</td><td>Resource capacity used per bucket for the order, Regular and Flex</td><td>Capacity pegged quantity (<code>Overtime1</code>/<code>Overtime2</code> hold the Flex bands)</td></tr>
+<tr><td>Storage Pegging</td><td>Storage space used per bucket for the order</td><td>Band 1 / Band 2 storage pegged quantity</td></tr>
+</table>
+<p><strong>Reading production pegging:</strong></p>
+<ul>
+<li><strong>BOH pegged to an order:</strong> the order is filled from existing stock.</li>
+<li><strong>Expected Receipts pegged:</strong> the order is filled from supply already on its way.</li>
+<li><strong>New production pegged:</strong> the order needed the plan to make, move or buy something.</li>
+</ul>
+<p><strong>Where does leftover supply go?</strong> Supply that no order uses is pegged to <strong>Inventory Demand</strong>, a mandatory member of the Customer and Order dimensions. So every unit of supply is accounted for.</p>
+<p><strong>Example (the tool's worked network):</strong></p>
+<ul>
+<li><strong>One supply, several orders:</strong> one steel purchase on day 4 is split across three orders: 18 units to D1, 24 to D2 and 8 to D3.</li>
+<li><strong>One order, many supplies:</strong> D1 pegs to on-hand stock, a transfer, an assembly, welding and two steel purchases.</li>
+<li><strong>Leftovers:</strong> 66 units of steel and 10 wheels end up unused; in o9 they would be pegged to Inventory Demand.</li>
+</ul>
+<p><strong>What is the trade-off?</strong> The <code>No Peggings</code> flag (TRUE) skips exporting pegging, which speeds up large runs. The cost is losing per-order traceability; constraint reports for non-JIT orders are still exported.</p>
+<p><strong>Key takeaway:</strong> four tables (material consumption, material production, capacity, storage), all keyed to the order, with leftovers pegged to Inventory Demand.</p>`,
+    tip: 'Four tables, all pegged to the Order. BOH pegged = from stock; Expected Receipts pegged = from projected supply; leftover = Inventory Demand.' },
 ];
 
 // ── palette ──────────────────────────────────────────────────────────────────
