@@ -79,3 +79,18 @@ test('A1 Foundations answers quote the engine correctly', async () => {
   quotes(await mod('demand-sorting'), ['D4 is due day 3 and D2 day 9', 'D1, D4, D2, D3, D5', '50 of its 60 units go short', 'MaterialShort at WHEEL', 'D3 goes <strong>40 units short</strong>']);
   quotes(await mod('three-phases'), ['70 units, due day 10, BAL 2, BLL 3', 'CapacityShort at LINE-1', '10 units arrive on day 11', '60 on time, 10 late, none short', 'With a BLL of 0', '3-day BLL']);
 });
+
+test('A2 Network & Data Model answers quote the engine correctly', async () => {
+  // nodes and lanes named in the answers exist, with the stated BOM / capacity
+  const ids = WORKED.nodes.map(n => n.id);
+  for (const n of ['FG-A@DC', 'FG-A@PL', 'FRAME', 'WHEEL', 'STEEL']) assert.ok(ids.includes(n), n);
+  for (const l of ['MOVE-A', 'ASSY-A', 'WELD-F', 'BUY-S1', 'BUY-S2']) assert.ok(lane(l), l);
+  assert.equal(lane('ASSY-A').output, 'FG-A@PL'); assert.equal(lane('ASSY-A').capPer, 1);
+  assert.equal(WORKED.resources.find(r => r.id === 'LINE-1').capacity, 60);
+  assert.deepEqual([WORKED.calendar[0], WORKED.calendar.at(-1)], [1, 15]);
+  // D4: due day 3, MOVE-B (2) + ASSY-B (1) → the chain would have to start before day 1
+  assert.ok(3 - lane('MOVE-B').leadTime - lane('ASSY-B').leadTime < WORKED.calendar[0]);
+  quotes(await mod('nodes-graphs'), ['MOVE-A (plant → DC), ASSY-A (assemble), WELD-F (weld frames), BUY-S1 and BUY-S2', 'consumes 1 frame and 1 wheel set per bike', 'uses 1 unit of the assembly line LINE-1 per bike, and LINE-1 has 60 per day']);
+  quotes(await mod('planning-horizon'), ['days 1–15, current = day 1', 'D4 is due on day 3', 'LeadTimePlanBeforeCurrent']);
+  quotes(await mod('network-types'), ['bought from two suppliers']);
+});

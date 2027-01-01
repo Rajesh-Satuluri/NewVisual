@@ -3,13 +3,56 @@ import { EventPacket, drawRoundRect } from '../components/canvas-primitives.js';
 
 export const IQ = [
   { q: 'Name the three network types SCS supports, the SCOR operation each maps to, and one building block for each.',
-    a: '<strong>Manufacturing</strong> → SCOR <em>MAKE</em>: transform components into product; building blocks are <strong>Bill of Material (BOM)</strong> and <strong>Routing</strong>. <strong>Distribution</strong> → SCOR <em>DELIVER</em>: move an item between locations; building blocks are <strong>Bill of Distribution (BOD)</strong> and <strong>Transport Mode</strong>. <strong>Procurement</strong> → SCOR <em>SOURCE</em>: buy from a <strong>Supplier</strong>. A real model chains all three.',
+    a: `<p><strong>Manufacturing maps to SCOR MAKE, Distribution to DELIVER and Procurement to SOURCE; their building blocks are the BOM and Routing, the Bill of Distribution and Transport Mode, and the Supplier.</strong></p>
+<table>
+<tr><th>Network type</th><th>SCOR</th><th>Does</th><th>Building blocks</th></tr>
+<tr><td>Manufacturing</td><td>MAKE</td><td>Transforms components into a product</td><td>Bill of Material (BOM), Routing</td></tr>
+<tr><td>Distribution</td><td>DELIVER</td><td>Moves an item between locations</td><td>Bill of Distribution (BOD), Transport Mode</td></tr>
+<tr><td>Procurement</td><td>SOURCE</td><td>Buys an item from outside the network</td><td>Supplier</td></tr>
+</table>
+<p><strong>How they fit together:</strong></p>
+<ul>
+<li><strong>One model, all three:</strong> a real network chains them — buy raw material, make the product, distribute it to where customers order it.</li>
+<li><strong>Same traversal:</strong> the solver walks all three the same way, backward from the demand; only the activity type and its data differ.</li>
+<li><strong>Each carries its own constraints:</strong> manufacturing uses resource capacity and yield, distribution uses transit lead time and mode, procurement uses supplier lead time and lot rules.</li>
+</ul>
+<p><strong>Example (the tool's worked network):</strong> steel is bought from two suppliers (procurement), welded into frames and assembled with wheels into bikes at the plant (manufacturing), and moved to the DC (distribution).</p>
+<p><strong>Key takeaway:</strong> MAKE, MOVE, BUY — each with a named artefact: BOM/Routing, BOD/Transport Mode, Supplier.</p>`,
     tip: 'MAKE/MOVE/BUY, each with a named artefact — BOM, BOD, Supplier — is the crisp way to answer.' },
   { q: 'What is a composite activity node, and why is it useful?',
-    a: 'An activity in SCS can be modelled as a single activity dimension, or as a <strong>composite</strong> of several component dimensions. For Manufacturing it is typically a composite of <strong>BOM + Routing</strong>; for Distribution a composite of <strong>BOD + Transport Mode</strong>. The composite lets one activity edge carry all the properties of its parts (yield, lead time, lot size, mode) while still being a single node the solver traverses — and it is optional: you can represent activity as one dimension throughout.',
+    a: `<p><strong>A composite activity node is a single activity built from several component dimensions — typically BOM + Routing for manufacturing, or BOD + Transport Mode for distribution — so one node carries the properties of all its parts.</strong></p>
+<ul>
+<li><strong>Single vs composite:</strong> an activity can be modelled as one activity dimension, or as a composite of several component dimensions.</li>
+<li><strong>Manufacturing composite:</strong> BOM + Routing — what is consumed and how and where it is made.</li>
+<li><strong>Distribution composite:</strong> BOD + Transport Mode — what moves between which locations, and by which mode.</li>
+<li><strong>Optional:</strong> you can represent activities as a single dimension throughout if you prefer.</li>
+</ul>
+<p><strong>Why is it useful?</strong></p>
+<ul>
+<li><strong>One edge, all the properties:</strong> yield, lead time, lot size and mode live on one activity the solver traverses, instead of being spread across separate objects.</li>
+<li><strong>Reuses existing master data:</strong> the BOM, routing, BOD and transport modes are maintained where they already are, and the composite references them.</li>
+<li><strong>Alternatives stay distinct:</strong> the same BOD shipped by truck or by air becomes two composite activities with different lead times, which the solver can choose between.</li>
+</ul>
+<p><strong>Example:</strong> moving bikes from plant to DC by truck (2 days) and by air (1 day) would be two composite nodes, BOD + Truck and BOD + Air, each with its own lead time and priority.</p>
+<p><strong>What is the trade-off?</strong> Composites make the model richer but larger: every combination of components is another activity node for the solver to consider.</p>
+<p><strong>Key takeaway:</strong> composite = one activity node assembled from BOM + Routing (or BOD + Transport Mode).</p>`,
     tip: 'Say "composite = one activity node assembled from BOM+Routing (or BOD+TransMode) component dimensions".' },
   { q: 'A material node has several production edges (alternate producers). How does the solver choose between them?',
-    a: 'It sorts the alternate producers by: <strong>1) Activity Priority</strong> (lower number = higher; static, time-varying, or via DemandAttributeAssociationProperties); <strong>2)</strong> an edge with <strong>proportion enabled</strong> gets higher priority; <strong>3) Activity key</strong> (lower member key first, in configured Activity Node Components order); <strong>4) Activity node end date</strong> (later end date wins). It uses the next attribute only when the earlier ones tie.',
+    a: `<p><strong>It sorts the alternate producers by four attributes, in order, and only uses the next attribute when the earlier ones tie: Activity Priority, then whether proportion is enabled, then Activity key, then Activity node end date.</strong></p>
+<table>
+<tr><th>#</th><th>Attribute</th><th>Rule</th></tr>
+<tr><td>1</td><td>Activity Priority</td><td>Lower number = higher priority. Can be static, time-varying, or set via DemandAttributeAssociationProperties</td></tr>
+<tr><td>2</td><td>Proportion enabled</td><td>An edge with proportion enabled gets higher priority</td></tr>
+<tr><td>3</td><td>Activity key</td><td>Lower member key first, following the configured Activity Node Components order</td></tr>
+<tr><td>4</td><td>Activity node end date</td><td><strong>Later</strong> end date wins</td></tr>
+</table>
+<p><strong>Example:</strong> two lines can make the same bike. Line A has Activity Priority 1 and Line B has priority 2, so the solver tries Line A first and only uses Line B for what Line A cannot cover. If both had priority 1 and neither used proportions, the lower activity key would go first.</p>
+<p><strong>Why does this matter?</strong></p>
+<ul>
+<li><strong>Debugging:</strong> when the "wrong" producer is used, check these four attributes in order before suspecting the solver.</li>
+<li><strong>Time-varying priority:</strong> lets a preferred producer change over the horizon, for example while a new line ramps up.</li>
+</ul>
+<p><strong>Key takeaway:</strong> priority first, proportion second, key third, and — the surprise — the later end date last.</p>`,
     tip: 'Lead with Activity Priority; mention the end-date tie-break last — it surprises people.' },
 ];
 

@@ -3,13 +3,55 @@ import { drawRoundRect } from '../components/canvas-primitives.js';
 
 export const IQ = [
   { q: 'What are Plan Start, Plan Current and Plan End, and what does each bound?',
-    a: 'They define the <strong>planning horizon</strong> — the total duration the plan covers. <strong>Plan Start</strong> is the first bucket; <strong>Plan Current</strong> is "now" (defaults to the LiveServer current bucket, else the GraphCube current, and can be overridden at invocation); <strong>Plan End</strong> is the last bucket (NULL = run to the last bucket in the model). They’re set via <code>Start/Current/End Time Bucket Name</code>, all in sync with the <code>Time Attribute Name</code> (Fiscal Week / Month / Year).',
+    a: `<p><strong>They define the planning horizon: Plan Start is the first bucket, Plan Current is "now", and Plan End is the last bucket.</strong></p>
+<ul>
+<li><strong>Plan Start:</strong> the left edge of the horizon.</li>
+<li><strong>Plan Current:</strong> the bucket treated as "now". It defaults to the LiveServer current bucket, otherwise the GraphCube current bucket, and can be overridden when the solver is invoked.</li>
+<li><strong>Plan End:</strong> the right edge. NULL means run to the last bucket in the model.</li>
+<li><strong>Configuration:</strong> set via <code>Start/Current/End Time Bucket Name</code>, all expressed in the grain given by <code>Time Attribute Name</code> (Fiscal Week, Month or Year).</li>
+</ul>
+<p><strong>What each one bounds:</strong></p>
+<ul>
+<li><strong>Demand:</strong> demand outside Start–End is ignored; demand between Start and Current is pulled forward to Current.</li>
+<li><strong>Supply:</strong> on-hand only counts at Current.</li>
+<li><strong>Lead time:</strong> no activity can start before Current; if it would need to, the demand gets a lead-time root cause.</li>
+</ul>
+<p><strong>Example (the tool's worked network, days 1–15, current = day 1):</strong> the rush order D4 is due on day 3, but its supply chain would have to start before day 1. It goes short with the cause LeadTimePlanBeforeCurrent.</p>
+<p><strong>Key takeaway:</strong> Start and End frame the plan; Current is the line nothing can be planned before.</p>`,
     tip: 'Start = horizon left edge, Current = now, End = horizon right edge. Current defaults to the server’s current bucket.' },
   { q: 'What happens to a demand whose due date is (a) outside the horizon, and (b) before Plan Current?',
-    a: '(a) A demand <strong>outside</strong> the horizon (before Start or after End) is <strong>strictly ignored</strong> by SCS. (b) A demand <strong>between Start and Current</strong> is <strong>shifted to the Current bucket</strong> and planned on or after it — <em>regardless</em> of the Build-Late Limit. If there is supply at Current it’s met there; if not and BLL &gt; 0 it looks at later buckets up to the BLL; if BLL = 0 it is shorted. Either way the RCA reason is <strong>lead time plan before current</strong>.',
+    a: `<p><strong>(a) Outside the horizon it is ignored entirely. (b) Between Start and Current it is moved to the Current bucket and planned on or after it, whatever the Build-Late Limit.</strong></p>
+<table>
+<tr><th>Due date</th><th>What SCS does</th></tr>
+<tr><td>Before Plan Start or after Plan End</td><td>Strictly ignored — not planned, not reported short</td></tr>
+<tr><td>Between Plan Start and Plan Current</td><td>Shifted to Current and planned from there</td></tr>
+<tr><td>Between Current and End</td><td>Planned normally</td></tr>
+</table>
+<p><strong>How the shifted demand is planned:</strong></p>
+<ul>
+<li><strong>Supply at Current:</strong> met there.</li>
+<li><strong>No supply, BLL &gt; 0:</strong> it looks at later buckets, up to the BLL.</li>
+<li><strong>No supply, BLL = 0:</strong> it is shorted.</li>
+<li><strong>Root cause:</strong> in every case the reason is <em>lead time plan before current</em>.</li>
+</ul>
+<p><strong>Example:</strong> Current is week 10 and the BLL is 2 weeks. A demand due in week 8 is moved to week 10. If there is no supply in week 10, the solver tries weeks 11 and 12; if those fail too, the demand is short. Either way it is tagged lead time plan before current.</p>
+<p><strong>Why does this matter?</strong> The shift to Current happens even with no BLL set, so past-due demand never silently disappears. But demand outside the horizon <em>does</em> disappear, so a horizon that is too short hides real demand.</p>
+<p><strong>Key takeaway:</strong> outside the horizon = ignored; before Current = pulled to Current; BLL only controls going later than Current.</p>`,
     tip: 'Key nuance: the shift to Current happens whether or not a BLL is set — BLL only governs going later than Current.' },
   { q: 'How does the horizon affect supply — specifically Beginning-On-Hand defined before Plan Current?',
-    a: '<strong>BOH defined earlier than the current bucket is ignored</strong> — on-hand is only applicable <em>at</em> the current time bucket. Expected Receipts are assumed to arrive on their date, and for planning the cumulative supplies are treated as available at Plan Current. So inventory sitting in a pre-current bucket does not help the plan; only on-hand at Current (plus receipts) counts.',
+    a: `<p><strong>Beginning-On-Hand (BOH) defined before the current bucket is ignored: on-hand only counts at Plan Current. Expected Receipts count on their own dates.</strong></p>
+<ul>
+<li><strong>BOH:</strong> only applicable at the current time bucket. Stock recorded in an earlier bucket does not reach the plan.</li>
+<li><strong>Expected Receipts:</strong> assumed to arrive on their dates.</li>
+<li><strong>Cumulative view:</strong> for planning, the supplies are treated as available from Plan Current.</li>
+</ul>
+<p><strong>Example:</strong> a warehouse loads 500 units of on-hand into last week's bucket, and Plan Current is this week. The solver sees no on-hand at all, plans 500 units of new supply, and may report shortages for stock that is physically on the shelf.</p>
+<p><strong>Why does this matter?</strong></p>
+<ul>
+<li><strong>Phantom shortages:</strong> this is a classic cause of plans that show shortages or excess production despite real stock.</li>
+<li><strong>Integration check:</strong> when on-hand "disappears" in a plan, first check which bucket the inventory feed writes to and where Plan Current is.</li>
+</ul>
+<p><strong>Key takeaway:</strong> BOH only counts at Plan Current; anything on-hand before Current is ignored.</p>`,
     tip: 'Say "BOH only counts at Plan Current; anything on-hand before current is ignored" — a classic source of phantom shortages.' },
 ];
 

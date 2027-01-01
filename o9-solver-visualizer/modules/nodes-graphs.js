@@ -3,13 +3,59 @@ import { drawRoundRect, drawArrow } from '../components/canvas-primitives.js';
 
 export const IQ = [
   { q: 'What are the two kinds of node in an SCS network, and how are they connected?',
-    a: 'A <strong>material node</strong> is an item at a location (<code>Item × Location</code>) — what exists or is needed there. An <strong>activity node</strong> is the <code>Activity</code> that transforms or moves material. They are connected by <strong>graphs</strong>: every graph edge has a <strong>FROM node, a TO node, and the edge</strong> itself. The solver walks material → activity → upstream material, repeatedly.',
+    a: `<p><strong>Material nodes (an item at a location) and activity nodes (the activity that makes, moves or buys material), connected by graphs whose edges each have a FROM node, a TO node and the edge itself.</strong></p>
+<ul>
+<li><strong>Material node:</strong> <code>Item × Location</code> — what exists or is needed at a place, with its stock and safety stock.</li>
+<li><strong>Activity node:</strong> an <code>Activity</code> that transforms or moves material, with its lead time, lot size and yield.</li>
+<li><strong>Graphs:</strong> edges that connect them. Every edge has a FROM node, a TO node and edge properties such as quantity per.</li>
+<li><strong>Traversal:</strong> the solver walks material → activity → upstream material, repeatedly, until it finds supply.</li>
+</ul>
+<p><strong>Example (the tool's worked network):</strong></p>
+<ul>
+<li><strong>Material nodes:</strong> Bike A at the DC, Bike A at the plant, Frame, Wheel set, Steel tube.</li>
+<li><strong>Activity nodes:</strong> MOVE-A (plant → DC), ASSY-A (assemble), WELD-F (weld frames), BUY-S1 and BUY-S2 (buy steel).</li>
+<li><strong>A path:</strong> Bike A @ DC ← MOVE-A ← Bike A @ plant ← ASSY-A ← Frame + Wheel; Frame ← WELD-F ← Steel ← BUY-S1.</li>
+</ul>
+<p><strong>Why does this matter?</strong> Everything the solver plans is an alternation of these two node types. A shortage is always found at one of them: a material node without enough stock, or an activity node without enough capacity or lead time.</p>
+<p><strong>Key takeaway:</strong> material node = Item × Location, activity node = Activity, linked by FROM / TO / EDGE graphs.</p>`,
     tip: 'Say "material node = Item×Location, activity node = Activity, linked by FROM/TO/EDGE graphs".' },
   { q: 'Name the three input graphs the solver reads, and what each asserts.',
-    a: '<strong>Material Consumption Graph</strong> — whether an activity <em>consumes</em> a product at a location (+ Consumption Qty Per). <strong>Material Production Graph</strong> — whether an activity <em>produces</em> a product at a location (+ Production Qty Per and <strong>Production Priority</strong>). <strong>Capacity Consumption Graph</strong> — whether an activity node is <em>constrained by capacity</em> from the resource it is attached to. Each has a Boolean <strong>Association</strong> (1 = edge active, 0 = inactive).',
+    a: `<p><strong>The Material Consumption Graph (which activities consume which materials), the Material Production Graph (which activities produce which materials) and the Capacity Consumption Graph (which activities are limited by which resource).</strong></p>
+<table>
+<tr><th>Graph</th><th>Asserts</th><th>Key edge properties</th></tr>
+<tr><td>Material Consumption</td><td>An activity consumes a product at a location (material in)</td><td>Consumption Qty Per</td></tr>
+<tr><td>Material Production</td><td>An activity produces a product at a location (material out)</td><td>Production Qty Per, Production Priority</td></tr>
+<tr><td>Capacity Consumption</td><td>An activity is constrained by the capacity of its resource</td><td>Capacity used per unit</td></tr>
+</table>
+<ul>
+<li><strong>Association flag:</strong> each graph has a Boolean Association: 1 means the edge is active, 0 means it is ignored. This switches an edge off without deleting it.</li>
+</ul>
+<p><strong>Example (assembling Bike A in the tool's worked network):</strong></p>
+<ul>
+<li><strong>Consumption:</strong> ASSY-A consumes 1 frame and 1 wheel set per bike.</li>
+<li><strong>Production:</strong> ASSY-A produces Bike A at the plant.</li>
+<li><strong>Capacity:</strong> ASSY-A uses 1 unit of the assembly line LINE-1 per bike, and LINE-1 has 60 per day.</li>
+</ul>
+<p><strong>Why does this matter?</strong> A missing or inactive edge is a common cause of wrong plans: without a production edge the solver cannot make the item; without a capacity edge it will plan the activity as if capacity were unlimited.</p>
+<p><strong>Key takeaway:</strong> consumption = material in, production = material out, capacity = resource constraint; Association switches an edge on or off.</p>`,
     tip: 'Consumption = material in, Production = material out, Capacity = resource constraint. The Association boolean switches an edge on/off.' },
   { q: 'How does Material Production Priority encode precedence, and what do NULL and negative values mean?',
-    a: 'It is numeric and <strong>lower = higher priority; 0 is the highest</strong>. When multiple activities produce into the same material node, the priority tells the solver which path takes precedence. <strong>NULL</strong> is treated as priority <strong>32,767</strong> (effectively lowest). A value <strong>n &lt; 0 means the path is blocked</strong> — the solver will not use that production edge at all.',
+    a: `<p><strong>It is a number where lower means higher priority and 0 is the highest; NULL is treated as 32,767 (effectively lowest), and a negative value blocks the path entirely.</strong></p>
+<table>
+<tr><th>Value</th><th>Meaning</th></tr>
+<tr><td>0</td><td>Highest priority</td></tr>
+<tr><td>1, 2, 3 …</td><td>Lower precedence as the number grows</td></tr>
+<tr><td>NULL</td><td>Treated as 32,767 — used only after every numbered path</td></tr>
+<tr><td>Negative</td><td>Path blocked — the solver will not use that production edge</td></tr>
+</table>
+<p><strong>How it works:</strong> when several activities produce into the same material node, the priority tells the solver which production path to try first. It moves to the next path only for what the better one cannot cover.</p>
+<p><strong>Example:</strong> a frame can be welded in-house (priority 0), by a second plant (priority 1) or by a contractor with no priority set (NULL). The solver uses in-house welding first, then the second plant, and the contractor only as a last resort. Set the contractor to −1 and it is never used.</p>
+<p><strong>Why does this matter?</strong></p>
+<ul>
+<li><strong>Switching paths off:</strong> a negative value disables a path without deleting master data, for example while a supplier is under review.</li>
+<li><strong>A common surprise:</strong> forgetting to set a priority does not make a path "normal"; NULL puts it at the very end.</li>
+</ul>
+<p><strong>Key takeaway:</strong> 0 is top priority, NULL means 32,767, negative means blocked.</p>`,
     tip: 'The three gotchas: 0 = top priority, NULL = 32767, negative = blocked. Interviewers love the negative-means-blocked detail.' },
 ];
 
