@@ -3,13 +3,61 @@ import { drawRoundRect, drawArrow, PulseRing } from '../components/canvas-primit
 
 export const IQ = [
   { q: 'When several alternate producers (production edges / activities) can make the same material at a node, how does the SCS solver decide which one to use?',
-    a: 'The alternate production edges at a node are <strong>sorted by comparing a fixed sequence of attributes, in order</strong>, and <em>the solver only looks at the next attribute when the earlier ones tie</em>. The sequence is: <strong>1) Activity Priority</strong> — <em>lower number = higher priority</em>; <strong>2) Proportion enabled</strong> — an edge with <code>proportion</code> turned on is given higher priority; <strong>3) Activity key</strong> — attribute members with the <em>lower key value</em> win (matched in the order the Activity node components are configured in the SCS Config UI); <strong>4) Activity node end date</strong> — the activity with the <em>later end date</em> wins. So priority is the first filter; proportion, then key, then end date are successive tie-breakers.',
+    a: `<p><strong>It sorts the alternate production edges by a fixed cascade of attributes — Activity Priority, then proportion enabled, then Activity key, then Activity node end date — and only looks at the next attribute when the earlier ones tie.</strong></p>
+<table>
+<tr><th>#</th><th>Attribute</th><th>Wins</th></tr>
+<tr><td>1</td><td>Activity Priority</td><td>Lower number</td></tr>
+<tr><td>2</td><td>Proportion enabled</td><td>The edge with <code>proportion</code> turned on</td></tr>
+<tr><td>3</td><td>Activity key</td><td>Lower key value, compared in the order the Activity node components are configured in the SCS Config UI</td></tr>
+<tr><td>4</td><td>Activity node end date</td><td><strong>Later</strong> end date</td></tr>
+</table>
+<p><strong>Example:</strong> two edges both have Activity Priority 1; edge A has proportion enabled and edge B does not. Priority ties, so the second key decides: edge A is ranked first. Had both had proportion enabled, the lower activity key would decide, and only then the later end date.</p>
+<p><strong>Key takeaway:</strong> Priority → Proportion → Activity key → End date, with the next key used only on a tie; priority is lower-is-better, end date is later-is-better.</p>`,
     tip: 'Say it as an ordered cascade: Priority → Proportion → Activity key → End date, and stress "next key only on a tie". Priority is lower-is-better; end date is later-is-better.' },
   { q: 'Activity Priority is "considered in 3 ways" — what are they, and what exactly does the proportion-enabled tie-break do?',
-    a: 'For the first sort key, the edge\'s priority can come from three sources: <strong>(a) the static priority</strong> of the production edge, <strong>(b) the time-varying priority</strong> of the production edge, and <strong>(c) the DemandAttributeAssociationProperties priority</strong>. In all three, a <em>lower number is higher priority</em>. If two edges still tie on priority, the solver applies key 2: <strong>an edge with proportion enabled is given higher priority</strong> than one without — this is how proportional (split) sourcing lanes are favoured before the solver falls back to the Activity-key and end-date tie-breaks. Only if proportion also ties does it compare the <strong>Activity key</strong> (lower member key first), and finally the <strong>end date</strong> (later wins).',
+    a: `<p><strong>The priority can come from the edge's static priority, its time-varying priority, or the DemandAttributeAssociationProperties priority — lower is higher in all three. If two edges still tie, an edge with proportion enabled is ranked ahead of one without.</strong></p>
+<p><strong>The three priority sources:</strong></p>
+<ul>
+<li><strong>Static priority:</strong> a fixed priority on the production edge.</li>
+<li><strong>Time-varying priority:</strong> a priority on the edge that can differ by bucket.</li>
+<li><strong>DemandAttributeAssociationProperties priority:</strong> a priority attached through demand attributes.</li>
+</ul>
+<p><strong>The tie-breaks after priority:</strong></p>
+<ol>
+<li><strong>Proportion enabled:</strong> favoured, so proportional (split) sourcing lanes come before the remaining tie-breaks.</li>
+<li><strong>Activity key:</strong> lower member key first.</li>
+<li><strong>End date:</strong> later wins.</li>
+</ol>
+<p><strong>Example (the tool's engine, which models a proportional split with fallback by priority):</strong> steel has two buy lanes — supplier 1 (priority 1, 60% share, 2-day lead time) and supplier 2 (priority 2, 40% share, 4-day lead time). Order D1 needs 68 tubes on day 4:</p>
+<ul>
+<li><strong>Split:</strong> 41 tubes to supplier 1 and 27 to supplier 2.</li>
+<li><strong>Supplier 1:</strong> its 41 are rounded up to one lot of 50.</li>
+<li><strong>Supplier 2:</strong> cannot start 4 days before day 4 within the horizon, so it fails on lead time.</li>
+<li><strong>Fallback by priority:</strong> the remaining 18 go to supplier 1, the priority-1 lane, as a second lot of 50.</li>
+</ul>
+<p><strong>Key takeaway:</strong> three priority sources (static, time-varying, DemandAttributeAssociationProperties); proportion-enabled is tie-break number 2, right after priority.</p>`,
     tip: 'Three priority sources: static, time-varying, DemandAttributeAssociationProperties. Proportion-enabled is tie-break #2, right after priority.' },
   { q: 'With time-varying alternate priority, which bucket\'s priority is used to pick the alternate, and which planning behaviours does a priority change NOT affect?',
-    a: 'The solver supports both static and <strong>time-varying</strong> alternate production-activity priority, and the time-varying value <em>takes precedence over the static priority</em> (if a bucket has no time-varying value, the solver falls back to the static priority for that bucket). Crucially, at a material node the <strong>alternate priority in the <em>produced</em> bucket</strong> — the bucket where the material is required — is the one used to select the alternate. The documented interaction table says a time-varying priority change has <strong>no impact</strong> on several phases: <strong>Demand Build Ahead</strong> (in the default "Prefer Build Ahead Over Alternates" mode), <strong>No Carry</strong>, <strong>Safety-Stock MOVE_IN</strong>, <strong>Excess Cleanup MOVE_OUT</strong>, and <strong>BCP (Batch Consolidation Period)</strong>. It <em>is</em> followed for <strong>Demand Build Late</strong> (the priority in the attempted bucket) and under "Minimize Inventory Build Ahead" the build-ahead off-load to alternates uses the existing logic.',
+    a: `<p><strong>The priority in the <em>produced</em> bucket — the bucket where the material is required — selects the alternate. Time-varying priority overrides the static priority, but a change in it has no effect on several planning phases.</strong></p>
+<ul>
+<li><strong>Precedence:</strong> time-varying priority takes precedence over static; where a bucket has no time-varying value, the static priority is used for that bucket.</li>
+<li><strong>Which bucket:</strong> the alternate priority in the produced bucket at the material node.</li>
+</ul>
+<p><strong>Where a time-varying priority change has no impact:</strong></p>
+<ul>
+<li><strong>Demand Build Ahead:</strong> in the default "Prefer Build Ahead Over Alternates" mode.</li>
+<li><strong>No Carry.</strong></li>
+<li><strong>Safety-Stock MOVE_IN.</strong></li>
+<li><strong>Excess Cleanup MOVE_OUT.</strong></li>
+<li><strong>BCP (Batch Consolidation Period).</strong></li>
+</ul>
+<p><strong>Where it is followed:</strong></p>
+<ul>
+<li><strong>Demand Build Late:</strong> uses the priority in the bucket being attempted.</li>
+<li><strong>"Minimize Inventory Build Ahead" mode:</strong> the off-load of build-ahead to alternates uses the existing logic.</li>
+</ul>
+<p><strong>Example:</strong> supplier A has priority 1 in weeks 1–4 and priority 3 from week 5, while supplier B stays at 2. Material required in week 3 is sourced from A first; material required in week 6 is sourced from B first, because in the produced bucket (week 6) B now has the better priority.</p>
+<p><strong>Key takeaway:</strong> the produced bucket's priority selects the alternate, time-varying beats static, and the "no impact" list is build-ahead (default mode), no-carry, SS move-in, excess-cleanup move-out and BCP.</p>`,
     tip: 'Produced-bucket priority selects the alternate; time-varying beats static. "No impact" list: build-ahead (default), no-carry, SS move-in, excess-cleanup move-out, BCP.' },
 ];
 

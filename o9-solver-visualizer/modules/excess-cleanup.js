@@ -3,13 +3,50 @@ import { drawRoundRect, drawArrow } from '../components/canvas-primitives.js';
 
 export const IQ = [
   { q: 'What is "excess" in SCS Excess Clean-Up, and which three strategies does the solver support to resolve it?',
-    a: 'Excess Clean-Up is a dedicated planning step in SCS that resolves <strong>supply held above what the node actually needs</strong> — the Ending-On-Hand (EOH) that sits <em>above the Safety-Stock target</em>. (The <code>Excess Clean Up</code> parameter defaults to <strong>SS</strong>, i.e. clean-up is measured against the Safety-Stock level, and the clean-up workflow resolves <strong>EOH (Ending On Hand) violations</strong>.) The <code>Excess Clean Up Strategy</code> measure supports <strong>three options: RELEASE, MOVE_OUT and None</strong> (default <strong>RELEASE</strong>). <strong>RELEASE</strong> undoes the producing flow plan that created the excess (the <code>RELEASE_PRODUCE</code> family "releases the flow plan (producer) completely"). <strong>MOVE_OUT</strong> instead pushes the excess <em>downstream</em> — <code>Enable Move Out Across Activities</code> (default TRUE) governs "Excess Clean Up By Move_Out Across Activities". <strong>None</strong> performs no clean-up, so the excess simply remains on the node.',
+    a: `<p><strong>Excess is supply held above what a node needs: ending on-hand (EOH) above the safety stock target. The <code>Excess Clean Up Strategy</code> measure offers three ways to resolve it — RELEASE (default), MOVE_OUT and None.</strong></p>
+<ul>
+<li><strong>What counts as excess:</strong> the <code>Excess Clean Up</code> parameter defaults to <strong>SS</strong>, so clean-up is measured against the safety stock level, and the workflow resolves EOH violations.</li>
+<li><strong>RELEASE (default):</strong> undoes the producing flow plan that created the excess — the <code>RELEASE_PRODUCE</code> family releases the producer completely.</li>
+<li><strong>MOVE_OUT:</strong> pushes the excess downstream instead; <code>Enable Move Out Across Activities</code> (default TRUE) governs move-out across activities.</li>
+<li><strong>None:</strong> no clean-up; the excess stays on the node.</li>
+</ul>
+<p><strong>Example (the tool's worked network):</strong> at the end of the horizon, 66 steel tubes and 10 wheel sets are left unused, and neither node has a safety stock — so all of it is excess in this sense. The tool's engine only reports this leftover; it does not run a clean-up pass.</p>
+<p><strong>Key takeaway:</strong> excess = EOH above safety stock; RELEASE cancels the producer, MOVE_OUT pushes it downstream, None leaves it — RELEASE is the default.</p>`,
     tip: 'Say it in one breath: "excess = EOH above Safety Stock; three strategies — RELEASE (cancel the producer), MOVE_OUT (push it downstream), None (leave it)." Default is RELEASE.' },
   { q: 'Contrast RELEASE and MOVE_OUT. When would MOVE_OUT make more sense, and what flag enables trying both?',
-    a: '<strong>RELEASE</strong> works by <em>reducing supply at the source</em>: the solver releases/undoes the production (or input) flow plan that generated the surplus, so the EOH drops back to the Safety-Stock target. The wiki\'s <code>Reallocate Classes During Excess Cleanup</code> flag describes the mechanism — "the solver reallocates the class-based consumption to an earlier production so that the later production flow plan can be <strong>released</strong>." <strong>MOVE_OUT</strong> keeps the supply but <em>relocates</em> it: the excess is pushed to a downstream consuming node along a consumption edge (<code>Enable Move Out Across Activities</code> → "Excess Clean Up By Move_Out Across Activities"). MOVE_OUT fits when the material is still useful further down the chain (e.g. a semi-finished good that should be converted and stored as finished goods, or a no-carry node that must not hold inventory). The <code>Use Excess CleanUp Strategy Release After MoveOut</code> flag (default True) lets the solver <strong>try MOVE_OUT first and then RELEASE</strong> whatever excess remains.',
+    a: `<p><strong>RELEASE reduces supply at the source by undoing the flow plan that created the surplus; MOVE_OUT keeps the supply and relocates it downstream. <code>Use Excess CleanUp Strategy Release After MoveOut</code> (default True) tries MOVE_OUT first, then RELEASE for whatever is left.</strong></p>
+<table>
+<tr><th></th><th>RELEASE</th><th>MOVE_OUT</th></tr>
+<tr><td>What it does</td><td>Releases (undoes) the production or input flow plan that generated the surplus</td><td>Pushes the excess to a downstream consuming node along a consumption edge</td></tr>
+<tr><td>Supply afterwards</td><td>Reduced; EOH drops back to the safety stock target</td><td>Unchanged, but held further down the chain</td></tr>
+<tr><td>Related setting</td><td><code>Reallocate Classes During Excess Cleanup</code>: reallocates class-based consumption to an earlier production so the later flow plan can be released</td><td><code>Enable Move Out Across Activities</code></td></tr>
+</table>
+<p><strong>When MOVE_OUT makes more sense:</strong> when the material is still useful further down the chain, for example:</p>
+<ul>
+<li><strong>A semi-finished good:</strong> that should be converted and stored as a finished good.</li>
+<li><strong>A no-carry node:</strong> which must not hold inventory at all.</li>
+</ul>
+<p><strong>Key takeaway:</strong> RELEASE shrinks supply at the source; MOVE_OUT relocates it downstream; "Release After MoveOut" does both, move-out first.</p>`,
     tip: 'RELEASE shrinks supply at the source; MOVE_OUT relocates it downstream. "Release After MoveOut" = do both, move-out first.' },
   { q: 'How does Push Excess work at no-carry nodes, and how can a planner control it locally?',
-    a: 'A <strong>no-carry (no inventory hold)</strong> node must not retain inventory, so any excess EOH remaining at end-of-horizon (typically from <strong>lot-sized productions or input supplies</strong>) is <em>pushed downstream</em>. This is governed by the global <code>Push No Carry Excess</code> flag: set to <strong>PUSHINVENTORY</strong>, the solver <strong>traverses the network upstream-to-downstream</strong> and pushes any excess at a no-carry node to the <em>immediate downstream material node</em>; if that node is also no-carry, it is pushed another level down. With multiple consumption routes, the excess is split <strong>in the ratio of the actual consumptions</strong> along those routes (the surplus-over-demand pushed this way is logged as <strong>EOHAE</strong>). Controls: <code>Allow Push No Carry Excess At Material Node</code> (a material-node measure, TRUE/FALSE) toggles push per node; <code>Disable Consumption Edge Push Excess Inventory</code> (an edge-level measure) blocks push along specific edges; and push at <strong>BOM component</strong> no-carry nodes is enabled by default (disable via <code>Disable Push Plan For BOM</code>). <code>Minimize No Carry Violations</code> is the move-in-consumer workflow that pulls consuming flow plans earlier in time to absorb the excess.',
+    a: `<p><strong>A no-carry node must not hold inventory, so excess left there — typically from lot-sized production or input supplies — is pushed to the immediate downstream material node. With <code>Push No Carry Excess</code> = PUSHINVENTORY, the solver traverses upstream to downstream, pushing further down if the next node is also no-carry.</strong></p>
+<p><strong>How it works:</strong></p>
+<ul>
+<li><strong>Direction:</strong> the network is traversed upstream to downstream.</li>
+<li><strong>Destination:</strong> the immediate downstream material node; if that is also no-carry, one more level down.</li>
+<li><strong>Several consumption routes:</strong> the excess is split in the ratio of the actual consumptions along them.</li>
+<li><strong>Logging:</strong> surplus over demand pushed this way is recorded as <strong>EOHAE</strong>.</li>
+</ul>
+<p><strong>Local controls:</strong></p>
+<table>
+<tr><th>Control</th><th>Level</th><th>Effect</th></tr>
+<tr><td><code>Allow Push No Carry Excess At Material Node</code></td><td>Material node</td><td>Turns push on or off for that node</td></tr>
+<tr><td><code>Disable Consumption Edge Push Excess Inventory</code></td><td>Consumption edge</td><td>Blocks push along that edge</td></tr>
+<tr><td><code>Disable Push Plan For BOM</code></td><td>Global</td><td>Push at BOM-component no-carry nodes is on by default; this turns it off</td></tr>
+</table>
+<p><strong>Related:</strong> <code>Minimize No Carry Violations</code> is the move-in-consumer workflow, which pulls consuming flow plans earlier in time to absorb the excess instead.</p>
+<p><strong>Example:</strong> a no-carry node ends with 30 units of excess and feeds two downstream nodes that consumed 200 and 100 units. The 30 are pushed in the ratio of those consumptions: 20 to the first and 10 to the second.</p>
+<p><strong>Key takeaway:</strong> PUSHINVENTORY traverses upstream to downstream and pushes excess to the next node, split by consumption; per-node and per-edge measures override it locally.</p>`,
     tip: 'PUSHINVENTORY = traverse upstream→downstream, push excess to the next node, split proportional to consumption. Local overrides: per-node (Allow Push...) and per-edge (Disable Consumption Edge...).' },
 ];
 

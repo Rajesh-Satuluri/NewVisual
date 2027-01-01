@@ -133,3 +133,20 @@ test('A3 Solver Inputs answers quote the engine correctly', async () => {
   assert.equal(roundToLot(100, { min: 50, mult: 12 }), 108);
   quotes(await mod('lot-sizing'), ['34 welds are started', '68 tubes are needed', 'two lots of 50 = 100 tubes', 'D2 (24) and D3 (8)', 'also gives 108']);
 });
+
+test('A4 How It Solves answers quote the engine correctly', async () => {
+  const [s1, s2] = [lane('BUY-S1'), lane('BUY-S2')];
+  assert.deepEqual([s1.priority, s1.split, s1.leadTime, s2.priority, s2.split, s2.leadTime], [1, 0.6, 2, 2, 0.4, 4]);
+  const t = plan.trace.filter(x => x.demand === 'D1' && x.depth === 3);
+  const split = t.find(x => x.type === 'split');
+  assert.equal(split.net, 68); assert.equal(split.day, 4);
+  assert.deepEqual(split.alloc.map(a => `${a.source}:${a.qty}`), ['BUY-S1:41', 'BUY-S2:27']);
+  assert.ok(t.some(x => x.type === 'leadtime-fail' && x.source === 'BUY-S2'));
+  const fb = t.find(x => x.type === 'fallback'); assert.equal(fb.source, 'BUY-S1'); assert.equal(fb.qty, 18);
+  assert.deepEqual(t.filter(x => x.type === 'plan').map(x => `${x.source}:${x.qty}`), ['BUY-S1:50', 'BUY-S1:50']);
+  quotes(await mod('sourcing-logic'), ['priority 1, 60% share, 2-day lead time', 'priority 2, 40% share, 4-day lead time', '68 tubes on day 4', '41 tubes to supplier 1 and 27 to supplier 2', 'one lot of 50', 'remaining 18 go to supplier 1']);
+  const ex = Object.fromEntries(plan.excess.map(e => [e.item, e.qty]));
+  assert.deepEqual([ex.STEEL, ex.WHEEL], [66, 10]);
+  for (const id of ['STEEL', 'WHEEL']) assert.ok(!WORKED.nodes.find(n => n.id === id).ss);
+  quotes(await mod('excess-cleanup'), ['66 steel tubes and 10 wheel sets are left unused', 'neither node has a safety stock', 'does not run a clean-up pass']);
+});
