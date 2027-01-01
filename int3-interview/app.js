@@ -10,6 +10,8 @@
   var OPS = window.INT3_PROJECT_OPS || null;
   var TOPSET = {}; (window.INT3_TOP || []).forEach(function (id) { TOPSET[id] = 1; });
   var PLINES = window.INT3_PROJECT_LINES || {};
+  var PROJ_OPEN = false;
+  function hasProj(id) { return !!PLINES[id] && PLINES[id].indexOf('class="np"') < 0; }
   var GOT = window.INT3_GOTCHAS || { conflicts: [], dontSay: [] };
   var DIFF_ORDER = { easy: 0, medium: 1, hard: 2 };
   var STORE_KEY = 'int3-prep-progress-v1';
@@ -192,7 +194,7 @@
     if (!a) return '<p class="empty">Answer coming soon.</p>';
     return (a.s ? '<div class="short"><b class="lbl">30-second answer</b>' + xrefHtml(a.s) + '</div>' : '') +
       '<div class="detail">' + xrefHtml(a.a || '') + '</div>' +
-      (PLINES[x.id] ? '<div class="myproj"><b class="lbl">🏭 In my project</b>' + xrefHtml(PLINES[x.id]) + '</div>' : '') +
+      (PLINES[x.id] ? '<details class="myproj' + (hasProj(x.id) ? '' : ' np') + '"' + (PROJ_OPEN ? ' open' : '') + '><summary class="lbl">🏭 In my project' + (hasProj(x.id) ? '' : ' <span class="np-tag">not used, how to answer</span>') + '</summary><div class="myproj-b">' + xrefHtml(PLINES[x.id]) + '</div></details>' : '') +
       (a.tip ? '<div class="tip">💡 <b>Interview tip:</b> ' + xrefHtml(a.tip) + '</div>' : '');
   }
   function qaCard(x, showSrc) {
@@ -268,7 +270,7 @@
   }
 
   var topState = { d: 'all', topic: 'all', status: 'all', type: 'top', query: '' };
-  function typeOk(ty, x) { return ty === 'all' || (ty === 'top' ? x.top : (ty === 'scen') === x.sc); }
+  function typeOk(ty, x) { return ty === 'all' || (ty === 'proj' ? hasProj(x.id) : ty === 'top' ? x.top : (ty === 'scen') === x.sc); }
   var studyState = { d: 'all', topic: 'all', status: 'all', type: 'all', query: '' };
   function trBlock() {
     var n = TR.groups.reduce(function (a, g) { return a + g.rows.length; }, 0);
@@ -295,7 +297,7 @@
       (fixedTopic ? '' : '<select class="select" data-f="topic"><option value="all">All topics</option>' + TOPICS.map(function (t) {
         return '<option value="' + t.id + '"' + (st.topic === t.id ? ' selected' : '') + '>' + (t.num || t.id.slice(1)) + ' · ' + esc(t.label) + '</option>';
       }).join('') + '</select>') +
-      '<select class="select" data-f="type">' + [['all', 'All question types'], ['top', '★ Top 60 must-know'], ['scen', 'Scenarios only'], ['concept', 'Concepts only']].map(function (o) {
+      '<select class="select" data-f="type">' + [['all', 'All question types'], ['top', '★ Top 60 must-know'], ['scen', 'Scenarios only'], ['concept', 'Concepts only'], ['proj', '🏭 Has project example']].map(function (o) {
         return '<option value="' + o[0] + '"' + (st.type === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
       }).join('') + '</select>' +
       (opts.reviewOnly ? '' : '<select class="select" data-f="status">' + [['all', 'Any status'], ['new', 'Not marked yet'], ['known', 'Known'], ['review', 'Review later']].map(function (o) {
@@ -303,7 +305,7 @@
       }).join('') + '</select>') +
       '</div>' +
       (fixedTopic && fixedTopic.id === TR_TOPIC && TR ? trBlock() : '') +
-      '<div class="count-row"><span id="count"></span><span><button class="btn small" id="expand">Expand all</button> <button class="btn small" id="collapse">Collapse all</button></span></div>' +
+      '<div class="count-row"><span id="count"></span><span><button class="btn small" id="projtog">🏭 ' + (PROJ_OPEN ? 'Close' : 'Open') + ' project boxes</button> <button class="btn small" id="expand">Expand all</button> <button class="btn small" id="collapse">Collapse all</button></span></div>' +
       '<div id="list"></div>';
     var listEl = $('#list');
     var trf = view.querySelector('.tr-filter');
@@ -322,7 +324,7 @@
           (st.topic === 'all' || x.topic.id === st.topic) &&
           (st.status === 'all' || stt === st.status) &&
           typeOk(st.type, x) &&
-          (!q || (x.q + ' ' + plain(a.s) + ' ' + plain(a.a) + ' ' + plain(a.tip)).toLowerCase().indexOf(q) >= 0);
+          (!q || (x.q + ' ' + plain(a.s) + ' ' + plain(a.a) + ' ' + plain(PLINES[x.id] || '') + ' ' + plain(a.tip)).toLowerCase().indexOf(q) >= 0);
       });
       if (!fixedTopic) rows.sort(function (a, b) { return TOPICS.indexOf(a.topic) - TOPICS.indexOf(b.topic) || a.n - b.n; });
       else rows.sort(function (a, b) { return a.n - b.n; });
@@ -337,6 +339,10 @@
         '<div class="empty">' + (opts.reviewOnly ? 'Nothing marked for review yet. Use “🔖 Review later” on any question.' : 'No questions match your filters.') + '</div>';
     }
     $('.search').addEventListener('input', function (e) { st.query = e.target.value; render(); });
+    var pt = $('#projtog'); if (pt) pt.addEventListener('click', function () {
+      PROJ_OPEN = !PROJ_OPEN; pt.textContent = '🏭 ' + (PROJ_OPEN ? 'Close' : 'Open') + ' project boxes';
+      view.querySelectorAll('details.myproj').forEach(function (d) { d.open = PROJ_OPEN; });
+    });
     view.querySelectorAll('.chips .chip').forEach(function (b) {
       b.addEventListener('click', function () {
         st.d = b.getAttribute('data-v');
@@ -364,7 +370,7 @@
         return '<option value="' + t.id + '"' + (mock.topics === t.id ? ' selected' : '') + '>' + (t.num ? t.num + ' · ' : '') + esc(t.label) + '</option>'; }).join('') + '</select>' +
       '<div class="chips" id="m-d">' + ['all', 'easy', 'medium', 'hard'].map(function (d) {
         return '<button class="chip ' + (mock.d === d ? 'active' : '') + '" data-v="' + d + '">' + (d === 'all' ? 'All levels' : d[0].toUpperCase() + d.slice(1)) + '</button>'; }).join('') + '</div>' +
-      '<select class="select" id="m-type">' + [['all', 'All question types'], ['top', '★ Top 60 must-know'], ['scen', 'Scenarios only'], ['concept', 'Concepts only']].map(function (o) {
+      '<select class="select" id="m-type">' + [['all', 'All question types'], ['top', '★ Top 60 must-know'], ['scen', 'Scenarios only'], ['concept', 'Concepts only'], ['proj', '🏭 Has project example']].map(function (o) {
         return '<option value="' + o[0] + '"' + (mock.type === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
       '<button class="btn primary" id="m-start">Start new round</button></div>' +
       '<div id="mock-card"></div>';
@@ -543,6 +549,7 @@
     TOPICS.forEach(function (t) { if (!gl[t.group]) { gl[t.group] = []; groups.push(t.group); } });
     ALL.forEach(function (x) { gl[x.topic.group].push(x); });
     var top = bucket(ALL.filter(function (x) { return x.top; }));
+    var pj = bucket(ALL.filter(function (x) { return hasProj(x.id); }));
     var scen = bucket(ALL.filter(function (x) { return x.sc; })), conc = bucket(ALL.filter(function (x) { return !x.sc; }));
     var diffs = ['easy', 'medium', 'hard'].map(function (d) { return { d: d, b: bucket(ALL.filter(function (x) { return x.d === d; })) }; });
     var topicStats = TOPICS.map(function (t) { return { t: t, b: bucket(ALL.filter(function (x) { return x.topic.id === t.id; })) }; });
@@ -582,7 +589,7 @@
       '<div class="db-legend"><span><i class="k"></i>Known ' + known + '</span><span><i class="r"></i>Review ' + review + '</span><span><i class="n"></i>Not marked ' + fresh + '</span></div></div>' +
       '<div class="db-panel"><h3>By area</h3>' + groups.map(function (g) { var t0 = TOPICS.filter(function (t) { return t.group === g; })[0]; return bar(esc(g), bucket(gl[g]), '#' + t0.id); }).join('') + '</div></div>' +
       '<div class="section-h">At a glance</div><div class="db-stats">' +
-      stat(top.got + '/' + top.total, 'Top 60 known', top.pct + '%') + stat(known, 'Known') + stat(review, 'To review') + stat(scen.got + '/' + scen.total, 'Scenarios known', scen.pct + '%') +
+      stat(top.got + '/' + top.total, 'Top 60 known', top.pct + '%') + stat(known, 'Known') + stat(review, 'To review') + stat(scen.got + '/' + scen.total, 'Scenarios known', scen.pct + '%') + stat(pj.got + '/' + pj.total, '🏭 Project examples known', pj.pct + '%') +
       stat(diffs[2].b.got + '/' + diffs[2].b.total, 'Hard known', diffs[2].b.pct + '%') +
       stat(mockAll, 'Mock answers', mockAll ? Math.round(mockGot / mockAll * 100) + '% got it' : 'none yet') +
       stat(streak, 'Day streak', activeDays + ' active day' + (activeDays === 1 ? '' : 's')) + '</div>' +

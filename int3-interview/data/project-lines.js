@@ -1,5 +1,5 @@
 // "In my project" lines: one short, real example per concept question.
-// Generic on purpose: no client, tenant, account, schema or object names.
+// Base lines; the proj-p*.js files add or replace boxes per question.
 // Every fact is checked against the project backups (sources kept privately).
 window.INT3_PROJECT_LINES = {
   // t01 Fundamentals
