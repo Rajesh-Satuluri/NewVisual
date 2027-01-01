@@ -289,6 +289,20 @@ window.INT3_STRUCTURE = {
        ]
       },
       {
+       "name": "Livy: how PySpark reaches Spark",
+       "ids": [
+        "t04-31",
+        "t04-32",
+        "t04-33",
+        "t04-34",
+        "t04-35",
+        "t04-36",
+        "t04-37",
+        "t04-38",
+        "t04-39"
+       ]
+      },
+      {
        "name": "Troubleshooting",
        "ids": [
         "t04-04",
@@ -498,7 +512,9 @@ window.INT3_STRUCTURE = {
         "t36-10",
         "t36-11",
         "t36-12",
-        "t36-31"
+        "t36-31",
+        "t36-34",
+        "t36-35"
        ]
       },
       {
@@ -522,7 +538,8 @@ window.INT3_STRUCTURE = {
         "t36-23",
         "t36-24",
         "t36-25",
-        "t36-32"
+        "t36-32",
+        "t36-36"
        ]
       },
       {

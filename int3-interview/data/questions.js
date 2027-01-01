@@ -120,7 +120,16 @@ window.INT3_QUESTIONS = {
     ["t04-27", "hard", "The weekly batch didn't start on Saturday. Walk through the Airflow-side checks.", "S"],
     ["t04-28", "hard", "Airflow shows the task succeeded, but the Int3 UI still shows the pipeline running. Why, and what do you do?", "S"],
     ["t04-29", "medium", "What does DagInit's PAUSE CHECK do, and what happens if you pause a pipeline while it is running?"],
-    ["t04-30", "hard", "What is the batch cut-off check in DagInit ('batch has been running since … / batch cut off time 24')?"]
+    ["t04-30", "hard", "What is the batch cut-off check in DagInit ('batch has been running since … / batch cut off time 24')?"],
+    ["t04-31", "easy", "What is Livy, and why does Int3 use it to run PySpark instead of running spark-submit on the Airflow worker?"],
+    ["t04-32", "medium", "Walk through a PySpark step from start to finish through Livy: code filled in, .py saved, batch submitted, task deferred, trigger polling, resume."],
+    ["t04-33", "medium", "What is in the Livy submit request (file, queue, name, conf), and how do your Spark profile settings end up in conf?"],
+    ["t04-34", "medium", "Livy batch ID (e.g. 82649) vs Int3 batch ID (e.g. 20261227_142830): what is the difference, and where do you use each?"],
+    ["t04-35", "medium", "What do the Livy batch states mean (starting, running, success, dead, killed), and what does a long time in 'starting' tell you?"],
+    ["t04-36", "hard", "Why is the PySpark task deferred while Livy runs, and what does the triggerer do? Why does it matter when 24 IN pipelines start together?"],
+    ["t04-37", "medium", "How is the Spark app name built (int3-<tenant>-0-<transformer>-<pipeline>-<hash>), and how do you use it to find the driver log?"],
+    ["t04-38", "hard", "What is the '..._SparkTransform_Executor_Livy_...' Airflow connection, and what breaks if it is wrong after a migration or reprovision?"],
+    ["t04-39", "hard", "You cancel a pipeline while its Spark job is running. How does Int3 notice, and does the Spark job actually stop?"]
   ],
   t05: [
     ['t05-01','easy','What parameter types does Int3 support?'],
@@ -888,7 +897,10 @@ window.INT3_QUESTIONS = {
     ["t36-30", "hard", "Interview: walk me through a log you debugged in your project.", "S"],
     ["t36-31", "medium", "Walk through a GraphCube load (O9UploadDsvOperator) log: what happens in each of its six steps?"],
     ["t36-32", "hard", "The LSU log shows a WARN 'Aborting the hierarchy check … Item cannot be found in hierarchy_info', and the step succeeded with 0 errors. Is that a problem?", "S"],
-    ["t36-33", "hard", "Trace one dataset's row count through the logs of every layer: ODM, LSU and the GraphCube load.", "S"]
+    ["t36-33", "hard", "Trace one dataset's row count through the logs of every layer: ODM, LSU and the GraphCube load.", "S"],
+    ["t36-34", "medium", "Read the Livy lines in a PySpark task log: which lines show the submit, the batch ID, each state check and the end state, and how long each stage took?"],
+    ["t36-35", "medium", "Why does the task log show only the last part of the Spark output, and where do you get the full driver log?"],
+    ["t36-36", "hard", "Scenario: the task log says the Livy batch ended 'dead' and there is no Python error in it. What do you check?", "S"]
   ],
   t35: [
     ["t35-01", "easy", "Why is Time special in the model: the Time dimension type, Primary Time dimension, user-supplied date keys and sorting by key?"],
