@@ -182,7 +182,21 @@ window.INT3_QUESTIONS = {
     ['t07-10','hard','What environment-specific values typically break after migration?'],
     ['t07-11', 'hard', "An import with \"Replace\" overwrote a colleague's changes in the target tenant. How do you recover and prevent it?", 'S'],
     ['t07-12', 'medium', "After import, pipelines show unresolved entities. Walk through the fix.", 'S'],
-    ['t07-13', 'medium', "Only 2 of 50 pipelines in a group changed. How do you promote just those?", 'S']
+    ['t07-13', 'medium', "Only 2 of 50 pipelines in a group changed. How do you promote just those?", 'S'],
+    ["t07-14", "easy", "What is inside an Int3 workspace backup JSON, and which parts are tenant-specific?"],
+    ["t07-15", "medium", "When you import into another tenant, how are objects matched: by name or by ID? Why does it matter?"],
+    ["t07-16", "medium", "What has to be re-pointed after moving Int3 config to another tenant?"],
+    ["t07-17", "medium", "Full Tenant Backup vs Int3 workspace backup vs package: what does each protect?"],
+    ["t07-18", "medium", "Write a script to diff two tenant backups and find the real changes."],
+    ["t07-19", "medium", "How do you build a package for one change, e.g. a single pipeline and its new param set?"],
+    ["t07-20", "medium", "Give your pre-import and post-import checklists."],
+    ["t07-21", "medium", "After import, a step fails because a param set it references doesn't exist in the target. Fix and prevention?", "S"],
+    ["t07-22", "hard", "After import, a pipeline uses the other tenant's data store or waits on the other tenant's trigger. How do you find and fix it?", "S"],
+    ["t07-23", "easy", "An import brought test and copy pipelines into the target. How do you clean up and prevent it?", "S"],
+    ["t07-24", "hard", "Preprod has an improved Batch_Maintenance pipeline (params instead of a hard-coded 4 months). How do you promote it safely?", "S"],
+    ["t07-25", "medium", "AutoRetriggerFailedPipelines_EOS exists only in preprod. Is it ready for prod? What do you check?", "S"],
+    ["t07-26", "medium", "A comparison shows 1,081 transformers differ between tenants, but only 55 really do. Explain it and how you find the real changes.", "S"],
+    ["t07-27", "hard", "Nobody knows which tenant is the source of truth. How do you set up a promotion process?", "S"]
   ],
   t08: [
     ['t08-01','easy','What is the o9 Data Lake?'],

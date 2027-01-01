@@ -425,9 +425,11 @@ window.INT3_STRUCTURE = {
        "name": "Concepts",
        "ids": [
         "t07-02",
+        "t07-14",
         "t07-03",
         "t07-04",
         "t07-05",
+        "t07-17",
         "t07-06",
         "t07-10"
        ]
@@ -436,17 +438,39 @@ window.INT3_STRUCTURE = {
        "name": "How it works",
        "ids": [
         "t07-01",
+        "t07-15",
+        "t07-16",
         "t07-08",
         "t07-09",
         "t07-07"
        ]
       },
       {
-       "name": "Scenarios",
+       "name": "Hands-on",
+       "ids": [
+        "t07-18",
+        "t07-19",
+        "t07-20"
+       ]
+      },
+      {
+       "name": "Troubleshooting",
        "ids": [
         "t07-12",
+        "t07-21",
+        "t07-22",
+        "t07-23"
+       ]
+      },
+      {
+       "name": "Scenarios",
+       "ids": [
         "t07-13",
-        "t07-11"
+        "t07-11",
+        "t07-24",
+        "t07-25",
+        "t07-26",
+        "t07-27"
        ]
       }
      ]

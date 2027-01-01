@@ -456,3 +456,4 @@ details.myproj .np-tag { font-size: 10px; text-transform: none; letter-spacing: 
 .sc-del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; }
 .sc-why { margin: 10px 0 6px 18px; font-size: 13.5px; }
 .sc-foot { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+.sc-body h4 { margin: 14px 0 4px; font-size: 14px; }
