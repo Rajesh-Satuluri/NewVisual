@@ -3,13 +3,59 @@ import { drawRoundRect } from '../components/canvas-primitives.js';
 
 export const IQ = [
   { q: 'What is the fundamental difference between a capacity (resource) constraint and a material constraint, and what changes when a run is Unconstrained?',
-    a: 'A <strong>resource / capacity</strong> is a basic building block of the network that <em>restricts the throughput</em> of the system. The key difference from material: <strong>material can be carried over</strong> from one planning bucket to the next, but <strong>capacity expires at the end of its bucket</strong> — unused capacity in W05 cannot help a demand in W06. In a <strong>Constrained</strong> run the solver must fit consumption inside the available Base + Overtime bands per bucket (bending time via build-ahead / build-late when a bucket is full). In an <strong>Unconstrained</strong> run the resource is effectively <strong>infinite</strong> — the wiki models this with the <em>Infinite Resource</em> / Capacity Fence (fence = 0 ⇒ unconstrained on current and future buckets) — so every demand is built <strong>Just-In-Time</strong> on its primary path, and <em>infinite capacity is pegged to Regular capacity</em>.',
+    a: `<p><strong>Material can be carried from one bucket to the next; capacity cannot — unused capacity expires at the end of its bucket. In an Unconstrained run the resource is treated as infinite, so every demand is built Just-In-Time on its primary path.</strong></p>
+<ul>
+<li><strong>Resource (capacity):</strong> a building block of the network that restricts its throughput.</li>
+<li><strong>Material:</strong> carries over; stock not used today is available tomorrow.</li>
+<li><strong>Capacity:</strong> expires; capacity unused in week 5 cannot help a demand in week 6.</li>
+<li><strong>Constrained run:</strong> consumption must fit inside the Base + Overtime bands of each bucket, bending time with build-ahead and build-late when a bucket is full.</li>
+<li><strong>Unconstrained run:</strong> the resource is effectively infinite — modelled with the Infinite Resource / Capacity Fence (fence = 0 means unconstrained on current and future buckets). Everything is built JIT on its primary path, and the infinite capacity is pegged to Regular capacity.</li>
+</ul>
+<p><strong>Example (the tool's worked network):</strong> the assembly line LINE-1 has 60 per day and is full on days 6 and 7, so 10 of D3's 70 units are one day late (CapacityShort at LINE-1). Rerun with unlimited capacity and D3 is fully on time. D5 is still short, because its problem is wheels, not capacity.</p>
+<p><strong>Key takeaway:</strong> capacity expires at the end of the bucket while material carries over; unconstrained means infinite resource, everything JIT, pegged to Regular.</p>`,
     tip: 'Lead with "capacity expires at bucket end, material carries over" — then: unconstrained = infinite resource = everything JIT, pegged to regular.' },
   { q: 'Walk through the order in which the solver opens capacity bands (REGULAR → BAND1 → BAND2), and what the "Use Bands To Minimize Lateness" flag controls.',
-    a: 'Every model can carry three types of capacity: <strong>Regular Capacity</strong>, the <strong>1st Overtime Band</strong> and the <strong>2nd Overtime Band</strong> (modelled as <code>Capacity Availability</code>, <code>OverTime_1</code>, <code>OverTime_2</code> …). With <strong>Use Bands To Minimize Lateness = FALSE / NULL (default)</strong> the demand-planning run consumes in this order: <strong>1.</strong> Regular capacity in <em>all</em> buckets (JIT and Late planning), <strong>2.</strong> 1st Overtime Band in all buckets, <strong>3.</strong> 2nd Overtime Band in all buckets. The docs warn: <em>do not set this flag to True</em>; if you want to avoid delaying a demand, instead use an Objective Rank List with <strong>Late ahead of Band</strong>. Capacity is <strong>released in reverse order</strong> (2nd band → 1st band → Regular). If a demand is built JIT using overtime, no constraint report is raised; if it is still short after all overtime, a <strong>Capacity Short</strong> RCA is reported.',
+    a: `<p><strong>By default the solver uses Regular capacity in every bucket first (JIT and late), then the 1st Overtime Band in every bucket, then the 2nd Overtime Band in every bucket. Capacity is released in the reverse order.</strong></p>
+<p><strong>The three capacity types:</strong></p>
+<ul>
+<li><strong>Regular capacity:</strong> <code>Capacity Availability</code>.</li>
+<li><strong>1st Overtime Band:</strong> <code>OverTime_1</code>.</li>
+<li><strong>2nd Overtime Band:</strong> <code>OverTime_2</code>.</li>
+</ul>
+<p><strong>Default order (Use Bands To Minimize Lateness = FALSE / NULL):</strong></p>
+<ol>
+<li><strong>Regular capacity in all buckets</strong> — both JIT and late planning.</li>
+<li><strong>1st Overtime Band in all buckets.</strong></li>
+<li><strong>2nd Overtime Band in all buckets.</strong></li>
+</ol>
+<p><strong>Example:</strong> a demand needs 120 units of a resource in week 5, where Regular capacity is 100, and week 6 has Regular capacity free. By default the solver uses 100 Regular in week 5 and plans the other 20 late on Regular in week 6 (within the Build-Late Limit) before it opens any overtime band, because Regular-everywhere comes first.</p>
+<p><strong>The flag:</strong> the documentation says <em>not</em> to set Use Bands To Minimize Lateness to TRUE. To avoid delaying a demand, use an Objective Rank List with <strong>Late ahead of Band</strong> instead.</p>
+<p><strong>Reporting:</strong></p>
+<ul>
+<li><strong>Built JIT using overtime:</strong> no constraint report.</li>
+<li><strong>Still short after all overtime:</strong> a Capacity Short root cause.</li>
+</ul>
+<p><strong>Key takeaway:</strong> Regular everywhere, then Band 1 everywhere, then Band 2 everywhere — not all three on one bucket; release is the exact reverse.</p>`,
     tip: 'The ordering is Regular-everywhere, then Band1-everywhere, then Band2-everywhere — not all three on one bucket. Release is the exact reverse.' },
   { q: 'What does the "Varying Capacity Buckets" parameter do, True vs False?',
-    a: 'It controls how a resource\'s <code>Capacity Availability</code> is interpreted across time, letting capacity sit in <strong>coarser buckets</strong> (an integral multiple of the planning buckets — e.g. weekly plan, monthly capacity). <strong>FALSE (default):</strong> a specified value applies <em>only to that one bucket</em>; buckets left null are read as <strong>zero capacity</strong>, so planners must populate every bucket they want usable. <strong>TRUE:</strong> a value specified in a bucket is <strong>valid until the next specified bucket</strong> (or to the end of the horizon if none follows). Example: R_1 = 30 at W01, 40 at W05, 10 at W09 ⇒ with TRUE, 30 units are usable across W01–W04, 40 across W05–W08, etc.; with FALSE the resource is only available on the exact specified buckets and 0 everywhere else. A resource-node measure (<em>Varying Capacity At Node</em>) can override the global flag per resource.',
+    a: `<p><strong>It controls how a resource's <code>Capacity Availability</code> is read across time. FALSE (default): a value applies only to its own bucket, and empty buckets mean zero capacity. TRUE: a value stays valid until the next bucket that has a value.</strong></p>
+<ul>
+<li><strong>Purpose:</strong> lets capacity be given in coarser buckets (an integral multiple of the planning bucket) — for example a weekly plan with monthly capacity.</li>
+<li><strong>FALSE (default):</strong> a value applies only to that one bucket; null buckets are read as <strong>zero</strong>, so every usable bucket must be populated.</li>
+<li><strong>TRUE:</strong> a value applies from its bucket until the next specified bucket, or to the end of the horizon if none follows.</li>
+<li><strong>Per-resource override:</strong> the resource-node measure <em>Varying Capacity At Node</em> can override the global flag.</li>
+</ul>
+<p><strong>Example: resource R_1 has 30 at W01, 40 at W05 and 10 at W09.</strong></p>
+<table>
+<tr><th>Buckets</th><th>TRUE</th><th>FALSE</th></tr>
+<tr><td>W01</td><td>30 usable across W01–W04</td><td>30</td></tr>
+<tr><td>W02–W04</td><td>(part of the 30)</td><td>0</td></tr>
+<tr><td>W05</td><td>40 usable across W05–W08</td><td>40</td></tr>
+<tr><td>W06–W08</td><td>(part of the 40)</td><td>0</td></tr>
+<tr><td>W09 onward</td><td>10 usable from W09 to the end</td><td>10 at W09, 0 after</td></tr>
+</table>
+<p><strong>Why does this matter?</strong> With the default FALSE, a capacity feed that only fills some buckets silently leaves the rest at zero, which shows up as capacity shortages.</p>
+<p><strong>Key takeaway:</strong> FALSE = only this bucket, null means zero; TRUE = valid until the next specified bucket.</p>`,
     tip: 'False = "only this bucket, null means zero". True = "valid till the next specified bucket" (coarse/telescopic capacity).' },
 ];
 

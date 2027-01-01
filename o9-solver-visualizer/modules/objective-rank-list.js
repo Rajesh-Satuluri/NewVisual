@@ -3,13 +3,42 @@ import { drawRoundRect } from '../components/canvas-primitives.js';
 
 export const IQ = [
   { q: 'What is the Objective Rank List, and what are its four levels?',
-    a: 'It is the solver\'s objective: a <strong>four-level nested list of soft constraints</strong> the heuristic honours while planning demand — <strong>Band</strong> (capacity band or storage band, or both), <strong>Lot</strong>, <strong>Activity Marker</strong>, and <strong>Late</strong>. When a demand can\'t be met fully, SCS <em>relaxes</em> these constraints to try to satisfy it. The default value is <code>Band, Lot, ActivityMarker, Late</code>.',
+    a: `<p><strong>It is the solver's objective: a four-level ranked list of soft constraints — Band, Lot, Activity Marker and Late — that SCS relaxes, in a set order, when a demand cannot be fully met. The default is <code>Band, Lot, ActivityMarker, Late</code>.</strong></p>
+<ul>
+<li><strong>Band:</strong> capacity bands, storage bands, or both — staying within regular capacity or storage rather than using overtime bands.</li>
+<li><strong>Lot:</strong> respecting lot-size rules.</li>
+<li><strong>Activity Marker:</strong> respecting activity markers.</li>
+<li><strong>Late:</strong> delivering on time.</li>
+</ul>
+<p><strong>How it is used:</strong> when a demand cannot be met with every soft constraint honoured, SCS relaxes these constraints one at a time, in the order the list defines, to try to satisfy it.</p>
+<p><strong>Why does this matter?</strong> There is no separate cost model behind it. Reordering this list changes what the solver sacrifices first — for example whether it would rather deliver late or use an overtime band.</p>
+<p><strong>Key takeaway:</strong> the Objective Rank List <em>is</em> the objective: Band, Lot, ActivityMarker, Late by default.</p>`,
     tip: 'Say "the Objective Rank List IS the objective" — there is no separate cost model; re-ordering this list re-decides what the solver sacrifices first.' },
   { q: 'In which direction are the constraints relaxed, and what does that mean for the default list?',
-    a: 'The solver relaxes <strong>from right to left</strong>. So the <em>rightmost</em> entry is sacrificed first and the <em>leftmost</em> is protected longest. For the default <code>Band, Lot, ActivityMarker, Late</code>, the relaxation order is <strong>Late → ActivityMarker → Lot → Band</strong> — i.e. the solver would rather be late than break a lot size, and would rather break a lot size than violate a capacity/storage band.',
+    a: `<p><strong>From right to left: the rightmost entry is relaxed first, and the leftmost is protected longest. For the default <code>Band, Lot, ActivityMarker, Late</code>, the relaxation order is Late → ActivityMarker → Lot → Band.</strong></p>
+<table>
+<tr><th>Relaxed</th><th>Constraint (default list)</th><th>Meaning</th></tr>
+<tr><td>1st</td><td>Late</td><td>Lateness is accepted first</td></tr>
+<tr><td>2nd</td><td>ActivityMarker</td><td>Then activity markers</td></tr>
+<tr><td>3rd</td><td>Lot</td><td>Then lot sizes</td></tr>
+<tr><td>Last</td><td>Band</td><td>Capacity or storage bands are protected longest</td></tr>
+</table>
+<p><strong>What the default means:</strong> the solver would rather be late than break a lot size, and would rather break a lot size than violate a capacity or storage band.</p>
+<p><strong>Example:</strong> a demand cannot be met on time within Regular capacity. With the default list, Late is relaxed first, so the demand is planned late before any overtime band is opened. To use overtime instead of delivering late, put Late to the left of Band — the approach the documentation recommends instead of the Use Bands To Minimize Lateness flag.</p>
+<p><strong>Key takeaway:</strong> rightmost = relaxed first = least protected; put what you care about least on the right.</p>`,
     tip: 'Rightmost = relaxed first = least protected. Put the thing you care about least on the right.' },
   { q: 'A user sets the Objective Rank List to just "Late, ActivityMarker". What does the solver actually use?',
-    a: 'SCS <strong>fills in the missing entries on the right, in the default order</strong>. So <code>Late, ActivityMarker</code> becomes <code>Late, ActivityMarker, Band, Lot</code>. There are <strong>24</strong> possible full orderings (4!), but you only ever specify as many as you want to reorder — the rest default in. (Relaxation is still right-to-left on the completed list.)',
+    a: `<p><strong>SCS fills in the missing entries on the right, in the default order, so <code>Late, ActivityMarker</code> becomes <code>Late, ActivityMarker, Band, Lot</code>.</strong></p>
+<p><strong>How it works:</strong></p>
+<ul>
+<li><strong>You specify only what you want to reorder:</strong> the entries you give come first, in your order.</li>
+<li><strong>The rest default in:</strong> missing entries are appended on the right, in their default order (Band before Lot).</li>
+<li><strong>Relaxation still runs right to left</strong> on the completed list.</li>
+<li><strong>Combinations:</strong> four entries give 4! = 24 possible full orderings.</li>
+</ul>
+<p><strong>Example:</strong> for <code>Late, ActivityMarker, Band, Lot</code>, the relaxation order is Lot → Band → ActivityMarker → Late. Lot sizes are now given up first and lateness last — the opposite of the default, where Late is relaxed first.</p>
+<p><strong>Why does this matter?</strong> A short list is not a partial objective. The appended entries are the ones relaxed <em>first</em>, so specifying only two entries can change behaviour more than intended.</p>
+<p><strong>Key takeaway:</strong> missing entries are auto-filled on the right in default order, and the completed list is relaxed right to left.</p>`,
     tip: 'Mention the auto-fill-on-the-right rule and the 24 combinations — it shows you know the parameter\'s real behaviour.' },
 ];
 

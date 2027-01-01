@@ -3,13 +3,51 @@ import { drawRoundRect, drawArrow, EventPacket } from '../components/canvas-prim
 
 export const IQ = [
   { q: 'Where does WIP sit in the solver’s planning order by default, and what flips it?',
-    a: 'By default <strong>WIP is planned before demand</strong>. In the WIP algorithm the whole network is loaded, then <em>all WIP data (from all three measures) is planned by consuming material from upstream</em>, and only then are <em>demands loaded and planned taking the planned WIP into account</em>. Planned WIP is respected with the <strong>highest priority, before the solver solves for demand or safety stock</strong>. The flip is the parameter <strong>WIP Interleaves With Demand</strong> (Boolean, default <strong>False</strong>): set it True and WIP and demand interleave via a <em>homogeneous priority</em> (the demand priority measure and the WIP priority measure together), so <strong>demand can be planned ahead of WIP</strong>. Ties: same priority → earlier due bucket first; same priority <em>and</em> bucket → WIP first.',
+    a: `<p><strong>By default WIP is planned before demand: the solver plans all WIP first, consuming material from upstream, and then plans demand around it. Setting WIP Interleaves With Demand to True lets demand be planned ahead of WIP.</strong></p>
+<p><strong>Default order:</strong></p>
+<ol>
+<li><strong>Load the network.</strong></li>
+<li><strong>Plan all WIP</strong> (from all three WIP measures), consuming material from upstream.</li>
+<li><strong>Load and plan demand,</strong> taking the planned WIP into account.</li>
+</ol>
+<p>Planned WIP is respected with the highest priority, before demand and safety stock.</p>
+<p><strong>The flip — WIP Interleaves With Demand</strong> (Boolean, default False):</p>
+<ul>
+<li><strong>True:</strong> WIP and demand interleave on one homogeneous priority (the demand priority measure and the WIP priority measure together), so demand can be planned ahead of WIP.</li>
+<li><strong>Tie on priority:</strong> the earlier due bucket goes first.</li>
+<li><strong>Tie on priority and bucket:</strong> WIP goes first.</li>
+</ul>
+<p><strong>Example:</strong> a WIP with priority 5 and a customer demand with priority 2 need the same component. By default the WIP is planned first and takes the component. With WIP Interleaves With Demand = True, the demand (priority 2) is planned before the WIP (priority 5) and takes it instead.</p>
+<p><strong>Key takeaway:</strong> load network → plan WIP from upstream → plan demand around it; WIP Interleaves With Demand = True is the one switch that lets demand go first.</p>`,
     tip: 'Say it in order: load network → plan WIP from upstream → plan demand around the WIP. "WIP Interleaves With Demand = True" is the one switch that lets demand jump ahead.' },
   { q: 'What does “Respect Freeze Window For WIPs” do?',
-    a: 'Planners freeze certain plans in a bucket so that <strong>no additional plans are created in that time bucket</strong>. When <strong>Respect Freeze Window For WIPs</strong> is set to true in the config, the solver honours it: it <strong>will not produce any flows in the frozen time periods</strong> to satisfy the specified WIP. The flag therefore affects the <strong>upstream planning for the WIP (at the WIP consuming node)</strong> — the WIP itself is still honoured, but the solver cannot lay down new production flows inside the frozen buckets to supply it.',
+    a: `<p><strong>When it is true, the solver will not create any flows inside frozen time buckets to supply a WIP. The WIP itself is still honoured; it is the upstream flows feeding it that cannot be placed in the frozen periods.</strong></p>
+<ul>
+<li><strong>Freeze window:</strong> planners freeze certain buckets so that no additional plans are created in them.</li>
+<li><strong>With the flag true:</strong> the solver honours that freeze when planning for WIP and produces no flows in the frozen periods to satisfy it.</li>
+<li><strong>What it affects:</strong> the upstream planning for the WIP, at the node that consumes material for the WIP.</li>
+<li><strong>What it does not change:</strong> the WIP itself is still planned.</li>
+</ul>
+<p><strong>Why does this matter?</strong> Without the flag, the solver could lay down new production inside a frozen window to feed a WIP, contradicting the freeze planners set for execution. With it, the freeze holds for WIP supply too, so any upstream supply must come from outside the frozen buckets.</p>
+<p><strong>Key takeaway:</strong> it constrains the WIP's upstream flows, not the WIP itself — nothing new is produced inside the frozen periods.</p>`,
     tip: 'Key nuance: it constrains the WIP’s upstream flows, not the WIP demand itself — nothing new is produced inside the frozen periods.' },
   { q: 'Upstream is short for a WIP — what are the WIP Infeasibility Resolution types, and how do WIP BAL / WIP BLL help first?',
-    a: 'WIP is a hard constraint. In the <strong>Constrained WIP Plan Phase</strong> the solver first tries to plan the WIP on JIT; if <strong>WIP BAL</strong> is defined (default <strong>0</strong>) it can <em>pre-build</em> earlier, and if <strong>WIP BLL</strong> is defined (default <strong>0</strong>) it can <em>delay/split</em> the WIP into later buckets. If it still cannot source enough, the <strong>Override WIP Plan Phase</strong> applies the WIP Infeasibility Resolution type: <strong>OVERRIDE</strong> (default) creates artificial / “magical” supply (an ER stamped with a solver lotid, e.g. SCSo9LOT) at the WIP activity’s immediate consuming material node and may <strong>overload capacity</strong> so the WIP is fully planned; <strong>SHORT</strong> creates no artificial supply, so the WIP (or part of it) is shorted.',
+    a: `<p><strong>WIP is a hard constraint. The solver first tries JIT, then WIP BAL (build earlier) and WIP BLL (delay or split later); only if it still cannot source enough does the resolution type apply: OVERRIDE (default) creates artificial supply so the WIP is fully planned, SHORT leaves it short.</strong></p>
+<p><strong>How it works:</strong></p>
+<ol>
+<li><strong>Constrained WIP Plan Phase — JIT:</strong> plan the WIP on time.</li>
+<li><strong>WIP BAL</strong> (default 0): if set, pre-build earlier.</li>
+<li><strong>WIP BLL</strong> (default 0): if set, delay or split the WIP into later buckets.</li>
+<li><strong>Override WIP Plan Phase:</strong> if still short, apply the WIP Infeasibility Resolution type.</li>
+</ol>
+<table>
+<tr><th>Resolution type</th><th>What happens</th></tr>
+<tr><td>OVERRIDE (default)</td><td>Creates artificial supply — an expected receipt stamped with a solver lot id such as SCSo9LOT — at the WIP activity's immediate consuming material node, and may overload capacity, so the WIP is fully planned</td></tr>
+<tr><td>SHORT</td><td>No artificial supply; the WIP, or part of it, is shorted</td></tr>
+</table>
+<p><strong>Example:</strong> a WIP needs 100 units of a component, and after JIT, WIP BAL and WIP BLL only 60 can be sourced. With OVERRIDE, 40 units of artificial supply (lot SCSo9LOT) appear at the consuming node and the WIP is fully planned. With SHORT, 40 units of the WIP are shorted.</p>
+<p><strong>What is the trade-off?</strong> OVERRIDE keeps the WIP plan complete, but the shortage then shows up as artificial SCSo9LOT receipts and possible capacity overload rather than as a short WIP. SHORT shows the real gap but leaves the WIP incomplete.</p>
+<p><strong>Key takeaway:</strong> JIT, then WIP BAL / BLL, then OVERRIDE (artificial supply) or SHORT (honest shortage).</p>`,
     tip: 'Default is OVERRIDE = WIP always fully planned (magical supply + capacity overload). SHORT = honest shortage, no magic. BAL/BLL are tried before either.' },
 ];
 

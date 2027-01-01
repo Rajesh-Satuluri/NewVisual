@@ -4,13 +4,56 @@ import { roundToLot } from '../sim/scs-engine.js';
 
 export const IQ = [
   { q: 'The solver shapes an order quantity with three lot-size measures. Name them, say what each does, and give the two gotchas.',
-    a: 'Three measures on the production edge (or activity): <strong>1) Min Lot Size</strong> — the minimum quantity the activity must produce into a material node in each bucket, <em>irrespective of the requested quantity</em>. <strong>2) Order Multiple</strong> — the activity always produces in multiples of that number. <strong>3) Max Lot Size</strong> — a <em>batch-size</em> cap: the maximum quantity in a single production batch. It does <strong>not</strong> limit total production in a bucket; the solver can emit one consolidated flow that respects max/min/multiple. The two gotchas: (a) if both Min and Multiple are set, the flow quantity is <strong>always a multiple of the multiple AND greater than or equal to the min</strong>; (b) <strong>when Min &lt; Multiple the solver ignores the Min</strong> and produces the Multiple.',
+    a: `<p><strong>Min Lot Size, Order Multiple and Max Lot Size. When Min and Multiple are both set, the quantity is a multiple of the Multiple and at least the Min — except that when Min is smaller than the Multiple, the Min is ignored.</strong></p>
+<ul>
+<li><strong>Min Lot Size:</strong> the minimum quantity the activity must produce into a material node in a bucket, irrespective of the requested quantity.</li>
+<li><strong>Order Multiple:</strong> the activity always produces in multiples of this number.</li>
+<li><strong>Max Lot Size:</strong> a batch-size cap — the maximum quantity in a single production batch. It does <em>not</em> limit total production in a bucket; the solver can emit one consolidated flow that respects max, min and multiple.</li>
+</ul>
+<p><strong>The two gotchas:</strong></p>
+<ul>
+<li><strong>Min and Multiple together:</strong> the quantity is always a multiple of the Multiple <em>and</em> at least the Min.</li>
+<li><strong>Min smaller than Multiple:</strong> the Min is ignored and the Multiple is produced.</li>
+</ul>
+<p><strong>Example (order D1 in the tool's worked network):</strong></p>
+<ul>
+<li><strong>Need:</strong> 30 new frames, and the weld step has a 90% yield, so 34 welds are started. Each weld uses 2 steel tubes, so 68 tubes are needed.</li>
+<li><strong>Lot rule:</strong> steel supplier 1 sells in multiples of 50, so <strong>two lots of 50 = 100 tubes</strong> are bought for a need of 68.</li>
+<li><strong>The surplus is used:</strong> the extra 32 tubes from the second lot go to D2 (24) and D3 (8).</li>
+</ul>
+<p><strong>Key takeaway:</strong> Min, Multiple, Max (per batch); Min and Multiple combine, but Min &lt; Multiple means the Min is ignored.</p>`,
     tip: 'The trap is "Min < Multiple ⇒ Min ignored". Also: Lot size takes precedence over yield — the solver lot-sizes first, then grosses up for yield upstream.' },
   { q: 'What does the "Min Over Mult" parameter change, and work the canonical example (Min 50, Multiple 12, demand 100)?',
-    a: 'It changes how the planned quantity is built. Default is <strong>False</strong> (multiplicative): planned = n × Multiple, where n is the smallest integer making the result ≥ both the Min and the demand → <code>9 × 12 = 108</code>. Set <strong>True</strong> (additive, Min as a base): if demand ≤ Min the planned qty is the Min; if demand &gt; Min it is <strong>Min + (n × Multiple)</strong>, n smallest so the total ≥ demand → <code>50 + (5 × 12) = 110</code>. So the same inputs give <strong>108</strong> (False) vs <strong>110</strong> (True).',
+    a: `<p><strong>It changes how the planned quantity is built. False (default) is multiplicative: the smallest multiple of the Multiple that covers both the Min and the demand. True is additive: the Min is a base, and multiples are stacked on top of it.</strong></p>
+<table>
+<tr><th>Min Over Mult</th><th>Rule</th><th>Min 50, Multiple 12, demand 100</th></tr>
+<tr><td>False (default)</td><td>planned = n × Multiple, smallest n with result ≥ Min and ≥ demand</td><td>9 × 12 = <strong>108</strong></td></tr>
+<tr><td>True</td><td>demand ≤ Min → the Min; demand &gt; Min → Min + n × Multiple, smallest n with total ≥ demand</td><td>50 + 5 × 12 = <strong>110</strong></td></tr>
+</table>
+<p><strong>How the numbers come out:</strong></p>
+<ul>
+<li><strong>False:</strong> multiples of 12 are 96, 108… The first one that is at least 100 (and at least 50) is 108.</li>
+<li><strong>True:</strong> start from 50; each extra 12 gives 62, 74, 86, 98, 110. The first total of at least 100 is 110, after 5 multiples.</li>
+</ul>
+<p>The tool's engine uses the default rule and also gives 108 for this case.</p>
+<p><strong>Key takeaway:</strong> False = pure multiples of the Multiple (108); True = Min as an additive base with multiples on top (110).</p>`,
     tip: 'Say "False = pure multiples of the multiple; True = the min becomes an additive base and multiples stack on top." Default is False.' },
   { q: 'Max Stock and Storage both cap held inventory. How do they differ, and which one wins when both are on the same node?',
-    a: '<strong>Max Stock</strong> is the maximum inventory (EOH) allowed at a <em>single material node</em>, specified by Qty or WOS (if both, the <strong>greater</strong> is used), and can be time-varying. It is an upper bound EOH should not exceed — the <strong>solver does not build up to Max Stock</strong>, and by default Max Stock <em>violations can remain</em> unless <code>Resolve Max Stock Violations</code> = True. It is initialized after a chosen phase (Read / WIP / JIT / SS, default JIT), and violations from before initialization cannot be undone. <strong>Storage</strong> is a <em>physical hard constraint</em> on total stock at a location and can be <strong>shared across multiple material nodes</strong> (their quantities sum against it). When both sit on the same node, the solver will not create any flow plan that violates the <strong>storage</strong> value — so with Storage 40 and Max Stock 50, EOH is capped at 40. Storage (the lower, hard limit) wins.',
+    a: `<p><strong>Max Stock is a per-node upper bound on ending on-hand that is soft by default; Storage is a physical, hard limit on total stock at a location that can be shared by several material nodes. When both apply, Storage wins.</strong></p>
+<table>
+<tr><th></th><th>Max Stock</th><th>Storage</th></tr>
+<tr><td>Scope</td><td>One material node</td><td>A location; can be shared across several material nodes (their quantities sum against it)</td></tr>
+<tr><td>Specified as</td><td>Qty or WOS (if both, the greater is used); can be time-varying</td><td>Quantity of physical space</td></tr>
+<tr><td>Strength</td><td>Soft by default: violations can remain unless <code>Resolve Max Stock Violations</code> = True</td><td>Hard: no flow plan may violate it</td></tr>
+<tr><td>Built toward?</td><td>No — the solver does not build up to Max Stock</td><td>—</td></tr>
+</table>
+<p><strong>Max Stock details:</strong></p>
+<ul>
+<li><strong>Initialisation:</strong> applied after a chosen phase (Read, WIP, JIT or SS; default JIT). Violations from before that phase cannot be undone.</li>
+<li><strong>With safety stock:</strong> Max Stock must be at least the safety stock when safety stock is defined.</li>
+</ul>
+<p><strong>Example:</strong> a node has Storage 40 and Max Stock 50. The solver will not create any flow that breaks the storage limit, so ending on-hand is capped at <strong>40</strong>.</p>
+<p><strong>Key takeaway:</strong> Max Stock = per node, soft by default, never built toward; Storage = shared, physical, hard — and the hard limit wins.</p>`,
     tip: 'Max Stock = per-material-node, soft-by-default, not built toward. Storage = shared, physical, hard. Also: Max Stock ≥ Safety Stock when SS is defined.' },
 ];
 

@@ -3,13 +3,44 @@ import { drawRoundRect } from '../components/canvas-primitives.js';
 
 export const IQ = [
   { q: 'Contrast the two Inventory Plan Policy values — TARGET_LEVEL and MIN_MAX — and when each triggers replenishment.',
-    a: 'Both bring the ending on-hand of a material node back toward the <strong>safety stock target</strong>, but on different rules. <strong>TARGET_LEVEL</strong> is an order-up-to policy: after demand planning, in every bucket the ending on-hand is brought <em>up to the target level specified</em>. <strong>MIN_MAX</strong> is a reorder-point policy with a separate <strong>Reorder Point (MIN / s)</strong> and <strong>Order-Up-To-Level (MAX / S)</strong>: it only replenishes a bucket when the EOH falls <em>below the reorder point</em>, ordering <code>{S − EOH}</code> to bring it back to S — producing the classic saw-tooth profile. Set via the <strong>Inventory Plan Policy</strong> parameter; MIN_MAX has an Old vs New Behavior switch (<strong>Inventory Plan Policy Min_Max Legacy</strong>), where New Behavior also tops up to target when there is production in a bucket and EOH is above the reorder point.',
+    a: `<p><strong>Both steer a node's ending on-hand (EOH) toward its safety stock target. TARGET_LEVEL tops the EOH up to the target in every bucket; MIN_MAX only replenishes when EOH falls below a reorder point, and then orders back up to a maximum.</strong></p>
+<ul>
+<li><strong>TARGET_LEVEL (order-up-to):</strong> after demand planning, the EOH of every bucket is brought up to the specified target level.</li>
+<li><strong>MIN_MAX (reorder point):</strong> uses a Reorder Point (MIN, <em>s</em>) and an Order-Up-To Level (MAX, <em>S</em>). A bucket is replenished only when EOH drops below <em>s</em>, with an order of <code>S − EOH</code>.</li>
+<li><strong>Where it is set:</strong> the Inventory Plan Policy parameter.</li>
+<li><strong>MIN_MAX behaviour switch:</strong> <strong>Inventory Plan Policy Min_Max Legacy</strong> chooses Old vs New behaviour. The New behaviour also tops up to target when there is production in a bucket and EOH is above the reorder point.</li>
+</ul>
+<p><strong>Example (<em>s</em> = 20, <em>S</em> = 50):</strong></p>
+<table>
+<tr><th>EOH in a bucket</th><th>TARGET_LEVEL (target 50)</th><th>MIN_MAX</th></tr>
+<tr><td>15</td><td>Top up by 35</td><td>Below <em>s</em>: order 50 − 15 = 35</td></tr>
+<tr><td>25</td><td>Top up by 25</td><td>Above <em>s</em>: no order (Old behaviour)</td></tr>
+</table>
+<p>TARGET_LEVEL keeps the stock flat at the target; MIN_MAX lets it fall to the reorder point before refilling, which gives the classic saw-tooth profile.</p>
+<p><strong>Key takeaway:</strong> TARGET_LEVEL tops up every bucket; MIN_MAX fires only below <em>s</em> and orders <em>S</em> − EOH.</p>`,
     tip: 'Say it crisply: TARGET_LEVEL tops up every bucket to the target; MIN_MAX only fires when EOH drops below the reorder point s, then orders S − EOH.' },
   { q: 'When is safety stock planned relative to regular demand, and how can a planner change that order?',
-    a: 'By default safety stock is a <strong>pass after demand</strong>: after demand JIT planning, SCS checks the EOH, the Reorder Point <em>s</em> and the order-up-to-level <em>S</em> in every bucket and triggers replenishment of <code>{S − EOH}</code> — so SS is effectively an extra "demand" met from whatever supply is left once forecasts/orders are covered. A planner can change this with <strong>SS Interleaves With Demand</strong> (Prioritize Safety Stock Over Demands): with it true, <strong>SS Demand Priority</strong> and demand priority are treated as one <em>homogeneous</em> priority, so a high-priority SS at a node can be planned <em>before</em> lower-priority demands. Separately, <strong>Hard Safety Stock (HSS)</strong> is respected during demand planning itself (not a separate pass) with the fulfilment order <strong>HSS → Demands → SSS</strong>.',
+    a: `<p><strong>By default safety stock is planned in a pass after demand: it is met from whatever supply is left once the orders and forecasts are covered. Two levers change that: SS Interleaves With Demand, and Hard Safety Stock.</strong></p>
+<p><strong>Default — a pass after demand:</strong> after demand JIT planning, SCS checks the EOH, the reorder point <em>s</em> and the order-up-to level <em>S</em> in every bucket, and triggers replenishment of <code>S − EOH</code>.</p>
+<p><strong>Levers that change the order:</strong></p>
+<ul>
+<li><strong>SS Interleaves With Demand (Prioritize Safety Stock Over Demands):</strong> when true, SS Demand Priority and demand priority form one homogeneous priority, so a high-priority safety stock can be planned <em>before</em> lower-priority demands.</li>
+<li><strong>Hard Safety Stock (HSS):</strong> respected during demand planning itself, not in a separate pass, with the fulfilment order <strong>HSS → Demands → SSS</strong> (soft safety stock).</li>
+</ul>
+<p><strong>Example (the tool's engine):</strong> Bike B at the DC has a safety stock of 10. The engine plans it as a separate safety stock demand after all five customer orders — the planning order is D1, D4, D2, D3, D5, then the safety stock — and it is met in full. (The engine simplifies safety stock to one requirement at the end of the horizon.)</p>
+<p><strong>What is the trade-off?</strong> Planning safety stock after demand protects customer orders first but can leave buffers unfilled when supply is tight; interleaving or hard safety stock protects the buffer at the expense of lower-priority demands.</p>
+<p><strong>Key takeaway:</strong> safety stock is a pass after demand by default; interleaving (one homogeneous priority) and HSS (HSS → Demands → SSS) move it earlier.</p>`,
     tip: 'Lead with "SS is a pass after demand (after JIT)", then name the two levers that reorder it: SS Interleaves With Demand (homogeneous priority) and HSS (HSS > Demands > SSS).' },
   { q: 'Supply is short of the total SS requirement across several equal-priority nodes. How does the solver share it, and what bounds how far it may build ahead?',
-    a: 'Two mechanisms. <strong>SS Priority</strong> orders which nodes get served: lower number = higher priority, Null = least; with no priority set SCS picks nodes <em>downstream to upstream</em>, and ties break on the item/material-node key. <strong>Safety Stock Bands (Fair Share)</strong> — the <strong>Inventory Plan Bands</strong> parameter — splits each standalone SS requirement into that many sub-parts so equal-priority nodes are served round-robin in proportion to their requirements rather than one node fully and the next shorting. <strong>Safety Stock Bands with SS Priority</strong> chooses the interaction: <code>ACROSS_SS_PRIORITY</code> (default) allocates each band across all priorities; <code>WITHIN_SS_PRIORITY</code> solves all bands for one priority level before moving on. How far SS may pre-build is bounded by the <strong>SS Build Ahead Limit</strong> (NULL = back to start of horizon, 0 = none, n = n buckets), which can also be set per material node.',
+    a: `<p><strong>SS Priority decides which nodes are served first; Safety Stock Bands (fair share) split each requirement into parts so equal-priority nodes share the supply; and the SS Build Ahead Limit bounds how early safety stock may be produced.</strong></p>
+<ul>
+<li><strong>SS Priority:</strong> lower number = higher priority, NULL = lowest. With no priority set, SCS serves nodes downstream to upstream, with ties broken on the item / material-node key.</li>
+<li><strong>Safety Stock Bands (the Inventory Plan Bands parameter):</strong> splits each standalone SS requirement into that many sub-parts, so equal-priority nodes are served round-robin in proportion to their requirements, instead of one node filled and the next left short.</li>
+<li><strong>Safety Stock Bands with SS Priority:</strong> <code>ACROSS_SS_PRIORITY</code> (default) allocates each band across all priorities; <code>WITHIN_SS_PRIORITY</code> solves every band for one priority level before moving to the next.</li>
+<li><strong>SS Build Ahead Limit:</strong> NULL = back to the start of the horizon, 0 = no build-ahead, n = n buckets. It can also be set per material node.</li>
+</ul>
+<p><strong>Example:</strong> nodes A and B both need 40 units of safety stock at the same priority, and only 40 units of supply are available. Without bands, one node would be served fully first and the other left short. With 4 bands, each requirement becomes four parts of 10, served in turn, so each node ends up with 20 — in proportion to their equal requirements.</p>
+<p><strong>Key takeaway:</strong> SS Priority orders, Safety Stock Bands share fairly, and the SS Build Ahead Limit bounds how early.</p>`,
     tip: 'Three names win this: SS Priority (ordering), Inventory Plan Bands / Safety Stock Bands (fair-share split), SS Build Ahead Limit (how far earlier SS can produce).' },
 ];
 

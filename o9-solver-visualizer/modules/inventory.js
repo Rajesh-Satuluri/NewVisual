@@ -3,13 +3,52 @@ import { drawRoundRect } from '../components/canvas-primitives.js';
 
 export const IQ = [
   { q: 'What is the Inventory measure group in SCS, and what do its two measures represent?',
-    a: 'SCS needs the <strong>starting state and prior commitments</strong> of the network, held in a measure group called <code>Inventory</code> with two numeric measures. <strong>Beginning on Hand (BOH)</strong> stores the inventory at the <strong>current time bucket</strong> — the stock already sitting on a material node at plan current. <strong>Expected Receipts (ER)</strong> stores inventory accruals expected in buckets <em>other than</em> the first — i.e. production orders on the shop floor, distribution orders in transit, and purchase orders on suppliers. ER names only the <strong>material node and the bucket</strong> the quantity becomes available in; it does <em>not</em> record the source it came from.',
+    a: `<p><strong>It holds the starting state and prior commitments of the network in two measures: Beginning on Hand (BOH), the stock at the current bucket, and Expected Receipts (ER), supply already committed to arrive in later buckets.</strong></p>
+<ul>
+<li><strong>Beginning on Hand (BOH):</strong> the inventory sitting on a material node at Plan Current.</li>
+<li><strong>Expected Receipts (ER):</strong> inventory accruals expected in buckets other than the first — production orders on the shop floor, distribution orders in transit and purchase orders with suppliers.</li>
+<li><strong>What ER records:</strong> only the material node and the bucket in which the quantity becomes available. It does <em>not</em> record where it came from.</li>
+</ul>
+<p><strong>Example (the tool's worked network):</strong> the wheel set has a BOH of 100 on day 1 and one expected receipt, purchase order PO-77, bringing 40 more on day 7. To the solver both are simply supply at the wheel node: 100 from day 1, 40 from day 7.</p>
+<p><strong>Key differences:</strong></p>
+<table>
+<tr><th></th><th>BOH</th><th>ER</th></tr>
+<tr><td>Represents</td><td>Stock on hand now</td><td>Committed inflows arriving later</td></tr>
+<tr><td>Read in</td><td>Plan Current only</td><td>Every bucket, including Plan Current</td></tr>
+<tr><td>Source recorded?</td><td>—</td><td>No, only node and bucket</td></tr>
+</table>
+<p><strong>Key takeaway:</strong> BOH is stock now; ER is committed supply arriving later.</p>`,
     tip: 'One line: "Inventory group = BOH (stock now) + ER (committed inflows: PO/DO/production orders arriving later)."' },
   { q: 'In which buckets does the solver read BOH versus ER, and why does the difference cause "phantom" shortages?',
-    a: 'SCS reads <strong>BOH only in the plan current time bucket</strong> and <strong>ignores BOH on every other bucket</strong>. It reads <strong>ER for all time buckets, including plan current</strong>. BOH in non-current buckets is not an input at all — it is a <em>computation</em> derived from the supply coming in and the demand going out of the material node. So on-hand keyed into a future (or past) bucket is silently dropped, which is a classic cause of a demand looking short even though "there is stock in the system" — the stock was not at plan current.',
+    a: `<p><strong>SCS reads BOH only in the Plan Current bucket and ignores it everywhere else; it reads ER in every bucket. On-hand keyed into any other bucket is silently dropped, so a demand can look short while the stock "is in the system".</strong></p>
+<ul>
+<li><strong>BOH at Plan Current:</strong> an input.</li>
+<li><strong>BOH in any other bucket:</strong> not an input at all. It is <em>computed</em> from the supply coming in and the demand going out of the node.</li>
+<li><strong>ER:</strong> read in all buckets, including Plan Current.</li>
+</ul>
+<p><strong>Example:</strong> Plan Current is week 10, and an integration job writes 200 units of on-hand into week 9. The solver ignores those 200 units, nets the demand against zero stock, and either plans new supply for it or reports it short — even though the units are physically there.</p>
+<p><strong>Why does this matter?</strong> This is a classic cause of phantom shortages. When a plan ignores stock that exists, first check which bucket the on-hand was loaded into and where Plan Current is.</p>
+<p><strong>Key takeaway:</strong> BOH counts at the current bucket only (everything else is computed); ER counts in all buckets.</p>`,
     tip: 'BOH = current bucket only (everything else is computed); ER = all buckets. Mis-dated on-hand → ignored → phantom shortage.' },
   { q: 'How does the solver consume existing inventory before producing new supply, and what happens to anything it does not use?',
-    a: 'While planning a demand, SCS <strong>sums the BOH and ER available in that bucket</strong> and uses that total to fulfil the demand first — existing on-hand and expected receipts are netted against demand <em>before</em> any new production is requested. Only the residual shortfall drives new supply. Nothing is wasted: <strong>unused BOH carries forward</strong> to the next bucket until it is exhausted, and <strong>unused ER carries forward</strong> to subsequent buckets until it is consumed by demand. That carry-forward is exactly what produces the computed on-hand (end-on-hand) seen in later buckets.',
+    a: `<p><strong>It nets existing supply first: while planning a demand it sums the BOH and ER available in that bucket and uses them before requesting any new supply. Whatever is not used carries forward to later buckets until it is consumed.</strong></p>
+<p><strong>How it works:</strong></p>
+<ol>
+<li><strong>Sum existing supply:</strong> BOH plus ER available in the bucket.</li>
+<li><strong>Fulfil from it first:</strong> existing supply is netted against the demand before any new production or purchase is requested.</li>
+<li><strong>New supply only for the gap:</strong> only the residual shortfall drives new supply.</li>
+<li><strong>Carry forward:</strong> unused BOH and unused ER roll into the next bucket until they are used. This is what produces the computed end-on-hand in later buckets.</li>
+</ol>
+<p><strong>Example (wheel sets in the tool's worked network):</strong></p>
+<table>
+<tr><th>Day</th><th>Starting stock</th><th>Receipts</th><th>Consumed</th><th>End on hand</th></tr>
+<tr><td>1–5</td><td>100 (BOH)</td><td>—</td><td>0</td><td>100</td></tr>
+<tr><td>6</td><td>100</td><td>—</td><td>50 (for D1)</td><td>50</td></tr>
+<tr><td>7</td><td>50</td><td>40 (PO-77)</td><td>60 (for D3)</td><td>30</td></tr>
+<tr><td>8</td><td>30</td><td>—</td><td>20 (for D3)</td><td>10</td></tr>
+</table>
+<p>The on-hand wheels are used before the receipt, the receipt tops up day 7, and the last 10 wheels carry forward unused to the end of the horizon.</p>
+<p><strong>Key takeaway:</strong> existing BOH and ER first, new supply only for the gap, and leftovers roll forward until used.</p>`,
     tip: 'Netting order: existing BOH + ER first, new supply only for the gap; leftovers roll forward until used up.' },
 ];
 

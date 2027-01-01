@@ -3,13 +3,60 @@ import { drawRoundRect, drawArrow } from '../components/canvas-primitives.js';
 
 export const IQ = [
   { q: 'What exactly is a "demand" in SCS, and what is the demand node composed of?',
-    a: 'A demand is a <strong>demand signal incident on a material node</strong> — supply planning triggers <em>only</em> on receipt of demand. The demand node is a composite grain: <code>Order.[Order Name]</code> × <code>Time.[Fiscal Week]</code> × <code>Customer.[Customer Name]</code> (optional) × the <strong>material node</strong> (<code>Item.[Item]</code> × <code>Location.[Location]</code>) × <code>Version.[Version Name]</code>. Every demand attribute is a <strong>measure</strong> configured in the <strong>Demand tab of the SCS UI Config</strong> — e.g. quantity via <code>Demand Qty Measure Name</code>, priority via <code>Demand Layer Measure</code>, fair-share via <code>Demand Priority Measure</code>.',
+    a: `<p><strong>A demand is a demand signal incident on a material node; supply planning is triggered only by demand. The demand node is a composite grain: Order × Time × Customer (optional) × material node (Item × Location) × Version.</strong></p>
+<ul>
+<li><strong>Order:</strong> <code>Order.[Order Name]</code> — identifies the demand.</li>
+<li><strong>Time:</strong> <code>Time.[Fiscal Week]</code> — when it is due.</li>
+<li><strong>Customer (optional):</strong> <code>Customer.[Customer Name]</code>.</li>
+<li><strong>Material node:</strong> <code>Item.[Item]</code> × <code>Location.[Location]</code> — what is needed, and where.</li>
+<li><strong>Version:</strong> <code>Version.[Version Name]</code>.</li>
+</ul>
+<p><strong>Where its attributes come from:</strong> every demand attribute is a measure configured in the Demand tab of the SCS UI Config — quantity via <code>Demand Qty Measure Name</code>, priority via <code>Demand Layer Measure</code>, fair-share via <code>Demand Priority Measure</code>.</p>
+<p><strong>Example (the tool's worked network):</strong> D1 is 80 units of Bike A at the DC, due day 9, priority 1. In o9 terms that is an order (D1), a time bucket (day 9), a material node (Bike A × DC), and measures for quantity (80) and priority (1).</p>
+<p><strong>Why does this matter?</strong> These components are the Demand Node Components, and the last demand sort key walks them in configured order. They also define the "To" side that pegging links supply to.</p>
+<p><strong>Key takeaway:</strong> a demand is incident on a material node, at the grain Order × Time × Customer × (Item × Location) × Version.</p>`,
     tip: 'Say "a demand is incident on a material node, and the demand node is Order × Time × Customer × (Item × Location) × Version" — that composite grain is the Demand Node Components.' },
   { q: 'Walk through the attributes the solver reads off a single demand, and the role each one plays.',
-    a: 'Two distinct roles. <strong>Sequencing (the OBO queue):</strong> the solver is order-by-order, so it sorts every demand by <strong>Demand Priority</strong> (<code>Demand Layer Measure</code>, lower = higher) → <strong>Fair-Share Priority</strong> (<code>Demand Priority Measure</code>) → <strong>Due Date</strong> (ascending) → <strong>Quantity</strong> (<strong>ascending</strong> — smaller first) → <strong>Key</strong> on the remaining Demand Node Components. <strong>Pegging / sourcing:</strong> <code>RevisedPriority</code> (the <em>Demand Activity Priority</em> measure) overrides the static lane/activity priority <em>for that one order</em>. So the first group decides <em>who is planned first</em>; the revised-priority attribute decides <em>which path that order takes</em>.',
-    tip: 'The trap: <code>Demand Priority Measure</code> configures the FAIR-SHARE key, not the primary priority (that is <code>Demand Layer Measure</code>). And Quantity is ascending.' },
+    a: `<p><strong>They play two roles: some decide <em>when the demand is planned</em> (its place in the order-by-order queue), and one decides <em>which path it takes</em> (its revised activity priority).</strong></p>
+<p><strong>Sequencing — who is planned first:</strong></p>
+<table>
+<tr><th>#</th><th>Attribute</th><th>Configured by</th><th>Direction</th></tr>
+<tr><td>1</td><td>Demand Priority</td><td><code>Demand Layer Measure</code></td><td>Lower = higher</td></tr>
+<tr><td>2</td><td>Fair-Share Priority</td><td><code>Demand Priority Measure</code></td><td>Lower = higher</td></tr>
+<tr><td>3</td><td>Due Date</td><td>Time bucket</td><td>Earlier first</td></tr>
+<tr><td>4</td><td>Quantity</td><td><code>Demand Qty Measure Name</code></td><td>Smaller first</td></tr>
+<tr><td>5</td><td>Key</td><td>Remaining Demand Node Components</td><td>Ascending</td></tr>
+</table>
+<p><strong>Path — which route it takes:</strong></p>
+<ul>
+<li><strong><code>RevisedPriority</code> (the Demand Activity Priority measure):</strong> overrides the static lane or activity priority for that one order.</li>
+</ul>
+<p><strong>Example (the tool's worked network):</strong> D4 and D2 share priority 2, so the due date decides: D4 (day 3) is planned before D2 (day 9).</p>
+<p><strong>The traps:</strong> <code>Demand Priority Measure</code> configures the <em>fair-share</em> key, not the primary priority, and quantity is ascending.</p>
+<p><strong>Key takeaway:</strong> the sort attributes decide who is planned first; revised priority decides which path that order takes.</p>`,
+    tip: 'The trap: Demand Priority Measure configures the FAIR-SHARE key, not the primary priority (that is Demand Layer Measure). And Quantity is ascending.' },
   { q: 'What are attribute-based demands (Demand Based Network Selection), and how do they change pegging?',
-    a: '<code>RevisedPriority</code> lets a demand <strong>override the static Material Production Graph priority at the demand level</strong> — "all requests source from China, but this order must source from Europe". Values: <strong>n &lt; 0</strong> = that activity is <em>blocked</em> for the order; <strong>NULL</strong> = fall back to the static graph priority; <strong>n ≥ 0</strong> = replace the priority for this order (0 = highest). It is a <em>class-based</em> feature, so it requires <code>Pegging Id Based Pegging = TRUE</code>, <code>Hard Pegging Algorithm = CLASS_BASED</code>, and <code>Class Based MoveIn = TRUE</code>. <strong>Pegging changes:</strong> when a demand carries a revised priority, the solver <strong>plans and pegs that demand before moving to the next</strong>; when revised priority is empty, all demands are planned first and pegging runs afterward.',
+    a: `<p><strong><code>RevisedPriority</code> lets a single demand override the static Material Production Graph priority — for example, "all requests source from China, but this order must source from Europe". When a demand carries one, the solver plans and pegs that demand before moving to the next.</strong></p>
+<p><strong>The values:</strong></p>
+<table>
+<tr><th>RevisedPriority</th><th>Meaning for this order</th></tr>
+<tr><td>n &lt; 0</td><td>That activity is blocked</td></tr>
+<tr><td>NULL</td><td>Fall back to the static graph priority</td></tr>
+<tr><td>n ≥ 0</td><td>Replace the priority (0 = highest)</td></tr>
+</table>
+<p><strong>Prerequisites:</strong> it is a class-based feature, so it needs all three of:</p>
+<ul>
+<li><strong><code>Pegging Id Based Pegging</code>:</strong> TRUE.</li>
+<li><strong><code>Hard Pegging Algorithm</code>:</strong> CLASS_BASED.</li>
+<li><strong><code>Class Based MoveIn</code>:</strong> TRUE.</li>
+</ul>
+<p><strong>How pegging changes:</strong></p>
+<ul>
+<li><strong>With a revised priority:</strong> the solver plans and pegs that demand before moving to the next one.</li>
+<li><strong>Without (empty):</strong> all demands are planned first, and pegging runs afterwards.</li>
+</ul>
+<p><strong>Example:</strong> the static graph gives the China route priority 0 and the Europe route priority 1. One order sets RevisedPriority 0 on the Europe route and −1 on the China route: for that order only, Europe is used and China is blocked. Every other order still sources from China.</p>
+<p><strong>Key takeaway:</strong> negative = blocked, NULL = static, ≥ 0 = override; and a revised priority makes pegging happen per demand instead of after the whole plan.</p>`,
     tip: 'The three RevisedPriority values — negative = blocked, NULL = static, ≥0 = override (0 highest) — plus "revised priority makes pegging happen per-demand instead of after the whole plan".' },
 ];
 

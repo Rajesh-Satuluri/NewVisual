@@ -3,13 +3,57 @@ import { drawRoundRect, drawArrow, EventPacket } from '../components/canvas-prim
 
 export const IQ = [
   { q: 'What is an activity in SCS, and what does the Activity Lead Time measure represent?',
-    a: 'An activity <strong>either transforms or transports material between two material nodes</strong> — it is the edge of the network. <strong>Activity Lead Time</strong> denotes the lead time of the activity, i.e. the time an activity takes to complete itself, and it is given as a <strong>number of buckets</strong>. It is a <strong>mandatory</strong> measure, with granularity <code>&lt;Activity&gt; &lt;VersionName&gt;</code>. Supply-chain constraints are modelled through the activity\'s parameters.',
+    a: `<p><strong>An activity transforms or transports material between two material nodes — it is the edge of the network. Activity Lead Time is the time the activity takes to complete, given as a number of buckets.</strong></p>
+<ul>
+<li><strong>Activity:</strong> makes (transforms) or moves (transports) material from one material node to another.</li>
+<li><strong>Activity Lead Time:</strong> how long the activity takes, in buckets.</li>
+<li><strong>Mandatory:</strong> every activity needs a lead time.</li>
+<li><strong>Granularity:</strong> <code>&lt;Activity&gt; &lt;VersionName&gt;</code>.</li>
+<li><strong>Constraints live here:</strong> supply chain constraints are modelled through the activity's parameters, such as lead time, effectivity dates and the freeze window.</li>
+</ul>
+<p><strong>Example (the tool's worked network):</strong></p>
+<table>
+<tr><th>Activity</th><th>Type</th><th>From → To</th><th>Lead time</th></tr>
+<tr><td>BUY-S1</td><td>Buy</td><td>Supplier → Steel</td><td>2 days</td></tr>
+<tr><td>BUY-S2</td><td>Buy</td><td>Supplier → Steel</td><td>4 days</td></tr>
+<tr><td>WELD-F</td><td>Make</td><td>Steel → Frame</td><td>2 days</td></tr>
+<tr><td>ASSY-A</td><td>Make</td><td>Frame + Wheel → Bike A @ plant</td><td>1 day</td></tr>
+<tr><td>MOVE-A</td><td>Move</td><td>Bike A @ plant → Bike A @ DC</td><td>2 days</td></tr>
+</table>
+<p><strong>Why does this matter?</strong> Lead times add up along the path. D3's build-ahead is partly blocked because the second steel supplier takes 4 days, too long to start in time (LeadTimePlanBeforeCurrent at BUY-S2).</p>
+<p><strong>Key takeaway:</strong> an activity is an edge that makes or moves material; its lead time is mandatory and measured in buckets.</p>`,
     tip: 'Say "an activity transforms or transports material between two material nodes; lead time is mandatory and measured in buckets".' },
   { q: 'How do the Effectivity dates control when an activity can be planned?',
-    a: 'An activity is inactive <strong>before its Solver Activity Start Date</strong> and <strong>after its Solver Activity End Date</strong>; by default it is effective throughout the planning horizon. <strong>Flows are planned on an activity only when both start and end date are active.</strong> For example, if lead time is 5 buckets and the start date is week 2 and the end date is W5, <strong>nothing is planned</strong> on this activity. Planners use the start period to model a new route and the end date to cancel a route.',
+    a: `<p><strong>An activity is inactive before its Solver Activity Start Date and after its Solver Activity End Date, and a flow is planned on it only when both its start and its end fall in the active window. By default an activity is effective for the whole horizon.</strong></p>
+<ul>
+<li><strong>Solver Activity Start Date:</strong> before it, the activity cannot be used.</li>
+<li><strong>Solver Activity End Date:</strong> after it, the activity cannot be used.</li>
+<li><strong>Both ends must be active:</strong> a flow's start <em>and</em> its completion must fall between the two dates.</li>
+<li><strong>Default:</strong> no dates set means effective throughout the planning horizon.</li>
+</ul>
+<p><strong>Example:</strong> an activity has a lead time of 5 buckets, a start date of week 2 and an end date of week 5. Any flow would start in week 2 at the earliest and complete 5 buckets later, after the end date, so <strong>nothing is planned</strong> on this activity.</p>
+<p><strong>When to use it:</strong></p>
+<ul>
+<li><strong>Start date:</strong> to bring in a new route from a given period.</li>
+<li><strong>End date:</strong> to retire (cancel) a route.</li>
+</ul>
+<p><strong>Key takeaway:</strong> a flow needs both its start and its end inside the effectivity window — which is why the lead-time-5, week-2-to-week-5 activity plans nothing.</p>`,
     tip: 'The lead-time-5, start-W2, end-W5 → "nothing planned" example is the one interviewers want to hear.' },
   { q: 'What does the Frozen Horizon offset do, and what happens if both time-varying and expedited lead time are modelled on one activity?',
-    a: 'The <strong>Activity Freeze Time Bucket Offset</strong> is numeric: it is the number of buckets from the current bucket up to which the solver <strong>will not consider producing fresh starts</strong> — no new activity plans are created in that window, and build-ahead will not build new supplies there (plans near term are fixed for execution). Separately, on the same activity <strong>time-varying lead time and expedited (reduced) lead time will not both work</strong>; if both are defined, <strong>time-varying lead time takes precedence</strong>.',
+    a: `<p><strong>The Activity Freeze Time Bucket Offset is the number of buckets from the current bucket in which the solver will not create fresh starts. Separately, time-varying and expedited lead time cannot both apply on one activity: time-varying lead time takes precedence.</strong></p>
+<p><strong>Frozen horizon:</strong></p>
+<ul>
+<li><strong>What it is:</strong> a number of buckets counted from Plan Current.</li>
+<li><strong>Inside the window:</strong> no new activity plans are created, and build-ahead will not create new supplies there.</li>
+<li><strong>Why:</strong> near-term plans are fixed for execution.</li>
+</ul>
+<p><strong>Lead-time precedence:</strong></p>
+<ul>
+<li><strong>Time-varying lead time:</strong> a lead time that changes over the horizon.</li>
+<li><strong>Expedited lead time:</strong> a reduced lead time.</li>
+<li><strong>Both defined:</strong> they will not both work; time-varying lead time takes precedence.</li>
+</ul>
+<p><strong>Key takeaway:</strong> frozen horizon means no fresh starts in the near term; time-varying lead time beats expedited lead time.</p>`,
     tip: 'Frozen horizon = "no fresh starts in the near term". The precedence gotcha: time-varying LT beats expedite LT.' },
 ];
 

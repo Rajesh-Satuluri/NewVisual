@@ -101,3 +101,35 @@ test('authenticity pass: replacement examples quote the engine correctly', async
   quotes(await mod('what-is-solver'), ['Give D5 priority 1 and it is fully on time, while D3 goes 40 units short instead']);
   quotes(await mod('nodes-graphs'), ['MaterialShort at WHEEL', 'resource LINE-1 (CapacityShort)', 'activity ASSY-B (a lead-time cause)']);
 });
+
+test('A3 Solver Inputs answers quote the engine correctly', async () => {
+  const wheel = WORKED.nodes.find(n => n.id === 'WHEEL');
+  assert.equal(wheel.boh, 100); assert.deepEqual(wheel.receipts, [{ day: 7, qty: 40, id: 'PO-77' }]);
+  const inv = d => plan.inventory.find(i => i.item === 'WHEEL' && i.day === d);
+  assert.deepEqual([6, 7, 8].map(d => [inv(d).boh, inv(d).receipts, inv(d).consumed, inv(d).eoh]), [[100, 0, 50, 50], [50, 40, 60, 30], [30, 0, 20, 10]]);
+  assert.equal(inv(15).eoh, 10);
+  const wp = plan.pegging.filter(p => p.item === 'WHEEL');
+  assert.equal(wp.filter(p => p.needDay === 6 && p.demand === 'D1').reduce((a, p) => a + p.qty, 0), 50);
+  assert.equal(wp.filter(p => p.needDay === 7 && p.demand === 'D3').reduce((a, p) => a + p.qty, 0), 60);
+  assert.equal(wp.filter(p => p.needDay === 8 && p.demand === 'D3').reduce((a, p) => a + p.qty, 0), 20);
+  quotes(await mod('inventory'), ['BOH of 100 on day 1', 'PO-77, bringing 40 more on day 7', '<td>6</td><td>100</td><td>—</td><td>50 (for D1)</td><td>50</td>', '<td>7</td><td>50</td><td>40 (PO-77)</td><td>60 (for D3)</td><td>30</td>', '<td>8</td><td>30</td><td>—</td><td>20 (for D3)</td><td>10</td>', 'last 10 wheels']);
+  quotes(await mod('demand-inputs'), ['D1 is 80 units of Bike A at the DC, due day 9, priority 1', 'D4 (day 3) is planned before D2 (day 9)']);
+  assert.equal(lane('BUY-S2').leadTime, 4);
+  quotes(await mod('activity-params'), ['<td>BUY-S2</td><td>Buy</td><td>Supplier → Steel</td><td>4 days</td>', '<td>ASSY-A</td><td>Make</td><td>Frame + Wheel → Bike A @ plant</td><td>1 day</td>', 'LeadTimePlanBeforeCurrent at BUY-S2']);
+  // unlimited capacity only: D3 fully on time, D5 still short
+  const capOnly = variant(w => w.resources.forEach(r => (r.capacity = 1e6)));
+  assert.equal(dv(capOnly, 'D3').onTime, 70); assert.ok(dv(capOnly, 'D5').short > 0);
+  quotes(await mod('capacity'), ['60 per day and is full on days 6 and 7', '10 of D3\'s 70 units are one day late', 'D3 is fully on time. D5 is still short']);
+  // safety stock planned after the customer demands, met in full
+  assert.equal(plan.meta.demandOrder.at(-1), 'SS:FG-B@DC'); assert.equal(WORKED.nodes.find(n => n.id === 'FG-B@DC').ss, 10);
+  assert.equal(del('SS:FG-B@DC').onTime, 10);
+  quotes(await mod('safety-stock'), ['safety stock of 10', 'D1, D4, D2, D3, D5, then the safety stock']);
+  // D1 lot/yield chain: 30 frames ← 34 welds (yield 0.9) ← 68 tubes ← two BUY-S1 lots of 50
+  const f = plan.flow.filter(x => x.demand === 'D1');
+  const weld = f.find(x => x.source === 'WELD-F'); assert.deepEqual([weld.out, weld.qty], [30, 34]); assert.equal(lane('WELD-F').yield, 0.9);
+  assert.deepEqual(f.filter(x => x.source === 'BUY-S1').map(x => x.qty), [50, 50]); assert.equal(lane('BUY-S1').lot.mult, 50);
+  assert.equal(weld.qty * lane('WELD-F').inputs[0].qtyPer, 68);
+  const { roundToLot } = await import('./scs-engine.js');
+  assert.equal(roundToLot(100, { min: 50, mult: 12 }), 108);
+  quotes(await mod('lot-sizing'), ['34 welds are started', '68 tubes are needed', 'two lots of 50 = 100 tubes', 'D2 (24) and D3 (8)', 'also gives 108']);
+});
