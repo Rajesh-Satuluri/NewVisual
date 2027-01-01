@@ -246,6 +246,10 @@ export function mountIQHub(container, cfg) {
   const onRefresh = () => { if (alive && !resultsEl.querySelector('.iqe-editing')) apply(); };
   window.addEventListener('o9scs:cloud-refresh', onRefresh);
 
-  apply();
+  // Draw the rows just after mount, as the Kafka Study Hub does (it renders once
+  // its bank resolves). Anything the router runs over the page right after
+  // mount() therefore never sees — or binds handlers to — these rows.
+  resultsEl.innerHTML = `<div class="study-empty">Loading interview questions…</div>`;
+  setTimeout(() => { if (alive) apply(); }, 0);
   return () => { alive = false; window.removeEventListener('o9scs:cloud-refresh', onRefresh); };
 }

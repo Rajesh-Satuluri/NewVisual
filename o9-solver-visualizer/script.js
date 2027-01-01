@@ -163,8 +163,12 @@ async function navigate(id) {
     const m = await loader();
     canvas.innerHTML = '';
     cleanupFn = (dpItem ? m.mount(canvas, dpItem) : m.mount(canvas)) || null;
-    initTabs(canvas); initIQ(canvas);
+    initTabs(canvas);
     if (mod) {
+      // Only module pages have an Interview Q&A tab (as in the Kafka tool). Pages
+      // such as the Interview Q&A hub run their own accordion, so they must not
+      // get this one too — two handlers open a row and instantly close it.
+      initIQ(canvas);
       try { initIQEdits(canvas, id); } catch (e) { console.error('IQ edits', e); }
       enhanceModule(id);
       canvas.querySelectorAll('canvas:not([aria-label])').forEach(c => {
