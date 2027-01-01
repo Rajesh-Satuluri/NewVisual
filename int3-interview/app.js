@@ -13,6 +13,8 @@
   var PROJ_OPEN = false;
   function hasProj(id) { return !!PLINES[id] && PLINES[id].indexOf('class="np"') < 0; }
   var GOT = window.INT3_GOTCHAS || { conflicts: [], dontSay: [] };
+  var EKG = window.INT3_EKG_GUIDE || null;
+  var EKG_TOPICS = ['m04-01', 'm04-02', 'm04-03', 'm04-04'];
   var DIFF_ORDER = { easy: 0, medium: 1, hard: 2 };
   var STORE_KEY = 'int3-prep-progress-v1';
 
@@ -109,7 +111,7 @@
       '<button class="icon-btn nav-collapse-all" title="Collapse / expand all sections" aria-label="Collapse or expand all sections">⇕</button></div>' +
       '<a class="nav-link nav-search-link" data-h="search" href="#search"><span class="ic">🔎</span><span class="lbl">Search everything</span><span class="n kbd-hint">Ctrl K</span></a>' +
       section('Start', link('home', '🏠', 'Home') + link('dashboard', '📊', 'Dashboard') + link('study', '📚', 'Study Hub', ALL.length) + link('top60', '★', 'Top 60 must-know', 60) +
-        link('mock', '🎯', 'Mock Interview') + link('review', '🔖', 'Marked for Review') + link('cheatsheet', '📝', 'Cheat Sheet') + link('project', '🗺️', 'Project Story') + link('gotchas', '⚠️', 'Docs disagree & don\'t say', (GOT.conflicts.length + GOT.dontSay.length) || ''));
+        link('mock', '🎯', 'Mock Interview') + link('review', '🔖', 'Marked for Review') + link('cheatsheet', '📝', 'Cheat Sheet') + link('project', '🗺️', 'Project Story') + (EKG ? link('ekg', '🧬', 'How EKG works') : '') + link('gotchas', '⚠️', 'Docs disagree & don\'t say', (GOT.conflicts.length + GOT.dontSay.length) || ''));
     groups.forEach(function (g) {
       html += section(g, byGroup[g].map(function (t) { return link(t.id, t.icon, (t.num ? t.num + ' ' : '') + t.label, (QMAP[t.id] || []).length, topicDone(t)); }).join(''));
     });
@@ -305,6 +307,7 @@
       }).join('') + '</select>') +
       '</div>' +
       (fixedTopic && fixedTopic.id === TR_TOPIC && TR ? trBlock() : '') +
+      (fixedTopic && EKG && EKG_TOPICS.indexOf(fixedTopic.id) >= 0 ? '<a class="ekg-banner" href="#ekg"><span class="eb-ic">🧬</span><span><b>New to EKG? Read "How EKG works" first.</b><br><span class="eb-sub">Both tenants in one diagram, each Configurator setting mapped to your generated code, Tasks 1 to 22, one change traced end to end, and the traps.</span></span><span class="eb-go">→</span></a>' : '') +
       '<div class="count-row"><span id="count"></span><span><button class="btn small" id="projtog">🏭 ' + (PROJ_OPEN ? 'Close' : 'Open') + ' project boxes</button> <button class="btn small" id="expand">Expand all</button> <button class="btn small" id="collapse">Collapse all</button></span></div>' +
       '<div id="list"></div>';
     var listEl = $('#list');
@@ -444,6 +447,13 @@
     });
     GOT.conflicts.forEach(function (c, i) { SIDX.push({ type: 'Gotcha', icon: '⚖️', title: plain(c.title), body: plain([c.a && c.a.claim, c.b && c.b.claim, c.say].join(' · ')), hash: '#gotchas?g=c' + i }); });
     GOT.dontSay.forEach(function (d, i) { SIDX.push({ type: 'Gotcha', icon: '🚫', title: 'Don\'t say: ' + plain(d.wrong), body: plain([d.right, d.why].join(' · ')), hash: '#gotchas?g=d' + i }); });
+    if (EKG) {
+      var eh = '#ekg';
+      EKG.map.forEach(function (r) { SIDX.push({ type: 'Project', icon: '🧬', title: 'EKG setting → code: ' + plain(r[0]).slice(0, 80), body: plain(r.slice(1, 3).join(' · ')), hash: eh }); });
+      EKG.timeline.forEach(function (t) { SIDX.push({ type: 'Project', icon: '🧬', title: 'EKG Task ' + t.n + ': ' + t.title, body: plain([t.click, t.creates, t.check].join(' · ')), hash: eh }); });
+      EKG.traps.forEach(function (t) { SIDX.push({ type: 'Gotcha', icon: '🧬', title: 'EKG trap: ' + plain(t.wrong), body: plain(t.right), hash: eh }); });
+      EKG.ssis.forEach(function (r) { SIDX.push({ type: 'Cheat Sheet', icon: '🧬', title: 'EKG in SSIS terms: ' + plain(r[0]) + ' → ' + plain(r[1]), body: plain(r[2]), hash: eh }); });
+    }
     if (PROJ) {
       var P = PROJ;
       if (P.intro) SIDX.push({ type: 'Project', icon: '🗺️', title: 'Project pitch', body: plain(P.intro), hash: '#project' });
@@ -765,6 +775,72 @@
       var el = document.getElementById(b.getAttribute('data-jump')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); });
   }
 
+  function viewEkg() {
+    var E = EKG, D = E.diagram;
+    var secs = [['ek-diagram', 'Two tenants'], ['ek-map', 'Setting → code'], ['ek-tasks', 'Tasks 1 to 22'], ['ek-change', 'One change, end to end'],
+      ['ek-gen', 'Generated vs custom'], ['ek-ssis', 'SSIS lens'], ['ek-traps', 'Traps']];
+    var h = '<div class="hero"><div class="hero-tag">EKG · Configurator + Deployment</div><h1>How EKG works</h1><p>' + E.intro + '</p></div>' +
+      '<nav class="px-toc">' + secs.map(function (x) { return '<button type="button" data-jump="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</nav>';
+    function col(side) {
+      var S = D[side];
+      return '<div class="ek-col ek-' + side + '"><div class="ek-col-h">' + esc(S.title) + '</div><div class="ek-col-sub">' + esc(S.sub) + '</div>' +
+        S.nodes.map(function (n, i) { return (i ? '<div class="ek-down">↓</div>' : '') + '<div class="flow-box px-click ek-node" role="button" tabindex="0" data-node="' + n.id + '"><div class="fb-name">' + esc(n.name) + ' <span class="px-more">▾</span></div><div class="fb-sub">' + esc(n.sub) + '</div></div>'; }).join('') + '</div>';
+    }
+    var M = D.mid;
+    h += '<div class="section-h" id="ek-diagram">1 · Two tenants, one flow</div><p class="px-intro">Click any box to see what happens there and the related questions.</p>' +
+      '<div class="ek-diagram">' + col('left') +
+      '<div class="ek-mid"><div class="ek-col-h">' + esc(M.title) + '</div><div class="ek-arrow">⟶</div>' +
+      '<div class="ek-cross"><b class="lbl">✅ Crosses over</b><ul>' + M.crosses.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>' +
+      '<div class="ek-never"><b class="lbl">⛔ Never crosses</b><ul>' + M.never.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>' +
+      '<div class="g-qs">' + qLinks(M.ids) + '</div></div>' + col('right') + '</div>' +
+      '<div id="ek-panel" class="px-layer-panel" hidden></div>';
+    h += '<div class="section-h" id="ek-map">2 · Configurator setting → generated code</div><p class="px-intro">' + E.mapIntro + '</p>' +
+      '<div class="table-wrap"><table class="ek-map"><tr><th>Configurator setting</th><th>What it generates</th><th>In my project</th></tr>' +
+      E.map.map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td>' + r[2] + (r[3] && r[3].length ? '<div class="g-qs">' + qLinks(r[3]) + '</div>' : '') + '</td></tr>'; }).join('') + '</table></div>' +
+      '<div class="px-note">🗣️ Interview line: "I can open any generated transformer and tell you which Configurator setting produced each line, and where a user exit can change it."</div>';
+    h += '<div class="section-h" id="ek-tasks">3 · Tasks 1 to 22 as a click path</div><p class="px-intro">' + E.timelineIntro + '</p>' +
+      '<div class="ek-legend"><span class="ek-tag ek-C">Configurator</span><span class="ek-tag ek-D">Deployment</span><span class="ek-tag ek-B">Use case</span></div><div class="px-steps">' +
+      E.timeline.map(function (t) {
+        return '<div class="px-step"><div class="px-num ek-n-' + t.tenant + '">' + t.n + '</div><div class="px-body"><div class="px-st-h">' + esc(t.title) + '</div>' +
+          '<div class="px-grid ek-3"><div><b class="lbl">Where you click</b>' + esc(t.click) + '</div><div><b class="lbl">What gets created</b>' + esc(t.creates) + '</div><div><b class="lbl">Check</b>' + esc(t.check) + '</div></div></div></div>';
+      }).join('') + '</div>';
+    h += '<div class="section-h" id="ek-change">4 · One change through both tenants</div><p class="px-intro">' + E.changeIntro + '</p><div class="px-steps">' +
+      E.change.map(function (st, i) {
+        return '<div class="px-step"><div class="px-num">' + (i + 1) + '</div><div class="px-body"><div class="px-st-h"><span class="px-layer">' + esc(st.where) + '</span> ' + esc(st.title) + '</div>' +
+          '<div class="px-what">' + st.what + '</div>' + (st.code ? '<pre><code>' + esc(st.code) + '</code></pre>' : '') +
+          '<div class="px-note">⚠️ What goes wrong: ' + st.wrong + '</div></div></div>';
+      }).join('') + '</div><div class="g-qs">' + qLinks(['t37-13', 't09-14', 't10-12', 't37-14']) + '</div>';
+    h += '<div class="section-h" id="ek-gen">5 · Generated vs custom in catprismbatch</div><p class="px-intro">' + E.genIntro + '</p>' +
+      '<div class="table-wrap"><table><tr><th>Kind</th><th>Groups (pipelines)</th><th>What it means</th></tr>' +
+      E.gen.map(function (r) { return '<tr><td><b>' + r[0] + '</b></td><td>' + r[1] + '</td><td>' + r[2] + '</td></tr>'; }).join('') + '</table></div>' +
+      '<div class="g-qs">' + qLinks(['t37-20', 't37-15', 't37-05']) + '</div>';
+    h += '<div class="section-h" id="ek-ssis">6 · EKG through an SSIS lens</div><p class="px-intro">Useful for your own understanding; in the interview, use it once as a bridge and then switch to o9 terms.</p>' +
+      '<div class="table-wrap"><table><tr><th>EKG</th><th>Closest SSIS / SQL idea</th><th>Where the analogy breaks</th></tr>' +
+      E.ssis.map(function (r) { return '<tr><td><b>' + r[0] + '</b></td><td>' + r[1] + '</td><td>' + r[2] + '</td></tr>'; }).join('') + '</table></div>';
+    h += '<div class="section-h" id="ek-traps">7 · Interview traps</div>' +
+      E.traps.map(function (t) { return '<div class="g-card"><div class="g-wrong">✗ ' + t.wrong + '</div><div class="g-right">✓ ' + t.right + '</div>' + (t.ids && t.ids.length ? '<div class="g-qs">' + qLinks(t.ids) + '</div>' : '') + '</div>'; }).join('');
+    h += '<div class="section-h">Practise</div><div class="topic-grid">' + TOPICS.filter(function (t) { return EKG_TOPICS.indexOf(t.id) >= 0; }).map(topicCard).join('') + '</div>';
+    view.innerHTML = h;
+    var NODES = {}; ['left', 'right'].forEach(function (sd) { D[sd].nodes.forEach(function (n) { NODES[n.id] = n; }); });
+    var panel = view.querySelector('#ek-panel');
+    function show(id, box) {
+      var n = NODES[id]; if (!n) return;
+      var same = !panel.hidden && panel.getAttribute('data-for') === id;
+      view.querySelectorAll('.ek-node').forEach(function (b) { b.classList.remove('px-active'); });
+      if (same) { panel.hidden = true; panel.removeAttribute('data-for'); return; }
+      box.classList.add('px-active'); panel.setAttribute('data-for', id);
+      panel.innerHTML = '<div class="px-lp-h">' + esc(n.name) + ' · ' + esc(n.sub) + '</div><div>' + n.detail + '</div>' + (n.ids && n.ids.length ? '<div class="g-qs">' + qLinks(n.ids) + '</div>' : '');
+      panel.hidden = false; panel.classList.remove('fade-in'); void panel.offsetWidth; panel.classList.add('fade-in');
+      if (window.innerWidth < 900) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    view.querySelectorAll('.ek-node').forEach(function (b) {
+      b.addEventListener('click', function () { show(b.getAttribute('data-node'), b); });
+      b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(b.getAttribute('data-node'), b); } });
+    });
+    view.querySelectorAll('[data-jump]').forEach(function (b) { b.addEventListener('click', function () {
+      var el = document.getElementById(b.getAttribute('data-jump')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); });
+  }
+
   // ---------- Router ----------
   function route() {
     clearInterval(mock.timer);
@@ -777,7 +853,7 @@
       var oq = params.open && BY_ID[params.open], tgt = oq ? oq.topic.id : REDIRECT[h];
       if (tgt) { location.replace('#' + tgt + (params.open ? '?open=' + params.open : '')); return; }
     }
-    var titles = { dashboard: 'Dashboard', search: 'Search everything', home: 'Home', study: 'Study Hub', mock: 'Mock Interview', review: 'Marked for Review', cheatsheet: 'Cheat Sheet', project: 'Project Story', top60: 'Top 60 must-know', gotchas: 'Docs disagree & don\'t say' };
+    var titles = { dashboard: 'Dashboard', search: 'Search everything', home: 'Home', study: 'Study Hub', mock: 'Mock Interview', review: 'Marked for Review', cheatsheet: 'Cheat Sheet', project: 'Project Story', ekg: 'How EKG works', top60: 'Top 60 must-know', gotchas: 'Docs disagree & don\'t say' };
     if (t) {
       viewList({ topic: t, tag: t.group + ' · Topic ' + (t.num || t.id.slice(1)), title: t.icon + ' ' + t.label,
         sub: (QMAP[t.id] || []).length + ' questions in this topic.' });
@@ -799,6 +875,7 @@
     } else if (h === 'mock') { viewMock(); $('#topbar-title').textContent = titles.mock; }
     else if (h === 'cheatsheet') { viewCheat(); $('#topbar-title').textContent = titles.cheatsheet; }
     else if (h === 'project') { viewProject(); $('#topbar-title').textContent = titles.project; }
+    else if (h === 'ekg' && EKG) { viewEkg(); $('#topbar-title').textContent = titles.ekg; }
     else { viewHome(); h = 'home'; $('#topbar-title').textContent = titles.home; }
     markNav(h);
     closeNav();

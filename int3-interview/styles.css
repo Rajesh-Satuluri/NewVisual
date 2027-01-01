@@ -419,3 +419,20 @@ details.myproj .say { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; ba
 details.myproj.np { border-left-color: var(--muted, #888); }
 details.myproj.np > summary { color: var(--muted, #888); }
 details.myproj .np-tag { font-size: 10px; text-transform: none; letter-spacing: 0; opacity: .8; font-weight: 400; }
+
+/* How EKG works */
+.ekg-banner { display: flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--accent); border-radius: 12px; padding: 12px 16px; margin: 6px 0 14px; color: var(--text); text-decoration: none; transition: transform .12s, box-shadow .15s; }
+.ekg-banner:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.ekg-banner .eb-ic { font-size: 24px; } .ekg-banner .eb-sub { font-size: 13px; color: var(--muted); } .ekg-banner .eb-go { margin-left: auto; font-size: 20px; color: var(--accent); }
+.ek-diagram { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 14px; align-items: start; }
+.ek-col, .ek-mid { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+.ek-col-h { font-weight: 700; } .ek-col-sub { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; }
+.ek-col .flow-box { min-width: 0; } .ek-left .flow-box { border-top-color: #a78bfa; } .ek-right .flow-box { border-top-color: #34d399; }
+.ek-down { text-align: center; color: var(--muted); line-height: 1.2; }
+.ek-mid { align-self: center; } .ek-arrow { font-size: 34px; text-align: center; color: var(--accent); line-height: 1; margin: 4px 0; }
+.ek-mid ul { margin: 4px 0 10px; padding-left: 18px; font-size: 13.5px; } .ek-mid .lbl { display: block; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.ek-map td { vertical-align: top; } .ek-map td:first-child { width: 26%; } .ek-map code { white-space: pre-wrap; word-break: break-word; }
+.ek-legend { display: flex; gap: 8px; margin-bottom: 10px; } .ek-tag { font-size: 12px; padding: 2px 10px; border-radius: 999px; color: #fff; }
+.ek-C, .px-num.ek-n-C { background: #8b5cf6; } .ek-D, .px-num.ek-n-D { background: #10b981; } .ek-B, .px-num.ek-n-B { background: #f59e0b; }
+.px-grid.ek-3 { grid-template-columns: 1fr 1fr 1fr; }
+@media (max-width: 900px) { .ek-diagram { grid-template-columns: 1fr; } .ek-arrow { transform: rotate(90deg); } .px-grid.ek-3 { grid-template-columns: 1fr; } }
