@@ -2,15 +2,63 @@ import { createModuleShell, createIQSection } from '../components/module-shell.j
 import { drawRoundRect, drawArrow } from '../components/canvas-primitives.js';
 
 export const IQ = [
-  { q: 'What is campaign / batch planning, and what makes the solver group production into campaigns instead of making exactly what each bucket needs?',
-    a: 'A <strong>campaign</strong> is a continuous run of like products grouped together so that an expensive <strong>changeover</strong> (clean-down, re-tooling, colour/grade switch) is paid once and amortised over a large quantity. The lever is the <strong>changeover cost / time</strong> plus a <strong>minimum campaign length or batch size</strong>: switching products mid-run is penalised, so the solver prefers to run all of one product (e.g. all white paint) before switching to the next (black). The trade-off is inventory — a campaign builds ahead of demand and carries the surplus — versus the setup it avoids. Without campaign rules the solver would make exactly each bucket\'s need and incur a changeover every switch.',
-    tip: 'Campaign = amortise changeover over a long run. The knobs are changeover cost/time and minimum campaign/batch size; the cost is carried inventory.' },
-  { q: 'Soft quarantine vs a hard inventory block — what is the difference, and why would you model a receipt as soft-quarantined?',
-    a: 'A <strong>quarantine hold</strong> marks received material as <strong>not yet available to peg</strong> — e.g. it is awaiting QC/inspection. A <strong>hard</strong> block means the solver can never touch it until a release event lands. A <strong>soft</strong> quarantine is <em>relaxable</em>: the solver may use the held stock <strong>late or conditionally</strong> (treating the inspection as expeditable) rather than treating it as absent. You model it soft when the hold is a process delay that can be pulled in under pressure — so the plan can show "this demand is only served if QC is expedited" instead of forcing an unnecessary short or late when usable material is physically on site.',
-    tip: 'Hard = untouchable until released. Soft = usable late/conditionally, i.e. the hold can be expedited. Soft avoids a false short when stock is really there.' },
-  { q: 'How do shipping holidays / non-working calendars change the solver\'s lead-time offset, and what is the planning effect?',
-    a: 'Lead-time offset steps <strong>backward from the due date over working days only</strong>. A <strong>shipping holiday</strong> (public holiday, weekend, plant shutdown) is a non-working bucket on the relevant resource or transport calendar, so the offset <strong>skips over it</strong> — the start / order date is pushed <em>earlier</em> than a naive calendar-day count would suggest, because the holiday buckets do not count as transit or production days. Shipping holidays additionally <strong>block transport</strong> in those buckets, so a movement cannot be planned to occur on a holiday. The effect: start dates move earlier and the plan respects when work and shipping can actually happen.',
-    tip: 'Offset counts working days; holidays are skipped, pushing starts earlier. Shipping holidays also forbid movement on those buckets.' },
+  { q: 'What is campaign planning (batch consolidation) in the SCS, and how does the solver consolidate production?',
+    a: `<p><strong>Campaign planning consolidates many small manufacturing orders for the same item, or the same activity group, into fewer large ones over a time window called the Batch Consolidation Period (BCP). It is used in capacity-intensive manufacturing for setup or process reasons, or to reduce shop-floor paperwork.</strong></p>
+<p><strong>Terms:</strong></p>
+<table>
+<tr><th>Term</th><th>Meaning</th></tr>
+<tr><td>BCP (Batch Consolidation Period)</td><td>The window in which consolidation happens; must be &gt; 0 to invoke it</td></tr>
+<tr><td>Max Batch Size</td><td>The largest consolidated flow plan allowed in a bucket</td></tr>
+<tr><td>Activity Group</td><td>Like a product family: flow plans of activities in the same group are consolidated into the same bucket</td></tr>
+<tr><td>Production Slack</td><td>If nothing can be consolidated, produce this many buckets before JIT instead of in the JIT bucket</td></tr>
+<tr><td>Batch Consolidation Fence</td><td>Consolidation only happens from the current bucket up to this offset</td></tr>
+</table>
+<p><strong>How it works during demand planning:</strong></p>
+<ol>
+<li><strong>Look back:</strong> for an activity with a BCP, check the buckets from JIT − BCP onward for an existing flow plan of the same activity or group.</li>
+<li><strong>Consolidate:</strong> if one exists, create the current flow plan in that bucket; otherwise try the next bucket, up to JIT.</li>
+<li><strong>Pull later flows in:</strong> after consolidating into an earlier bucket, look forward within the BCP for later flow plans of the same activity or group and move them in.</li>
+<li><strong>Limits:</strong> each bucket is capped by Max Batch Size, storage constraints are respected, and BCP is added to the demand BAL for that activity.</li>
+</ol>
+<p><strong>Example (from the documentation):</strong> orders of 100, 50 and 150 units are due Monday, Wednesday and Friday, and the consolidation interval is one week. One manufacturing order of 300 units on Monday covers all three.</p>
+<p><strong>Also note:</strong> WIP flows are not moved in; consolidation also happens for delayed demand and during safety stock planning.</p>
+<p><strong>Key takeaway:</strong> BCP window, Max Batch Size cap, Activity Group for families, Production Slack fallback, Batch Consolidation Fence limit.</p>`,
+    tip: 'Name the levers: BCP, Max Batch Size, Activity Group, Production Slack, Batch Consolidation Fence. Example: 100 + 50 + 150 in one week → one 300-unit order on Monday.' },
+  { q: 'Soft quarantine vs hard quarantine — what is the difference, and how does the solver plan a soft quarantine?',
+    a: `<p><strong>Hard quarantine holds produced goods at the location for the whole quarantine period before they can move. Soft quarantine lets the quarantine run during transit: the solver absorbs the quarantine period into the downstream network lead time and only prebuilds for whatever part the lead time cannot cover.</strong></p>
+<table>
+<tr><th></th><th>Hard quarantine (Production Edge Offset)</th><th>Soft quarantine</th></tr>
+<tr><td>Where the wait happens</td><td>At the producing location</td><td>In transit, down the network, as far as possible</td></tr>
+<tr><td>Prebuild</td><td>By the full quarantine period</td><td>By N = quarantine period − cumulative downstream lead time (none if the lead time is long enough)</td></tr>
+<tr><td>Typical use</td><td>Goods that must stay put until released</td><td>Processes such as flavouring or pickling that can continue in transit</td></tr>
+</table>
+<p><strong>Configuration:</strong></p>
+<ul>
+<li><strong><code>Product Quarantine Period Measure Name</code>:</strong> the soft quarantine period per activity (Activity tab).</li>
+<li><strong><code>Soft Quarantine Plan</code>:</strong> master parameter, default FALSE; set TRUE to invoke soft quarantine planning.</li>
+<li><strong><code>Accept Material Under Quarantine Measure Name</code>:</strong> default TRUE. FALSE marks an activity that cannot consume quarantined stock, so the downstream lead time after it cannot count toward the quarantine.</li>
+<li><strong>Quarantine end bucket for on-hand and receipts:</strong> via the supply code mapped to the lot.</li>
+</ul>
+<p><strong>Example:</strong> a soft quarantine of 4 weeks on an activity whose downstream lead time to the delivery node is 3 weeks. N = 4 − 3 = 1, so the solver prebuilds by 1 week, holds the goods 1 week at the producing node, and the other 3 weeks pass in transit. With a downstream lead time of 4 weeks or more, it produces JIT with no prebuild.</p>
+<p><strong>Key takeaway:</strong> hard = wait at the plant; soft = wait in transit, prebuilding only the shortfall N = quarantine − downstream lead time.</p>`,
+    tip: 'Soft quarantine formula: prebuild N = soft quarantine period − cumulative downstream lead time (0 if the lead time covers it). Hard quarantine holds at the location for the full period.' },
+  { q: 'How do shipping and receiving holidays differ from activity holidays, and what is the planning effect of each?',
+    a: `<p><strong>Shipping and receiving holidays are defined on production and consumption edges: they stop an activity producing into, or consuming from, a material node in that bucket, and the work moves to an earlier bucket — but they do not stretch the lead time. Holidays defined on the activity itself do stretch the lead time.</strong></p>
+<table>
+<tr><th></th><th>Shipping / receiving holiday</th><th>Activity holiday</th></tr>
+<tr><td>Defined on</td><td>Production or consumption edge (activity × material node × bucket)</td><td>The activity</td></tr>
+<tr><td>Effect</td><td>No production into / consumption from that node in that bucket; it happens earlier instead</td><td>The lead time is stretched over the holiday</td></tr>
+<tr><td>Lead time</td><td>Not stretched</td><td>Stretched</td></tr>
+</table>
+<p><strong>Configuration:</strong> Boolean measures <code>Consumption Holiday</code> and <code>Production Holiday</code> (TRUE = cannot consume / produce in that bucket; FALSE or NULL = free), mapped in the Manufacturing tab — and the same can be modelled for distribution and procurement.</p>
+<p><strong>Examples (from the documentation):</strong></p>
+<ul>
+<li><strong>Edge holiday:</strong> if activity A1 cannot produce into node M1 in T1, production moves to T1 − 1; other activities using M1 are unaffected. A request placed on a Friday holiday with a 3-day lead time is asked one day earlier.</li>
+<li><strong>Activity holiday:</strong> a 3-day activity running Monday to Wednesday with Tuesday as a holiday is stretched by a day and starts on Sunday instead.</li>
+</ul>
+<p><strong>Use cases:</strong> a vendor that can only deliver on Mondays, a facility closed for shipping and receiving, or a plant on holiday whose shipping is still handled by a third party.</p>
+<p><strong>Key takeaway:</strong> edge holidays block shipping or receiving in a bucket without stretching lead time; activity holidays stretch it.</p>`,
+    tip: 'Edge (shipping/receiving) holidays = closed for that node in that bucket, work moves earlier, lead time NOT stretched. Activity holidays = lead time stretched.' },
 ];
 
 // ── Six special cases. Each draws a small, distinct schematic. ────────────────

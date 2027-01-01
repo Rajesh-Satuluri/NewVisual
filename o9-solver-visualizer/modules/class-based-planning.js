@@ -3,14 +3,55 @@ import { drawRoundRect, drawArrow } from '../components/canvas-primitives.js';
 
 export const IQ = [
   { q: 'Define hard pegging vs class-based planning in the SCS, and state the one difference that matters most.',
-    a: 'A <strong>hard peg</strong> is a rigid, committed link from a specific supply to a specific demand — a lot, WIP run or allocation <em>reserved for one order</em>. Once hard-pegged, that supply is <strong>unavailable to any other demand</strong>, even a higher-priority one that goes short. <strong>Class-based planning</strong> instead pools supply by a <strong>class</strong> — a group of mutually substitutable demands/materials — so any demand in the class can consume any supply in the class. The supply is <strong>fungible within the class</strong>. The one difference that matters: hard pegs <em>freeze</em> supply to an order; class-based keeps it <strong>reallocatable</strong>, so the solver can move material to whoever needs it most.',
-    tip: 'One line: "hard peg = frozen to one order; class = fungible pool the solver can reallocate."' },
-  { q: 'What is "material reallocation", and walk a priority example that shows what it changes.',
-    a: '<strong>Material reallocation</strong> is the hinge behaviour: relaxing a hard-pegged commitment into a class pool so the solver can re-assign that material to the <strong>highest-priority demand</strong> in the class. Worked example — demands <code>D1 (priority 1, 60)</code> and <code>D2 (priority 2, 60)</code>, supplies <code>S_a (50)</code> and <code>S_b (50)</code>. <strong>Hard-peg</strong>: an old commitment locks <code>S_a→D2</code> and <code>S_b→D1</code>, so D1 gets only 50 (<strong>short 10</strong>) while D2 is fully covered — priority-1 is starved though 100 units exist. <strong>Class-based</strong>: both supplies pool; the solver serves <code>D1</code> fully (60) first, then <code>D2</code> with the remaining 40 (<strong>short 20</strong>). Same 100 units — reallocation <strong>moves the shortage onto the lower-priority demand</strong>.',
-    tip: 'The point isn\'t "fewer shorts" — totals are fixed. It\'s "the short lands on the right (lower-priority) demand."' },
-  { q: 'What is the trade-off between hard pegs and class-based planning, and when would you deliberately keep a hard peg?',
-    a: 'Hard pegs buy <strong>certainty and traceability</strong> for a specific order — the supply is guaranteed to that demand and the link is auditable — at the cost of <strong>flexibility</strong>. Class-based buys <strong>flexibility and better priority service</strong> across the pool, at the cost of giving up the firm commitment. You keep a hard peg when the commitment itself is the point: <strong>make-to-order</strong> production dedicated to one customer, a firm allocation you have promised, customer-dedicated WIP, or regulated material that must stay traceable to one order. You go class-based for <strong>fungible make-to-stock</strong> where any unit will do and priority service matters more than which exact unit fills which order.',
-    tip: 'Hard peg = commitment/traceability; class = fungible flexibility. Keep the peg when the promise is the deliverable.' },
+    a: `<p><strong>For demands with specific attributes, SCS hard-pegs: it matches supply to the demand immediately after planning that demand, so the material is never reallocated. Class-based planning gives each such demand a class and allows material to be reallocated between demands of the same class, which raises supportability.</strong></p>
+<table>
+<tr><th></th><th>Hard pegging</th><th>Class-based planning</th></tr>
+<tr><td>When pegging happens</td><td>Immediately after each attributed demand is planned</td><td>Class-specific, with reallocation allowed</td></tr>
+<tr><td>Reallocation</td><td>None for attributed demands</td><td>Material reallocation, move-in, move-out and release are done within the class</td></tr>
+<tr><td>Result</td><td>Often lower supportability</td><td>Higher supportability</td></tr>
+</table>
+<p><strong>How classes work:</strong></p>
+<ul>
+<li><strong>Each demand has a class,</strong> computed from its specific attributes (the rules it must follow in planning).</li>
+<li><strong>Demands with the same rules share a class.</strong></li>
+<li><strong>Everything is class-specific:</strong> reallocation, move-in, move-out, release and pegging.</li>
+</ul>
+<p><strong>Key takeaway:</strong> hard pegging locks supply to an attributed demand as soon as it is planned; class-based planning lets demands of the same class trade material, so more of them can be met.</p>`,
+    tip: 'One line: "hard pegging pegs attributed demands immediately — no reallocation; class-based gives them classes so material can be reallocated within a class — better supportability."' },
+  { q: 'What is "material reallocation", and walk the documented example that shows what it changes.',
+    a: `<p><strong>Material reallocation lets the solver take material already planned for one demand and give it to another demand of the same class, replacing it with other supply — so that demands which would otherwise go short can be met.</strong></p>
+<p><strong>The documented example:</strong> assembly and sub-assembly lead times are 1 week, distribution 2 weeks, no capacity limits. Both orders may only source through DC_1.</p>
+<table>
+<tr><th>Order</th><th>Due</th><th>Priority</th><th>Qty</th></tr>
+<tr><td>D1</td><td>W05</td><td>2</td><td>50</td></tr>
+<tr><td>D2</td><td>W14</td><td>1</td><td>60</td></tr>
+</table>
+<p>Supply: 60 units of FG_1 on hand at Plant_1, plus raw materials.</p>
+<table>
+<tr><th></th><th>Without class-based planning</th><th>With class-based planning</th></tr>
+<tr><td>D2 (priority 1, planned first)</td><td>Takes the 60 on hand — met on time</td><td>Met on time by fresh production at Plant_1 in W10</td></tr>
+<tr><td>D1 (priority 2)</td><td>Needs fresh production, but the network lead time is 6 weeks and material is needed by W05 — <strong>short</strong></td><td>Served from the on-hand stock at Plant_1 — <strong>met on time</strong></td></tr>
+</table>
+<p><strong>Why it works:</strong> D1 is due too soon for new production, while D2 is due late enough (W14) for fresh production in W10 to reach it. Reallocating the on-hand stock to D1 and producing fresh for D2 meets both.</p>
+<p><strong>Key takeaway:</strong> reallocation moves existing material to the demand that cannot wait and replaces it with new supply for the one that can — here turning one shortage into two on-time orders.</p>`,
+    tip: 'Use the documented case: D2 (priority 1, W14) takes the on-hand first, D1 (W05) is short on lead time; reallocation gives the on-hand to D1 and fresh W10 production to D2 — both on time.' },
+  { q: 'Which SCS features run on the class-based framework, and how is class-based planning enabled?',
+    a: `<p><strong>Class-based planning is used for all hard-pegging cases and for several demand-attribute features. It needs no extra measures: it is enabled with two parameters, <code>Pegging Id Based Pegging</code> = TRUE and <code>Hard Pegging Algorithm</code> = CLASS_BASED.</strong></p>
+<p><strong>Features that use it:</strong></p>
+<ul>
+<li><strong>All hard-pegging cases.</strong></li>
+<li><strong>Demand attribute-based path selection:</strong> Demand Based Network Selection.</li>
+<li><strong>Demand attribute-based priority selection.</strong></li>
+<li><strong>Min-Time.</strong></li>
+<li><strong>Plan-Date:</strong> plan date offset (early build).</li>
+<li><strong>Plan on Single Path (PSP).</strong></li>
+<li><strong>User-defined preferential peggings.</strong></li>
+</ul>
+<p><strong>Enabling it:</strong> pass <code>([Pegging Id Based Pegging], True), ([Hard Pegging Algorithm], [CLASS_BASED])</code> as dynamic parameters in the plugin query. <code>Pegging Id Based Pegging</code> defaults to True; if it has been set to False, it must be set back to True.</p>
+<p><strong>Related features built on the same framework:</strong> Mix &amp; Match supply code planning and class-based shelf life also require <code>Hard Pegging Algorithm</code> = CLASS_BASED.</p>
+<p><strong>Example:</strong> in the material-reallocation example, both orders are restricted to source through DC_1 by Demand Based Network Selection — an attribute-based path selection, which is why class-based planning applies and reallocation between them is possible.</p>
+<p><strong>Key takeaway:</strong> class-based planning underpins hard pegging and attribute-based features, and is switched on by Pegging Id Based Pegging = TRUE plus Hard Pegging Algorithm = CLASS_BASED.</p>`,
+    tip: 'List: hard pegging, attribute-based path and priority selection, Min-Time, Plan-Date, PSP, preferential pegging. Enable with Pegging Id Based Pegging = TRUE + Hard Pegging Algorithm = CLASS_BASED.' },
 ];
 
 // ── Grounded teaching scenario: 2 demands, 2 supplies, one class ──────────────

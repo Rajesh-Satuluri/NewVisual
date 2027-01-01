@@ -2,15 +2,58 @@ import { createModuleShell, createIQSection } from '../components/module-shell.j
 import { drawRoundRect, drawArrow } from '../components/canvas-primitives.js';
 
 export const IQ = [
-  { q: 'What is a multi-step routing, and how does the solver time-phase it against a due date?',
-    a: 'A <strong>routing</strong> is the ordered sequence of <strong>operations</strong> needed to make an item — e.g. <code>Op10 Cut → Op20 Weld → Op30 Paint → Op40 Assemble</code>. Each operation uses a <strong>resource</strong> (its own capacity), takes a <strong>lead time</strong>, and produces an intermediate that feeds the next step. The solver plans the chain <strong>backward from the due date</strong>: the last operation must <em>finish</em> by the due date, so it starts its lead time earlier; the operation before it must finish before that start; and so on, walking left to the required raw-material start bucket. The <strong>total manufacturing lead time is the SUM of the operations’ lead times</strong> — with lead times <code>1, 2, 1, 1</code> and a due of W10, the chain reaches back 5 buckets to a raw start in W5. It is the multi-operation generalisation of the single lead-time offset.',
-    tip: 'One line: "offset each op backward in turn; total MLT = sum of the op lead times."' },
-  { q: 'Why model per-operation capacity, lot size and yield instead of lumping the routing into one step?',
-    a: 'Because the constraints live <strong>at the operations, not at the finished item</strong>. Each op can have its <strong>own resource/capacity</strong>, so a single slow step is a <strong>bottleneck</strong> that caps the whole routing’s throughput regardless of how much capacity the other ops have. Each op can have its <strong>own lot size</strong> (you may weld in batches of 20 but paint in batches of 50) and its <strong>own yield</strong> (scrap at Weld means you must start more units upstream than you finish downstream). Lumping the routing into one step hides the bottleneck and gets the start quantities and timing wrong. Modelling per-op lets the solver find <em>which</em> step is short and gross up / build-ahead at exactly the right place — typically the operation just before the bottleneck.',
-    tip: 'Bottleneck = the tightest-capacity op; it, not the average, sets the routing’s rate. Yield grosses up starts step by step.' },
-  { q: 'What does "WIP support" add to a routing, and how does it change what the solver plans?',
-    a: '<strong>WIP (Work-In-Process)</strong> is material already part-way through the routing — past some operations but not finished — modelled as supply sitting <strong>at the operation it has reached</strong>. With WIP support the solver can <strong>peg a demand to existing WIP and plan only the remaining downstream operations</strong>, instead of starting fresh material at Op10. WIP enters at its current step and flows forward: 40 units of WIP waiting at Op30 need only <code>Op30 → Op40</code> planned (a shorter path that can start later), while fresh units still traverse the full <code>Op10→Op40</code> chain. This ties back to the phased solve — <strong>WIP is planned and consumed before fresh starts</strong>, so the cheapest, closest-to-done supply is used first.',
-    tip: '"Peg to WIP, plan only the remaining ops." WIP shortens the path and is consumed ahead of new starts.' },
+  { q: 'What is multi-step routing in the SCS, and how are its steps time-phased against a due date?',
+    a: `<p><strong>Multi-step routing models a set of activities that must run as one continuous process, with no material node and no time gap between them — as in paper and pulp, petrochemicals, oil refining or beverage production. Each step starts exactly when the previous one ends.</strong></p>
+<ul>
+<li><strong>Normal SCS networks:</strong> a material node sits between two consecutive activities, and material can wait there.</li>
+<li><strong>Multi-step:</strong> consecutive steps have no material node in between, so nothing can wait between them.</li>
+<li><strong>Time-phasing:</strong> if step 1 has a lead time of 4 buckets and starts in W1, step 2 must start in W5, and so on.</li>
+</ul>
+<p><strong>Example (from the documentation, unconstrained run):</strong> demand of 100 FG at the plant in W10. The production flow plans are:</p>
+<table>
+<tr><th>Activity</th><th>Bucket</th><th>Qty</th></tr>
+<tr><td>Activity 1 (RM at plant)</td><td>W6</td><td>100</td></tr>
+<tr><td>Multi-step 1</td><td>W7</td><td>100</td></tr>
+<tr><td>Multi-step 2</td><td>W9</td><td>100</td></tr>
+<tr><td>Multi-step 3 (FG at plant)</td><td>W10</td><td>100</td></tr>
+</table>
+<p>The steps chain back from the due date, each ending where the next begins.</p>
+<p><strong>Key takeaway:</strong> multi-step = continuous steps with no material node and no gap between them, time-phased back to back from the due date.</p>`,
+    tip: 'One line: "multi-step = continuous activities with no matnode and no time gap between them; step 2 starts exactly when step 1 ends."' },
+  { q: 'How is a multi-step routing configured, and how do the intermediate steps appear in the flow plans?',
+    a: `<p><strong>The sequence of steps is defined by a Multi-step routing input graph from activity to activity. Because there is no real material node between steps, the solver creates an internal pseudo material node from reserved members — Item_R / Location_R — and the intermediate flow plans appear against it.</strong></p>
+<p><strong>Configuration:</strong></p>
+<ul>
+<li><strong>Reserved members:</strong> an Item member and a Location member (for example Item_R10000 and Location_R10000) that the solver uses internally as the pseudo node between two consecutive steps.</li>
+<li><strong>Multi-step routing input graph:</strong> From Activity → To Activity, with a Boolean association. For steps 1 → 2 → 3, the edges (step 1 → step 2) and (step 2 → step 3) are set to 1.</li>
+<li><strong>Everything else unchanged:</strong> capacity consumption, material consumption and the other associations of the activities inside the multi-step stay as usual.</li>
+<li><strong>BOM steps:</strong> a step can still consume from several material nodes (for example RM_1 and RM_2).</li>
+</ul>
+<p><strong>How the flow plans look (documented example, demand 100 in W10):</strong></p>
+<ul>
+<li><strong>Production:</strong> multi-step 1 produces into Item_R / Loc_R in W7, multi-step 2 into Item_R / Loc_R in W9, and multi-step 3 produces the FG in W10.</li>
+<li><strong>Consumption:</strong> multi-step 1 consumes RM at the plant in W6, multi-step 2 consumes from Item_R / Loc_R in W7, multi-step 3 in W9.</li>
+</ul>
+<p><strong>Key takeaway:</strong> an activity-to-activity routing graph defines the steps; reserved Item_R / Location_R members act as the internal node between them.</p>`,
+    tip: 'Multi-step routing input graph (activity → activity, Boolean) + reserved Item_R / Location_R pseudo matnode. Other associations stay the same.' },
+  { q: 'What does WIP support add to a multi-step routing, and how does it change what the solver plans?',
+    a: `<p><strong>WIP can be defined part-way through a multi-step operation — on the pseudo node between two steps, or on the last step. The solver uses the WIP for its quantity and plans fresh material through the full chain only for the rest.</strong></p>
+<ul>
+<li><strong>Where the WIP sits:</strong> a WIP between step 1 and step 2 is defined along multi-step 1, producing into the reserved Item_R / Location_R node.</li>
+<li><strong>Configuration:</strong> the same as multi-step routing.</li>
+<li><strong>Effect:</strong> the WIP quantity continues through the remaining steps; the rest of the demand is planned fresh through every step.</li>
+</ul>
+<p><strong>Example (from the documentation, unconstrained run):</strong> demand of 100 FG in W10, with a WIP of 35 (lot WIP_0) on multi-step 1 into Item_R / Loc_R in W4.</p>
+<table>
+<tr><th>Step</th><th>WIP quantity (35)</th><th>Fresh quantity (65)</th></tr>
+<tr><td>Activity 1 (RM)</td><td>W3</td><td>W6</td></tr>
+<tr><td>Multi-step 1</td><td>W4 (the WIP)</td><td>W7</td></tr>
+<tr><td>Multi-step 2</td><td>W6</td><td>W9</td></tr>
+<tr><td>Multi-step 3 (FG)</td><td>W7</td><td>W10</td></tr>
+</table>
+<p>The 35 units of WIP keep their lot WIP_0 through the later steps; the other 65 are planned fresh (SCSlot) and arrive exactly at W10.</p>
+<p><strong>Key takeaway:</strong> WIP can sit between multi-steps or on the last step; it covers its quantity and fresh production covers the rest.</p>`,
+    tip: 'WIP inside a multi-step is defined on the step that produced it (into Item_R / Loc_R). In the documented case 35 of WIP flows on, and 65 are planned fresh.' },
 ];
 
 // ── Grounded teaching routing: four operations, lead times sum to the MLT ──────

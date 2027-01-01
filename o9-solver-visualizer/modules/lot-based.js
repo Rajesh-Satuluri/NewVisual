@@ -2,15 +2,45 @@ import { createModuleShell, createIQSection } from '../components/module-shell.j
 import { drawRoundRect, drawArrow } from '../components/canvas-primitives.js';
 
 export const IQ = [
-  { q: 'What is "lot-based planning" in the SCS, and how does it change pegging compared with ordinary quantity-based planning?',
-    a: 'In ordinary planning, supply at a node is a single <strong>fungible quantity</strong> per bucket — the solver pegs demand to an anonymous pool. In <strong>lot-based planning</strong>, supply is tracked as <strong>discrete, identity-bearing lots</strong>: each receipt or production run is a separate lot with its own <strong>lot number, quantity and attributes</strong> (receipt date, expiry, grade, source). Pegging becomes <strong>lot-to-lot</strong>: a demand pegs to specific lots, and each parent lot pegs down through the BOM to the exact component lots consumed to build it. That chain of lot-to-lot links is the <strong>genealogy</strong> — the thing that makes recall, traceability and attribute rules possible.',
-    tip: 'One line: "quantity-based pegs to a pool; lot-based pegs to a numbered lot, and the lot-to-lot chain is the genealogy."' },
-  { q: 'When several lots can satisfy one demand, how does the solver choose, and what do FIFO vs FEFO mean?',
-    a: 'The solver applies a <strong>lot-selection rule</strong> to rank the eligible lots. <strong>FIFO</strong> (First-In-First-Out) consumes the <strong>earliest-received</strong> lot first — it empties old stock before new. <strong>FEFO</strong> (First-Expiry-First-Out) consumes the lot that <strong>expires soonest</strong> first, which minimises write-offs when shelf life matters and is <em>not</em> the same as FIFO (a newer lot can expire sooner). Selection can also be gated by <strong>attribute matching</strong> — a demand that requires grade A will skip grade-B lots regardless of age. The chosen lot is then pegged and its on-hand decremented; if it cannot fully cover the demand the solver moves to the next-ranked lot.',
-    tip: 'FIFO = by receipt date; FEFO = by expiry date. They diverge whenever shelf life varies lot to lot.' },
-  { q: 'What is lot genealogy, and why do planners care about forward vs backward traceability?',
-    a: '<strong>Genealogy</strong> is the full lot-to-lot pegging tree that records which component lots were consumed to make which parent lots, through every BOM level. <strong>Backward traceability</strong> answers "what went into this finished lot?" — follow the pegs <em>down</em> to the raw-material lots (used for root-cause of a quality defect). <strong>Forward traceability</strong> answers "where did this raw lot end up?" — follow the pegs <em>up</em> to every finished lot and customer order it reached (used to scope a recall). Because the SCS already produces a traceable peg for every unit, lot-based planning turns that peg into a queryable genealogy without a separate track-and-trace system.',
-    tip: 'Backward = down to ingredients (defect root cause). Forward = up to shipments (recall scope).' },
+  { q: 'What is "lot-based planning" in the SCS, and what has to be modelled to enable it?',
+    a: `<p><strong>In lot-based planning every incoming supply carries an identifier — a Lot ID or Document ID — so the flow of material can be traced at any material node. Inventory at every node has a Lot ID as a mandatory attribute, and the solver stamps everything it creates with a configurable solver lot.</strong></p>
+<p><strong>What has to be modelled:</strong></p>
+<ol>
+<li><strong>A Lot dimension:</strong> <code>[Lot].[Lot ID]</code>, with members such as Lot1, Lot2, SCS BOH, SCS ER and 000SCS_LOT, created explicitly by planners.</li>
+<li><strong>Lot ID in the grain</strong> of the inventory input, the planned-WIP graphs (production, consumption, and capacity if modelled), and the production, consumption and capacity plans.</li>
+<li><strong>Lot ID on the pegging graphs:</strong> Production_Pegging, Consumption_Pegging and Capacity_Pegging (From node).</li>
+<li><strong>Config:</strong> the Lot dimension in the Inventory tab (Lot ID field) and the solver lot in the Parameter tab (SCS Lot Name).</li>
+</ol>
+<p><strong>The solver lot:</strong> SCS sorts the Lot IDs alphabetically and uses the first one (for example 000SCS_LOT) unless SCS Lot Name points to a specific member. All solver-generated flow plans and peggings are tagged with it.</p>
+<p><strong>Key differences from plain quantity planning:</strong> supply is no longer one anonymous quantity per node and bucket; each on-hand, expected receipt and WIP keeps its own Lot ID through the plan.</p>
+<p><strong>Key takeaway:</strong> a Lot ID on every incoming supply, Lot ID in the measure-group and pegging grain, and a configurable solver lot for everything the solver creates.</p>`,
+    tip: 'One line: "every incoming supply has a Lot ID; Lot ID goes into the inventory, plan and pegging grain; solver-created flows get the SCS Lot Name (e.g. 000SCS_LOT)."' },
+  { q: 'In a lot-based plan, which outputs carry the original Lot IDs and which carry the solver lot?',
+    a: `<p><strong>Only the supplies the user defined keep their own Lot IDs — the on-hand and expected-receipt activities, and the node where a WIP is defined. Everything the solver generates is stamped with the configurable SCS Lot Name, such as 000SCS_LOT.</strong></p>
+<table>
+<tr><th>Output</th><th>Stamped with</th></tr>
+<tr><td>Capacity flow plan / pegging</td><td>SCS Lot Name (e.g. 000SCS_LOT)</td></tr>
+<tr><td>Consumption flow plan / pegging</td><td>SCS Lot Name</td></tr>
+<tr><td>Production flow plan</td><td>SCS Lot Name, except at the node where a WIP is defined (WIP Lot ID)</td></tr>
+<tr><td>Production pegging</td><td>The Lot ID for the most upstream BOH and ER activities and the WIP node; SCS Lot Name for all other activities and for system-generated (magical) supply</td></tr>
+<tr><td>Constraint report (OBO RCA)</td><td>SCS Lot Name</td></tr>
+</table>
+<p><strong>Modelling rule:</strong> give each WIP modelled along an activity a unique Lot ID, so it can be told apart in these outputs.</p>
+<p><strong>Example:</strong> an order is met partly from on-hand lot Lot1 and partly from new production. Production pegging shows Lot1 for the on-hand part and 000SCS_LOT for the part the solver created.</p>
+<p><strong>Key takeaway:</strong> user-defined supply keeps its Lot ID; anything the solver creates carries the SCS Lot Name.</p>`,
+    tip: 'BOH / ER / WIP keep their Lot IDs; every solver-created flow, pegging and RCA row carries the SCS Lot Name (000SCS_LOT by default).' },
+  { q: 'When both a lot size and a yield are set on the same activity, which applies first? Work the documented example.',
+    a: `<p><strong>For a lot size on the production edge, lot size takes precedence over yield: the production quantity is lot-sized first and then grossed up for yield as it propagates upstream. An activity-based lot size works the other way: it is applied to activity units, after yield.</strong></p>
+<p><strong>The documented example:</strong> Final Assembly has Min 100 and Multiple 10, a production yield of 0.8, and consumes 4 units of INT_11 and 1 unit of INT_21 per unit. The demand is 124.</p>
+<ol>
+<li><strong>Lot-size:</strong> 124 must satisfy both the min and the multiple → 13 × 10 = <strong>130</strong>. The extra 6 are pegged to stock.</li>
+<li><strong>Apply yield:</strong> to produce 130 at 0.8, the upstream requirement is 130 ÷ 0.8 = <strong>162.5</strong>.</li>
+<li><strong>Apply quantity per:</strong> 162.5 × 4 = <strong>650</strong> units of INT_11, and 162.5 × 1 = 162.5 units of INT_21.</li>
+</ol>
+<p><strong>Activity-based lot size</strong> (defined in activity units; it takes precedence over a production-edge lot size if both are set): in the documented example, 1000 units are requested at a yield of 0.95, so 1000 ÷ 0.95 = 1052 activity units, rounded to the multiple of 100 = <strong>1100</strong>. That produces 1100 × 0.95 = 1045 good units, and 45 are left as excess.</p>
+<p><strong>The tool's engine</strong> follows the activity-unit pattern: yield first, then rounding to the lot size.</p>
+<p><strong>Key takeaway:</strong> production-edge lot size: lot-size first, then yield (124 → 130 → 162.5); activity-based lot size: yield first, then lot-size the activity units (1000 → 1052 → 1100).</p>`,
+    tip: 'Production-edge lot size beats yield (124 → 130 → 162.5 → × 4 = 650). Activity-based lot size is applied to activity units after yield (1000 ÷ 0.95 = 1052 → 1100).' },
 ];
 
 // ── Grounded teaching lots: three receipts of the same material node ───────────

@@ -2,15 +2,51 @@ import { createModuleShell, createIQSection } from '../components/module-shell.j
 import { drawRoundRect, drawArrow } from '../components/canvas-primitives.js';
 
 export const IQ = [
-  { q: 'What does the "No Inventory Hold" (no-carry) flag do to a material node, and state the rule precisely.',
-    a: 'No-carry marks a material node that <strong>cannot hold inventory across buckets</strong>. The rule is exact: <strong>ending on-hand (EOH) must be zero in every bucket</strong>. Whatever arrives or is produced at the node in a bucket must be <strong>consumed or pushed onward in that same bucket</strong> — nothing can be stored for a later bucket. A normal node lets EOH carry forward (inventory bridges one bucket to the next); a no-carry node forbids that bridge, so there is never any stock sitting at the node at bucket end.',
-    tip: 'One line: "No-carry ⇒ EOH = 0 every bucket; produce-and-consume (or push) within the same bucket, no storing for later."' },
-  { q: 'What is "push behaviour", and why can the solver not build-ahead <em>into</em> a no-carry node?',
-    a: 'Build-ahead works by producing early and <strong>parking the surplus as inventory</strong> until the demand bucket. Since a no-carry node must end every bucket at zero on-hand, there is nowhere to park that surplus — so the solver cannot build-ahead <em>at</em> the node. Instead supply is <strong>pushed through</strong>: anything produced must immediately flow to the next consuming operation or downstream node <strong>within the same bucket</strong>. The node behaves like a <strong>cross-dock / pass-through</strong>, not a warehouse. If build-ahead is needed to cover a future shortage, the carried stock must live <strong>downstream</strong>, at a node that <em>can</em> hold inventory.',
-    tip: 'Push = produce and move on in the same bucket. Build-ahead can only happen at a node that can carry — so it moves downstream of the no-carry node.' },
-  { q: 'Give a scenario where turning on no-carry forces the solver into a short/late plan or a downstream carry.',
-    a: 'Suppose W5 demand is 60 but W5 capacity at the node is only 40. With a <strong>normal</strong> node the solver build-aheads: it produces 20 extra in W3 and carries it as EOH into W5, so the full 60 is met just-in-time. Turn on <strong>no-carry</strong> and that carried 20 is illegal — EOH must be 0 in W3 and W4. The solver now has only two moves: (a) <strong>build-late</strong> — make the extra 20 in W6 and deliver the W5 demand late; or (b) <strong>push the carry downstream</strong> — build the 20 ahead at a downstream node that <em>can</em> hold it, if one exists on the path. It can no longer absorb the W5 crunch at the no-carry node itself.',
-    tip: 'No-carry removes inventory as a time-shifting tool at that node, so a capacity crunch becomes build-late or a downstream carry.' },
+  { q: 'What does the "No Inventory Hold" (no-carry) setting do to a material node, and how is it configured?',
+    a: `<p><strong>A no-carry node is one where material cannot be stocked: anything arriving there is pushed downstream in the same time bucket. During demand planning SCS achieves this by using a local build-ahead limit of zero at the node.</strong></p>
+<ul>
+<li><strong>Why it exists:</strong> some stages cannot hold stock — for example tightly integrated assembly, test and packaging, or a truck unloading into vans at a point with no physical location — but planners still want visibility of each stage.</li>
+<li><strong>Configuration:</strong> the numeric <code>No Build Ahead Measure Name</code> (Inventory tab, grain Material Node × Version): 0 = no no-carry behaviour (default), 1 = no carry (resolved during demand planning), 2 = hard no carry.</li>
+<li><strong>How it is resolved:</strong> at two levels — during demand planning, and by push planning after demand planning.</li>
+</ul>
+<p><strong>Points to note from the documentation:</strong></p>
+<ul>
+<li><strong>Production edges:</strong> where an item has several production edges, edges with a no-carry node upstream are planned first, whatever their configured priorities.</li>
+<li><strong>BOH and ER:</strong> existing stock at a no-carry node is pushed downstream, subject to downstream capacity, violating demand build-ahead if needed.</li>
+<li><strong>Safety stock and no carry on one node:</strong> no carry is honoured.</li>
+</ul>
+<p><strong>Key takeaway:</strong> no carry = material passes through in the same bucket (local BAL = 0), set with No Build Ahead Measure Name (1 = no carry, 2 = hard no carry).</p>`,
+    tip: 'One line: "No carry = nothing stocked at the node; material is pushed downstream in the same bucket via a local build-ahead limit of zero. Configure with No Build Ahead Measure Name (0/1/2)."' },
+  { q: 'When can material at a no-carry node actually be pushed downstream, and why should lot sizes not sit on the activities producing into it?',
+    a: `<p><strong>The push during demand planning only happens when there are demands downstream to take the material; without them, it stays at the node. And because lot sizes can make an activity produce more than downstream demand needs, lot sizes should be placed downstream of a no-carry node, not on activities producing into it.</strong></p>
+<p><strong>How the push works:</strong></p>
+<ul>
+<li><strong>During demand planning:</strong> material can only be pushed to respect no carry if there are demands to plan downstream.</li>
+<li><strong>No new upstream production:</strong> the solver will not create extra upstream production just to make a push work with a downstream lot size.</li>
+<li><strong>After demand planning:</strong> push planning and, with <code>Minimize NoCarry Violations</code>, excess clean-up try to resolve what is left.</li>
+</ul>
+<p><strong>Example (from the documentation):</strong> a no-carry node holds 550 units of excess. The downstream lot size is a multiple of 100 and the downstream demand is 350. The solver consumes 400 (the next multiple of 100) and 150 units remain at the node. It will not create 50 more units upstream to push another 200.</p>
+<p><strong>Why lot sizes belong downstream:</strong> if a lot size on the producing activity creates more than downstream demand needs, the surplus stays at the no-carry node with nowhere to go, violating no carry.</p>
+<p><strong>Key takeaway:</strong> no downstream demand, no push; and keep lot sizes downstream of no-carry nodes.</p>`,
+    tip: 'Push needs downstream demand. The 550 / multiple-100 / demand-350 example leaves 150 behind, and the solver won\'t make extra upstream supply to fix it. Lot sizes go downstream of the no-carry node.' },
+  { q: 'What is "Soft NoCarry", and when would you use it instead of the normal no-carry setting?',
+    a: `<p><strong>Soft NoCarry turns off no-carry resolution during demand planning for a node and leaves it to the post-planning clean-up. It exists because pushing material during demand planning can change the inventory profile so much that safety stock targets become hard to meet later.</strong></p>
+<table>
+<tr><th></th><th>No carry (No Build Ahead = 1)</th><th>Soft NoCarry</th></tr>
+<tr><td>Resolved during demand planning</td><td>Yes</td><td>No</td></tr>
+<tr><td>Resolved after planning</td><td>Push planning / clean-up</td><td>Only during excess clean-up, when <code>Minimize NoCarry Violations</code> is TRUE</td></tr>
+<tr><td>Configured by</td><td><code>No Build Ahead Measure Name</code></td><td>Boolean <code>Soft NoCarry Measure Name</code> (Inventory tab, Material Node grain)</td></tr>
+</table>
+<p><strong>Rules:</strong></p>
+<ul>
+<li><strong>Both set on one node:</strong> No Build Ahead wins, so no-carry resolution runs during demand planning too.</li>
+<li><strong>Prerequisite:</strong> with Soft NoCarry = TRUE, <code>Minimize NoCarry Violations</code> must be enabled for the clean-up to consider the node.</li>
+<li><strong>Limitation:</strong> with Soft NoCarry some violations may not be resolved, and that excess stays at the node until the end of the horizon.</li>
+</ul>
+<p><strong>When to use it:</strong> at cross-docking or co-manufacturing locations where no-carry pushes during demand planning would disturb later safety stock planning.</p>
+<p><strong>What is the trade-off?</strong> Safety stock planning is protected, at the cost of possibly leaving some no-carry violations unresolved.</p>
+<p><strong>Key takeaway:</strong> Soft NoCarry = resolve no carry only in post-planning clean-up (with Minimize NoCarry Violations), to protect safety stock planning.</p>`,
+    tip: 'Soft NoCarry skips no-carry pushes during demand planning; clean-up handles it later if Minimize NoCarry Violations is on. No Build Ahead beats Soft NoCarry on the same node.' },
 ];
 
 // ── Grounded teaching scenario: a node over W1..W7 ────────────────────────────
