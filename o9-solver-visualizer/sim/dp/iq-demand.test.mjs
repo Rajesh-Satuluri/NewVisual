@@ -289,3 +289,39 @@ test('B4 dp-fva: step-by-step value added', async () => {
   assert.deepEqual([pc(f.salesVsStat), f.salesWorse.length, pc(f.mktVsStat), pc(f.kidsStat), pc(f.kidsMkt), pc(f.noSalesVsStat, 2)], [-5.5, 10, -1.8, 7.8, 12.2, -0.52]);
   quotes(await answers('fva'), ['<td>17.0%</td>', '<td>8.0%</td><td>+8.9 pts vs naïve</td>', '<td>8.5%</td><td>−0.44 pts vs stat</td>', '<strong>−0.44</strong>', '<strong>5</strong> of 11', '5.9% against 7.1%', '<strong>−5.5</strong>', '<strong>10 of 11</strong>', '<strong>−1.8</strong>', '7.8% → 12.2%', '<strong>−0.52</strong>', 'from <strong>7.8%</strong> to <strong>12.2%</strong>']);
 });
+
+test('B5 dp-top-down-bottom-up: approaches scored at every level', async () => {
+  const f = (await load('top-down-bottom-up')).FACTS(), A = f.all;
+  const row = a => ['total', 'item', 'item-location', 'leaf'].map(l => pc(A[a][l].wmape));
+  assert.deepEqual(row('topdown'), [5.1, 27.0, 27.3, 27.6]);
+  assert.deepEqual(row('middle'), [2.5, 9.7, 11.4, 13.2]);
+  assert.deepEqual(row('bottomup'), [3.5, 10.3, 12.1, 13.3]);
+  assert.deepEqual([pc(A.hybrid.total.wmape), pc(A.hybrid.item.wmape), f.hybridTotalEqualsTopdown], [5.1, 10.8, true]);
+  assert.deepEqual([f.bestTotal, f.bestItem, f.bestItemLoc, f.bestLeaf], ['middle', 'middle', 'middle', 'middle']);
+  assert.ok(f.perCut.some(c => c.bestTotal === 'bottomup'));
+  assert.deepEqual([r(f.tdItemRatio, 1), pc(f.cityTD), pc(f.cityBU), pc(f.helmetTD), pc(f.helmetBU), pc(f.maxGap), f.months], [2.6, 27.1, 9.7, 23.2, 5.1, 9.1, 12]);
+  quotes(await answers('top-down-bottom-up'), ['<strong>27.0%</strong>', '<strong>10.3%</strong>', '<strong>2.6×</strong>', '27.1% against 9.7%', '<td>5.1%</td><td>27.0%</td><td>27.3%</td><td>27.6%</td>', '<td>2.5%</td><td>9.7%</td><td>11.4%</td><td>13.2%</td>', '<td>3.5%</td><td>10.3%</td><td>12.1%</td><td>13.3%</td>', '(<strong>5.1%</strong>)', '(<strong>10.8%</strong>)', '<strong>9.1%</strong>', 'scores <strong>5.1%</strong>', 'scores <strong>2.5%</strong>', 'bottom-up <strong>3.5%</strong>', '23.2% against 5.1%']);
+});
+
+test('B5 dp-disaggregation: mix windows, profiles and the course mix arithmetic', async () => {
+  const f = (await load('disaggregation')).FACTS(), w = f.worked;
+  assert.deepEqual([pc(f.onlineShare3, 0), pc(f.onlineShare12, 0), pc(f.onlineShareAll, 0), f.cityBest, pc(f.cityErr3), pc(f.cityErr36)], [25, 21, 19, 3, 6.6, 10.4]);
+  assert.deepEqual([pc(f.helmetErr1), pc(f.helmetErr36), f.helmetBest, f.partsBest, pc(f.partsSeas1)], [6.8, 4.9, 30, 1, 59.6]);
+  assert.deepEqual([pc(f.cityFlat12, 0), pc(f.cityJanSeas, 0), pc(f.cityJulSeas, 0), pc(f.bikesSeas1), pc(f.bikesBestFlat)], [49, 39, 63, 11.3, 17.7]);
+  assert.deepEqual([pc(f.cityRecGap), pc(w.all.C), pc(w.last2.C)], [5.1, 23.8, 27.5]);
+  // the course's mix example: weekly shares weighted 0.1/0.2/0.3/0.4 reproduce its 0.252 / 0.496
+  const mix = kids => kids.map((k, i) => [0.1, 0.2, 0.3, 0.4][i] * k / [10, 11, 12, 13][i]).reduce((a, b) => a + b, 0);
+  assert.deepEqual([r(mix([3, 3, 3, 3]), 3), r(mix([4, 5, 6, 7]), 3)], [0.252, 0.496]);
+  assert.deepEqual([r(14 * 0.252, 3), r(14 * 0.496, 3)], [3.528, 6.944]);
+  quotes(await answers('disaggregation'), ['<strong>0.252</strong>', '<strong>0.496</strong>', '<strong>3.528</strong>', '<strong>6.944</strong>', 'up to <strong>5.1%</strong>', '25% of CITY-BIKE over the last 3 months, 21% over 12, 19% over 36', '6.6% error vs 10.4% at 36', '6.8% error with 1 month, 4.9% with 36', '30-month window', 'worst (59.6%)', '49% every month', '39% in January, 63% in July (11.3% error vs 17.7% flat)', '(<strong>23.8%</strong>)', '(<strong>27.5%</strong>)']);
+});
+
+test('B5 dp-consensus: weights, bias and out-of-sample blends', async () => {
+  const f = (await load('consensus')).FACTS(), W = f.worked;
+  assert.deepEqual([W.err, W.inv], [{ stat: 0.08, sales: 0.16, marketing: 0.1 }, { stat: 12.5, sales: 6.25, marketing: 10 }]);
+  assert.deepEqual([pc(W.weights.stat), pc(W.weights.sales), pc(W.weights.marketing)], [43.5, 21.7, 34.8]);
+  assert.deepEqual([pc(f.oos.default.raw), pc(f.oos.default.debiased), pc(f.oos.learned.raw), pc(f.oos.learned.debiased), pc(f.oos.stat.raw), pc(f.oos.stat.debiased)], [10.3, 10.0, 10.4, 10.3, 9.5, 9.6]);
+  assert.deepEqual([f.statBeatsDefault, f.n, f.defaultW], [7, 11, { stat: 0.5, sales: 0.25, marketing: 0.25 }]);
+  assert.deepEqual([pc(f.streamBias.sales), f.salesHigh, pc(f.streamErr.sales), pc(f.streamErr.stat), pc(f.streamBias.marketing), pc(f.kidsMktBias)], [10.6, 11, 13.5, 8.0, 2.0, 7.9]);
+  quotes(await answers('consensus'), ['<strong>10.3%</strong>', '<strong>9.5%</strong>', '<strong>7 of 11</strong>', '<td>8%</td><td>12.5</td><td>43.5%</td>', '<td>16%</td><td>6.25</td><td>21.7%</td>', '<td>10%</td><td>10</td><td>34.8%</td>', '<td>10.3%</td><td>10.0%</td>', '<td>10.4%</td><td>10.3%</td>', '<td>9.5%</td><td>9.6%</td>', '<strong>+10.6%</strong>', '<strong>11 of 11</strong>', '<strong>13.5%</strong>', '<strong>8.0%</strong>', '(+2.0%)', '<strong>+7.9%</strong>']);
+});

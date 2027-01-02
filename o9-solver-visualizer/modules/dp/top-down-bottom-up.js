@@ -120,16 +120,59 @@ export function FACTS() {
 
 export const IQ = [
   { q: 'Compare top-down and bottom-up forecasting. When would you use each?',
-    a: '<strong>Top-down</strong> forecasts an aggregate — total market or a product family — and splits it down by mix percentages. It is fast, uses the most stable series, and suits new markets or launches where you size the market, estimate your share and adjust for your strengths and weaknesses. Its weakness is the split: a static mix cannot carry SKU-specific seasonality, trend or launches, so lower-level accuracy suffers. <strong>Bottom-up</strong> forecasts every SKU-location and sums up. It captures local trends and seasonal swings and lets the people closest to the customer contribute, but it is slower, needs systems and data for every item, and small series are noisy. In practice the choice is decided by measuring accuracy at the level where decisions are taken.',
+    a: `<p><strong>Top-down forecasts an aggregate, such as the total market or a product family, and splits it down by mix percentages. Bottom-up forecasts every SKU (or SKU × location) and adds them up. Top-down is fast and stable at the top but weak below it; bottom-up captures local patterns but takes more effort and its small series are noisy.</strong></p>
+<table>
+<tr><th></th><th>Top-down</th><th>Bottom-up</th></tr>
+<tr><td>How</td><td>Forecast the aggregate, split by mix</td><td>Forecast each SKU, sum up</td></tr>
+<tr><td>Course example</td><td>A launch: start with market size, estimate market share, adjust for strengths and weaknesses</td><td>Departments forecast their own SKUs</td></tr>
+<tr><td>Strength</td><td>Fast; uses the steadiest series</td><td>Captures trends and seasonal swings at a granular level</td></tr>
+<tr><td>Weakness</td><td>A static split cannot carry SKU-specific patterns</td><td>Takes longer; needs forecasts, systems and resources for every item</td></tr>
+</table>
+<p><strong>When to use it:</strong> top-down for new markets and launches where you size the opportunity, and for long-range totals; bottom-up where SKUs have their own seasonality or large swings, which the course notes it suits.</p>
+<p><strong>Example (this module: hold-out WMAPE, 12 months over three origins, each approach a full engine run):</strong> at item level, top-down scores <strong>27.0%</strong> against <strong>10.3%</strong> bottom-up, <strong>2.6×</strong> the error. On CITY-BIKE it is 27.1% against 9.7%, because a static split cannot carry the city bike's summer peak.</p>
+<p><strong>Key takeaway:</strong> top-down's weak point is the split, bottom-up's is noise and effort; choose by measuring accuracy at the level where decisions are made.</p>`,
     tip: 'Name the split as top-down\'s weak point and noise/effort as bottom-up\'s, then say "measure at the decision level".' },
   { q: 'What is middle-out, and why do many companies forecast there?',
-    a: 'Middle-out picks a level in the middle of the hierarchy — often item × location or item × customer group — makes the statistical forecast there, <em>sums up</em> for reporting and <em>splits down</em> by mix for execution. It keeps enough volume per series for the models to find signal, while each series is still homogeneous enough that its own seasonality and trend are modelled instead of being averaged away. In the hold-out on this tool\'s data the middle-out run is the best or near-best at item level and below; the run made at the total is competitive only at the total.',
-    tip: 'Middle-out = "sum up and split down from a planning level". Mention homogeneity, not just volume.' },
+    a: `<p><strong>Middle-out makes the statistical forecast at a level in the middle of the hierarchy, often item × location, then adds up for reporting and splits down by mix for execution. It keeps enough volume per series for the models to find signal, while each series is still uniform enough that its own season and trend are modelled rather than averaged away.</strong></p>
+<ul>
+<li><strong>Enough volume:</strong> unlike the leaves, each series is large enough to be stable.</li>
+<li><strong>Still uniform:</strong> unlike the total, each series has one seasonal shape and one trend.</li>
+<li><strong>Up and down:</strong> summed for reporting levels, split by mix to leaves such as channel.</li>
+</ul>
+<p><strong>Example (this module's hold-out):</strong></p>
+<table>
+<tr><th>Approach</th><th>Total</th><th>Item</th><th>Item × DC</th><th>Leaf</th></tr>
+<tr><td>Top-down (from total)</td><td>5.1%</td><td>27.0%</td><td>27.3%</td><td>27.6%</td></tr>
+<tr><td>Middle-out (item × location)</td><td>2.5%</td><td>9.7%</td><td>11.4%</td><td>13.2%</td></tr>
+<tr><td>Bottom-up (from leaf)</td><td>3.5%</td><td>10.3%</td><td>12.1%</td><td>13.3%</td></tr>
+</table>
+<p>Middle-out is best at every level here. That is a result on this data, not a law: on one of the three origins bottom-up gives the best total.</p>
+<p><strong>Key takeaway:</strong> middle-out means sum up and split down from a planning level chosen for both volume and uniformity.</p>`,
+    tip: 'Middle-out = "sum up and split down from a planning level". Mention uniformity, not just volume.' },
   { q: 'What does "check and balance" between top-down and bottom-up mean in practice?',
-    a: 'Run both and compare them at an agreed level. Finance or leadership produce a top-down number (market size × share, budget targets); planners produce a bottom-up number from SKU forecasts. Where the two totals differ by more than a tolerance, the gap is a question: is the top-down view missing a launch or a lost customer, or is the bottom-up view carrying optimism or sandbagging? After the review the agreed number is pushed through the hierarchy by <strong>reconciliation</strong> — usually keeping the bottom-up mix and scaling it to the agreed total, or keeping the total and adjusting the split.',
-    tip: 'Say what happens to the gap (investigate, then reconcile proportionally) — not just "compare them".' },
+    a: `<p><strong>Run both views and compare them at an agreed level. The course presents the hybrid of top-down and bottom-up as a check-and-balance process: where the two totals differ by more than a tolerance, the gap is a question to investigate before the number is committed, and the agreed number is then pushed through the hierarchy.</strong></p>
+<ol>
+<li><strong>Top-down view:</strong> leadership, finance or a market model, such as market size × share or a growth target.</li>
+<li><strong>Bottom-up view:</strong> the sum of SKU × location forecasts after planner review.</li>
+<li><strong>Gap beyond tolerance:</strong> is the top-down view missing a launch or a lost customer? Is the bottom-up view carrying optimism or sandbagging? Owners explain it.</li>
+<li><strong>Reconcile:</strong> push the agreed number through the hierarchy so every level adds up, usually keeping the bottom-up mix and scaling it to the agreed total.</li>
+</ol>
+<p><strong>Example (this module):</strong> the "hybrid" approach keeps the bottom-up shape and the top-down level, so its total equals the top-down total (<strong>5.1%</strong>) while its item-level error (<strong>10.8%</strong>) is close to bottom-up's. On the hold-out, the top-down and bottom-up totals were never more than <strong>9.1%</strong> apart in any month. Agreement does not prove both right, since they can share a blind spot, but a large gap reliably signals that one view is missing something.</p>
+<p><strong>Key takeaway:</strong> compare, investigate the gap, then reconcile proportionally.</p>`,
+    tip: 'Say what happens to the gap (investigate, then reconcile proportionally), not just "compare them".' },
   { q: 'Is a forecast made at a higher level always more accurate?',
-    a: 'At its own level a higher-level series is smoother, so its error is usually lower — but that is not the question. A total forecast has to be split before anyone can act on it, and the split adds error; and summing many well-modelled lower-level forecasts can give a <em>better</em> total than forecasting the total directly, because each series\' own seasonality and trend are captured. On this tool\'s hold-out the bottom-up and middle-out totals beat the direct total forecast. Accuracy is not monotone in the level; compare approaches at the level where the decision is made.',
+    a: `<p><strong>At its own level a higher-level series is smoother, so its own error is usually lower. But that is the wrong comparison: a total forecast has to be split before anyone can act on it, and the split adds error; and adding up well-modelled lower-level forecasts can even give a better total than forecasting the total directly.</strong></p>
+<ul>
+<li><strong>At its own level:</strong> aggregation smooths noise, so error tends to fall.</li>
+<li><strong>At the decision level:</strong> the aggregate forecast must be split, and the split cannot know each item's own seasonality or trend.</li>
+<li><strong>Not monotone:</strong> summing pieces that each carry their own pattern can beat one model of the mixed total.</li>
+</ul>
+<p><strong>Example (this module: every run scored at every level):</strong></p>
+<ul>
+<li><strong>At the total:</strong> the direct total forecast scores <strong>5.1%</strong>; middle-out summed up scores <strong>2.5%</strong> and bottom-up <strong>3.5%</strong>. Both beat forecasting the total directly.</li>
+<li><strong>At item level:</strong> the total forecast split down scores <strong>27.0%</strong>; on HELMET it is 23.2% against 5.1% bottom-up.</li>
+</ul>
+<p><strong>Key takeaway:</strong> avoid "aggregate is always better"; compare approaches at the level where the decision is made.</p>`,
     tip: 'Avoid "aggregate is always better". Quote the direction from data and the level at which it was measured.' },
 ];
 

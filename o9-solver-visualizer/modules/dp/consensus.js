@@ -121,17 +121,72 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'What is a consensus forecast and why do companies bother with it?',
-    a: 'A consensus forecast is the single number that demand planning, sales, marketing, finance and supply agree to plan against for each item, location and period. Each function sees part of the picture — the statistical model sees history, sales sees customers, marketing sees promotions and launches, finance sees targets — and the consensus combines that information into one forecast everyone commits to. The value is alignment (one number instead of departmental versions) and, if done well, accuracy; whether it actually adds accuracy is measured with Forecast Value Added.',
+    a: `<p><strong>A consensus forecast is the single number that demand planning, sales, marketing, finance and supply agree to plan against. Each function sees part of the picture; the consensus combines that information into one forecast everyone commits to. Whether it also adds accuracy has to be measured, with forecast value added.</strong></p>
+<ul>
+<li><strong>Statistical model:</strong> sees history and the drivers it is given.</li>
+<li><strong>Sales:</strong> sees customers, listings and deals.</li>
+<li><strong>Marketing:</strong> sees promotions and launches.</li>
+<li><strong>Finance:</strong> sees budgets and targets.</li>
+</ul>
+<p><strong>Why bother:</strong> alignment, one number instead of departmental versions, and, when done well, a more accurate forecast.</p>
+<p><strong>The risks (from the course):</strong> inputs from different departments may be biased, while some value-adding inputs may be ignored.</p>
+<p><strong>Example (this module's engine data, 11 series, learn weights on one half of the track record, score on the next):</strong> the engine's default blend (stat 50%, sales 25%, marketing 25%) scores <strong>10.3%</strong> WMAPE, while the statistical forecast alone scores <strong>9.5%</strong> and beats the blend on <strong>7 of 11</strong> series. The simulated inputs add bias and little the model does not already know, so consensus here aligns the company but costs accuracy.</p>
+<p><strong>Key takeaway:</strong> one number everyone commits to, and a measurement of whether it adds value.</p>`,
     tip: 'Say "one number everyone commits to", then immediately "and we measure whether it adds value".' },
   { q: 'How would you weight the inputs to a consensus forecast?',
-    a: 'By track record. Score each stream — stat, sales, marketing — on the same past periods at the same lag and give it a weight that falls with its error, for example proportional to 1 / WMAPE, so the most consistently accurate stream gets the most weight. Two cautions. First, learn the weights on one period and check them on a later one: weights fitted and scored on the same months flatter themselves. Second, fix bias before weighting: a stream that is reliably 12% high carries information once you divide the 12% out, while a weighted average of a biased stream simply imports part of the bias.',
-    tip: 'Mention out-of-sample checking of the weights and bias correction — that is what separates a strong answer.' },
+    a: `<p><strong>By track record. The course says the departments with the most consistent and accurate forecasts over time get the most weight. Score each input on the same past periods at the same lag, give it a weight that falls with its error, learn the weights on one period and check them on a later one, and correct bias before weighting.</strong></p>
+<ul>
+<li><strong>Weight ∝ 1 / error:</strong> for example proportional to 1 / WMAPE, normalised to sum to 1.</li>
+<li><strong>Learn on one period, score on the next:</strong> weights fitted and scored on the same months flatter themselves.</li>
+<li><strong>Fix bias first:</strong> a stream that is reliably 10% high carries information once the 10% is divided out; weighting it as it is imports part of the bias.</li>
+</ul>
+<p><strong>Example (this module's worked weights):</strong></p>
+<table>
+<tr><th>Input</th><th>Past WMAPE</th><th>1 / WMAPE</th><th>Weight</th></tr>
+<tr><td>Statistical</td><td>8%</td><td>12.5</td><td>43.5%</td></tr>
+<tr><td>Sales</td><td>16%</td><td>6.25</td><td>21.7%</td></tr>
+<tr><td>Marketing</td><td>10%</td><td>10</td><td>34.8%</td></tr>
+</table>
+<p><strong>Example (this module's engine data, scored on the later half):</strong></p>
+<table>
+<tr><th>Weighting</th><th>No bias correction</th><th>With bias correction</th></tr>
+<tr><td>Engine default (50/25/25)</td><td>10.3%</td><td>10.0%</td></tr>
+<tr><td>Learned ∝ 1 / WMAPE</td><td>10.4%</td><td>10.3%</td></tr>
+<tr><td>Stat only</td><td>9.5%</td><td>9.6%</td></tr>
+</table>
+<p>Bias correction helps the blends, and track-record weights learned on six months are not magic: a few months make a noisy weight.</p>
+<p><strong>Key takeaway:</strong> weight by out-of-sample track record, after removing each input's bias.</p>`,
+    tip: 'Mention out-of-sample checking of the weights and bias correction: that is what separates a strong answer.' },
   { q: 'What goes wrong in consensus meetings, and how do you run a good one?',
-    a: 'Typical failures: inputs are biased (sales optimism to secure supply, or sandbagging to beat quota), the most senior voice wins, people anchor on last cycle\'s number, value-adding inputs are ignored, and the meeting debates every SKU. A good meeting is prepared and exception-based: the statistical forecast and each input are published in advance with their track records and bias; the agenda covers only the items and periods where the inputs disagree beyond a threshold or where an event is coming; every override must state its assumption; the agreed number is recorded with its owner; and FVA is reviewed afterwards so the process learns.',
+    a: `<p><strong>Inputs arrive biased, the most senior voice wins, people anchor on last cycle's number, useful inputs are ignored, and the meeting debates every SKU. A good meeting is prepared and exception-based, and every change is owned, justified and measured afterwards.</strong></p>
+<p><strong>What goes wrong:</strong></p>
+<ul>
+<li><strong>Biased inputs:</strong> sales optimism to secure supply, or sandbagging to beat a quota. The course warns that department inputs may be biased and that value-adding inputs may be ignored.</li>
+<li><strong>Seniority and anchoring:</strong> the loudest or most senior view, or last cycle's number, sets the outcome.</li>
+<li><strong>No focus:</strong> time spent on every line instead of the real disagreements.</li>
+</ul>
+<p><strong>How to run a good one:</strong></p>
+<ol>
+<li><strong>Publish in advance:</strong> the statistical forecast and each input, with its track record and bias.</li>
+<li><strong>Exceptions only:</strong> discuss the items and periods where inputs disagree beyond a threshold, or where an event is coming.</li>
+<li><strong>State assumptions:</strong> every override says what it assumes.</li>
+<li><strong>Record an owner:</strong> for the agreed number and each change.</li>
+<li><strong>Review afterwards:</strong> forecast value added in a post-game analysis, so the process learns.</li>
+</ol>
+<p><strong>Key takeaway:</strong> exception-based, assumptions stated, owners recorded, results measured.</p>`,
     tip: 'Use the words exception-based, assumptions, owner and post-game analysis.' },
   { q: 'Your sales team\'s forecast is consistently 12% above actuals. What do you do?',
-    a: 'Do not just ignore it. Quantify the bias over a stable window, feed it back to the team, and in the meantime correct for it — divide their input by 1.12 before it enters the consensus, or reduce its weight. Then ask why: is it to secure allocation in a constrained market, a target being passed off as a forecast, or optimism about a deal pipeline? Separate the target from the forecast, and keep the sales input where it carries information the model lacks — customer events, wins and losses — measuring its value with FVA.',
-    tip: 'Correct, feed back and fix the incentive — three steps, not one.' },
+    a: `<p><strong>Do not simply ignore it. Measure the bias over a stable period, feed it back, and correct for it, for example by dividing their input by 1.12 before it enters the consensus or reducing its weight. Then find out why, and fix the incentive behind it.</strong></p>
+<ol>
+<li><strong>Correct:</strong> divide by 1.12 (or whatever the measured bias is), or reduce the weight until the bias falls.</li>
+<li><strong>Feed back:</strong> show the team its own bias, cycle by cycle.</li>
+<li><strong>Find the cause:</strong> securing allocation in a constrained market, a target presented as a forecast, or optimism about a deal pipeline.</li>
+<li><strong>Fix the incentive:</strong> separate the sales target from the demand forecast.</li>
+<li><strong>Keep what is useful:</strong> sales input on customer events, wins and losses carries information the model lacks; measure its value with FVA.</li>
+</ol>
+<p><strong>Example (this module's engine data):</strong> the simulated sales stream runs <strong>+10.6%</strong> high across the portfolio and is too high on <strong>11 of 11</strong> series, with a WMAPE of <strong>13.5%</strong> against <strong>8.0%</strong> for the statistical forecast. Marketing is close to unbiased overall (+2.0%), but on KIDS-BIKE @ DC-NORTH it runs <strong>+7.9%</strong> because it adds a promotion lift the model already includes.</p>
+<p><strong>Key takeaway:</strong> correct, feed back, and fix the incentive: three steps, not one.</p>`,
+    tip: 'Correct, feed back and fix the incentive: three steps, not one.' },
 ];
 
 export function mount(container) {

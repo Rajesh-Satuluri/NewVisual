@@ -149,17 +149,58 @@ export function workedExample() {
 
 export const IQ = [
   { q: 'How do you disaggregate a forecast made at a higher level?',
-    a: 'With a <strong>mix (proportional) profile</strong>: each child\'s share of the parent over a chosen history window, <code>share<sub>i</sub> = Σ child<sub>i</sub> ÷ Σ parent</code> over the window, then <code>child forecast = parent forecast × share</code>. The shares sum to 1, so the children always add back to the parent. Choices that matter: the <strong>window</strong> (short tracks a drifting mix but is noisy; long is stable but stale), whether the profile is <strong>flat or time-phased</strong> (same month last year carries different seasonal shapes), how to handle children with no history (launches, new stores — use an assumed or analogue share), and what to do when the window has no volume at all (split equally or fall back to a longer window).',
-    tip: 'Give the formula, then the window trade-off, then the edge cases — launches and zero windows.' },
+    a: `<p><strong>With a mix (proportional) profile: each child's share of the parent over a chosen history window, then child forecast = parent forecast × share. The shares add to 1, so the children always add back to the parent.</strong></p>
+<ul>
+<li><strong>Share:</strong> share<sub>i</sub> = Σ child<sub>i</sub> ÷ Σ parent over the window.</li>
+<li><strong>Window:</strong> short tracks a drifting mix but is noisy; long is stable but can be stale.</li>
+<li><strong>Flat or time-phased:</strong> one share for every period, or a share per period (for example the same month last year) when children have different seasonal shapes.</li>
+<li><strong>Edge cases:</strong> children with no history (launches, new stores) need an assumed or analogue share; a window with no volume needs a fallback, such as a longer window or an equal split.</li>
+</ul>
+<p><strong>Example (the course's mix calculation):</strong> a product group's weekly consensus is 10, 11, 12 and 13, and its three SKUs had 3, 3, 3, 3 / 3, 3, 3, 3 / 4, 5, 6, 7. The averaged mix is <strong>0.252</strong>, <strong>0.252</strong> and <strong>0.496</strong>. With a week-5 consensus of 14, the SKU forecasts are 14 × 0.252 = <strong>3.528</strong>, 3.528 and 14 × 0.496 = <strong>6.944</strong>, adding back to 14.</p>
+<p><strong>Key takeaway:</strong> give the formula, then the window choice, then the edge cases: launches and empty windows.</p>`,
+    tip: 'Give the formula, then the window trade-off, then the edge cases: launches and zero windows.' },
   { q: 'What is the difference between disaggregation and reconciliation?',
-    a: '<strong>Disaggregation</strong> creates the lower-level numbers from a higher-level forecast — the children have no forecast of their own, so they get the parent × mix. <strong>Reconciliation</strong> starts with forecasts at both levels that do not add up and forces consistency — typically scaling the children proportionally so that, month by month, they sum to the parent, which keeps each child\'s own shape while adopting the parent\'s level. Reconciliation is what you use when the children have useful patterns of their own; plain disaggregation when they are too noisy to forecast.',
+    a: `<p><strong>Disaggregation creates lower-level numbers from a higher-level forecast: the children have no forecast of their own, so each gets parent × mix. Reconciliation starts with forecasts at both levels that do not add up, and forces them to agree, typically by scaling the children proportionally so they sum to the parent in every period.</strong></p>
+<table>
+<tr><th></th><th>Disaggregation</th><th>Reconciliation</th></tr>
+<tr><td>Starting point</td><td>A parent forecast only</td><td>Forecasts at both levels</td></tr>
+<tr><td>Children get</td><td>Parent × mix</td><td>Their own shape, scaled to the parent's level</td></tr>
+<tr><td>Use when</td><td>Children are too noisy to forecast</td><td>Children have useful patterns of their own</td></tr>
+</table>
+<p><strong>Example (this module, CITY-BIKE):</strong> the four leaf forecasts, each made by its own best-fit model, differ from the item-level forecast by up to <strong>5.1%</strong> in a month. Reconciliation scales them so they add up exactly, while each leaf keeps its own shape.</p>
+<p><strong>Key takeaway:</strong> disaggregation when the children have no forecast; reconciliation when both levels have one and must agree.</p>`,
     tip: 'Disaggregation = children have no forecast; reconciliation = both levels have one and you make them agree.' },
   { q: 'How would you choose the history window for a disaggregation profile?',
-    a: 'Measure it. For each candidate window, go back to past origins, split the <em>actual</em> parent by the shares that window would have produced, and score the children against their actuals. That isolates the mix error from the parent forecast error. A drifting mix (channel shift to online, a DC gaining share) wants a short window; a stable mix wants a long one so noise averages out; a launch inside the parent wants a window that excludes the pre-launch months; children with different seasonality want a time-phased profile. Different parts of the hierarchy can — and should — use different windows; that is what a flexible window is for.',
-    tip: 'Say "isolate the mix error by splitting the actual parent" — it shows you know how to test it.' },
+    a: `<p><strong>Measure it. For each candidate window, go back to past points in time, split the <em>actual</em> parent by the shares that window would have given, and score the children against their actuals. Splitting the actual parent isolates the mix error from the parent's forecast error.</strong></p>
+<ul>
+<li><strong>Drifting mix:</strong> a short window.</li>
+<li><strong>Stable mix:</strong> a long window, so noise averages out.</li>
+<li><strong>A launch inside the parent:</strong> a window that excludes the pre-launch months.</li>
+<li><strong>Children with different seasonality:</strong> a time-phased profile.</li>
+<li><strong>Per node:</strong> different parts of the hierarchy can use different windows.</li>
+</ul>
+<p><strong>Example (this module):</strong></p>
+<table>
+<tr><th>Case</th><th>What happened</th><th>Best choice</th></tr>
+<tr><td>CITY-BIKE online share, drifting up</td><td>25% of CITY-BIKE over the last 3 months, 21% over 12, 19% over 36</td><td>3-month window (6.6% error vs 10.4% at 36)</td></tr>
+<tr><td>HELMET DC split, stable</td><td>6.8% error with 1 month, 4.9% with 36</td><td>30-month window</td></tr>
+<tr><td>PARTS, with E-KIT launched in Y3</td><td>Pre-launch months say E-KIT's share is zero</td><td>1-month window; same month last year is worst (59.6%)</td></tr>
+<tr><td>BIKES, where only CITY-BIKE is seasonal</td><td>A flat mix gives CITY-BIKE 49% every month</td><td>Time-phased: 39% in January, 63% in July (11.3% error vs 17.7% flat)</td></tr>
+</table>
+<p><strong>Key takeaway:</strong> isolate the mix error by splitting the actual parent, and let each node have its own window.</p>`,
+    tip: 'Say "isolate the mix error by splitting the actual parent": it shows you know how to test it.' },
   { q: 'What is SKU-mix or ship-to-mix forecasting?',
-    a: 'Instead of forecasting every SKU or ship-to directly, forecast the more stable aggregate — a product group or an account — and forecast the <em>mix percentages</em> of its members separately. The mix itself can be averaged over a window or trended if it is drifting. The SKU forecast is the group forecast × the forecast mix, and the same idea extends down to ship-to locations. It improves efficiency because planners review a handful of group forecasts and mixes rather than thousands of noisy SKU lines.',
-    tip: 'Make the point that the mix is a series in its own right — it can be forecast, not just averaged.' },
+    a: `<p><strong>Instead of forecasting every SKU or ship-to location directly, forecast the steadier aggregate, such as a product group or an account, and forecast the mix percentages of its members. The SKU forecast is the group forecast × the mix; the course extends the same idea down to ship-to locations and across whole product groups.</strong></p>
+<ul>
+<li><strong>Group forecast:</strong> made where the signal is stable.</li>
+<li><strong>Mix forecast:</strong> the mix is a series in its own right; it can be averaged over a window, weighted toward recent periods, or trended if it is drifting.</li>
+<li><strong>Ship-to mix:</strong> the SKU forecast is split again to ship-to locations by their mix.</li>
+<li><strong>Why:</strong> the course notes it lets planners forecast effectively at granular levels and improves work efficiency: a handful of group forecasts and mixes to review instead of thousands of noisy lines.</li>
+</ul>
+<p><strong>Example (the course):</strong> group consensus 14 in week 5 × SKU mix 0.252, 0.252, 0.496 gives SKU forecasts of 3.528, 3.528 and 6.944; each SKU forecast is then split to its ship-to locations by their mix.</p>
+<p><strong>Example (this module, a mix that drifts):</strong> over four weeks item C has 96 of 404 units (<strong>23.8%</strong>); over the last two weeks 56 of 204 (<strong>27.5%</strong>). C is growing, so the short window gives it more next week; forecasting (trending) the share goes one step further.</p>
+<p><strong>Key takeaway:</strong> forecast the stable aggregate and the mix separately; the mix can be forecast, not just averaged.</p>`,
+    tip: 'Make the point that the mix is a series in its own right: it can be forecast, not just averaged.' },
 ];
 
 export function mount(container) {
