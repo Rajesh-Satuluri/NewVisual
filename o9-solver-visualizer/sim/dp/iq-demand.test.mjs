@@ -490,3 +490,71 @@ test('B8 dp-to-supply: forecast → supply plan → response', async () => {
   assert.deepEqual([f.d4.problemType, f.d4.at, f.d4.qtyShort], ['LeadTimePlanBeforeCurrent', 'ASSY-B', 30]);
   quotes(await answers('to-supply'), ['<strong>171</strong> units of Bike A and <strong>93</strong>', '171 − 80 = <strong>91</strong>', '93 − 70 = <strong>23</strong>', '<strong>87.1%</strong> on time, <strong>35</strong> units short', 'at ASSY-B', 'sends 339 units', '<strong>47.5%</strong>', '<strong>199</strong> short', '<td>171 → 91</td><td>93 → 23</td><td>88.3%</td><td>31</td>', '<td>175 → 95</td><td>97 → 27</td><td>87.1%</td><td>35</td>', '<td>210 → 130</td><td>117 → 47</td><td>70.3%</td><td>80</td>', '<strong>17</strong> units late']);
 });
+
+test('B9 cross-module answers: every quoted number still matches its engine', async () => {
+  const { IQ_CROSS } = await import('../../data/dp/iq-cross.js');
+  const X = i => IQ_CROSS[i - 1].a;
+  const F = async id => (await load(id)).FACTS();
+  const df = await F('data-foundation'), drv = await F('cml-drivers'), ce = await F('collab-exceptions'), fva = await F('fva');
+  const ts = await F('to-supply'), acc = await F('accuracy'), hc = await F('horizon-cycle'), hw = await F('holt-winters');
+  const seg = await F('segmentation'), jd = await F('judgment'), cons = await F('consensus'), bt = await F('backtesting');
+  const bf = await F('best-fit'), tdb = await F('top-down-bottom-up'), dis = await F('disaggregation'), mbe = await F('aggregate-mbe');
+  const ses = await F('ses'), tf = await F('time-fence'), st = await F('cml-strategy');
+  const m = await load('cml-objective');
+  const obj = m.FACTS(m.objectiveSummary(Object.fromEntries(m.OBJ.map(o => [o.key, runML(PANEL, m.ML_CFG(o.key))]))));
+  const ex = (await load('explainability')).FACTS(runML(PANEL, { focus: 'KIDS-BIKE@N1' }));
+  // X01
+  assert.deepEqual([df.events, df.counts.cleanse, df.counts.backtest, df.counts['best-fit']], [135, 3, 48, 11]);
+  quotes(X(1), ['<strong>135</strong> events', '<strong>3</strong> points', '405 → 133', '<strong>48</strong>', '<strong>11</strong> choices']);
+  // X02
+  assert.deepEqual([pc(drv.none), pc(drv.all)], [18.1, 14.0]);
+  quotes(X(2), ['<strong>18.1%</strong>', '<strong>14.0%</strong>']);
+  // X03
+  assert.deepEqual([r(ce.cityTs, 1), pc(fva.kidsStat), pc(fva.kidsMkt)], [-7.6, 7.8, 12.2]);
+  quotes(X(3), ['<strong>−7.6</strong>', '<strong>7.8%</strong>', '<strong>12.2%</strong>']);
+  // X04
+  assert.deepEqual([ts.stat.F.A, ts.stat.net.A, ts.consensus.kpi.onTimePct, ts.consensus.kpi.short], [171, 91, 87.1, 35]);
+  quotes(X(4), ['<strong>171</strong>', '<strong>91</strong>', '87.1% on time, 35 units short']);
+  // X05
+  assert.deepEqual([pc(acc.small.mape), pc(acc.small.wmape), pc(acc.bias.wmape), pc(acc.bias.bias), pc(hc.cityLag1), pc(hc.cityLag6)], [47.4, 6.7, 9.8, 9.8, 5.1, 6.8]);
+  quotes(X(5), ['<strong>47.4%</strong>', '<strong>6.7%</strong>', '<strong>9.8%</strong>', '<strong>+9.8%</strong>', '<strong>5.1%</strong>', '<strong>6.8%</strong>']);
+  // X06
+  assert.equal(hw.minLength, 26);
+  quotes(X(6), ['<strong>26</strong> months']);
+  // X07
+  assert.deepEqual([r(seg.spareAdi, 2), r(seg.spareCv2, 2), pc(obj.spare.tweedie), pc(obj.spare.regression)], [2.36, 0.11, 76.5, 82.1]);
+  quotes(X(7), ['<strong>25 of 36</strong>', 'ADI <strong>2.36</strong>', 'CV² <strong>0.11</strong>', '<strong>76.5%</strong>', '<strong>82.1%</strong>']);
+  // X08
+  assert.deepEqual([pc(jd.helmStat), pc(jd.helmUp10), jd.helmUp10Hurt, jd.helmUp10Hurt + jd.helmUp10Helped, pc(cons.streamBias.sales)], [6.2, 10.7, 9, 12, 10.6]);
+  quotes(X(8), ['<strong>6.2%</strong>', '<strong>10.7%</strong>', '<strong>9</strong> of 12', '<strong>+10.6%</strong>']);
+  // X10
+  assert.deepEqual([r(ex.promoPred, 1), r(ex.promoShap, 1), r(ex.promoBase, 1), r(ex.promoStepwise, 1), r(ex.promoBaseline, 1)], [63.0, 12.5, 47.1, 16.4, 46.6]);
+  quotes(X(10), ['forecast 63.0', '<strong>+12.5</strong> on a base of 47.1', '<strong>+16.4</strong> on a baseline of 46.6']);
+  // X11
+  assert.deepEqual([st.lags1, st.lags6, r(drv.southShort, 1), r(drv.southLong, 1)], [[1, 2, 3, 12], [6, 7, 8, 12], 42.2, 54.7]);
+  quotes(X(11), ['lags 1, 2, 3 and 12', 'lags 6, 7, 8 and 12', '<strong>42.2</strong>', '<strong>54.7</strong>']);
+  // X12
+  assert.deepEqual([pc(bt.helmetSpread.min), pc(bt.helmetSpread.max), bf.changed.length, bf.comparable], [1.8, 7.7, 3, 9]);
+  quotes(X(12), ['<strong>1.8%</strong>', '<strong>7.7%</strong>', '<strong>3 of 9</strong>']);
+  // X13
+  assert.deepEqual([hc.ebikeDecVersions, r(hc.ebikeDecLag6, 1), hc.ebikeDecActual, r(hc.ebikeDecLag1, 1)], [6, 96.7, 96, 106.8]);
+  quotes(X(13), ['<strong>6</strong> times', '(96.7)', '(96)', '(106.8)']);
+  // X14
+  assert.deepEqual([pc(tdb.all.topdown.item.wmape), pc(tdb.all.bottomup.item.wmape), pc(tdb.all.middle.item.wmape), pc(dis.cityErr3), pc(dis.cityErr36)], [27.0, 10.3, 9.7, 6.6, 10.4]);
+  quotes(X(14), ['<strong>27.0%</strong>', '<strong>10.3%</strong>', '<strong>9.7%</strong>', '<strong>6.6%</strong>', '<strong>10.4%</strong>']);
+  // X16
+  assert.deepEqual([df.northBefore, df.northAfter], [95, 137]);
+  quotes(X(16), ['<strong>95</strong> to <strong>137</strong>']);
+  // X17
+  assert.deepEqual([ce.total, pc(ce.pareto, 0), pc(mbe.pareto20, 0)], [20, 61, 43]);
+  quotes(X(17), ['<strong>20</strong> exceptions', '<strong>61%</strong>', '<strong>43%</strong>']);
+  // X19
+  assert.deepEqual([pc(ses.helmetHigh), pc(ses.helmetLow), r(tf.prev3, 1), r(tf.slushPlan, 1)], [11.7, 7.1, 225.8, 248.3]);
+  quotes(X(19), ['<strong>11.7%</strong>', '<strong>7.1%</strong>', '<strong>3 of 9</strong>', '(225.8 → 248.3)']);
+  // X21
+  assert.deepEqual([ex.topFeatureSplit, ex.topFeatureGain, pc(ex.promoGain)], ['lag_1', 'lag_12', 8.3]);
+  quotes(X(21), ['<strong>lag_1</strong>', '<strong>lag_12</strong>', '<strong>8.3%</strong>', '<strong>+16.4</strong>']);
+  // X22
+  assert.deepEqual([ts.d4.problemType, ts.d4.at, ts.peak.kpi.onTimePct, ts.peak.types], ['LeadTimePlanBeforeCurrent', 'ASSY-B', 47.5, ['CapacityShort']]);
+  quotes(X(22), ['at ASSY-B', '<strong>47.5%</strong>']);
+});
