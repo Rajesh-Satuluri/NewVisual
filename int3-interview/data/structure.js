@@ -303,6 +303,17 @@ window.INT3_STRUCTURE = {
        ]
       },
       {
+       "name": "Spark config: where it lives & how it is chosen",
+       "ids": [
+        "t04-40",
+        "t04-41",
+        "t04-42",
+        "t04-43",
+        "t04-44",
+        "t04-45"
+       ]
+      },
+      {
        "name": "Troubleshooting",
        "ids": [
         "t04-04",
@@ -319,7 +330,10 @@ window.INT3_STRUCTURE = {
         "t04-13",
         "t04-12",
         "t04-27",
-        "t04-28"
+        "t04-28",
+        "t04-46",
+        "t04-47",
+        "t04-48"
        ]
       }
      ]

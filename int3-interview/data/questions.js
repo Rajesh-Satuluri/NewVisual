@@ -130,7 +130,16 @@ window.INT3_QUESTIONS = {
     ["t04-36", "hard", "Why is the PySpark task deferred while Livy runs, and what does the triggerer do? Why does it matter when 24 IN pipelines start together?"],
     ["t04-37", "medium", "How is the Spark app name built (int3-<tenant>-0-<transformer>-<pipeline>-<hash>), and how do you use it to find the driver log?"],
     ["t04-38", "hard", "What is the '..._SparkTransform_Executor_Livy_...' Airflow connection, and what breaks if it is wrong after a migration or reprovision?"],
-    ["t04-39", "hard", "You cancel a pipeline while its Spark job is running. How does Int3 notice, and does the Spark job actually stop?"]
+    ["t04-39", "hard", "You cancel a pipeline while its Spark job is running. How does Int3 notice, and does the Spark job actually stop?"],
+    ["t04-40", "easy", "In your Int3 workspace, where do you see the Spark cluster configuration, and where do you see what a job actually ran with?"],
+    ["t04-41", "medium", "Spark ParamSet Schema vs the Spark runtime param set vs Spark profiles (XSmall to XLarge): what is each one?"],
+    ["t04-42", "medium", "How does a pipeline decide which Spark size its PySpark steps get, and what happens if it attaches no Spark profile?"],
+    ["t04-43", "medium", "How do you confirm which Spark configuration a job really ran with?"],
+    ["t04-44", "hard", "Read this profile: driver 8g/2 cores, executors 8g/2 cores, 6 instances, dynamic allocation 2–6, 300 shuffle partitions. What does it mean for the job?"],
+    ["t04-45", "medium", "How do you add a new Spark setting or create a custom Spark profile, and roll it out?"],
+    ["t04-46", "hard", "A colleague raised the memory in the default Spark param set to fix one slow pipeline. Next day the whole batch is slower. What happened, and what do you do?", "S"],
+    ["t04-47", "hard", "After you moved a pipeline to the XLarge profile, its Spark job sits in Starting for a long time. Why, and what do you do?", "S"],
+    ["t04-48", "hard", "Why would a project create a custom profile for its frequent small loads with the same memory as the default but 20 shuffle partitions and broadcast joins on?", "S"]
   ],
   t05: [
     ['t05-01','easy','What parameter types does Int3 support?'],
