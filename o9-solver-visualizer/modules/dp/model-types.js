@@ -69,14 +69,44 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'What is the difference between quantitative and qualitative forecasting, and when do you use each?',
-    a: '<strong>Quantitative</strong> models express the forecast as a function of numbers: either the series\' own past (<em>time-series</em> models — naïve, moving average, exponential smoothing, ARIMA) or external drivers (<em>causal</em> models — regression on price, promotions, leading indicators). <strong>Qualitative</strong> models rest on structured human judgment — executive opinion, the Delphi method, sales-force composite. Use quantitative when you have enough relevant, clean history; use qualitative when history is missing (a launch), too short, or no longer representative (a market shock, a new channel). In practice the two are combined: a statistical baseline plus judgment where the data cannot know something.',
-    tip: 'Name both quantitative sub-families (time series vs causal) — interviewers listen for that split.' },
+    a: `<p><strong>Quantitative models forecast from numbers: the series' own past, or external drivers. Qualitative models forecast from expert judgment. Use quantitative when there is enough relevant, clean history; use qualitative when history is missing, too short or no longer representative.</strong></p>
+<ul>
+<li><strong>Quantitative, time series:</strong> the course lists naïve, moving average, exponential smoothing and ARIMA. They extrapolate the series' own history.</li>
+<li><strong>Quantitative, causal:</strong> regression on drivers such as price, promotions or leading indicators. It can forecast the effect of a planned event.</li>
+<li><strong>Qualitative:</strong> the course lists executive opinions, the Delphi method and sales-force estimates.</li>
+</ul>
+<table>
+<tr><th>Situation</th><th>Approach</th></tr>
+<tr><td>Long, stable history</td><td>Time-series models</td></tr>
+<tr><td>Demand driven by planned events (promotions, price)</td><td>Causal models</td></tr>
+<tr><td>No history (pre-launch), or a structural break</td><td>Qualitative, anchored by analogues</td></tr>
+</table>
+<p><strong>Example (this module: the engine's best-fit winners on 11 series):</strong> CITY-BIKE is won by seasonal models (seasonal naïve at DC-NORTH, multiplicative Holt–Winters at DC-SOUTH), E-BIKE by trend models (ARIMA, Holt), KIDS-BIKE by the causal model because it reads the promotion plan, HELMET by a moving average, and the new E-KIT, with only <strong>12</strong> months of history, by naïve. A product before launch has no history at all, so the module's decision tree sends it to expert judgment.</p>
+<p><strong>Key takeaway:</strong> two quantitative families (time series and causal) plus qualitative judgment; in practice a statistical baseline with judgment where the data cannot know something.</p>`,
+    tip: 'Name both quantitative sub-families (time series vs causal): interviewers listen for that split.' },
   { q: 'You are asked to forecast a product launching next quarter. Walk me through your approach.',
-    a: 'There is no history, so the first forecast is qualitative: a Delphi round or a structured sales-force/marketing estimate, anchored with <strong>analogues</strong> (like-for-like predecessors and their launch curves). As soon as actuals arrive, I move to simple, fast-adapting models — naïve, moving average, single smoothing, Holt — because a seasonal model needs at least two seasons to estimate its indices. I keep the judgment overlay until the statistical forecast beats it on forecast value added, then retire it.',
+    a: `<p><strong>Start qualitative, because there is no history; move to simple statistical models as soon as actuals arrive; and move to the full best-fit only when there is enough history for seasonal models. Keep the judgment overlay only while it beats the statistics.</strong></p>
+<ol>
+<li><strong>Before launch:</strong> structured judgment, such as a Delphi round or a sales-force and marketing estimate, anchored by analogues: similar past products and their launch curves.</li>
+<li><strong>First months of actuals:</strong> simple, fast-adapting models (naïve, moving average, single smoothing, Holt). A seasonal model cannot estimate its indices yet.</li>
+<li><strong>After about two seasons:</strong> the product joins the normal best-fit, including seasonal models.</li>
+<li><strong>Throughout:</strong> measure the judgment overlay with forecast value added, and retire it once the statistical forecast is better.</li>
+</ol>
+<p><strong>Example (this module):</strong> E-KIT has only <strong>12</strong> active months. The engine's best fit picks naïve for it at both DCs, because nothing more complex has enough data to earn its place; Holt–Winters requires 26 months before it is even a candidate.</p>
+<p><strong>What is the trade-off?</strong> Judgment knows the launch plan but is often optimistic; early statistics are unbiased but have almost no data. Combine them, and shift the weight as history accumulates.</p>
+<p><strong>Key takeaway:</strong> judgment → simple models → full best-fit, with the hand-off decided by measured accuracy.</p>`,
     tip: 'Show the hand-off: judgment → simple models → full best-fit as history accumulates.' },
   { q: 'Why does data pre-processing come before model choice?',
-    a: 'Every model learns from the history you give it. Unmarked outliers, stock-outs (sales lower than true demand), duplicate keying, and promotions mixed into the baseline all get learnt as if they were demand. So the history is cleansed first — outliers detected and corrected, known causes such as promotions kept or modelled as drivers, gaps filled, new items started from first sale. Only then do you profile the series (trend, season, intermittency) and pick candidate models. Garbage in, best-fit garbage out.',
-    tip: 'Mention that promotions should be modelled, not deleted — that is a classic trap.' },
+    a: `<p><strong>Every model learns from the history it is given. Outliers, stock-out dips, keying errors and unmarked promotions are all learnt as if they were demand, so the history is cleansed first, then profiled, and only then are candidate models chosen.</strong></p>
+<ol>
+<li><strong>Cleanse:</strong> detect and correct outliers; correct stock-out periods; fill gaps; start new items from their first sale.</li>
+<li><strong>Keep known causes:</strong> promotions and holidays are kept and modelled as drivers, not deleted.</li>
+<li><strong>Profile:</strong> trend, seasonality, intermittency, history length.</li>
+<li><strong>Choose candidates:</strong> each profile gets its own set of candidate models, and best fit picks among them by backtest.</li>
+</ol>
+<p><strong>Example (the engine):</strong> one HELMET month keyed at 405 instead of about 133 makes Holt–Winters forecast a September peak every year (178.5 instead of 132.7 next September), and even changes the moving-average window the tuning picks, from 12 months to 6. Cleansing first removes both problems.</p>
+<p><strong>Key takeaway:</strong> garbage in, best-fit garbage out: cleanse, then profile, then choose.</p>`,
+    tip: 'Mention that promotions should be modelled, not deleted: that is a classic trap.' },
 ];
 
 export function mount(container) {

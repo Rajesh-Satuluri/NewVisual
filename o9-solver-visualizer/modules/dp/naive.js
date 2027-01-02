@@ -63,14 +63,41 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'What is a naïve forecast, and why does every forecasting process need one?',
-    a: 'The naïve forecast says next period equals this period: <code>F<sub>t+1</sub> = A<sub>t</sub></code> (seasonal naïve: the same month last year). Written as a model it is a random walk, <code>y<sub>t</sub> = β<sub>0</sub> + β<sub>1</sub>·y<sub>t−1</sub> + ε<sub>t</sub></code> with β<sub>1</sub> = 1 and β<sub>0</sub> a drift (0 for plain naïve). It costs nothing and needs no tuning, so it is the <strong>bar every model must beat</strong>: if a statistical model or a planner override cannot beat naïve out of sample, it adds no value. That comparison is the first step of a forecast value added (FVA) analysis.',
-    tip: 'Say "FVA starts from naïve" — it links the baseline to how forecast processes are audited.' },
+    a: `<p><strong>The naïve forecast says next period equals this period: F<sub>t+1</sub> = A<sub>t</sub> (seasonal naïve: the same month last year). It costs nothing and needs no tuning, so it is the bar every model and every planner override must beat.</strong></p>
+<ul>
+<li><strong>As a model:</strong> the course writes it as y(t) = B0 + B1·y(t−1) + e(t), with B1 set to 1. B0 adds a constant drift; with B0 = 0 it is a pure random walk.</li>
+<li><strong>Seasonal naïve:</strong> the same period one season ago, for seasonal data.</li>
+<li><strong>Why every process needs it:</strong> if a statistical model or an override cannot beat naïve on data it has not seen, it adds no value. That comparison is the first step of forecast value added (FVA).</li>
+</ul>
+<p><strong>Example (this module's engine run):</strong> naïve is a candidate for every series. The backtest winner beats it on <strong>9 of 11</strong> series; naïve itself wins on the two E-KIT series, new products with one year of history. On HELMET @ DC-NORTH naïve backtests at <strong>10.4%</strong> WMAPE, against <strong>6.9%</strong> for the winning moving average.</p>
+<p><strong>Key takeaway:</strong> naïve is the free baseline; every forecast step has to show it beats it.</p>`,
+    tip: 'Say "FVA starts from naïve": it links the baseline to how forecast processes are audited.' },
   { q: 'What are the limitations of the naïve method?',
-    a: 'It copies all the noise of the last period into the forecast, so it is volatile; it lags every turning point by one period; and on rising demand it is always one step behind, so it <strong>under-forecasts systematically</strong> — the business under-promises and runs out of stock when demand is growing. It also has no notion of season unless you use the seasonal variant.',
+    a: `<p><strong>It copies all of last period's noise into the forecast, it is one period late at every turning point, and on rising demand it stays one step behind, so it under-forecasts and the business under-promises.</strong></p>
+<ul>
+<li><strong>Noise:</strong> every random swing becomes next period's forecast, so the forecast is as volatile as the data.</li>
+<li><strong>Lag:</strong> it reacts to a change only after it has happened.</li>
+<li><strong>Trend:</strong> on growing demand it is always below the actuals, a systematic under-forecast.</li>
+<li><strong>Season:</strong> plain naïve ignores seasonality; the seasonal variant is needed for that.</li>
+</ul>
+<p><strong>Example (the course's restaurant case):</strong> sales grew every month, and the naïve forecast trailed by 3% to 30% (for example $23,032 actual against a $16,131 forecast). The restaurant under-promised: it could have sold more, but only had stock for the forecast.</p>
+<p><strong>Example (this module, E-BIKE @ DC-NORTH, trending):</strong> naïve one-step forecasts are biased <strong>−2.9%</strong> (under). A 3-month moving average is worse, at <strong>−5.8%</strong>, because its window is centred further in the past.</p>
+<p><strong>Key takeaway:</strong> give the business consequence: on growth, naïve means under-promising and lost sales.</p>`,
     tip: 'Give the business consequence (stock-outs on growth), not just the statistical one.' },
   { q: 'How do you choose the window of a moving average, and what is a weighted moving average?',
-    a: 'A moving average forecasts the mean of the last <em>k</em> months. A short window reacts quickly but keeps noise; a long window is smooth but lags real changes — the window is a stability-versus-responsiveness dial, usually tuned on backtest error. A <strong>weighted</strong> moving average gives recent months more weight (e.g. 0.20, 0.35, 0.45, summing to 1) so it reacts faster without shortening the window. Exponential smoothing is the limit of that idea: weights on all past months, decaying geometrically.',
-    tip: 'Connect WMA to SES — it shows you see the models as one family.' },
+    a: `<p><strong>A moving average forecasts the mean of the last k periods. A short window reacts quickly but keeps noise; a long window is smooth but lags real changes, so the window is tuned on backtest error. A weighted moving average gives recent periods more weight, so it reacts faster without shortening the window.</strong></p>
+<ul>
+<li><strong>Short window:</strong> responsive, noisy.</li>
+<li><strong>Long window:</strong> stable, slow to follow a real change.</li>
+<li><strong>How to choose:</strong> try several windows and keep the one with the lowest error on held-out data.</li>
+<li><strong>Weighted moving average:</strong> weights that sum to 1, larger for recent periods. The course calls this weighting of forecasts.</li>
+<li><strong>The family link:</strong> exponential smoothing is the limit of the same idea: weights on all past periods, decaying geometrically.</li>
+</ul>
+<p><strong>Example (weighted moving average, this module):</strong> weights 0.20, 0.35, 0.45 (oldest to newest) on actuals 100, 110, 130:</p>
+<p><code>F = 0.20 × 100 + 0.35 × 110 + 0.45 × 130 = 20 + 38.5 + 58.5 = 117</code>, against a simple average of 113.3.</p>
+<p><strong>Example (window choice, HELMET @ DC-NORTH, stable):</strong> a 12-month average has a MAD of <strong>6.5</strong> units, against <strong>8.1</strong> for naïve over the same months. On a stable series, averaging beats copying.</p>
+<p><strong>Key takeaway:</strong> the window is a stability-versus-responsiveness dial; weighting and exponential smoothing shift that dial toward recent data.</p>`,
+    tip: 'Connect WMA to SES: it shows you see the models as one family.' },
 ];
 
 export function mount(container) {

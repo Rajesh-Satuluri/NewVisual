@@ -98,14 +98,52 @@ export function FACTS() {
 
 export const IQ = [
   { q: 'Explain the Delphi method. Why is it anonymous and iterative?',
-    a: 'A facilitator collects independent forecasts from a panel of experts, usually by questionnaire, with the reasoning behind each. The responses are summarised — median, range, key arguments — and fed back <strong>anonymously</strong>; experts then revise, especially those far from the group, who must justify their position. This repeats for several rounds until the estimates converge or stabilise, and the final median is the forecast. Anonymity removes the bandwagon and seniority effects of a meeting (people deferring to the loudest or most senior voice); iteration lets the group learn from each other\'s reasoning without that social pressure.',
+    a: `<p><strong>A facilitator collects independent forecasts from a panel of experts, with the reasoning behind each, feeds a summary back to the panel anonymously, and repeats for several rounds until the estimates converge. Anonymity removes the pull of senior or loud voices; iteration lets experts learn from each other's reasoning without that social pressure.</strong></p>
+<ol>
+<li><strong>Round 1:</strong> each expert forecasts independently, usually by questionnaire, and explains why.</li>
+<li><strong>Feedback:</strong> the facilitator shares the median, the range and the key arguments, without names.</li>
+<li><strong>Revision:</strong> experts revise; those far from the group explain their position.</li>
+<li><strong>Repeat</strong> until the spread is small or stops changing. The final median is the forecast.</li>
+</ol>
+<p><strong>Example (this module's simulation):</strong></p>
+<table>
+<tr><th></th><th>Median</th><th>Spread</th></tr>
+<tr><td>Panel at the start</td><td>4,900</td><td>30%</td></tr>
+<tr><td>After the Delphi rounds</td><td>4,900</td><td>3% (below 10% from round 2)</td></tr>
+<tr><td>Same people in an open meeting, deferring to the senior expert (who started at 7,500)</td><td>7,495</td><td>—</td></tr>
+</table>
+<p>The open meeting ends where the most senior voice started; Delphi ends where the evidence points.</p>
+<p><strong>Key takeaway:</strong> independent, anonymous, iterative: designed to remove anchoring on a dominant voice.</p>`,
     tip: 'Contrast it with an open meeting: Delphi is designed to remove anchoring on a dominant voice.' },
   { q: 'What is a sales-force composite, and how do you correct its biases?',
-    a: 'Each salesperson forecasts their own territory or accounts; the estimates are <strong>consolidated</strong> bottom-up into region and total forecasts. It uses the people closest to customers and a large sample. But reps are not forecasting experts and are swayed by their recent experience — and by incentives: optimism to secure supply, or low numbers if the forecast sets their quota. Correct it by tracking each rep\'s historical bias and scaling their input (estimate ÷ (1 + past bias)), separating the forecast from the quota, and reviewing it against the statistical baseline with forecast value added.',
-    tip: 'Name the incentive problem (sandbagging vs over-forecasting) — it is the real-world issue.' },
+    a: `<p><strong>Each salesperson forecasts their own territory or accounts, and the estimates are added up into region and total forecasts. It uses the people closest to customers, but they are not forecasting experts and their numbers carry bias, which is corrected by measuring each person's track record.</strong></p>
+<ul>
+<li><strong>Benefits (from the course):</strong> the sales force's in-depth knowledge and experience of their territories, and a large base of estimates.</li>
+<li><strong>Drawbacks (from the course):</strong> salespeople are not forecasting experts and cannot use advanced methods, and the circumstances in their territory can make them more optimistic or pessimistic than justified.</li>
+<li><strong>Incentive bias (general practice):</strong> optimism to secure supply, or low numbers when the forecast sets their quota.</li>
+</ul>
+<p><strong>How to correct it:</strong></p>
+<ul>
+<li><strong>Scale by past bias:</strong> past bias = historical forecast ÷ actual − 1; corrected estimate = estimate ÷ (1 + past bias).</li>
+<li><strong>Separate forecast from quota:</strong> so the number is not negotiated.</li>
+<li><strong>Measure it:</strong> compare with the statistical baseline using forecast value added.</li>
+</ul>
+<p><strong>Example (this module):</strong> Rep D has forecast 25% too high on average, so their 750 becomes 750 ÷ 1.25 = <strong>600</strong>. Across the team, the correction takes the total from <strong>2,260</strong> to <strong>2,016</strong> (<strong>−10.8%</strong>).</p>
+<p><strong>Key takeaway:</strong> keep the customer knowledge, remove the measured bias, and keep the forecast separate from the quota.</p>`,
+    tip: 'Name the incentive problem (sandbagging vs over-forecasting): it is the real-world issue.' },
   { q: 'When would you use qualitative forecasting instead of a statistical model?',
-    a: 'When history is missing, too short or no longer representative: new product launches, a new market or channel, a structural break (regulation, a lost customer, a pandemic), and long-range strategic volumes beyond what history can extrapolate. The objective is an <strong>unbiased, reasoned</strong> estimate of factors the data cannot contain. In steady state, judgment works best as a structured overlay on a statistical baseline — and it should be measured: if the override does not beat the baseline, drop it.',
-    tip: 'End with "measure it with FVA" — qualitative does not mean unaccountable.' },
+    a: `<p><strong>When history is missing, too short, or no longer representative. The course states the objective of qualitative forecasting as an unbiased, reasoned judgment about the factors that influence the forecast, which is exactly what the data cannot supply in those cases.</strong></p>
+<ul>
+<li><strong>No history:</strong> a product launch, a new market or channel.</li>
+<li><strong>Too short:</strong> too few periods for a statistical model to estimate trend or season.</li>
+<li><strong>Not representative:</strong> a structural break such as new regulation, a lost major customer or a market shock.</li>
+<li><strong>Long range:</strong> strategic volumes beyond what history can reasonably extrapolate.</li>
+</ul>
+<p><strong>The methods (from the course):</strong> executive opinions, the Delphi method and sales-force estimates.</p>
+<p><strong>In steady state:</strong> judgment works best as a structured overlay on a statistical baseline, added only for information the model does not have.</p>
+<p><strong>What is the trade-off?</strong> Judgment can see what the data cannot, but it brings bias; statistics are unbiased about the past but blind to the new. Use judgment where the data is blind, and measure it.</p>
+<p><strong>Key takeaway:</strong> qualitative for missing or broken history; measure it with FVA, and drop it when it stops beating the baseline.</p>`,
+    tip: 'End with "measure it with FVA": qualitative does not mean unaccountable.' },
 ];
 
 export function mount(container) {

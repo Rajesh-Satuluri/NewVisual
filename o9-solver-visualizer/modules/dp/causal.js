@@ -77,14 +77,47 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'What is a causal forecasting model, and how is it different from a time-series model?',
-    a: 'A causal model explains demand with <strong>drivers outside the series</strong> — price, promotions, marketing spend, weather, economic indicators — typically by regression: <code>F<sub>t</sub> = b<sub>0</sub> + b<sub>1</sub>·promo<sub>t</sub> + b<sub>2</sub>·price<sub>t</sub> + …</code>. A time-series model only extrapolates the series\' own past. The payoffs: a causal model can forecast the effect of a planned event and answer what-if questions. The cost: you need the <em>future</em> values of every driver, and the relationship must be stable.',
-    tip: 'Always mention the future-values requirement — it is the practical catch of causal models.' },
+    a: `<p><strong>A causal model explains demand with drivers outside the series, such as price, promotions, holidays or economic indicators, usually by regression. A time-series model only extrapolates the series' own past, so it cannot know that a promotion or a price change is coming.</strong></p>
+<ul>
+<li><strong>Form:</strong> F<sub>t</sub> = b<sub>0</sub> + b<sub>1</sub>·promo<sub>t</sub> + b<sub>2</sub>·price<sub>t</sub> + …</li>
+<li><strong>Payoff:</strong> it forecasts the effect of a planned event and answers what-if questions.</li>
+<li><strong>Cost:</strong> you need future values of every driver, and the relationship must stay stable.</li>
+<li><strong>The course's case:</strong> a government ban on poultry items during a bird-flu outbreak changes demand in a way no time-series model would foresee; causal analysis finds the drivers and quantifies their effect by regression.</li>
+</ul>
+<p><strong>Example (this module, KIDS-BIKE @ DC-NORTH):</strong> the engine's best fit picks the causal regression, with promotion, holiday and price as drivers. Its backtest WMAPE is <strong>9.2%</strong>, against <strong>22.7%</strong> for single smoothing: the causal model reads the promotions from the plan.</p>
+<p><strong>Key takeaway:</strong> causal models explain and can plan events, but only if the drivers' future values are known.</p>`,
+    tip: 'Always mention the future-values requirement: it is the practical catch of causal models.' },
   { q: 'What is a leading indicator and how do you find one?',
-    a: 'A variable whose movements show up in demand some periods <em>later</em> — housing starts for furniture, search interest before a seasonal purchase, quotes before orders. To find the lead, compute the <strong>cross-correlation</strong> of demand with the indicator shifted back by 0, 1, 2 … periods and pick the lag where the correlation peaks. The lead is the free forecast horizon it gives you: a two-month lead lets you forecast two months ahead from data you already have. Then quantify the effect by regressing demand on the lagged indicator, and validate it out of sample.',
-    tip: 'Say "the lead length is the horizon you get for free" — it shows you know why the lag matters.' },
+    a: `<p><strong>A variable whose movements show up in demand some periods later. Find the lead by correlating demand with the indicator shifted back 0, 1, 2 … periods and picking the lag where the correlation peaks; then quantify the effect by regression on the lagged indicator and validate it on held-out data.</strong></p>
+<ul>
+<li><strong>Typical examples (general practice):</strong> search and web traffic before purchases, quotes before orders, construction starts before building materials. The course's bird-flu case looks at indicators such as poultry retail prices.</li>
+<li><strong>The lead is the horizon you get for free:</strong> a two-month lead lets you forecast two months ahead from data you already have.</li>
+<li><strong>Check it makes sense:</strong> there should be a plausible mechanism behind the lag.</li>
+</ul>
+<p><strong>Example (this module: an illustrative search-interest index and CITY-BIKE):</strong></p>
+<table>
+<tr><th>Shift</th><th>Correlation r</th><th>R² of the regression</th></tr>
+<tr><td>0 months</td><td>0.40</td><td>0.16</td></tr>
+<tr><td>2 months (the peak)</td><td>0.97</td><td>0.94</td></tr>
+</table>
+<p>Unshifted, the index looks weak; shifted by its two-month lead, it explains almost all of CITY-BIKE's variation, and gives a two-month forecast horizon from data in hand.</p>
+<p><strong>Key takeaway:</strong> scan the lags, pick the peak, regress on the lagged indicator, validate out of sample.</p>`,
+    tip: 'Say "the lead length is the horizon you get for free": it shows you know why the lag matters.' },
   { q: 'Correlation is not causation — what can go wrong with causal models?',
-    a: 'Several things. <strong>Spurious correlation</strong>: two series that both trend or share a season correlate without any causal link, and periodic events can correlate at the wrong lag (promotions every six months correlate with demand six months later). <strong>Multicollinearity</strong>: if two drivers move together — price is cut exactly when a promotion runs — the regression cannot separate their effects and coefficients become unstable or undefined. <strong>Unknown futures</strong>: a driver you cannot forecast does not help you forecast. And relationships drift. Hence: insist on a plausible mechanism, check collinearity, and backtest.',
-    tip: 'Give a concrete collinearity example (price cut always with the promo) — it lands well.' },
+    a: `<p><strong>A correlation can be spurious, two drivers can move together so their effects cannot be separated, a driver may be impossible to forecast, and relationships drift. Insist on a plausible mechanism, check for collinearity, and backtest.</strong></p>
+<ul>
+<li><strong>Spurious correlation:</strong> two series that share a trend or season correlate without any causal link, and a regular rhythm can correlate at the wrong lag.</li>
+<li><strong>Multicollinearity:</strong> if price is always cut exactly when a promotion runs, the regression cannot tell their effects apart; coefficients become unstable or cannot be estimated.</li>
+<li><strong>Unknown futures:</strong> a driver you cannot forecast does not help you forecast.</li>
+<li><strong>Drift:</strong> a relationship estimated on the past may weaken or change.</li>
+</ul>
+<p><strong>Example (this module, KIDS-BIKE):</strong></p>
+<ul>
+<li><strong>Collinearity:</strong> for the first 30 months, price = 199 − 20 × promotion exactly, so price carries no information the promotion flag does not. The engine drops price and gives the whole effect to promotion (lift <strong>55.6</strong> units). After a permanent price cut, price moves on its own and both can be estimated: promotion <strong>43.1</strong> units (t = 3.2) and price <strong>−0.74</strong> units per unit of price.</li>
+<li><strong>A spurious lag:</strong> promotions come roughly every six months, so the correlation at a six-month lag is <strong>0.48</strong>, even though a promotion acts only in its own month.</li>
+</ul>
+<p><strong>Key takeaway:</strong> mechanism, collinearity check, backtest; a high correlation alone proves nothing.</p>`,
+    tip: 'Give a concrete collinearity example (price cut always with the promotion): it lands well.' },
 ];
 
 export function mount(container) {

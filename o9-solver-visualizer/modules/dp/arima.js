@@ -43,14 +43,44 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'What does ARIMA(p, d, q) stand for, and what does each parameter mean?',
-    a: '<strong>A</strong>uto<strong>R</strong>egressive <strong>I</strong>ntegrated <strong>M</strong>oving <strong>A</strong>verage. <strong>p</strong> is the order of the autoregressive part — how many past values of the (differenced) series predict the next one. <strong>d</strong> is the order of differencing — how many times the series is differenced to make it stationary. <strong>q</strong> is the order of the moving-average part — how many past forecast <em>errors</em> enter the prediction. So ARIMA forecasts from the series\' own lags and lagged forecast errors, after stationarising it.',
-    tip: 'Note that the MA in ARIMA is about past errors — not the moving-average forecast. Interviewers check for that confusion.' },
+    a: `<p><strong>AutoRegressive Integrated Moving Average. It forecasts a series from its own past values and its past forecast errors, after differencing the series to make it stationary. p, d and q are the orders of the three parts.</strong></p>
+<ul>
+<li><strong>p, the autoregressive (AR) order:</strong> how many past values of the differenced series predict the next one.</li>
+<li><strong>d, the integrated (I) order:</strong> how many times the series is differenced to make it stationary. The course's quiz answer: "I" signifies the order of differencing.</li>
+<li><strong>q, the moving-average (MA) order:</strong> how many past forecast errors enter the prediction.</li>
+</ul>
+<p><strong>A common confusion:</strong> the MA part is about past <em>errors</em>, not the moving-average forecast method.</p>
+<p><strong>Example (this module's engine run):</strong> E-BIKE @ DC-NORTH, a trending series, is won by ARIMA with <strong>p = 2, d = 1</strong>: difference once to remove the trend, then predict each change from the two previous changes.</p>
+<p><strong>Key takeaway:</strong> p past values, d differences, q past errors.</p>`,
+    tip: 'Note that the MA in ARIMA is about past errors, not the moving-average forecast: interviewers check for that confusion.' },
   { q: 'What does the "I" (integrated) mean, and why does ARIMA need stationarity?',
-    a: 'AR and MA models assume the series has a constant mean and variance and a correlation structure that does not change over time — it is <strong>stationary</strong>. A trending series is not: its mean drifts. Differencing (<code>w<sub>t</sub> = y<sub>t</sub> − y<sub>t−1</sub></code>) turns a linear trend into a roughly constant series of changes. The model is fitted on the differences and then <em>integrated</em> — summed back up — to give forecasts on the original scale. That summing back is the "I"; d is how many times you difference.',
+    a: `<p><strong>AR and MA models assume the series is stationary: a constant mean and variance, and a correlation pattern that does not change over time. A trending series is not, because its mean drifts. Differencing removes the trend; the model is fitted on the differences and then "integrated" (summed back up) to forecast on the original scale.</strong></p>
+<ul>
+<li><strong>Why stationarity:</strong> the AR and MA coefficients describe a fixed relationship; if the mean keeps moving, there is no fixed relationship to estimate.</li>
+<li><strong>Differencing:</strong> w<sub>t</sub> = y<sub>t</sub> − y<sub>t−1</sub> turns a linear trend into a roughly constant series of changes.</li>
+<li><strong>Integration:</strong> forecasts of the changes are added back, step by step, to the last actual.</li>
+<li><strong>d:</strong> the number of times the series is differenced. The course notes higher differencing can be used, but one difference is enough for a linear trend.</li>
+</ul>
+<p><strong>Example (this module, E-BIKE @ DC-NORTH):</strong> before differencing, the two halves of the history differ by <strong>1.66</strong> standard deviations, a clear trend. After one difference, the changes average <strong>2.29</strong> units a month, almost exactly the <strong>2.28</strong> slope of a straight line through the history, with no drift left.</p>
+<p><strong>Key takeaway:</strong> difference to fit, integrate to forecast.</p>`,
     tip: 'Say "difference to fit, integrate to forecast".' },
   { q: 'How do you tell whether a series is stationary, and what is over-differencing?',
-    a: 'Plot it: a drifting mean or a fanning variance means non-stationary. Then look at the autocorrelation function — a non-stationary series has an ACF that decays very slowly from near 1. Formal tests (augmented Dickey–Fuller, KPSS) exist. Difference once and check again; a second difference is only needed for a curving trend. <strong>Over-differencing</strong> — differencing a series that is already stationary — injects a strong negative lag-1 autocorrelation (towards −0.5 and beyond) and inflates the forecast variance; you see it in a worse backtest.',
-    tip: 'Mention the slowly decaying ACF — it is the classic visual cue.' },
+    a: `<p><strong>Plot the series and its autocorrelation function (ACF): a drifting mean, or an ACF that starts near 1 and decays slowly, means non-stationary. Difference once and check again. Over-differencing means differencing a series that was already stationary; it pushes the lag-1 autocorrelation well below −0.5 and makes forecasts worse.</strong></p>
+<ul>
+<li><strong>Visual checks:</strong> a drifting mean or a widening spread in the time plot; a slowly decaying ACF.</li>
+<li><strong>Formal tests (general practice):</strong> augmented Dickey–Fuller and KPSS.</li>
+<li><strong>Look at the whole ACF:</strong> a seasonal series can pass a lag-1 check and still have a strong lag-12 autocorrelation.</li>
+<li><strong>Over-differencing:</strong> about −0.5 at lag 1 is normal after differencing the noise around a trend; a further difference pushes it well below that and forecast error grows. Confirm with a holdout.</li>
+</ul>
+<p><strong>Example (this module):</strong></p>
+<table>
+<tr><th>Series</th><th>Lag-1 ACF: d = 0</th><th>d = 1</th><th>d = 2</th><th>Holdout WMAPE: d = 0</th><th>d = 1</th><th>d = 2</th></tr>
+<tr><td>E-BIKE (trend)</td><td>0.85</td><td>−0.55</td><td>−0.71</td><td>8.4%</td><td>7.4%</td><td>16.1%</td></tr>
+<tr><td>HELMET (stable)</td><td>0.03</td><td>−0.39</td><td>−0.56</td><td>7.3%</td><td>10.3%</td><td>51.8%</td></tr>
+</table>
+<p>E-BIKE needs one difference and is over-differenced at two. HELMET was stationary from the start, so every difference makes it worse. CITY-BIKE shows the seasonal trap: after one difference its lag-12 ACF is still <strong>0.55</strong>.</p>
+<p><strong>Key takeaway:</strong> a slowly decaying ACF means difference; if one more difference drives lag 1 well below −0.5 and the holdout gets worse, you went too far.</p>`,
+    tip: 'Mention the slowly decaying ACF: it is the classic visual cue.' },
 ];
 
 export function mount(container) {

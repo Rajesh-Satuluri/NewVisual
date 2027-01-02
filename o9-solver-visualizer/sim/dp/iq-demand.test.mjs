@@ -168,3 +168,75 @@ test('B2 dp-judgment: override and consensus accuracy', async () => {
   assert.deepEqual([pc(f.kidsSalesBias), pc(f.kidsSouthCons), pc(f.kidsSouthStat)], [8.3, 11.7, 8.5]);
   quotes(await answers('judgment'), ['<strong>6.2%</strong>', '<strong>10.7%</strong>', '<strong>+10.3%</strong>', '<strong>9</strong> months', '<strong>3</strong>', '<td>36.0%</td>', '<td>7.8%</td>', 'bias +8.3%)</td><td>9.9%</td>', '<td>12.2%</td>', '<td>6.2%</td>', '<strong>11.7%</strong>', '<strong>8.5%</strong>']);
 });
+
+test('B3 dp-model-types: best-fit winners and short history', async () => {
+  const f = (await load('model-types')).FACTS();
+  assert.deepEqual(f.winners, {
+    'CITY-BIKE@DC-NORTH': 'seasonalNaive', 'CITY-BIKE@DC-SOUTH': 'holtWintersMult', 'E-BIKE@DC-NORTH': 'arima', 'E-BIKE@DC-SOUTH': 'holt',
+    'KIDS-BIKE@DC-NORTH': 'causal', 'KIDS-BIKE@DC-SOUTH': 'causal', 'HELMET@DC-NORTH': 'movingAverage', 'HELMET@DC-SOUTH': 'movingAverage',
+    'SPARE-WHEEL@DC-NORTH': 'ses', 'E-KIT@DC-NORTH': 'naive', 'E-KIT@DC-SOUTH': 'naive' });
+  assert.deepEqual([f.prelaunch, f.ekitMonths], ['qualitative', 12]);
+  const hw = (await load('holt-winters')).FACTS(), o = (await load('outliers')).FACTS();
+  assert.equal(hw.minLength, 26);
+  assert.deepEqual([r(o.hwRawSep, 1), r(o.hwCleanSep, 1), o.bestCleanK, o.bestRawK], [178.5, 132.7, 12, 6]);
+  const a = await answers('model-types');
+  quotes(a, ['<strong>12</strong> months of history', '<strong>12</strong> active months', 'requires 26 months', '178.5 instead of 132.7', 'from 12 months to 6']);
+});
+
+test('B3 dp-naive: baseline, bias on a trend, window choice', async () => {
+  const f = (await load('naive')).FACTS();
+  assert.deepEqual([f.beatNaive, f.scored, f.naiveWins], [9, 11, ['E-KIT@DC-NORTH', 'E-KIT@DC-SOUTH']]);
+  assert.deepEqual([pc(f.helmetNaiveBacktest), f.helmetWinner, pc(f.helmetWinnerBacktest)], [10.4, 'movingAverage', 6.9]);
+  assert.deepEqual([pc(f.ebikeNaiveBias), pc(f.ebikeMa3Bias)], [-2.9, -5.8]);
+  assert.deepEqual([r(f.helmetMa12Mad, 1), r(f.helmetNaiveMad12, 1), f.wmaExample], [6.5, 8.1, 117]);
+  quotes(await answers('naive'), ['<strong>9 of 11</strong>', '<strong>10.4%</strong>', '<strong>6.9%</strong>', '<strong>−2.9%</strong>', '<strong>−5.8%</strong>', '= 117</code>', 'MAD of <strong>6.5</strong>', '<strong>8.1</strong> for naïve']);
+});
+
+test('B3 dp-ses: weights, alpha choice and the trend gap', async () => {
+  const f = (await load('ses')).FACTS();
+  assert.deepEqual(f.weight01.map(v => r(v, 3)), [0.1, 0.09, 0.081]);
+  assert.deepEqual(f.weight08.map(v => r(v, 3)), [0.8, 0.16, 0.032]);
+  assert.deepEqual([pc(f.helmetLow), pc(f.helmetHigh), f.helmetBestAlpha], [7.1, 11.7, 0.1]);
+  assert.deepEqual([pc(f.ebikeLow), pc(f.ebikeHigh), f.ebikeBestAlpha], [25.2, 8.5, 0.6]);
+  assert.deepEqual([f.ebikeLast, r(f.ebikeForecast01, 1)], [116, 97.5]);
+  quotes(await answers('ses'), ['<td>0.10</td><td>0.09</td><td>0.081</td>', '<td>0.80</td><td>0.16</td><td>0.032</td>', '<td>7.1%</td><td>11.7%</td><td>0.1</td>', '<td>25.2%</td><td>8.5%</td><td>0.6</td>', '<strong>116</strong>', '<strong>97.5</strong>']);
+});
+
+test('B3 dp-holt-winters: indices, additive vs multiplicative, minimum history', async () => {
+  const f = (await load('holt-winters')).FACTS();
+  assert.deepEqual([f.bestMult.alpha, f.bestMult.beta, f.bestMult.gamma], [0.1, 0.05, 0.1]);
+  assert.deepEqual([r(f.southJulMult, 2), r(f.southJanMult, 2), f.trueJul, f.trueJan, r(f.southJulAdd)], [1.52, 0.51, 1.5, 0.55, 73]);
+  assert.deepEqual([pc(f.north.ses), pc(f.north.holt), pc(f.north.add), pc(f.north.mult), pc(f.north.snaive)], [26.8, 29.4, 11.2, 9.5, 8.0]);
+  assert.deepEqual([pc(f.south.holt), pc(f.south.add), pc(f.south.mult), pc(f.south.snaive)], [31.9, 8.7, 4.6, 9.6]);
+  assert.equal(f.minLength, 26);
+  quotes(await answers('holt-winters'), ['α = <strong>0.1</strong>, β = <strong>0.05</strong>, γ = <strong>0.1</strong>', '<strong>1.52</strong>', '<strong>0.51</strong>', 'July +73', '<td>26.8%</td>', '<td>29.4%</td><td>31.9%</td>', '<td>11.2%</td><td>8.7%</td>', '<td>9.5%</td><td>4.6%</td>', '<td>8.0%</td><td>9.6%</td>', '<strong>26</strong> months']);
+});
+
+test('B3 dp-arima: stationarity checks and differencing', async () => {
+  const f = (await load('arima')).FACTS();
+  assert.deepEqual([f.ebikeWinner, f.ebikeWinnerParams], ['arima', { p: 2, d: 1 }]);
+  assert.deepEqual([r(f.ebike[0].meanShift, 2), r(f.ebikeDiffMean, 2), r(f.ebikeSlope, 2)], [1.66, 2.29, 2.28]);
+  assert.deepEqual(f.ebike.map(x => r(x.acf1, 2)), [0.85, -0.55, -0.71]);
+  assert.deepEqual(f.helmet.map(x => r(x.acf1, 2)), [0.03, -0.39, -0.56]);
+  assert.deepEqual([pc(f.ebikeHo.d0), pc(f.ebikeHo.d1), pc(f.ebikeHo.d2)], [8.4, 7.4, 16.1]);
+  assert.deepEqual([pc(f.helmetHo.d0), pc(f.helmetHo.d1), pc(f.helmetHo.d2)], [7.3, 10.3, 51.8]);
+  assert.equal(r(f.cityAcf12[1], 2), 0.55);
+  quotes(await answers('arima'), ['<strong>p = 2, d = 1</strong>', '<strong>1.66</strong>', '<strong>2.29</strong>', '<strong>2.28</strong>', '<td>0.85</td><td>−0.55</td><td>−0.71</td><td>8.4%</td><td>7.4%</td><td>16.1%</td>', '<td>0.03</td><td>−0.39</td><td>−0.56</td><td>7.3%</td><td>10.3%</td><td>51.8%</td>', '<strong>0.55</strong>']);
+});
+
+test('B3 dp-causal: leading indicator, drivers and collinearity', async () => {
+  const f = (await load('causal')).FACTS();
+  assert.deepEqual([f.kidsWinner, pc(f.kidsCausal), pc(f.kidsSes), f.kidsModelDrivers], ['causal', 9.2, 22.7, ['promo', 'holiday', 'price']]);
+  assert.deepEqual([f.indicatorBestLag, r(f.indicatorR0, 2), r(f.indicatorBestR, 2), r(f.indicatorR2Zero, 2), r(f.indicatorR2Best, 2)], [2, 0.40, 0.97, 0.16, 0.94]);
+  assert.deepEqual([f.preDropped, f.fullDropped, r(f.prePromoLift, 1), r(f.promoLift, 1), r(f.promoT, 1), r(f.priceCoef, 2), r(f.promoR6, 2)], [['price'], [], 55.6, 43.1, 3.2, -0.74, 0.48]);
+  quotes(await answers('causal'), ['<strong>9.2%</strong>', '<strong>22.7%</strong>', '<td>0.40</td><td>0.16</td>', '<td>0.97</td><td>0.94</td>', '<strong>55.6</strong>', '<strong>43.1</strong> units (t = 3.2)', '<strong>−0.74</strong>', '<strong>0.48</strong>']);
+});
+
+test('B3 dp-qualitative: Delphi vs open meeting, sales-force correction', async () => {
+  const f = (await load('qualitative')).FACTS();
+  assert.deepEqual([f.startMedian, pc(f.startSpread, 0), f.delphiFinalMedian, pc(f.delphiFinalSpread, 0), f.delphiRounds], [4900, 30, 4900, 3, 2]);
+  assert.deepEqual([f.seniorStart, n0(f.meetingFinalMedian)], [7500, '7,495']);
+  assert.deepEqual([n0(f.sfcRaw), n0(f.sfcAdjusted), pc(f.sfcCorrection)], ['2,260', '2,016', -10.8]);
+  assert.equal(750 / 1.25, 600);
+  quotes(await answers('qualitative'), ['<td>4,900</td><td>30%</td>', '<td>4,900</td><td>3% (below 10% from round 2)</td>', 'started at 7,500)</td><td>7,495</td>', '<strong>600</strong>', '<strong>2,260</strong>', '<strong>2,016</strong>', '<strong>−10.8%</strong>']);
+});

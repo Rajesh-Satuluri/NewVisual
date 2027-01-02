@@ -36,13 +36,48 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'Write the single exponential smoothing update and explain each term.',
-    a: 'The next forecast is the last forecast corrected by a share of the last error: <code>F<sub>t+1</sub> = F<sub>t</sub> + α (A<sub>t</sub> − F<sub>t</sub>)</code>, which rearranges to <code>F<sub>t+1</sub> = α A<sub>t</sub> + (1 − α) F<sub>t</sub></code>. <strong>A<sub>t</sub> − F<sub>t</sub></strong> is the error term; <strong>α</strong> (0 &lt; α &lt; 1) is the smoothing constant, sometimes called the learning factor, because it sets how much of each surprise the model learns. Unrolling the recursion shows every past actual gets a weight α(1 − α)<sup>k</sup> that decays exponentially with age k — hence the name.',
-    tip: 'Give the error-correction form first; it explains α as "how much of the last miss you correct" in one sentence.' },
+    a: `<p><strong>The next forecast is the last forecast corrected by a share of the last error: F<sub>t+1</sub> = F<sub>t</sub> + α(A<sub>t</sub> − F<sub>t</sub>), which rearranges to F<sub>t+1</sub> = α·A<sub>t</sub> + (1 − α)·F<sub>t</sub>.</strong></p>
+<ul>
+<li><strong>F<sub>t</sub>:</strong> the forecast made for the period just finished.</li>
+<li><strong>A<sub>t</sub> − F<sub>t</sub>:</strong> the error term, how far the last forecast missed.</li>
+<li><strong>α (0 &lt; α &lt; 1):</strong> the smoothing constant, which the course also calls the learning factor: the share of each miss the model corrects.</li>
+<li><strong>Why "exponential":</strong> unrolling the recursion gives every past actual a weight α(1 − α)<sup>k</sup>, which declines exponentially with its age k.</li>
+</ul>
+<p><strong>Example (this module: the weights on the three most recent actuals):</strong></p>
+<table>
+<tr><th>α</th><th>Latest</th><th>1 period ago</th><th>2 periods ago</th></tr>
+<tr><td>0.1</td><td>0.10</td><td>0.09</td><td>0.081</td></tr>
+<tr><td>0.8</td><td>0.80</td><td>0.16</td><td>0.032</td></tr>
+</table>
+<p>With α = 0.1 the weight spreads over many periods, so the forecast is smooth; with α = 0.8 almost everything rests on the last actual.</p>
+<p><strong>Key takeaway:</strong> give the error-correction form first; α is "how much of the last miss you correct".</p>`,
+    tip: 'Give the error-correction form first: it explains α as "how much of the last miss you correct" in one sentence.' },
   { q: 'A planner sets α = 0.9 "to be responsive". What happens, and what range is usual?',
-    a: 'With α = 0.9 the last month carries 90% of the weight, so the forecast is almost a naïve forecast: it chases noise and swings month to month. Planners usually keep α small, around <strong>0.1–0.2</strong>, for a stable forecast; a larger α only pays off when the level genuinely shifts. In the tool, a high α wins on the trending E-BIKE series — and there the real fix is a model with a trend term, because SES forecasts a flat line whatever α is.',
+    a: `<p><strong>With α = 0.9 the last period carries 90% of the weight, so the forecast is almost naïve: it chases noise and swings from month to month. The course says α is generally kept small, around 0.1 to 0.2, for stable forecasts; a larger α pays off only when the level genuinely moves.</strong></p>
+<ul>
+<li><strong>Small α:</strong> filters noise, reacts slowly to real level changes.</li>
+<li><strong>Large α:</strong> reacts fast, but to noise as well as signal.</li>
+<li><strong>How to set it:</strong> try a grid of α values, keep the one with the lowest one-step-ahead error, and confirm it on months held out of the fit.</li>
+</ul>
+<p><strong>Example (this module: WMAPE on the last 6 months held out):</strong></p>
+<table>
+<tr><th>Series</th><th>α = 0.1</th><th>α = 0.9</th><th>α picked by the grid search</th></tr>
+<tr><td>HELMET @ DC-NORTH (stable)</td><td>7.1%</td><td>11.7%</td><td>0.1</td></tr>
+<tr><td>E-BIKE @ DC-NORTH (trending)</td><td>25.2%</td><td>8.5%</td><td>0.6</td></tr>
+</table>
+<p>On the stable series a high α is clearly worse. On the trending series a high α wins, but that is a warning sign, not a success: SES forecasts a flat line whatever α is, and the real fix is a model with a trend term.</p>
+<p><strong>Key takeaway:</strong> small α for noisy, stable demand; if the best α is large, check for a trend the model is missing.</p>`,
     tip: 'Tie α to noise vs signal: small α filters noise, large α tracks real level shifts.' },
   { q: 'Why does SES lag behind a trend, and what do you use instead?',
-    a: 'SES has only a level. Its forecast for every future period is the current level, and the level is a weighted average of the past — on rising demand it always sits below the latest actuals, so it under-forecasts systematically (a negative bias that a tracking signal would flag). Use <strong>double exponential smoothing (Holt)</strong>, which adds a trend component with its own constant β, or Holt–Winters if there is seasonality too.',
+    a: `<p><strong>SES has only a level. Its forecast for every future period is the current level, which is a weighted average of the past, so on rising demand it always sits below the latest actuals: a systematic under-forecast, not random error. Use double exponential smoothing (Holt), which adds a trend, or Holt–Winters if there is seasonality too.</strong></p>
+<ul>
+<li><strong>Flat forecast:</strong> SES projects one number for every future period.</li>
+<li><strong>Bias:</strong> on a trend, errors are consistently one-sided, which a tracking signal would flag.</li>
+<li><strong>Raising α does not fix it:</strong> it shrinks the lag but the forecast is still flat.</li>
+<li><strong>The fix:</strong> Holt adds a trend with its own constant β; Holt–Winters adds a seasonal component with γ.</li>
+</ul>
+<p><strong>Example (this module, E-BIKE @ DC-NORTH):</strong> the history ends at <strong>116</strong> a month and is still rising, but SES with α = 0.1 forecasts <strong>97.5</strong> for every future month.</p>
+<p><strong>Key takeaway:</strong> a level-only model on trending data produces consistent under-forecasting; add a trend term.</p>`,
     tip: 'Mention bias: a level-only model on trending data produces consistent under-forecasting, not random error.' },
 ];
 

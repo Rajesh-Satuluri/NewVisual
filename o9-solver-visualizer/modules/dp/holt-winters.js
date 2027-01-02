@@ -45,14 +45,47 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'Write the Holt–Winters (triple exponential smoothing) equations for multiplicative seasonality.',
-    a: 'Level: <code>ℓ<sub>t</sub> = α·(A<sub>t</sub> / s<sub>t−m</sub>) + (1 − α)(ℓ<sub>t−1</sub> + b<sub>t−1</sub>)</code> — deseasonalise the actual before blending. Trend: <code>b<sub>t</sub> = β(ℓ<sub>t</sub> − ℓ<sub>t−1</sub>) + (1 − β)b<sub>t−1</sub></code>. Season: <code>s<sub>t</sub> = γ·(A<sub>t</sub> / ℓ<sub>t</sub>) + (1 − γ)·s<sub>t−m</sub></code>. Forecast: <code>F<sub>t+h</sub> = (ℓ<sub>t</sub> + h·b<sub>t</sub>) · s<sub>t+h−m</sub></code>. For additive seasonality replace ÷ and × by − and +. m is the season length (12 for monthly data).',
-    tip: 'Say "deseasonalise, smooth, reseasonalise" — it shows you understand the structure, not just the formulas.' },
+    a: `<p><strong>Holt–Winters keeps three smoothed components, level, trend and season, each with its own constant (α, β, γ). The structure is: deseasonalise the actual, smooth level and trend, then reseasonalise the forecast.</strong></p>
+<ul>
+<li><strong>Level:</strong> <code>ℓ<sub>t</sub> = α·(A<sub>t</sub> ÷ s<sub>t−m</sub>) + (1 − α)(ℓ<sub>t−1</sub> + b<sub>t−1</sub>)</code>: the actual is deseasonalised before blending.</li>
+<li><strong>Trend:</strong> <code>b<sub>t</sub> = β(ℓ<sub>t</sub> − ℓ<sub>t−1</sub>) + (1 − β)·b<sub>t−1</sub></code>.</li>
+<li><strong>Season:</strong> <code>s<sub>t</sub> = γ·(A<sub>t</sub> ÷ ℓ<sub>t</sub>) + (1 − γ)·s<sub>t−m</sub></code>.</li>
+<li><strong>Forecast:</strong> <code>F<sub>t+h</sub> = (ℓ<sub>t</sub> + h·b<sub>t</sub>) × s<sub>t+h−m</sub></code>.</li>
+<li><strong>m:</strong> the season length, 12 for monthly data. For additive seasonality, replace ÷ and × by − and +.</li>
+</ul>
+<p><strong>Example (this module, CITY-BIKE @ DC-SOUTH):</strong> the engine's grid search picks α = <strong>0.1</strong>, β = <strong>0.05</strong>, γ = <strong>0.1</strong>: a slow level and a slow trend on a series whose seasonal shape is stable. Fitted with the module's standard constants (α 0.3, β 0.1, γ 0.2), the July index is <strong>1.52</strong> and January <strong>0.51</strong>; the shape used to generate the data has July at 1.50 and January at 0.55, so the model has recovered it.</p>
+<p><strong>Key takeaway:</strong> deseasonalise, smooth, reseasonalise; three equations update the state and one produces the forecast.</p>`,
+    tip: 'Say "deseasonalise, smooth, reseasonalise": it shows you understand the structure, not just the formulas.' },
   { q: 'Additive or multiplicative seasonality — how do you decide?',
-    a: 'Look at whether the seasonal swing grows with the level. If the summer peak is always about +80 units whatever the level, the season is <strong>additive</strong>. If the peak is about +50% — so it gets bigger in units as the business grows — it is <strong>multiplicative</strong>. Most growing retail and consumer series are multiplicative. You can also simply backtest both: on the illustrative CITY-BIKE data, whose seasonal swing scales with a rising level, the multiplicative model wins.',
+    a: `<p><strong>Look at whether the seasonal swing grows with the level. If the peak adds about the same number of units whatever the level, the season is additive; if it adds about the same percentage, so the swing grows in units as the business grows, it is multiplicative. Then backtest both.</strong></p>
+<table>
+<tr><th></th><th>Additive</th><th>Multiplicative</th></tr>
+<tr><td>Seasonal effect</td><td>Fixed units (e.g. July +73)</td><td>Fixed ratio (e.g. July × 1.52)</td></tr>
+<tr><td>As the level grows</td><td>The swing stays the same size</td><td>The swing grows with the level</td></tr>
+<tr><td>Typical for</td><td>Stable, flat series</td><td>Growing consumer and retail series</td></tr>
+</table>
+<p><strong>Example (this module, CITY-BIKE: WMAPE on the last 6 months held out, same constants α 0.3, β 0.1, γ 0.2):</strong></p>
+<table>
+<tr><th>Model</th><th>DC-NORTH</th><th>DC-SOUTH</th></tr>
+<tr><td>Single exponential</td><td>26.8%</td><td>—</td></tr>
+<tr><td>Holt (trend, no season)</td><td>29.4%</td><td>31.9%</td></tr>
+<tr><td>Holt–Winters additive</td><td>11.2%</td><td>8.7%</td></tr>
+<tr><td>Holt–Winters multiplicative</td><td>9.5%</td><td>4.6%</td></tr>
+<tr><td>Seasonal naïve</td><td>8.0%</td><td>9.6%</td></tr>
+</table>
+<p>Multiplicative beats additive at both DCs. At DC-SOUTH it is the clear winner; at DC-NORTH the simple seasonal naïve scores best, a reminder that the sophisticated model is not automatically the winner.</p>
+<p><strong>Key takeaway:</strong> the visual test (does the amplitude grow?) plus the empirical test (backtest both, and the seasonal naïve baseline).</p>`,
     tip: 'Give the visual test (does the amplitude grow?) and the empirical test (backtest both).' },
   { q: 'How much history does Holt–Winters need, and what happens with less?',
-    a: 'It needs enough seasons to separate season from trend: the textbook start-up estimates the initial level and seasonal indices from the first season and the initial trend from the change between the first two seasons, so at least <strong>two full seasons</strong> — 24 months for monthly data — plus a few points to smooth. With less, the indices are either impossible or so noisy that the model mistakes noise for season. For new products use simple models, or borrow a seasonal profile from a similar item or a higher level of the hierarchy.',
-    tip: 'Mention borrowing seasonality from a parent or analogue — a practical answer for short histories.' },
+    a: `<p><strong>At least two full seasons, 24 months for monthly data, plus a little more. The model has to separate season from trend: the usual start-up takes the initial level and seasonal indices from the first season and the initial trend from the change between the first two.</strong></p>
+<ul>
+<li><strong>Why two seasons:</strong> with one season, a high July could be season or trend; the second season tells them apart.</li>
+<li><strong>With less history:</strong> the indices are either impossible to estimate or so noisy that the model mistakes noise for season and repeats it every year.</li>
+<li><strong>What to do instead:</strong> use simple models (naïve, moving average, SES, Holt), or borrow a seasonal profile from a similar item or from a higher level of the hierarchy and apply it to the new item's level.</li>
+</ul>
+<p><strong>Example (this module's engine):</strong> Holt–Winters needs <strong>26</strong> months before it is even a candidate. E-KIT, with 12 months, does not qualify, and best fit picks naïve for it.</p>
+<p><strong>Key takeaway:</strong> two seasons plus a little; with less, use simple models or borrow seasonality from a parent or analogue.</p>`,
+    tip: 'Mention borrowing seasonality from a parent or analogue: a practical answer for short histories.' },
 ];
 
 export function mount(container) {
