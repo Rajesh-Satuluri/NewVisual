@@ -60,14 +60,50 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'What is the difference between demand forecasting, demand planning and demand management?',
-    a: '<strong>Forecasting</strong> predicts: a data-driven estimate of what customers will buy over a horizon, ideally unbiased. <strong>Planning</strong> commits: it takes the forecast, adds market intelligence and business decisions, reaches consensus and releases the number the company will supply against — forecasting is a subset of it. <strong>Demand management</strong> influences: it uses marketing, pricing, promotions and supply chain levers to shape or control the level and timing of demand so it fits capacity and strategy. One predicts, one commits, one changes the outcome.',
-    tip: 'Three verbs — predict, commit, influence — make the answer crisp.' },
+    a: `<p><strong>Forecasting predicts demand, planning commits to a number, and demand management influences demand. Forecasting is a subset of planning; demand management goes further and changes the demand itself.</strong></p>
+<ul>
+<li><strong>Demand forecasting:</strong> a data-driven prediction of what customers will buy over a week, month or year. It should be as unbiased as possible.</li>
+<li><strong>Demand planning:</strong> takes the forecast, adds market intelligence and business decisions, reaches consensus and releases the number the company supplies against, so the product is available when, where and how customers want it, at low cost.</li>
+<li><strong>Demand management:</strong> the course defines it as using marketing or supply chain techniques to address demand or control its level, fitting demand to capacity and strategy through pricing, promotions and channel decisions.</li>
+</ul>
+<table>
+<tr><th></th><th>Forecasting</th><th>Planning</th><th>Management</th></tr>
+<tr><td>Verb</td><td>Predicts</td><td>Commits</td><td>Influences</td></tr>
+<tr><td>Output</td><td>A forecast with an error range</td><td>A released consensus plan</td><td>Changed demand: level, timing or mix</td></tr>
+<tr><td>Judged by</td><td>Accuracy and bias</td><td>Service, inventory and cost</td><td>Incremental volume and margin</td></tr>
+</table>
+<p><strong>Example (this module, KIDS-BIKE @ DC-NORTH, next 12 months):</strong> statistical forecast <strong>1,126</strong> (forecasting) + planner adjustment <strong>+61</strong> (planning judgment: half of the gap to the sales view) + marketing initiatives <strong>+137</strong> (demand management) = final plan <strong>1,324</strong>.</p>
+<p><strong>Key takeaway:</strong> one predicts, one commits, one changes the outcome.</p>`,
+    tip: 'Three verbs: predict, commit, influence. They make the answer crisp.' },
   { q: 'Should the statistical forecast already include planned promotions?',
-    a: 'Keep the layers separate. The <strong>statistical baseline</strong> should describe demand without new initiatives (or with only drivers it can model, like a known promo calendar in a causal model). Planned promotions, trade deals and campaigns are added as <strong>explicit, named events</strong> with an expected lift — so you can measure afterwards whether each event delivered, and whether the people adding it improved the forecast (FVA). Burying the lift in a manual override loses that.',
+    a: `<p><strong>Keep the layers separate. The statistical baseline describes demand from history and the drivers it can model; planned promotions and campaigns are added as explicit, named events with an expected lift, so each one can be measured afterwards.</strong></p>
+<ul>
+<li><strong>The baseline:</strong> history-based demand. A causal model can include a known promotion calendar as a driver; that is modelling, not an override.</li>
+<li><strong>Named events:</strong> each promotion, trade deal or campaign carries dates, depth and an expected lift.</li>
+<li><strong>Why separate:</strong> after the event you can compare actual lift with planned lift, reuse the result for the next event, and measure whether the people who added it improved the forecast (forecast value added).</li>
+<li><strong>What goes wrong otherwise:</strong> a lift buried in a manual override cannot be measured or reused, and it is easy to count twice (once in the baseline, once by marketing).</li>
+</ul>
+<p><strong>Example (this module, KIDS-BIKE):</strong> the marketing layer lifts the baseline by <strong>42%</strong> and <strong>47%</strong> in the two promotion months (Apr Y4 and Oct Y4). Outside them it never moves the forecast by more than <strong>6%</strong>. Kept as its own layer, each event's effect is visible and checkable.</p>
+<p><strong>Key takeaway:</strong> layers exist so they can be measured: baseline, planner input and marketing events each stay visible.</p>`,
     tip: 'Mention post-event analysis and FVA: layers exist so they can be measured.' },
   { q: 'A trade promotion lifted sales 30% in June. Is that 30% incremental demand?',
-    a: 'Not necessarily. Part of the lift is <strong>pull-forward</strong> (customers buying earlier what they would have bought in July) and part may be <strong>cannibalisation</strong> of other items or channels. True incremental volume = lift − post-promotion dip − cannibalised volume. The demand plan should carry the dip too, otherwise the month after the promotion is over-forecast and stock builds.',
-    tip: 'Say "incremental" vs "shifted" volume — and plan the dip.' },
+    a: `<p><strong>Not necessarily. Part of the lift is usually pulled forward from later months, and part may be taken from other items or channels. Only what is left after those is incremental.</strong></p>
+<ul>
+<li><strong>Pull-forward:</strong> customers buy in June what they would have bought in July, so July dips.</li>
+<li><strong>Cannibalisation:</strong> the promoted item takes volume from other items or channels.</li>
+<li><strong>Incremental volume:</strong> lift − post-promotion dip − cannibalised volume.</li>
+</ul>
+<p><strong>Example (this module, KIDS-BIKE @ DC-NORTH):</strong></p>
+<ol>
+<li><strong>June statistical forecast:</strong> 81.5.</li>
+<li><strong>Lift:</strong> 0.30 × 81.5 = <strong>+24.4</strong>.</li>
+<li><strong>Pull-forward:</strong> a third of the lift comes out of July: <strong>−8.1</strong>.</li>
+<li><strong>Net incremental:</strong> 24.4 − 8.1 = <strong>16.3</strong> units, about two-thirds of the headline lift.</li>
+</ol>
+<p>The one-third pull-forward is an illustrative assumption; in practice it is estimated from past events in post-event analysis.</p>
+<p><strong>Why does this matter?</strong> If the plan carries the lift but not the dip, the month after the promotion is over-forecast and stock builds. And a promotion judged on gross lift looks more profitable than it is.</p>
+<p><strong>Key takeaway:</strong> separate incremental from shifted volume, and plan the dip.</p>`,
+    tip: 'Say "incremental" vs "shifted" volume, and plan the dip.' },
 ];
 
 export function mount(container) {

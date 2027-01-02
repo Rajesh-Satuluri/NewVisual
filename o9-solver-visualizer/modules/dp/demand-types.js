@@ -100,14 +100,50 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'What is the difference between independent and dependent demand? Give an example of each.',
-    a: '<strong>Independent demand</strong> comes from outside the company — customers ordering finished goods or service parts — so it cannot be calculated and must be <em>forecast</em>. <strong>Dependent demand</strong> is the demand for components and sub-assemblies that go into those products; it is <em>calculated</em> from the finished-good plan through the bill of materials (BOM), which is what MRP does. Example: bikes sold to retailers are independent; the two wheels on every bike are dependent. A wheel sold on its own as a spare is independent again — the same part can carry both.',
-    tip: 'Use the BOM word, and mention the mixed case (service parts) — it shows you know the edge.' },
+    a: `<p><strong>Independent demand comes from outside the company, for finished products, so it has to be forecast. Dependent demand is for the components that go into those products, so it is calculated from the finished-product plan through the bill of materials (BOM).</strong></p>
+<ul>
+<li><strong>Independent demand:</strong> customers ordering finished goods or service parts. Nothing inside the company determines it, so it is predicted.</li>
+<li><strong>Dependent demand:</strong> components and sub-assemblies. Once you know how many bikes you will build, the number of wheels follows from the BOM. This calculation is what MRP (material requirements planning) does.</li>
+<li><strong>The mixed case:</strong> the same part can carry both. A wheel fitted to a bike is dependent; a wheel sold on its own as a spare is independent.</li>
+</ul>
+<p><strong>Example (this module's bike BOM, next 12 months):</strong> four sold items are forecast, and the components are calculated from them.</p>
+<ul>
+<li><strong>WHEEL</strong> = 2 × CITY-BIKE + 2 × E-BIKE + 1 × SPARE-WHEEL = 2 × 4,459 + 2 × 3,046 + 61 = <strong>15,071</strong>. The 61 spare wheels are independent demand on the same part.</li>
+<li><strong>MOTOR</strong> = E-BIKE + E-KIT = 3,046 + 1,644 = <strong>4,690</strong>.</li>
+</ul>
+<p>None of the component numbers needed a forecast model.</p>
+<p><strong>Key takeaway:</strong> forecast what customers buy; calculate everything below it.</p>`,
+    tip: 'Use the BOM word, and mention the mixed case (service parts): it shows you know the edge.' },
   { q: 'Why should you not run a statistical forecast on dependent components?',
-    a: 'Because the answer already exists: component demand = parent plan × quantity per. Forecasting it separately <strong>breaks the link to the parent plan</strong> — when marketing lifts the finished-good forecast or a promotion is planned, the component forecast does not move, so the plans disagree. It also <strong>double-counts effort</strong>, adds a second source of error on top of the parent\'s, and loses timing (lead-time offsets, build schedules). Forecast at the level customers buy; explode to everything below it.',
-    tip: 'Say "dependent demand is calculated, not forecast" — and give the consistency reason, not just efficiency.' },
+    a: `<p><strong>Because the answer already exists: component demand = parent plan × quantity per. A separate forecast breaks the link to the parent plan, so when the finished-product plan changes, the component forecast does not follow.</strong></p>
+<ul>
+<li><strong>Consistency:</strong> a promotion or campaign lifts the bike plan, but a wheel forecast built on wheel history cannot know that. The component and product plans then disagree.</li>
+<li><strong>Extra error:</strong> the component forecast adds its own error on top of the parent's, instead of inheriting only the parent's.</li>
+<li><strong>Timing:</strong> calculated demand carries the build schedule and lead-time offsets; a forecast from component history does not.</li>
+<li><strong>Effort:</strong> planners would maintain and review forecasts that add nothing.</li>
+</ul>
+<p><strong>Example (this module's canvas):</strong> WHEEL is forecast from its own derived history (the best fit is Holt–Winters).</p>
+<ul>
+<li><strong>With no change to the bike plan:</strong> the WHEEL forecast is already <strong>10.3%</strong> off the BOM requirement. It looks acceptable, because the history carries the bikes' pattern.</li>
+<li><strong>After a 30% E-BIKE campaign:</strong> the gap grows to <strong>20.0%</strong>. The separate wheel forecast has no way to know the bike plan moved.</li>
+</ul>
+<p><strong>Key takeaway:</strong> dependent demand is calculated, not forecast; the reason is consistency with the parent plan, not only efficiency.</p>`,
+    tip: 'Say "dependent demand is calculated, not forecast", and give the consistency reason, not just efficiency.' },
   { q: 'Where does demand planning end and supply planning (or MRP) begin?',
-    a: 'Demand planning owns <strong>independent demand</strong>: the forecast and consensus plan for finished goods and service parts at item × location × time. Once released, supply planning takes over: netting against inventory and open orders, lead-time offsetting, and <strong>exploding through the BOM</strong> to dependent demand for components, then checking capacity and material constraints. The exceptions where DP still touches dependent demand: a constrained key component that limits how much of a product can be sold, and bundles or kits whose sales consume other sellable items.',
-    tip: 'Name the hand-off artefact: the released consensus forecast is what the supply solver consumes.' },
+    a: `<p><strong>Demand planning owns independent demand: the forecast and released consensus plan for finished goods and service parts. Supply planning takes that released plan and calculates everything below it: netting, lead-time offsets, the BOM explosion to components, and capacity and material checks.</strong></p>
+<ul>
+<li><strong>Demand planning:</strong> forecast, judgment, consensus and the formal release of the plan at item × location × time.</li>
+<li><strong>The hand-off:</strong> the release step makes the forecast available to other processes. That released plan is what supply planning consumes.</li>
+<li><strong>Supply planning / MRP:</strong> nets demand against stock and open orders, offsets by lead time, explodes through the BOM to dependent demand, and checks capacity and material.</li>
+</ul>
+<p><strong>Where DP still touches dependent demand:</strong> the course names three cases.</p>
+<ol>
+<li><strong>A key component in short supply:</strong> if one component limits how many products can be built, the forecast has to be checked against the demand it creates for that component.</li>
+<li><strong>Market demand limited through a key component:</strong> in industries such as computers or automotive, every finished product contains a specific key component, and overall market demand for it is constrained.</li>
+<li><strong>Product bundles:</strong> a promotional bundle has its own product number and is forecast like a normal product, but it consists of other products and so affects their demand.</li>
+</ol>
+<p><strong>Key takeaway:</strong> the released consensus plan is the hand-off; DP looks below it only for constrained key components and bundles.</p>`,
+    tip: 'Name the hand-off: the released consensus forecast is what supply planning consumes.' },
 ];
 
 export function mount(container) {

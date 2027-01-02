@@ -127,17 +127,70 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'What is management by exception, and how do you apply it in demand planning?',
-    a: 'Management by exception means people only act when results <strong>depart materially from the norm</strong>; everything inside tolerance runs on automation. Four steps: <strong>set objectives and the norm</strong> (e.g. accuracy and bias targets per segment), <strong>assess performance</strong> continuously from accurate, automated records, <strong>analyse deviations</strong> against the tolerance and ignore the trivial ones, and <strong>investigate and resolve</strong> the real exceptions — including whether they will recur. In demand planning that means exception rules on error, bias (tracking signal), forecast change versus last cycle, and value at risk, so a planner reviews tens of series instead of thousands.',
-    tip: 'Mention a concrete rule (|TS| > 4, error above a segment-specific threshold) and that thresholds differ by segment.' },
+    a: `<p><strong>Management by exception means managers act only when results depart materially from the expected outcome; everything within tolerance runs without review. In demand planning, rules on forecast error and bias decide which few series a planner looks at each cycle.</strong></p>
+<p><strong>The four steps (from the course):</strong></p>
+<ol>
+<li><strong>Set objectives and define the norm:</strong> realistic targets, broken into manageable pieces. In DP: accuracy and bias targets per segment, and a threshold for each rule.</li>
+<li><strong>Assess performance:</strong> from accurate, real-time, automated records. In DP: error and bias computed every cycle for every series.</li>
+<li><strong>Analyse deviations:</strong> results never hit the target exactly, so ignore trivial gaps and decide who acts on the real ones. In DP: only series breaking a rule reach a planner's worklist.</li>
+<li><strong>Investigate and solve:</strong> find the cause, and check whether it will recur or affect other areas. In DP: a mis-planned promotion, a data error or a new product; fix the cause, not only the number.</li>
+</ol>
+<p><strong>Typical rules (general practice):</strong> error above a threshold, a tracking signal showing persistent bias, a large change versus last cycle's forecast, and value at risk.</p>
+<p><strong>Example (this module's grid, 13 series × 12 months, 148 cell-months with a forecast):</strong> the rule "|tracking signal| > 4" flags the series whose errors are individually modest but always one-sided, such as CITY-BIKE in both channels at DC-NORTH.</p>
+<p><strong>Key takeaway:</strong> automate the normal, review the exceptional, and fix the cause of each exception.</p>`,
+    tip: 'Name a concrete rule (tracking signal beyond ±4, error above a segment-specific threshold), and say thresholds differ by segment.' },
   { q: 'Why plan at an aggregate level at all?',
-    a: 'Aggregates are <strong>more accurate</strong> — errors of individual items partly cancel — and they match the decisions made over a 3–18-month horizon: capacity, workforce, subcontracting, inventory build and pricing are decided for product families and plants, not SKUs. Aggregate planning sets those levels to meet demand at minimum cost; the detail comes later through disaggregation and the master schedule. Planning every SKU month by month 18 months out adds noise, not information.',
+    a: `<p><strong>Because the decisions made over the intermediate horizon are aggregate decisions, and aggregates forecast better. Over roughly 3 to 18 months, a business sets capacity, output, subcontracting, inventory, stock-outs and even pricing for product families and plants, not for individual SKUs.</strong></p>
+<ul>
+<li><strong>Matches the decision:</strong> workforce, shifts and inventory build are decided per family and plant. The course defines aggregate planning as setting those levels over a given period to meet demand at the lowest cost.</li>
+<li><strong>More accurate:</strong> errors of individual items partly cancel when added up, so a family forecast is steadier than any single item's (statistical pooling).</li>
+<li><strong>Less noise:</strong> planning every SKU month by month 18 months out adds detail nobody can act on yet.</li>
+<li><strong>Detail comes later:</strong> the family plan is split to items by disaggregation (mix %), and the master schedule decides what to make now.</li>
+</ul>
+<table>
+<tr><th>Level</th><th>Horizon</th><th>Decides</th></tr>
+<tr><td>Aggregate plan (family × plant × month)</td><td>About 3–18 months</td><td>Capacity, workforce, subcontracting, inventory build, pricing</td></tr>
+<tr><td>Disaggregation (item × location)</td><td>Weeks to months</td><td>Which items fill the family volume</td></tr>
+<tr><td>Master schedule / execution</td><td>Days to weeks</td><td>What to make and ship now</td></tr>
+</table>
+<p><strong>Key takeaway:</strong> aggregate where the decision is aggregate; tie the level of detail to the decision horizon.</p>`,
     tip: 'Tie aggregation to the decision horizon and to statistical pooling.' },
   { q: 'Compare chase, level and mixed aggregate planning strategies.',
-    a: '<strong>Chase</strong>: production follows demand month by month — minimal inventory, but costly rate changes (hiring, overtime, idle capacity). <strong>Level</strong>: a constant production rate and workforce — stable and efficient, but inventory is pre-built for peaks (or shortages occur), which costs holding and obsolescence. <strong>Mixed</strong>: a stable base rate with limited flexibility (overtime, temporary labour, subcontracting) plus some inventory — usually the lowest total cost for seasonal products. The choice depends on the ratio of change cost to holding cost and on how perishable the product is.',
+    a: `<p><strong>Chase changes production to follow demand, level keeps one steady rate and lets inventory absorb the difference, and mixed combines a steady base with limited flexibility. The choice is a trade-off between the cost of changing the production rate and the cost of holding inventory.</strong></p>
+<ul>
+<li><strong>Chase:</strong> the planner matches capacity to demand each period. Inventory stays at the lowest possible level, a real saving for perishable or costly items, but every swing costs hiring, overtime or idle capacity.</li>
+<li><strong>Level:</strong> a steady production rate and workforce. Inventory builds when demand is low and is drawn down when demand rises.</li>
+<li><strong>Mixed:</strong> a steady base rate plus limited flexibility (overtime, temporary labour, subcontracting) and some inventory. The course names chase and level; mixed is the common combination of the two.</li>
+</ul>
+<p><strong>Example (this module, CITY-BIKE family, next 12 months):</strong> demand from the engine's forecast averages 372 a month, from 187 in winter to 572 at the summer peak. Illustrative costs: 4 per unit of rate change, 1 per unit held per month.</p>
+<table>
+<tr><th>Strategy</th><th>Total rate change</th><th>Average stock</th><th>Total cost</th></tr>
+<tr><td>Chase</td><td>733</td><td>0</td><td>2,932</td></tr>
+<tr><td>Level</td><td>0</td><td>322</td><td>3,865</td></tr>
+<tr><td>Mixed</td><td>395</td><td>93</td><td>2,692</td></tr>
+</table>
+<p><strong>What is the trade-off?</strong> With these costs mixed is cheapest. Make holding more expensive, or rate changes cheaper, and the answer moves toward chase; the reverse moves it toward level. Perishable products push toward chase regardless.</p>
+<p><strong>Key takeaway:</strong> the ratio of rate-change cost to holding cost decides the strategy.</p>`,
     tip: 'Frame it as a trade-off between rate-change cost and inventory-holding cost.' },
   { q: 'How do you choose exception thresholds?',
-    a: 'By segment and by value. A stable, high-volume A-item deserves a tight threshold because each point of error is many units; an intermittent C-item will breach any tight threshold every month and should be judged on cumulative or bias measures instead. Calibrate to <strong>planner capacity</strong> — if the rule flags more than the team can review, it is ignored — and check what share of total error (in units or value) the flagged set covers. Revisit thresholds as accuracy improves.',
-    tip: 'Say "calibrate to planner capacity and value at risk" — rules that flag everything flag nothing.' },
+    a: `<p><strong>By segment and by value, calibrated to how many exceptions planners can actually review. A percentage threshold alone flags small, noisy series every month while missing where most of the error in units sits.</strong></p>
+<ul>
+<li><strong>By segment:</strong> a stable, high-volume A-item deserves a tight threshold, because each point of error is many units. An intermittent C-item breaches any tight percentage threshold constantly and is better judged on cumulative error or bias.</li>
+<li><strong>By value:</strong> check what share of total error (in units or money) the flagged set covers, not only how many cells it flags.</li>
+<li><strong>Planner capacity:</strong> a rule that flags more than the team can review gets ignored.</li>
+<li><strong>Bias rules too:</strong> a tracking-signal rule catches errors that are small each month but always in one direction.</li>
+</ul>
+<p><strong>Example (this module's grid, 148 cell-months):</strong></p>
+<table>
+<tr><th>Rule</th><th>Cells flagged</th><th>Share of error captured</th></tr>
+<tr><td>Error > 25% of average demand</td><td>14</td><td>15%</td></tr>
+<tr><td>Error > 50% of average demand</td><td>12</td><td>11%</td></tr>
+<tr><td>> 25%, A/B items only</td><td>1</td><td>2%</td></tr>
+<tr><td>|Tracking signal| > 4</td><td>56</td><td>39%</td></tr>
+</table>
+<p>The worst 20% of cells hold <strong>43%</strong> of all error in units, yet the 25% rule captures only 15%: the percentage rule picks small series with large relative errors. The bias rule captures far more error, but flags 56 cells to review.</p>
+<p><strong>Key takeaway:</strong> calibrate to planner capacity and value at risk, set rules by segment, and revisit them as accuracy improves.</p>`,
+    tip: 'Say "calibrate to planner capacity and value at risk": rules that flag everything flag nothing.' },
 ];
 
 export function mount(container) {

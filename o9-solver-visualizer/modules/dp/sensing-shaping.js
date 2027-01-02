@@ -94,17 +94,72 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'What is demand sensing, and how is it different from the statistical forecast?',
-    a: 'Demand sensing uses <strong>very recent, granular signals</strong> — orders, point-of-sale, shipments to customers (ship-to), VMI feeds, sometimes weather or events — to correct the <strong>near-term</strong> forecast, typically days to a few weeks ahead. The statistical forecast is built on months of history and captures level, trend and season; sensing assumes that structure is right and adjusts the next few periods for what is happening now. Its corrections should fade with the horizon: a two-week heatwave should not move next quarter.',
-    tip: 'Say "short-term correction on top of the baseline, decaying with horizon" — that is the mechanism interviewers look for.' },
+    a: `<p><strong>Demand sensing uses very recent, detailed demand signals to correct the short-term forecast. The statistical forecast is built on months of history and captures level, trend and season; sensing keeps that structure and adjusts only the next few periods for what is happening now.</strong></p>
+<ul>
+<li><strong>Signals:</strong> downstream data such as ship-to data, VMI (vendor-managed inventory) feeds and point-of-sale data, plus external variables such as weather forecasts, economic conditions and oil prices.</li>
+<li><strong>Granularity:</strong> the course says demand should be modelled at the most detailed level and for the shortest time period.</li>
+<li><strong>Horizon:</strong> near term. A correction should fade with the horizon: a heatwave this week should not move next quarter.</li>
+<li><strong>Scale and automation:</strong> thousands of item-location combinations are recomputed often, so the process has to be largely automated.</li>
+</ul>
+<p><strong>Example (this module's canvas, a heatwave):</strong></p>
+<ul>
+<li><strong>The signal:</strong> for the last three weeks, real orders ran <strong>12.5%</strong> above plan.</li>
+<li><strong>The correction:</strong> next week gets 0.8 × 12.5% = <strong>10%</strong>, fading by about 0.72 each week after that (a half-life of about 2.1 weeks).</li>
+<li><strong>Next 4 weeks:</strong> error (WMAPE) falls from <strong>26.2%</strong> to <strong>21.5%</strong>.</li>
+<li><strong>Far horizon:</strong> essentially unchanged, 6.1% before and after.</li>
+</ul>
+<p><strong>Key takeaway:</strong> sensing is a short-term correction on top of the baseline, and it decays with the horizon.</p>`,
+    tip: 'Say "short-term correction on top of the baseline, decaying with horizon": that is the mechanism interviewers look for.' },
   { q: 'What are the limits and risks of demand sensing?',
-    a: 'An <strong>over-sensitive</strong> model reacts to noise and sends false signals — the supply chain then chases them (a bullwhip you created yourself). It is only as good as its data: corrupted or delayed feeds, non-linear drivers like weather, and over-confidence in the model without human review all cause errors. It does not handle <strong>slow-moving or very volatile items</strong> well — there, safety stock policy matters more than forecast accuracy. And it needs execution that can actually react inside the sensed horizon, or the better forecast changes nothing.',
-    tip: 'Mention false signals from noise and the slow-mover limitation — it shows judgment, not just enthusiasm.' },
+    a: `<p><strong>An over-sensitive model reacts to noise and sends false signals, the results are only as good as the data, and it does not help slow-moving or highly volatile items, where safety stock matters more than forecast accuracy.</strong></p>
+<ul>
+<li><strong>Over-reaction:</strong> an over-sensitive model treats noise as a signal, and the supply chain then chases changes that were never real.</li>
+<li><strong>No human review:</strong> the course warns that relying on sensing without applying human logic leads to wrong decisions.</li>
+<li><strong>Sources of false signals (from the course):</strong> weak data sets such as corrupted data; non-linear drivers such as weather changes; and over-confidence in forecast models alone.</li>
+<li><strong>Slow movers and volatile items:</strong> sensing does not handle them well; for those, safety stock modelling matters more than forecast accuracy for meeting service.</li>
+<li><strong>Execution:</strong> a better near-term forecast only helps if supply can act inside that horizon (general practice).</li>
+</ul>
+<p><strong>Example (this module's canvas):</strong> with no real event, only noise, and sensitivity raised to 1.5, the model "sees" a surprise of about −8% and acts on it. Next-4-week error gets worse, from <strong>3.6%</strong> to <strong>8.0%</strong>: a false signal.</p>
+<p><strong>What is the trade-off?</strong> Higher sensitivity reacts faster to a real change but also amplifies noise. The right setting depends on how noisy the item's recent data is.</p>
+<p><strong>Key takeaway:</strong> sensing needs clean data, human review and calm settings, and it is the wrong tool for slow movers.</p>`,
+    tip: 'Mention false signals from noise and the slow-mover limitation: it shows judgment, not just enthusiasm.' },
   { q: 'Explain demand shaping, and how it differs from demand sensing.',
-    a: '<strong>Sensing changes the forecast</strong> to match demand; <strong>shaping changes demand</strong> to match the plan or the supply. Shaping uses levers — price discounts, promotions, substitutions, product placement, cost reductions — to move volume in level or timing, for example pushing a substitute item when one is short, or running a discount to clear excess stock. It needs cross-functional coordination, demand and supply data, and the ability to quantify incremental volume and profitability of each lever before using it.',
+    a: `<p><strong>Sensing changes the forecast to match demand; shaping changes demand to match the plan or the supply. Shaping uses price discounts, cost reductions and product substitutions to move how much customers buy, or when, so demand fits the planned supply.</strong></p>
+<ul>
+<li><strong>Typical questions shaping asks (from the course):</strong> can demand be boosted for a product? Can product A be substituted to decrease demand for product B? Which methods will increase demand?</li>
+<li><strong>What it needs:</strong> demand and supply data, and cross-functional coordination between sales, marketing and supply.</li>
+</ul>
+<p><strong>The course's five components of a demand-shaping framework:</strong></p>
+<ol>
+<li><strong>Understanding the levers:</strong> quantify past sales and marketing events, find which were profitable, and use what-if analysis on the marketing mix.</li>
+<li><strong>Business intelligence:</strong> sales and marketing teams collect and apply data with the statistical engine for pricing and promotion planning.</li>
+<li><strong>Continuous business planning:</strong> short- and long-range strategy with tactical planning and post-event review, supported by shared analytics.</li>
+<li><strong>Executive alignment:</strong> clear decision standards, and incentives for people who give accurate demand inputs.</li>
+<li><strong>Performance measurement:</strong> measure the success or failure of each shaping programme and correct it quickly.</li>
+</ol>
+<table>
+<tr><th></th><th>Sensing</th><th>Shaping</th></tr>
+<tr><td>Changes</td><td>The forecast</td><td>Demand itself</td></tr>
+<tr><td>Uses</td><td>Recent signals (POS, orders, weather)</td><td>Price, promotion, substitution</td></tr>
+<tr><td>Goal</td><td>Know near-term demand better</td><td>Balance demand with supply</td></tr>
+</table>
+<p><strong>Key takeaway:</strong> sensing reads demand; shaping writes it.</p>`,
     tip: 'One line: sensing reads demand, shaping writes it.' },
   { q: 'How would you decide whether a demand shaping action is worth it?',
-    a: 'Quantify it before and after. Before: what-if analysis with the expected lift (from past events or price elasticity), the incremental margin after discount and trade spend, pull-forward and cannibalisation, and whether supply can serve the extra volume. After: measure actual incremental volume against the plan and against a baseline, and feed that into the next event\'s assumptions. Shaping that only shifts demand between weeks or items, at a lower price, destroys value.',
-    tip: 'Incremental, profitable, supportable by supply — the three tests.' },
+    a: `<p><strong>Quantify it before and after: the expected incremental volume, the margin after the discount, how much is only shifted between weeks or items, and whether supply can serve the extra volume.</strong></p>
+<ul>
+<li><strong>Before:</strong> what-if analysis with the expected lift (from past events or price elasticity), the incremental margin after discount and trade spend, pull-forward and cannibalisation, and a check that supply can deliver the extra units.</li>
+<li><strong>After:</strong> measure actual incremental volume against the plan and a baseline, and feed it into the next event's assumptions. The course lists performance measurement as one of the five components of demand shaping.</li>
+</ul>
+<p><strong>Example (this module's lift model, price elasticity −1.5):</strong> lift factor = (1 − discount)<sup>−1.5</sup>.</p>
+<table>
+<tr><th>Discount</th><th>Units</th><th>Revenue (price × units)</th></tr>
+<tr><td>10%</td><td>+17.1%</td><td>0.9 × 1.171 = +5.4%</td></tr>
+<tr><td>20%</td><td>+39.8%</td><td>0.8 × 1.398 = +11.8%</td></tr>
+</table>
+<p>Units rise much faster than revenue, because the discount applies to every unit, including those that would have sold anyway. Whether margin rises depends on the unit cost, and the calculation ignores pull-forward, which shrinks the real gain further.</p>
+<p><strong>Key takeaway:</strong> three tests: incremental, profitable and supportable by supply. Shaping that only shifts demand between weeks or items, at a lower price, destroys value.</p>`,
+    tip: 'Incremental, profitable, supportable by supply: the three tests.' },
 ];
 
 export function mount(container) {

@@ -95,16 +95,59 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'Define demand planning, and explain how it differs from just producing a forecast.',
-    a: 'Demand planning is the supply chain process that <strong>predicts demand and turns that prediction into an agreed plan</strong> the rest of the business acts on — inventory, production, procurement, distribution and the financial plan. The forecast is one input: planning adds cleansing of history, judgment from sales and marketing, a consensus step, and a formal release of one number. A good answer frames it as <em>forecast → plan → act</em>, with accountability measured afterwards (accuracy, bias, forecast value added).',
-    tip: 'Say "one agreed number that every downstream plan consumes" — interviewers listen for the hand-off to supply and finance.' },
+    a: `<p><strong>Demand planning is the supply chain process that predicts demand and turns that prediction into one agreed plan the business delivers against. A forecast is only one input to it: forecasting is a subset of demand planning.</strong></p>
+<ul>
+<li><strong>Demand forecasting:</strong> a data-driven prediction of what customers will buy in a coming week, month or year. It answers "what will happen?"</li>
+<li><strong>Demand planning:</strong> takes that prediction and prepares the business to deliver the product when, where and how customers want it, at the lowest cost. It adds cleansed history, judgment from sales and marketing, a consensus step and a formal release.</li>
+<li><strong>Who uses the result:</strong> inventory, production, purchasing, distribution and the financial plan all act on the released number, so an error in it spreads to every one of them.</li>
+</ul>
+<p><strong>How it works (the cycle the course describes):</strong> prepare structures and history → statistical forecast → judgmental forecasting → consensus → dependent demand where it matters → release. Accuracy and bias are then measured, and the next cycle starts.</p>
+<table>
+<tr><th></th><th>Forecast</th><th>Demand plan</th></tr>
+<tr><td>Question</td><td>What will customers buy?</td><td>What number do we supply against?</td></tr>
+<tr><td>Made by</td><td>A model, from history and drivers</td><td>A process: model + people + consensus</td></tr>
+<tr><td>Output</td><td>An estimate with an error range</td><td>A released, approved plan</td></tr>
+</table>
+<p><strong>Key takeaway:</strong> forecast → plan → act. The forecast predicts; the plan is the commitment the rest of the company works from.</p>`,
+    tip: 'Say "one agreed number that every downstream plan consumes", and that forecasting is a subset of demand planning.' },
   { q: 'What happens downstream when the forecast is biased high? And biased low?',
-    a: 'A high bias is <strong>paid for in inventory</strong>: production and purchases follow the forecast, stock builds, cash is tied up and obsolescence risk rises, and capacity is spent (often on overtime) making things nobody ordered. A low bias is <strong>paid for in service</strong>: stock runs out, sales are lost or back-ordered, expediting costs rise and customers switch. Safety stock absorbs random error, not systematic error — a persistent bias either inflates stock permanently or eats through the buffer. That is why bias is tracked separately from accuracy (tracking signal, bias %).',
+    a: `<p><strong>Production and purchasing follow the forecast, so a high bias is paid for in inventory and a low bias is paid for in lost service. Safety stock can absorb random error, but not a bias that keeps pushing the same way.</strong></p>
+<ul>
+<li><strong>Biased high:</strong> more is made and bought than sells. Stock builds up, cash is tied up, the risk of obsolete stock rises, and capacity (sometimes overtime) is spent making goods nobody ordered.</li>
+<li><strong>Biased low:</strong> too little is made. The shelf runs empty, sales are lost or back-ordered, and expediting costs rise.</li>
+<li><strong>Random error vs bias:</strong> random error goes up and down, and safety stock covers it. A bias goes one way every period: it either inflates stock permanently or keeps drawing the buffer down until it is gone. That is why bias is tracked separately from accuracy.</li>
+</ul>
+<p><strong>Example (this module's canvas, HELMET @ DC-NORTH, 12 months):</strong> the plant makes the month-ahead forecast plus whatever restores a safety stock of 20% of average demand.</p>
+<table>
+<tr><th>Forecast</th><th>Average stock</th><th>Lost sales</th><th>Months with a stock-out</th></tr>
+<tr><td>As forecast</td><td>26.9</td><td>0</td><td>0</td></tr>
+<tr><td>+20% bias</td><td>53.5</td><td>0</td><td>0</td></tr>
+<tr><td>−20% bias</td><td>4.3</td><td>47.2 (fill rate 97.0%)</td><td>6</td></tr>
+</table>
+<p>A 20% high bias roughly doubles the average stock and sells nothing extra; a 20% low bias empties the shelf in half the months.</p>
+<p><strong>Key takeaway:</strong> high bias costs inventory and cash, low bias costs service and revenue, and neither is fixed by safety stock: the bias has to be removed at its source.</p>`,
     tip: 'Distinguish random error (buffered by safety stock) from bias (must be removed at source).' },
   { q: 'If the business already has a good ERP, why invest in demand planning?',
-    a: 'ERP executes against a demand number; it does not decide what that number should be. Without demand planning the number is usually last year\'s sales or an unreviewed sales target. A demand planning process gives a <strong>statistical baseline</strong>, a structured way to add market intelligence (promotions, launches, price changes), a consensus that sales, marketing, finance and supply sign up to, and measurement that shows whether each input improved the forecast. The benefits show up as lower inventory at the same service, fewer expedites, better capacity use and more reliable revenue forecasts.',
-    tip: 'Name the benefits in pairs: inventory and service, capacity and cost, revenue forecast and profitability.' },
+    a: `<p><strong>An ERP executes against a demand number; it does not decide what that number should be. Demand planning is the process that produces the number: a statistical baseline, market intelligence added in a structured way, one agreed consensus, and measurement of whether each input helped.</strong></p>
+<ul>
+<li><strong>What the ERP does:</strong> records orders, stock and transactions, and runs MRP from the demand it is given.</li>
+<li><strong>What is missing without demand planning:</strong> the demand it is given tends to be last year's sales or an unreviewed sales target, with no cleansing of distorted history (such as stock-outs) and no check on bias.</li>
+<li><strong>What demand planning adds:</strong> a statistical forecast on cleansed history; judgmental inputs from sales, marketing and product management for what history cannot know (promotions, launches); a consensus that the functions sign up to; and accuracy feedback so each input can be judged.</li>
+</ul>
+<p><strong>Why does this matter?</strong> Every plan the ERP runs inherits the demand number's error. The course lists the gains of managing demand well as a competitive advantage, better supply chain operations and revenue from acting ahead of demand rather than reacting to it.</p>
+<p><strong>Key takeaway:</strong> the ERP is the engine that acts; demand planning decides what it acts on.</p>`,
+    tip: 'One line: ERP executes the number, demand planning decides the number.' },
   { q: 'Walk me through how you would start a demand planning implementation.',
-    a: 'Start with a <strong>demand analysis</strong>: how demand behaves by item and channel, data quality, stock-out-distorted history. Build a <strong>quantitative baseline</strong> (a statistical forecast) before arguing about overrides. Then make it <strong>collaborative</strong>: sales, marketing and key accounts add inputs in a structured way. Hold a recurring <strong>demand review</strong> that agrees one consensus number, and <strong>measure performance</strong> — accuracy and bias at the level decisions are made, plus forecast value added of each step — so the process improves cycle by cycle.',
+    a: `<p><strong>The course gives five best practices, and they work as a sequence: analyse demand, build a quantitative baseline, make it collaborative, run a demand review, and measure performance.</strong></p>
+<ol>
+<li><strong>Start with a demand analysis:</strong> how demand behaves by item, channel and location; where history is distorted (stock-outs, data errors, one-off orders); which items are stable and which are erratic.</li>
+<li><strong>Rely on a quantitative baseline:</strong> a statistical forecast on cleansed history, before anyone argues about overrides. It gives every later input something to be measured against.</li>
+<li><strong>Strive for collaborative demand:</strong> sales, marketing, product management and key accounts add what the model cannot know (promotions, launches, customer news) as structured inputs.</li>
+<li><strong>Hold a demand review:</strong> a recurring meeting that settles open questions and agrees one consensus number, which is then released.</li>
+<li><strong>Measure performance:</strong> accuracy and bias of the statistical forecast and of each human input, so the process improves cycle by cycle.</li>
+</ol>
+<p><strong>Why this order?</strong> Without a baseline, judgment has nothing to improve on and nothing to be measured against; without measurement, no one learns which inputs help.</p>
+<p><strong>Key takeaway:</strong> baseline before judgment, consensus before release, and measurement from the first cycle.</p>`,
     tip: 'Sequence matters: baseline before judgment, measurement from day one.' },
 ];
 

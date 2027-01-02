@@ -79,16 +79,70 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'Walk me through a demand planning cycle.',
-    a: 'Six steps. <strong>1 Prepare</strong> structures and history: master data (new, changed, discontinued items) and history cleansing — e.g. shipments during stock-outs understate demand and must be corrected. <strong>2 Statistical forecast</strong> on the cleansed history. <strong>3 Judgmental forecasting</strong>: sales, marketing and product management add what history cannot know. <strong>4 Consensus</strong>: a demand review agrees one number, weighting inputs by their track record. <strong>5 Dependent demand</strong> where it matters to DP — key components, bundles. <strong>6 Release</strong>: formal approval and publication to supply, finance and sales. Then measure accuracy and FVA and start again.',
-    tip: 'Name the hand-offs and the owners, not just the steps — and close the loop with measurement.' },
+    a: `<p><strong>The course describes six steps: prepare structures and history, compute the statistical forecast, add judgmental forecasts, agree a consensus, plan dependent demand where DP needs it, and release the forecast. Accuracy is then measured and the cycle repeats.</strong></p>
+<ol>
+<li><strong>Prepare structures and history:</strong> master data (new, changed and discontinued items, reorganised product groups) and history cleansing. For example, shipments during stock-outs understate demand and must be corrected, or the statistical method learns the false dip.</li>
+<li><strong>Statistical forecast:</strong> computed on the updated, cleansed history.</li>
+<li><strong>Judgmental forecasting:</strong> sales, marketing and product management add what history cannot know, such as promotions, customer feedback and new products.</li>
+<li><strong>Consensus:</strong> a consensus meeting resolves open issues, such as differing views of a promotion's effect in a region, and agrees one number.</li>
+<li><strong>Dependent demand:</strong> only where DP needs it: a constrained key component, a key component that limits market demand, or product bundles.</li>
+<li><strong>Release:</strong> formal approval and technical release, which makes the forecast available to other processes.</li>
+</ol>
+<p><strong>Example (this module, KIDS-BIKE @ DC-NORTH, next 4 months):</strong></p>
+<table>
+<tr><th>Stage</th><th>Units</th></tr>
+<tr><td>Statistical forecast (causal regression)</td><td>385</td></tr>
+<tr><td>Sales input</td><td>431 (+11.7%)</td></tr>
+<tr><td>Marketing input</td><td>443</td></tr>
+<tr><td>Consensus: 0.5 × stat + 0.25 × sales + 0.25 × marketing</td><td>411</td></tr>
+<tr><td>Released after the time fence</td><td>409</td></tr>
+</table>
+<p>The released total is slightly lower because the first month sits in the frozen zone: the consensus asked for 82.7 there, and the previously released 81.0 was kept.</p>
+<p><strong>Key takeaway:</strong> name the hand-offs between steps, and close the loop: measurement at the end feeds preparation at the start of the next cycle.</p>`,
+    tip: 'Name the hand-offs and the owners, not just the steps, and close the loop with measurement.' },
   { q: 'Why does history need cleansing before the statistical forecast?',
-    a: 'Statistical models assume the past is a fair sample of demand. Recorded shipments are not: during a <strong>stock-out</strong> shipments fall even though demand did not, a <strong>data error</strong> (a keyed ×10) creates a fake spike, and <strong>one-off events</strong> (a large one-time order) are not repeatable. Feeding those in teaches the model the wrong level or season. Known causes such as promotions are not errors — they are kept and modelled as drivers instead of being flattened.',
+    a: `<p><strong>Statistical methods treat history as a fair sample of demand, but recorded history is not always demand. Stock-outs, data errors and one-off events distort it, and a model trained on that learns the wrong level or season.</strong></p>
+<ul>
+<li><strong>Stock-outs:</strong> shipments fall because the shelf was empty, not because customers wanted less. The course's own example: shipment data must be corrected for past stock-outs, otherwise they influence the statistical forecast.</li>
+<li><strong>Data errors:</strong> a mis-keyed quantity creates a spike that never happened.</li>
+<li><strong>One-off events:</strong> a single large order that will not repeat.</li>
+<li><strong>Master-data changes:</strong> a new item needs history from somewhere (often a similar item), and discontinued items must stop receiving a forecast.</li>
+</ul>
+<p><strong>What is not an error:</strong> a known, repeatable cause such as a promotion. That is kept and modelled as a driver, not flattened away.</p>
+<p><strong>Example (the engine's data):</strong> one HELMET month, Sep Y2, was recorded as <strong>405</strong>, about three times the normal level. The engine's outlier detector corrected it to <strong>133</strong> before any model saw it.</p>
+<p><strong>Key takeaway:</strong> correct what is wrong (errors, stock-outs), model what is real (promotions, holidays).</p>`,
     tip: 'Distinguish "correct it" (errors, stock-outs) from "model it" (promotions, holidays).' },
   { q: 'How should the consensus meeting weigh different departments\' forecasts?',
-    a: 'By evidence. The contribution of each department\'s judgmental forecast can be set from its <strong>past forecast accuracy</strong> — a stream that has historically added error gets less weight. That needs a feedback mechanism: accuracy reports that separate statistical from judgmental performance (forecast value added by step), so planners see the quality of their own inputs. The meeting should spend its time on open issues — conflicting views on a promotion\'s effect, a regional event — not re-arguing every number.',
-    tip: 'Mention FVA and accuracy-based weighting; interviewers want to hear consensus is measured, not political.' },
+    a: `<p><strong>By track record. The course says each department's contribution to the consensus can be set from the average forecast accuracy it achieved in the past, which needs feedback reports that separate the quality of statistical and judgmental inputs.</strong></p>
+<ul>
+<li><strong>Accuracy-based weights:</strong> an input that has historically improved the forecast gets more weight; one that has added error gets less.</li>
+<li><strong>Feedback to planners:</strong> each contributor should see the quality of their own inputs. Reports must distinguish statistical forecast accuracy from the accuracy of the judgmental adjustments.</li>
+<li><strong>Use of meeting time:</strong> the meeting is for open issues, such as differing opinions on a promotion's effect in a region, not for re-arguing every number.</li>
+</ul>
+<p><strong>Ways to combine statistics and judgment (from the course):</strong></p>
+<table>
+<tr><th>Method</th><th>How it works</th></tr>
+<tr><td>Combined forecast</td><td>Statistical and judgmental numbers combined with a predefined weighting</td></tr>
+<tr><td>Revised extrapolation</td><td>The planner adjusts the statistical forecast by hand for domain knowledge</td></tr>
+<tr><td>Revised judgmental</td><td>Departments build their own number, then combine it with the statistical forecast</td></tr>
+<tr><td>Rule-based</td><td>Structured expert rules choose and combine methods</td></tr>
+</table>
+<p><strong>Example (this module):</strong> for KIDS-BIKE the weights are stat 50%, sales 25%, marketing 25%: 0.5 × 385 + 0.25 × 431 + 0.25 × 443 = <strong>411</strong>. The sales input runs 11.7% above the statistical forecast, which is exactly the kind of pattern accuracy feedback would reveal.</p>
+<p><strong>Key takeaway:</strong> consensus weighting should be measured, not political, and forecast value added is the measure.</p>`,
+    tip: 'Mention accuracy-based weighting and feedback reports: interviewers want to hear consensus is measured, not political.' },
   { q: 'What is re-run every cycle, and what less often?',
-    a: 'Every cycle: load new actuals, cleanse the latest periods, rerun the statistical forecast with the current models, collect inputs, hold the demand review, release. Less often — typically quarterly or when performance degrades: re-segmentation, re-selecting the best-fit model and retuning parameters, reviewing planning hierarchies and the time-fence policy. Re-selecting models every cycle makes the forecast jump around for no business reason ("model nervousness").',
+    a: `<p><strong>Everything that depends on new data runs every cycle; structural choices such as models, segments and hierarchies are reviewed less often, so the plan does not jump around for no business reason. The cadences below are general practice; the course does not prescribe them.</strong></p>
+<table>
+<tr><th>Activity</th><th>Typical frequency</th><th>Why</th></tr>
+<tr><td>Load actuals, cleanse the newest periods</td><td>Every cycle</td><td>The forecast must start from the latest data</td></tr>
+<tr><td>Rerun the statistical forecast</td><td>Every cycle</td><td>New data moves level, trend and season</td></tr>
+<tr><td>Collect inputs, demand review, release</td><td>Every cycle</td><td>Market intelligence changes faster than history</td></tr>
+<tr><td>Measure accuracy, bias, FVA</td><td>Every cycle</td><td>The released version is what gets scored</td></tr>
+<tr><td>Re-segment, re-select models, retune parameters</td><td>Periodically or when accuracy drops</td><td>Changing models every cycle makes the forecast unstable</td></tr>
+<tr><td>Hierarchies, time fences, roles</td><td>Rarely, or when the business changes</td><td>Changing them often breaks comparability</td></tr>
+</table>
+<p><strong>What is the trade-off?</strong> Re-selecting models often makes the forecast more responsive, but each switch can move the plan even when demand has not changed ("model nervousness"), and supply reacts to every move. Reviewing less often gives a stabler plan, at the risk of keeping a model after demand has changed.</p>
+<p><strong>Key takeaway:</strong> data reruns every cycle; structure changes only on a schedule or an alert.</p>`,
     tip: 'The phrase "forecast stability vs responsiveness" lands well here.' },
 ];
 
