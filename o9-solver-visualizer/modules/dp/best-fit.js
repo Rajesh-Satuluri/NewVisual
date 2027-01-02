@@ -54,13 +54,42 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'Explain best-fit model selection. How does the system pick a model per series?',
-    a: 'First a <strong>rule</strong> narrows the candidates by segment: a seasonal series gets Holt–Winters and seasonal naïve, a trending one Holt and ARIMA, an intermittent one Croston-type methods, a new product short-memory models, with naïve always in as the baseline. Each candidate\'s parameters are tuned on the training data, then each is scored <strong>out-of-sample</strong> in a rolling-origin backtest on the same windows. The lowest error (usually WMAPE; cumulative error for intermittent items) wins, the winner is refitted on the full history and produces the forecast. It is done per series because no single model wins everywhere — in this engine eleven series pick several different winners.',
-    tip: 'Say "rules narrow, backtest decides, refit on full history" — the three steps in order.' },
+    a: `<p><strong>Rules narrow the candidate models by segment, a backtest decides between them, and the winner is refitted on the full history to produce the forecast. It is done per series because no single model wins everywhere.</strong></p>
+<ol>
+<li><strong>Rules narrow:</strong> a seasonal series gets seasonal models (Holt–Winters, seasonal naïve), a trending one trend models (Holt, ARIMA), an intermittent one models suited to sporadic demand, a new product short-memory models, and naïve is always in as the baseline.</li>
+<li><strong>Tune:</strong> each candidate's parameters are tuned on its training window.</li>
+<li><strong>Backtest decides:</strong> every candidate is scored out of sample on the same test windows, so the scores are comparable. The lowest error wins: WMAPE, or cumulative error for intermittent items.</li>
+<li><strong>Refit:</strong> the winner is refitted on the full history and produces the forecast.</li>
+</ol>
+<p><strong>Example (this module's engine run):</strong> across <strong>11</strong> series the engine picks <strong>8</strong> different winning models. On CITY-BIKE @ DC-NORTH the winner is seasonal naïve at <strong>7.8%</strong>; plain naïve, which ignores the season, scores <strong>27.9%</strong>.</p>
+<p><strong>In o9 (DP Product Guide):</strong> the system statistical forecast runs a "System Best Fit"; when ML forecasting is switched on for an iteration, the ML model (CML) becomes one of the candidates in it.</p>
+<p><strong>Key takeaway:</strong> rules narrow, backtest decides, refit on full history.</p>`,
+    tip: 'Say "rules narrow, backtest decides, refit on full history": the three steps in order.' },
   { q: 'Best fit or ensemble — when would you average models?',
-    a: 'A single winner is chosen on a short backtest, so the choice is noisy: two models a fraction of a point apart may swap next month, and the forecast jumps with them. An <strong>ensemble</strong> (averaging the top few) is more stable and often more accurate, because different models\' errors partly cancel. It is weaker when one model is clearly right (a strong seasonal model averaged with a naïve one gets diluted). A sensible policy is "auto": use the ensemble when its own backtest beats the winner. o9 lets a forecast iteration use either Ensemble or Best-fit as its strategy.',
-    tip: 'Mention stability as well as accuracy — planners hate a forecast that changes shape every cycle.' },
+    a: `<p><strong>A single winner is chosen on a short backtest, so the choice is noisy: two models a fraction of a point apart may swap next cycle, and the forecast changes shape with them. An ensemble (the average of the top few) is steadier and often more accurate, because different models' errors partly cancel; it is weaker when one model is clearly right.</strong></p>
+<table>
+<tr><th></th><th>Best fit</th><th>Ensemble</th></tr>
+<tr><td>Forecast from</td><td>The single lowest-error model</td><td>An average of the top few</td></tr>
+<tr><td>Strength</td><td>Keeps a clearly right model undiluted</td><td>Stability; errors partly cancel</td></tr>
+<tr><td>Weakness</td><td>Jumps when near-tied models swap</td><td>Dilutes a strong model with weaker ones</td></tr>
+</table>
+<p><strong>A sensible policy ("auto"):</strong> use the ensemble only where its own backtest beats the winner, so both options meet the same standard of evidence.</p>
+<p><strong>Example (this module's engine run):</strong> the ensemble beats the single winner on <strong>2 of 11</strong> series, SPARE-WHEEL and E-KIT @ DC-SOUTH: the noisy, short or intermittent ones. On the clean seasonal and trending series, the winner alone is better.</p>
+<p><strong>In o9 (DP Product Guide):</strong> each forecast iteration can use either Ensemble or Best-fit as its forecast strategy, including when combining the statistical and ML forecasts.</p>
+<p><strong>Key takeaway:</strong> ensembles for noisy, near-tied cases, the winner where one model is clearly right; decide by backtest.</p>`,
+    tip: 'Mention stability as well as accuracy: planners hate a forecast that changes shape every cycle.' },
   { q: 'The best-fit model produces a forecast that doubles next year. What do you do?',
-    a: 'Best fit only guarantees the lowest backtest error among the candidates — not that the forecast is sensible. So a <strong>reasonability check</strong> follows: compare the forecast with recent actuals (year-over-year growth, level jumps, negative values, a season that vanished) and flag outliers for review. A planner then checks whether a driver explains it (a launch, distribution gain), overrides the model choice or the parameters, or caps the trend. Tracking how much volume fails such checks ("violations by volume") tells you whether the rules themselves need fixing.',
+    a: `<p><strong>Best fit only guarantees the lowest backtest error among the candidates, not a sensible forecast. A reasonability check follows: compare the forecast with recent history, flag what looks implausible, and have a planner decide whether a real driver explains it.</strong></p>
+<ol>
+<li><strong>Check:</strong> compare the next 12 months with the last 12, and look for level jumps, a season that vanished, or negative values.</li>
+<li><strong>Investigate:</strong> is there a real driver, such as a launch or a distribution gain, that explains the growth?</li>
+<li><strong>Act:</strong> if not, choose another candidate model, adjust its parameters, or damp the trend, and record why.</li>
+<li><strong>Measure the rules:</strong> count the flagged forecasts by the volume they carry, not just by number of series. A high share means the rules or candidate lists need work.</li>
+</ol>
+<p><strong>Example (this module, illustrative rule: next 12 months vs last 12 beyond ±30%):</strong> <strong>3</strong> series are flagged, E-BIKE @ DC-SOUTH and both E-KIT series, together <strong>9.9%</strong> of volume: a few planner reviews, not a broken rule set.</p>
+<p><strong>A related check, stability:</strong> re-running best fit as of six months earlier changes the winner on <strong>3 of 9</strong> series that could be scored then. Re-running often keeps models current but makes near-tied forecasts jump.</p>
+<p><strong>In o9:</strong> the DP Product Guide lists "Violations Percentage by Volume" and "Best Fit Frequency" among its forecasting topics; this tool teaches them at map level.</p>
+<p><strong>Key takeaway:</strong> "statistically best" and "business-reasonable" are separate checks, and both belong in the statistical forecasting process.</p>`,
     tip: 'Separate "statistically best" from "business-reasonable"; both checks are part of a stat process.' },
 ];
 

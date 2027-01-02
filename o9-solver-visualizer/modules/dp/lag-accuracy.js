@@ -40,13 +40,54 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'What is forecast lag, and why must accuracy be measured at a lag?',
-    a: 'Lag is how far ahead a forecast was made: the lag-3 forecast for June is the one published in the March cycle. Every month the forecast for June is revised, so "the June forecast" is not one number but a series of <strong>versions</strong>. Measuring accuracy against the last version (lag 0 or 1) flatters the process, because by then most of the uncertainty is gone — and supply could not act on it anyway. You measure at the lag where decisions are frozen: if production needs a 3-month lead time, the lag-3 forecast is the one that drove the plan, so lag-3 accuracy is the one that matters.',
+    a: `<p><strong>Lag is how far ahead a forecast was made. The forecast for April is revised every cycle, so "the April forecast" is a series of versions. Accuracy must be measured at the lag where decisions are locked, because that is the version supply acted on; scoring only the latest version flatters the process.</strong></p>
+<ul>
+<li><strong>Convention:</strong> in this tool lag 1 is the forecast made in the period just before the target. Some companies call the forecast made in the target period itself lag 0; state your convention.</li>
+<li><strong>Which lag matters:</strong> the one equal to the lead time of the decision. If production needs three months, the lag-3 forecast drove the plan.</li>
+<li><strong>Why the latest version flatters:</strong> by then most of the uncertainty is gone, and supply can no longer act on it.</li>
+</ul>
+<p><strong>Example (this module's illustration, forecasts for April):</strong></p>
+<table>
+<tr><th>Made after</th><th>Forecast for April</th><th>Lag</th></tr>
+<tr><td>October</td><td>210</td><td>6</td></tr>
+<tr><td>December</td><td>226</td><td>4</td></tr>
+<tr><td>January</td><td>240</td><td>3</td></tr>
+<tr><td>March</td><td>232</td><td>1</td></tr>
+<tr><td>Actual</td><td>236</td><td>—</td></tr>
+</table>
+<p>With a three-month production lead time, the January version (240) drove the plan, so its error of +4 is the one that cost or saved money.</p>
+<p><strong>Key takeaway:</strong> measure accuracy at lag = the lead time of the decision the forecast drives.</p>`,
     tip: 'Tie the lag to lead time out loud: "we measure at lag = the cumulative lead time of the decision."' },
   { q: 'How do you store forecasts so you can report accuracy by lag?',
-    a: 'Snapshot every published forecast with the <strong>planning cycle</strong> it was made in. A forecast record is then (cycle, target period, value), and lag = target − cycle (+1 depending on convention). The waterfall for one target is the column of all cycles that forecast it; accuracy at lag L takes, for each target, the version made L periods before and compares it with the actual. Without the cycle stamp you only ever have the latest number and lag accuracy is impossible to reconstruct — which is why snapshotting starts on day one of an implementation.',
-    tip: 'Say "versions keyed by planning cycle" — that is the data-model point interviewers look for.' },
+    a: `<p><strong>Snapshot every published forecast with the planning cycle that made it. Each record is then (cycle, target period, value), lag follows from the gap between target and cycle, and accuracy at lag L compares, for every target, the version made L periods earlier with the actual.</strong></p>
+<ul>
+<li><strong>The record:</strong> planning cycle, target period, item and location, value.</li>
+<li><strong>Lag:</strong> target − cycle (with +1 or not, depending on the convention).</li>
+<li><strong>The waterfall:</strong> for one target, the column of every cycle that forecast it.</li>
+<li><strong>Accuracy at lag L:</strong> pick the lag-L version for each target and score it against the actual.</li>
+<li><strong>Start on day one:</strong> without the cycle stamp only the latest number survives, and lag accuracy can never be reconstructed.</li>
+</ul>
+<p><strong>A detail that matters:</strong> with a fixed window of cycles, there are fewer pairs at long lags. In this module, CITY-BIKE has <strong>12, 11, 10, 9, 8 and 7</strong> scored pairs for lags 1 to 6, so long-lag accuracy rests on less evidence.</p>
+<p><strong>In o9:</strong> the DP Product Guide lists "Common Lag Modeling" and a planning-cycle dimension in its lag model among its topics; this tool teaches them at map level.</p>
+<p><strong>Key takeaway:</strong> versions keyed by planning cycle are the data model that makes lag accuracy possible.</p>`,
+    tip: 'Say "versions keyed by planning cycle": that is the data-model point interviewers look for.' },
   { q: 'Accuracy at lag 1 is 92% but at lag 3 it is 78%. Is that a problem?',
-    a: 'Error normally grows with lag — further out there is more uncertainty — so some decay is expected. The questions are whether lag-3 accuracy meets the target for the decisions made at lag 3, whether the gap is unusually large for the segment (new or trending items decay fastest), and whether bias grows with lag (a sign of a slow-reacting model or optimistic early inputs). The fixes are on the forecast at that lag: better drivers or models for the far horizon, or a supply response (more buffer, shorter lead time) if the uncertainty is irreducible.',
+    a: `<p><strong>Some decay is expected: further out there is more uncertainty. Whether it is a problem depends on whether lag-3 accuracy meets the target for the decisions made at lag 3, whether the decay is unusual for the segment, and whether bias grows with lag.</strong></p>
+<ul>
+<li><strong>Compare with the target:</strong> what accuracy do the lag-3 decisions need?</li>
+<li><strong>Compare with the segment:</strong> new and trending items decay fastest; a stable seasonal item should barely decay.</li>
+<li><strong>Check bias by lag:</strong> bias that grows with lag suggests a slow-reacting model or optimistic early inputs.</li>
+<li><strong>Fixes:</strong> better drivers or models for the far horizon, or, if the uncertainty cannot be reduced, a supply response: more buffer or a shorter lead time.</li>
+</ul>
+<p><strong>Example (this module, WMAPE over the last 12 cycles):</strong></p>
+<table>
+<tr><th>Series</th><th>Lag 1</th><th>Lag 6</th></tr>
+<tr><td>E-KIT @ DC-SOUTH (new, trending)</td><td>10.9%</td><td>37.0%</td></tr>
+<tr><td>CITY-BIKE @ DC-NORTH (established, seasonal)</td><td>7.1%</td><td>7.2%</td></tr>
+<tr><td>Portfolio (volume-weighted, excluding the intermittent item)</td><td>7.0%</td><td>8.2%</td></tr>
+</table>
+<p>Error is higher at lag 6 than at lag 1 on <strong>8 of 10</strong> series: usual, but not a law.</p>
+<p><strong>Key takeaway:</strong> separate expected decay from a problem by comparing with the target and the segment, and by checking bias by lag.</p>`,
     tip: 'Show you separate "expected decay" from "a problem": compare with target and segment, and check bias by lag.' },
 ];
 

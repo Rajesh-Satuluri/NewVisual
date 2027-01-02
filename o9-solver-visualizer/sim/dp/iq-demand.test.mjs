@@ -240,3 +240,52 @@ test('B3 dp-qualitative: Delphi vs open meeting, sales-force correction', async 
   assert.equal(750 / 1.25, 600);
   quotes(await answers('qualitative'), ['<td>4,900</td><td>30%</td>', '<td>4,900</td><td>3% (below 10% from round 2)</td>', 'started at 7,500)</td><td>7,495</td>', '<strong>600</strong>', '<strong>2,260</strong>', '<strong>2,016</strong>', '<strong>−10.8%</strong>']);
 });
+
+test('B4 dp-accuracy: MAPE vs WMAPE, bias, zeros, course arithmetic', async () => {
+  const f = (await load('accuracy')).FACTS();
+  assert.deepEqual([pc(f.small.mape), pc(f.small.wmape), pc(f.tinyShare, 0)], [47.4, 6.7, 92]);
+  assert.deepEqual([pc(f.bias.wmape), pc(f.bias.bias), r(f.bias.trackingSignal, 1)], [9.8, 9.8, 8.0]);
+  assert.deepEqual([pc(f.bal.wmape), pc(f.bal.bias)], [5.1, 0.2]);
+  assert.deepEqual([f.zero.mapeSkipped, pc(f.zero.mape), pc(f.zero.wmape)], [2, 16.4, 26.8]);
+  // the course's worked numbers
+  assert.equal((9 + 8 + 9 + 23) / 4, 12.25);
+  assert.equal(r((8.91 + 6.90 + 10.34 + 10.85) / 4, 2), 9.25);
+  assert.equal(r(228 / 4458 * 100, 2), 5.11);
+  quotes(await answers('accuracy'), ['<strong>9.25%</strong>', '228 ÷ 4,458 = <strong>5.11%</strong>', '<strong>47.4%</strong>', '<strong>6.7%</strong>', '<strong>92%</strong>', 'WMAPE is <strong>9.8%</strong>', 'bias is <strong>+9.8%</strong>', '<strong>8.0</strong>', 'WMAPE is 5.1% and bias only +0.2%', '49 ÷ 4 = <strong>12.25</strong>', 'skips <strong>2</strong>', '<strong>16.4%</strong>', '<strong>26.8%</strong>']);
+});
+
+test('B4 dp-backtesting: in vs out of sample, origins, lag', async () => {
+  const f = (await load('backtesting')).FACTS();
+  assert.deepEqual([pc(f.hwIn), pc(f.hwOut), pc(f.naiveIn), pc(f.naiveOut)], [8.5, 10.9, 19.3, 41.4]);
+  assert.deepEqual([f.helmetN, pc(f.helmetSpread.min), pc(f.helmetSpread.max), pc(f.helmetRo)], [12, 1.8, 7.7, 4.7]);
+  assert.deepEqual([f.hwMinCut, f.roCityN, pc(f.roCity), pc(f.roNaive)], [26, 5, 10.2, 41.9]);
+  assert.deepEqual([pc(f.cityLag1), pc(f.cityLag6)], [8.2, 14.1]);
+  quotes(await answers('backtesting'), ['<td>8.5% (in-sample)</td><td>10.9%</td>', '<td>19.3% (one step ahead)</td><td>41.4%</td>', '<strong>12</strong> cut-offs', '<strong>1.8%</strong>', '<strong>7.7%</strong>', '<strong>4.7%</strong>', '<strong>8.2%</strong>', '<strong>14.1%</strong>', '<strong>26</strong> months', '<strong>5</strong> origins', '<strong>10.2%</strong>', '<strong>41.9%</strong>']);
+});
+
+test('B4 dp-best-fit: winners, ensemble, reasonability, stability', async () => {
+  const m = await load('best-fit'), f = m.FACTS();
+  assert.deepEqual([f.groups, f.families, f.cityWinner, pc(f.cityScore), pc(f.cityNaive)], [11, 8, 'Seasonal naïve', 7.8, 27.9]);
+  assert.deepEqual(f.ensBeats, ['SPARE-WHEEL@DC-NORTH', 'E-KIT@DC-SOUTH']);
+  assert.equal(m.REASONABLE, 0.3);
+  assert.deepEqual([f.flagged, pc(f.flaggedVolShare)], [['E-BIKE@DC-SOUTH', 'E-KIT@DC-NORTH', 'E-KIT@DC-SOUTH'], 9.9]);
+  assert.deepEqual([f.changed.length, f.comparable], [3, 9]);
+  quotes(await answers('best-fit'), ['<strong>11</strong> series', '<strong>8</strong> different', '<strong>7.8%</strong>', '<strong>27.9%</strong>', '<strong>2 of 11</strong>', 'beyond ±30%', '<strong>3</strong> series are flagged', '<strong>9.9%</strong>', '<strong>3 of 9</strong>']);
+});
+
+test('B4 dp-lag-accuracy: decay by lag and pairs per lag', async () => {
+  const f = (await load('lag-accuracy')).FACTS();
+  assert.deepEqual([pc(f.kit1), pc(f.kit6), pc(f.city1), pc(f.city6)], [10.9, 37.0, 7.1, 7.2]);
+  assert.deepEqual([pc(f.portfolio1), pc(f.portfolio6), f.worseAt6.length, f.smoothN], [7.0, 8.2, 8, 10]);
+  assert.deepEqual(f.nByLag, [12, 11, 10, 9, 8, 7]);
+  quotes(await answers('lag-accuracy'), ['<td>10.9%</td><td>37.0%</td>', '<td>7.1%</td><td>7.2%</td>', '<td>7.0%</td><td>8.2%</td>', '<strong>8 of 10</strong>', '<strong>12, 11, 10, 9, 8 and 7</strong>']);
+});
+
+test('B4 dp-fva: step-by-step value added', async () => {
+  const f = (await load('fva')).FACTS();
+  assert.deepEqual([f.n, f.window.from, f.window.to, f.window.weights], [11, 'Jan Y3', 'Dec Y3', { stat: 0.5, sales: 0.25, marketing: 0.25 }]);
+  assert.deepEqual([pc(f.pNaive), pc(f.pStat), pc(f.pCons), pc(f.statVsNaive)], [17.0, 8.0, 8.5, 8.9]);
+  assert.deepEqual([pc(f.consVsStat, 2), f.consBetter.length, pc(f.cityNCons), pc(f.cityNStat)], [-0.44, 5, 5.9, 7.1]);
+  assert.deepEqual([pc(f.salesVsStat), f.salesWorse.length, pc(f.mktVsStat), pc(f.kidsStat), pc(f.kidsMkt), pc(f.noSalesVsStat, 2)], [-5.5, 10, -1.8, 7.8, 12.2, -0.52]);
+  quotes(await answers('fva'), ['<td>17.0%</td>', '<td>8.0%</td><td>+8.9 pts vs naïve</td>', '<td>8.5%</td><td>−0.44 pts vs stat</td>', '<strong>−0.44</strong>', '<strong>5</strong> of 11', '5.9% against 7.1%', '<strong>−5.5</strong>', '<strong>10 of 11</strong>', '<strong>−1.8</strong>', '7.8% → 12.2%', '<strong>−0.52</strong>', 'from <strong>7.8%</strong> to <strong>12.2%</strong>']);
+});

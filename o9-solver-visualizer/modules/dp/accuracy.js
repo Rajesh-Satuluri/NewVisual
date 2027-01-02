@@ -58,17 +58,50 @@ export function FACTS() {
 
 export const IQ = [
   { q: 'Your MAPE is 38% but WMAPE is 9%. What is going on, and which do you report?',
-    a: 'MAPE averages the <em>percentage</em> error of every period with equal weight, so a month or a SKU that sold 6 units and was forecast at 18 contributes a 200% error — as much as a month of 200 units missed by 400. A big gap between MAPE and WMAPE almost always means a few <strong>small-volume</strong> periods or items are dominating. WMAPE (Σ|F − A| ÷ ΣA) weights each error by volume, so it reflects the units the supply chain actually has to cover; it is the usual headline KPI. MAPE is still useful per item, but never averaged across a portfolio with tiny items in it — and it is undefined when actual is zero.',
+    a: `<p><strong>MAPE gives every period (or item) the same weight, so a few small-volume periods with large percentage misses dominate it. WMAPE weights each error by volume, so it reflects the units the supply chain actually has to cover. A big gap almost always means small periods or items are inflating MAPE; WMAPE is the usual headline measure.</strong></p>
+<ul>
+<li><strong>MAPE:</strong> the average of |A − F| ÷ A over periods. A month that sold 6 and was forecast at 18 counts as a 200% miss, as much as a huge miss on a big month.</li>
+<li><strong>WMAPE:</strong> Σ|A − F| ÷ ΣA. Each miss counts in units.</li>
+<li><strong>When MAPE is fine:</strong> for one item with similar volumes each period. Never average it across a portfolio with tiny items in it.</li>
+<li><strong>Zero actuals:</strong> MAPE is undefined when the actual is zero; WMAPE is not.</li>
+</ul>
+<p><strong>Example (the course's calculations):</strong> four months with absolute percentage errors of 8.91%, 6.90%, 10.34% and 10.85% give MAPE = <strong>9.25%</strong>. A 12-month table with total absolute error 228 on total actuals 4,458 gives WMAPE = 228 ÷ 4,458 = <strong>5.11%</strong>.</p>
+<p><strong>Example (this module's "two tiny months" preset):</strong> MAPE is <strong>47.4%</strong> but WMAPE only <strong>6.7%</strong>. The two tiny months produce <strong>92%</strong> of the MAPE while holding under 2% of the volume.</p>
+<p><strong>Key takeaway:</strong> report WMAPE as the headline; a large MAPE–WMAPE gap points at small periods or items.</p>`,
     tip: 'Name the mechanism (equal weight per period) and the fix (volume weighting), then say MAPE is undefined at zero.' },
   { q: 'How do accuracy and bias differ? Can a forecast be accurate but biased?',
-    a: 'Accuracy metrics (MAD, MAPE, WMAPE) use the <em>absolute</em> error, so they measure the size of misses regardless of direction. Bias uses the <em>signed</em> error, Σ(F − A) ÷ ΣA, so over- and under-forecasts cancel and what remains is the systematic tilt. A forecast can have a respectable WMAPE of 10% and a bias of +10% — every miss is high, which builds inventory month after month. That is why you track both, and the <strong>tracking signal</strong> (cumulative error ÷ MAD) alarms when bias is persistent; |TS| above about 4 is a common trigger.',
-    tip: 'State the sign convention you use (here error = F − A, positive = over-forecast) — interviewers check this.' },
+    a: `<p><strong>Accuracy measures the size of the misses, ignoring direction; bias measures the systematic direction. A forecast can have a respectable WMAPE and still be biased, with every miss on the same side, which builds inventory (or shortages) month after month.</strong></p>
+<ul>
+<li><strong>Accuracy (MAD, MAPE, WMAPE):</strong> use the absolute error, so over- and under-forecasts both count.</li>
+<li><strong>Bias:</strong> Σ(F − A) ÷ ΣA, using the signed error, so opposite misses cancel and the tilt remains. Sign convention here: positive = over-forecast.</li>
+<li><strong>Tracking signal:</strong> cumulative signed error ÷ MAD. If errors are random it hovers near zero; a persistent bias drives it up. |TS| above about 4 is a common alarm (general practice).</li>
+</ul>
+<p><strong>Example (this module's "always 10% high" preset):</strong> WMAPE is <strong>9.8%</strong>, which looks respectable, but bias is <strong>+9.8%</strong> and the tracking signal is <strong>8.0</strong>: every miss is high. On the "balanced" preset, by contrast, WMAPE is 5.1% and bias only +0.2%.</p>
+<p><strong>Key takeaway:</strong> track both; a WMAPE equal to the bias means every error points the same way.</p>`,
+    tip: 'State the sign convention you use (here error = F − A, positive = over-forecast): interviewers check this.' },
   { q: 'Why is MAD not comparable across items, and when is it still the right metric?',
-    a: 'MAD is in <strong>units</strong>: a MAD of 20 is excellent for an item selling 2,000 a month and terrible for one selling 25. So it cannot rank items or roll up a portfolio. It is the right metric when you need units — sizing safety stock (error spread in units) or explaining a miss to a planner of one item — and its square-root cousin RMSE penalises big misses more. For comparisons across items, use a scale-free metric such as WMAPE.',
+    a: `<p><strong>MAD is in units. A MAD of 20 is excellent for an item selling 2,000 a month and terrible for one selling 25, so it cannot rank items or roll up a portfolio. It is the right metric when you need the error in units, for example to size safety stock for one item.</strong></p>
+<ul>
+<li><strong>MAD:</strong> mean of |A − F|, in the item's units.</li>
+<li><strong>Not comparable:</strong> it scales with volume, so big items always look worse.</li>
+<li><strong>When it is right:</strong> sizing safety stock (the buffer covers errors in units), or explaining one item's miss to its planner.</li>
+<li><strong>RMSE:</strong> the root of the mean squared error; it penalises large misses more than MAD does.</li>
+<li><strong>Across items:</strong> use a scale-free measure such as WMAPE.</li>
+</ul>
+<p><strong>Example (the course's four months):</strong> errors of 9, 8, 9 and 23 units give MAD = 49 ÷ 4 = <strong>12.25</strong> units. One large month (212 actual, 189 forecast) contributes almost half.</p>
+<p><strong>Key takeaway:</strong> MAD for units (safety stock, one item), WMAPE for comparison.</p>`,
     tip: 'Tie MAD to safety stock: the error distribution in units is what the buffer covers.' },
   { q: 'An item has several months of zero sales. Which metric breaks, and what do you use?',
-    a: 'MAPE divides by the actual, so zero-actual periods are undefined — tools either skip them (hiding real misses: forecasting 4 when 0 sold is an error) or blow up. WMAPE survives because it divides by total volume. For intermittent items even WMAPE has a trap — a forecast of all zeros scores 100%, which can beat a sensible average — so planners also look at <strong>cumulative</strong> error over the lead time (did total forecast cover total demand?).',
-    tip: 'Mention the "forecast zero" trap — it shows you have actually scored intermittent demand.' },
+    a: `<p><strong>MAPE breaks: it divides by the actual, so a zero-actual month is undefined and gets skipped, which hides a real miss. WMAPE survives because it divides by total volume. For intermittent items even WMAPE has a trap, so cumulative error over the horizon is used as well.</strong></p>
+<ul>
+<li><strong>MAPE:</strong> undefined at zero; tools skip those months, so forecasting 4 when nothing sold disappears from the score.</li>
+<li><strong>WMAPE:</strong> counts every unit of error.</li>
+<li><strong>The "forecast zero" trap:</strong> on a series that is mostly zeros, a forecast of zero everywhere can score better on period WMAPE than a sensible average, yet it would never put stock on the shelf.</li>
+<li><strong>Cumulative error:</strong> did total forecast cover total demand over the period? This is how the engine scores intermittent items.</li>
+</ul>
+<p><strong>Example (this module's "zero sales" preset):</strong> MAPE skips <strong>2</strong> months and reports <strong>16.4%</strong>; WMAPE counts them and reports <strong>26.8%</strong>.</p>
+<p><strong>Key takeaway:</strong> never MAPE on zeros; WMAPE plus cumulative error for intermittent items.</p>`,
+    tip: 'Mention the "forecast zero" trap: it shows you have actually scored intermittent demand.' },
 ];
 
 export function mount(container) {

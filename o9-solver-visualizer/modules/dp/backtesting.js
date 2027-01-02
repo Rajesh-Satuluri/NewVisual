@@ -61,14 +61,51 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'Why can you not judge a forecasting model by how well it fits the history?',
-    a: 'In-sample fit rewards memorising. Every model\'s parameters are tuned to minimise error on the training data, and a flexible model can chase noise and score brilliantly there while forecasting badly. What matters is error on data the model has <strong>never seen</strong>. So you split the history: fit (and tune) on the <strong>training</strong> window, forecast the <strong>testing</strong> window without looking at it, and score only that. The test set has to be truly unseen — no tuning, outlier rules or model choices made by peeking at it — otherwise the score is optimistic.',
+    a: `<p><strong>In-sample fit rewards memorising. Each model's parameters are tuned to minimise error on the training data, so a flexible model can score brilliantly there and still forecast badly. What matters is error on data the model has never seen.</strong></p>
+<ul>
+<li><strong>Split the history:</strong> fit and tune on the training window, forecast the test window without looking at it, and score only the test window.</li>
+<li><strong>No leakage:</strong> no parameters, outlier rules or model choices may be set by peeking at the test window, or the score is optimistic.</li>
+<li><strong>Score the horizon you use:</strong> one-step-ahead fit is easier than forecasting several months out from one cut-off.</li>
+</ul>
+<p><strong>Example (this module, CITY-BIKE @ DC-NORTH):</strong></p>
+<table>
+<tr><th>Model</th><th>Fit on history</th><th>Forecast of 6 hidden months</th></tr>
+<tr><td>Holt–Winters</td><td>8.5% (in-sample)</td><td>10.9%</td></tr>
+<tr><td>Naïve</td><td>19.3% (one step ahead)</td><td>41.4%</td></tr>
+</table>
+<p>Naïve looks tolerable one month ahead, but from one cut-off it repeats the last month straight through the season.</p>
+<p><strong>Key takeaway:</strong> out-of-sample, at the horizon you use, with no leakage.</p>`,
     tip: 'Use the words "out-of-sample" and "leakage", and say that parameters must be re-tuned on the training window only.' },
   { q: 'What is a rolling-origin backtest and why is it better than a single holdout?',
-    a: 'A single holdout scores the model on one cut-off — one particular 6-month window, which may have been unusually easy or hard. A <strong>rolling-origin</strong> (time-series cross-validation) backtest repeats the exercise from several cut-offs: train on everything up to cut-off 1, forecast h ahead, score; move the cut-off forward a month, refit, forecast, score; and so on. Pooling the scores gives a far more stable estimate, and because every forecast is tagged with how far ahead it was made you also get <strong>error by lag</strong>. Best-fit selection should use this, not one holdout.',
-    tip: 'Mention that the order of time is preserved — you never train on the future, unlike random k-fold.' },
+    a: `<p><strong>A single holdout scores a model on one cut-off, one window that may happen to be easy or hard. A rolling-origin backtest repeats the test from several cut-offs: train up to cut-off 1, forecast, score; move the cut-off forward, refit, forecast, score; and so on. Pooling the scores gives a steadier estimate, and error by lag comes with it.</strong></p>
+<ol>
+<li><strong>Cut-off 1:</strong> train on history up to it, forecast the next h periods, score them.</li>
+<li><strong>Move forward:</strong> shift the cut-off by one period (or more), refit on the longer history, forecast, score.</li>
+<li><strong>Pool:</strong> combine all the scores.</li>
+</ol>
+<ul>
+<li><strong>Time order is kept:</strong> the model never trains on the future, unlike random k-fold cross-validation.</li>
+<li><strong>Error by lag for free:</strong> every forecast knows how far ahead it was made.</li>
+</ul>
+<p><strong>Example (this module):</strong></p>
+<ul>
+<li><strong>One cut-off is one draw:</strong> SES on HELMET @ DC-NORTH, across <strong>12</strong> cut-offs, scores anywhere from <strong>1.8%</strong> to <strong>7.7%</strong> on its 6-month test; pooled it is <strong>4.7%</strong>. A single holdout could have told either story.</li>
+<li><strong>Error by lag:</strong> Holt–Winters on CITY-BIKE scores <strong>8.2%</strong> at lag 1 and <strong>14.1%</strong> at lag 6.</li>
+</ul>
+<p><strong>Key takeaway:</strong> several origins, time order kept, scores pooled; that is what best-fit selection should use.</p>`,
+    tip: 'Mention that the order of time is preserved: you never train on the future, unlike random k-fold.' },
   { q: 'How long should the test window be, and how many origins?',
-    a: 'The horizon you score should match the decision: if supply commits 3 months out, the backtest must include 3-month-ahead forecasts. The test window is usually the forecast horizon that matters (a few months for monthly data). More origins give a steadier estimate but need more history, and each origin\'s training window must still be long enough for the model — a seasonal model needs at least two full seasons. With 3 years of monthly data, 3–12 origins with a 6-month window is a common compromise.',
-    tip: 'Link test horizon to lead time — it shows you think about how the forecast is used.' },
+    a: `<p><strong>The test window should cover the horizon at which decisions are made: if supply commits three months out, the backtest must include three-month-ahead forecasts. More origins give a steadier score but need more history, and every origin's training window must still be long enough for the model.</strong></p>
+<ul>
+<li><strong>Test length:</strong> match the lead time of the decision the forecast drives.</li>
+<li><strong>Number of origins:</strong> more is steadier, but each one shortens the training window.</li>
+<li><strong>Minimum training length:</strong> a seasonal model needs at least two full seasons before the first cut-off.</li>
+<li><strong>A common compromise (general practice):</strong> with three years of monthly data, a handful of origins with a 6-month test window.</li>
+</ul>
+<p><strong>Example (this module):</strong> Holt–Winters needs <strong>26</strong> months of training, so on 36 months of CITY-BIKE history it gets only <strong>5</strong> origins. Pooled over those, it scores <strong>10.2%</strong>, against <strong>41.9%</strong> for naïve.</p>
+<p><strong>What is the trade-off?</strong> More origins and a longer test window mean a more reliable score, but less training data per origin; with short histories the seasonal models get few or no origins at all.</p>
+<p><strong>Key takeaway:</strong> test at the decision's lead time, with as many origins as the model's minimum history allows.</p>`,
+    tip: 'Link test horizon to lead time: it shows you think about how the forecast is used.' },
 ];
 
 export function mount(container) {

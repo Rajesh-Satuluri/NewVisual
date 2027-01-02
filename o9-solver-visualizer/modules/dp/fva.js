@@ -73,13 +73,52 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'What is Forecast Value Added and how do you calculate it?',
-    a: 'FVA asks whether each step of the forecasting process makes the forecast better or worse. You record the forecast at every touch point — a naïve baseline, the statistical forecast, each planner or sales override, the final consensus — and score each against the same actuals with the same metric (say lag-1 WMAPE). FVA of a step = error of the step before (or its reference) − error of this step; positive means it added value. The naïve forecast is the benchmark that costs nothing: if the statistical forecast cannot beat it, the models are not earning their keep; if an override cannot beat the stat, that touch is waste.',
+    a: `<p><strong>FVA asks whether each step of the forecasting process makes the forecast better or worse. Record the forecast at every step, score each against the same actuals with the same metric at the same lag, and compare each step with the one before it.</strong></p>
+<ol>
+<li><strong>Record every touch point:</strong> naïve baseline, statistical forecast, each override (sales, marketing), the final consensus.</li>
+<li><strong>Score them the same way:</strong> same actuals, same metric (for example WMAPE), same lag.</li>
+<li><strong>Compute FVA:</strong> error of the previous step − error of this step. Positive means the step added value; negative means it made the forecast worse.</li>
+</ol>
+<ul>
+<li><strong>The naïve benchmark:</strong> it costs nothing. If the statistical forecast cannot beat it, the models are not earning their keep.</li>
+<li><strong>Overrides:</strong> if an override cannot beat the statistical forecast, that step is wasted effort.</li>
+</ul>
+<p><strong>Example (this module: 11 series, volume-weighted, lag 1, Jan–Dec Y3):</strong></p>
+<table>
+<tr><th>Step</th><th>WMAPE</th><th>FVA vs previous</th></tr>
+<tr><td>Naïve</td><td>17.0%</td><td>—</td></tr>
+<tr><td>Statistical</td><td>8.0%</td><td>+8.9 pts vs naïve</td></tr>
+<tr><td>Consensus (stat 50%, sales 25%, marketing 25%)</td><td>8.5%</td><td>−0.44 pts vs stat</td></tr>
+</table>
+<p><strong>Key takeaway:</strong> same actuals, same metric, same lag, with naïve as the free benchmark.</p>`,
     tip: 'Always mention the naïve baseline and "same actuals, same metric, same lag".' },
   { q: 'Your FVA report shows consensus is slightly worse than the statistical forecast. What do you do?',
-    a: 'First check it is real: enough months, the right lag, and look by segment and by input — overall FVA near zero can hide a promo team adding a lot on a few items and a sales team adding optimistic bias everywhere. Then act on the inputs, not the whole process: find the step with negative FVA (often a biased input), feed back its bias, reduce its weight or restrict it to the items and events where it has shown value (new launches, promotions, known customer events), and keep measuring. The goal is not to remove people but to direct their effort where it pays.',
-    tip: 'Say "measure by step and by segment" and "focus overrides where FVA is positive" — that is the mature answer.' },
+    a: `<p><strong>First check that it is real, then break it down by input and by segment, and act on the inputs with negative FVA rather than on the whole process. The goal is not to remove people but to direct their effort where it pays.</strong></p>
+<ol>
+<li><strong>Is it real?</strong> Enough months, the right lag, the right metric for each segment.</li>
+<li><strong>Break it down:</strong> by input (sales, marketing) and by segment. A small overall number can hide one input adding value on a few items and another adding bias everywhere.</li>
+<li><strong>Act on the inputs:</strong> feed back each input's bias, reduce its weight, or limit it to the items and events where it has shown value (launches, promotions, known customer events).</li>
+<li><strong>Keep measuring:</strong> every cycle.</li>
+</ol>
+<p><strong>Example (this module's engine data):</strong></p>
+<ul>
+<li><strong>Overall:</strong> consensus is <strong>−0.44</strong> pts against the statistical forecast, but better on <strong>5</strong> of 11 series (on CITY-BIKE @ DC-NORTH, 5.9% against 7.1%).</li>
+<li><strong>Sales input:</strong> <strong>−5.5</strong> pts, worse on <strong>10 of 11</strong> series: optimistic.</li>
+<li><strong>Marketing input:</strong> <strong>−1.8</strong> pts. On KIDS-BIKE @ DC-NORTH, whose causal model already includes the promotion calendar, marketing counts the promotion lift twice: 7.8% → 12.2%.</li>
+<li><strong>Dropping the sales input</strong> (stat 50%, marketing 50%) still gives <strong>−0.52</strong> pts: the problem is not only one input.</li>
+</ul>
+<p><strong>Key takeaway:</strong> measure by step and by segment, and focus human input where its FVA is positive.</p>`,
+    tip: 'Say "measure by step and by segment" and "focus overrides where FVA is positive": that is the mature answer.' },
   { q: 'How does FVA measure the value of market intelligence?',
-    a: 'Market intelligence — what sales and marketing know about promotions, competitors, customers and launches — enters the process as adjustments to the statistical forecast. FVA compares the accuracy of the forecast after those adjustments with the statistical forecast alone, over the same periods. If accuracy improves, the intelligence adds value; if not, the adjustment is noise or bias and can be dropped. Done regularly as a <strong>post-game analysis</strong> after the actuals arrive, it turns opinions about whose number is better into evidence.',
+    a: `<p><strong>Market intelligence, what sales and marketing know about promotions, competitors, customers and launches, enters the forecast as adjustments to the statistical forecast. FVA compares the forecast after those adjustments with the statistical forecast alone, over the same periods: if accuracy improves, the intelligence added value.</strong></p>
+<ul>
+<li><strong>Keep the layers separate:</strong> the statistical forecast and each adjustment must be stored, or there is nothing to compare.</li>
+<li><strong>Compare after the actuals arrive:</strong> the course lists post-game analysis among the demand planning use cases; this is where FVA is computed.</li>
+<li><strong>Negative FVA is possible:</strong> an adjustment that does not improve accuracy is noise or bias, and can be dropped or limited.</li>
+<li><strong>Separate reports:</strong> the course says accuracy reports must distinguish the quality of statistical forecasts from that of judgmental inputs.</li>
+</ul>
+<p><strong>Example (this module):</strong> the marketing input should add value for promotions, yet on KIDS-BIKE @ DC-NORTH it worsens WMAPE from <strong>7.8%</strong> to <strong>12.2%</strong>, because the statistical model already reads the promotion calendar. FVA turns "marketing knows the promotions" into evidence about where that knowledge is already in the model.</p>
+<p><strong>Key takeaway:</strong> FVA turns opinions about whose number is better into evidence, input by input.</p>`,
     tip: 'Use the phrase "post-game analysis" and point out that FVA can be negative.' },
 ];
 
