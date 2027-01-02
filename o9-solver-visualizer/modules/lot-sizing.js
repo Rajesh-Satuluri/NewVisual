@@ -55,6 +55,30 @@ export const IQ = [
 <p><strong>Example:</strong> a node has Storage 40 and Max Stock 50. The solver will not create any flow that breaks the storage limit, so ending on-hand is capped at <strong>40</strong>.</p>
 <p><strong>Key takeaway:</strong> Max Stock = per node, soft by default, never built toward; Storage = shared, physical, hard — and the hard limit wins.</p>`,
     tip: 'Max Stock = per-material-node, soft-by-default, not built toward. Storage = shared, physical, hard. Also: Max Stock ≥ Safety Stock when SS is defined.' },
+  { q: 'Lot sizing is creating excess stock. How can you relax it without switching it off, and how do Soft Lot Size and the Lot Size Fence differ?',
+    a: `<p><strong>SCS has two documented levers. Soft Lot Size ignores an activity's lot size while demand is planned and then consolidates the small flows back towards full lots in a later step. The Lot Size Fence keeps the lot size hard, but only for a set number of buckets from plan current; beyond the fence there is no lot size.</strong></p>
+<ul>
+<li><strong>Soft Lot Size:</strong> set per activity or production edge with the <em>Is Soft Lot Sized</em> measure. Min and Multiple are ignored until a lot consolidation phase, which merges flows (by moving them in) towards the nearest lot-size quantity without breaking material, capacity, storage or Max Stock constraints. After that phase the lot size is a hard constraint again.</li>
+<li><strong>When consolidation runs:</strong> the parameter <em>Lot Size Consolidation</em>: JIT (the default) runs it after demand planning; SS runs it after safety stock planning.</li>
+<li><strong>Lot Size Fence:</strong> a number of buckets, set on the production edge (<em>Material Production Graph Lot Size Fence</em>) or on the activity (<em>Activity Lot Size Fence</em>). Inside the fence flows are lot-sized as usual; outside it they are not.</li>
+</ul>
+<p><strong>Example 1, Soft Lot Size (wiki):</strong> an activity with a lot size of 30 has three flows of 10 units in three buckets. During consolidation the solver merges them into one flow of 30.</p>
+<p><strong>Example 2, Lot Size Fence (wiki): Final Assembly has Min Lot 100, Multiple 50 and a fence of 7 buckets. Order_1 needs 70 in W10; Order_2 needs 80 in W14.</strong></p>
+<table>
+<tr><th>Order</th><th>Assembly bucket vs fence</th><th>Assembly produced</th></tr>
+<tr><td>Order_1 (70)</td><td>W08, inside</td><td>100 (lot-sized to the minimum); 30 left over</td></tr>
+<tr><td>Order_2 (80)</td><td>W12, outside</td><td>50: the 30 left over plus 50 new make the 80, with no rounding</td></tr>
+</table>
+<p><strong>Key differences:</strong></p>
+<table>
+<tr><th></th><th>Soft Lot Size</th><th>Lot Size Fence</th></tr>
+<tr><td>Which flows are affected</td><td>All of the activity's flows, over the whole horizon</td><td>Only flows beyond the fence</td></tr>
+<tr><td>Are lots restored?</td><td>Yes, as far as the constraints allow, in the consolidation phase</td><td>No: outside the fence there is no lot size</td></tr>
+<tr><td>Typical reason</td><td>Lot sizes force overstock, for example at a DC with limited space where old stock gets scrapped</td><td>Lots matter in the near term (what will really be produced) but only cause excess in the long term</td></tr>
+</table>
+<p><strong>What is the trade-off?</strong> Both reduce excess inventory and improve fulfilment, but the plan follows the real batch sizes less closely: Soft Lot Size can leave some violations where consolidation is blocked, and a fence gives a long-term plan that no real batch will match.</p>
+<p><strong>Key takeaway:</strong> Soft Lot Size = ignore lots while planning, then consolidate; Lot Size Fence = hard lots near term, no lots beyond the fence.</p>`,
+    tip: 'Contrast "relax then consolidate" (Soft Lot Size, consolidation after JIT or SS) with "hard near term, none beyond" (fence, counted in buckets from plan current).' },
 ];
 
 // ── Grounded demo parameters (teaching values, same shape as the wiki tables) ──

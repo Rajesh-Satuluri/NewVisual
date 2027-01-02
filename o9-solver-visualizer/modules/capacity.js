@@ -57,6 +57,25 @@ export const IQ = [
 <p><strong>Why does this matter?</strong> With the default FALSE, a capacity feed that only fills some buckets silently leaves the rest at zero, which shows up as capacity shortages.</p>
 <p><strong>Key takeaway:</strong> FALSE = only this bucket, null means zero; TRUE = valid until the next specified bucket.</p>`,
     tip: 'False = "only this bucket, null means zero". True = "valid till the next specified bucket" (coarse/telescopic capacity).' },
+  { q: 'When the primary resource is full in the bucket a demand needs, does the solver build ahead on it or load the alternate in the same bucket? What does Minimize Inventory Build Ahead change?',
+    a: `<p><strong>By default the solver builds ahead on the primary path before it tries a secondary one: it uses the primary in the JIT bucket, then the primary in earlier buckets up to the build-ahead limit, and only then the alternate. Minimize Inventory Build Ahead (MIBA) reverses that: primary in bucket T, then the alternate in bucket T, then primary in T−1, then the alternate in T−1, and so on.</strong></p>
+<ul>
+<li><strong>Default (MIBA = FALSE):</strong> earlier production on the preferred resource or vendor is chosen over using a secondary one on time, so the plan carries more inventory.</li>
+<li><strong>MIBA = TRUE:</strong> the alternate is used in the same bucket before anything is built early, which minimises inventory holdings.</li>
+<li><strong>Scope:</strong> MIBA is a global parameter. The node-level measure <em>Minimize Inventory Build Ahead At Node</em> overrides it for one material node: TRUE applies MIBA there, FALSE ignores it, and the default null leaves the global setting in charge.</li>
+<li><strong>Capacity bands:</strong> a related flag, <em>Use Bands To Minimize Build Ahead</em>, makes the solver use regular and overtime capacity in the JIT bucket before moving to JIT−1, instead of using regular capacity across all build-ahead buckets first. The documentation says MIBA must be enabled with it.</li>
+</ul>
+<p><strong>Example (wiki):</strong> a company buys from vendor V1 (primary) and V2 (secondary). When V1 cannot supply in the JIT bucket, the default plan asks V1 for the material earlier; with MIBA it asks V2 in the JIT bucket instead.</p>
+<p><strong>What is the trade-off?</strong></p>
+<table>
+<tr><th></th><th>Default (build ahead first)</th><th>MIBA (alternate first)</th></tr>
+<tr><td>Inventory</td><td>Higher: material is made or bought early</td><td>Lower: material arrives when needed</td></tr>
+<tr><td>Resource or vendor use</td><td>Stays on the preferred path</td><td>Uses the secondary path more often</td></tr>
+<tr><td>Other features</td><td>Plan Date Offset and intra-demand proportional splits are respected</td><td>Where MIBA applies at a node, the wiki's examples show Plan Date Offset ignored and an intra-demand proportional split not respected (a 50/50 split of 70 became 70 from one DC). Ordinary proportional splits across suppliers are documented as working together with MIBA.</td></tr>
+</table>
+<p><strong>When to use it:</strong> when holding stock costs more than using the secondary resource or vendor. Use the node-level measure when only some nodes should behave that way, for example to keep an intra-demand proportional split or a Plan Date Offset working elsewhere.</p>
+<p><strong>Key takeaway:</strong> default = build ahead on the primary before the alternate; MIBA = alternate in the same bucket before building ahead, at the cost of features such as Plan Date Offset where it applies.</p>`,
+    tip: 'Say the default order first (primary JIT → primary earlier → alternate), then the MIBA order (primary T → alternate T → primary T−1 …). Mention the node-level override and that it can override Plan Date Offset and intra-demand proportional splits.' },
 ];
 
 // ── capacity model ──────────────────────────────────────────────────────────

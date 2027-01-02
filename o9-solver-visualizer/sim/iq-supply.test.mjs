@@ -193,3 +193,35 @@ test('A7 Models Supported: engine facts and documented arithmetic quoted in the 
   quotes(await mod('no-carry'), ['550 units of excess', 'consumes 400', '150 units remain']);
   quotes(await mod('special-models'), ['N = 4 − 3 = 1', 'One manufacturing order of 300 units']);
 });
+
+// ── Phase D: new questions from the gap review (IQ-GAPS.md) ─────────────────
+const qOf = async (id, start) => (await import(`../modules/${id}.js`)).IQ.find(x => x.q.startsWith(start));
+
+test('D debug: the troubleshooting example matches the engine, including D4 with unlimited capacity', async () => {
+  assert.deepEqual(plan.meta.demandOrder.slice(0, 5), ['D1', 'D4', 'D2', 'D3', 'D5']);
+  const rca = id => plan.rca.find(x => x.demand === id);
+  assert.deepEqual([del('D4').short, rca('D4').problemType, rca('D4').at, rca('D4').day], [30, 'LeadTimePlanBeforeCurrent', 'ASSY-B', 1]);
+  assert.ok(rca('D4').causes.every(c => c.type === 'LeadTimePlanBeforeCurrent'));
+  assert.deepEqual([del('D3').onTime, del('D3').late, del('D3').lateDays, rca('D3').problemType, rca('D3').at, rca('D3').day, rca('D3').suggestedDate], [60, 10, 1, 'CapacityShort', 'LINE-1', 7, 11]);
+  assert.deepEqual([del('D5').onTime, del('D5').short, rca('D5').problemType, rca('D5').at, rca('D5').day], [10, 50, 'MaterialShort', 'WHEEL', 9]);
+  const line = d => plan.capacity.find(c => c.resource === 'LINE-1' && c.day === d);
+  assert.deepEqual([line(6).used, line(7).used, line(6).capacity], [60, 60, 60]);
+  const big = structuredClone(WORKED); big.resources.forEach(r => { r.capacity = 1e6; });
+  assert.equal(solveNetwork(big).delivery.find(d => d.demand === 'D4').short, 30);
+  const q = await qOf('debug', 'A high-priority demand comes out short');
+  quotes(q.a, ['LeadTimePlanBeforeCurrent at ASSY-B, day 1', 'CapacityShort at LINE-1, day 7; suggested date day 11', 'MaterialShort at WHEEL, day 9', '10 on time, 50 short', 'stays 30 short even with unlimited capacity']);
+});
+
+test('D new Supply questions exist once and keep the wiki example numbers', async () => {
+  const cases = [
+    ['capacity', 'When the primary resource is full', ['Minimize Inventory Build Ahead At Node', 'Use Bands To Minimize Build Ahead', 'a 50/50 split of 70 became 70 from one DC']],
+    ['safety-stock', 'How is a safety-stock target expressed', ['QUANTITY_WOS', '<td>W28–W29</td><td>20</td><td>100</td><td>100</td>', 'WOS For Total Demand']],
+    ['lot-sizing', 'Lot sizing is creating excess stock', ['Is Soft Lot Sized', 'Activity Lot Size Fence', '100 (lot-sized to the minimum); 30 left over', 'the 30 left over plus 50 new make the 80']],
+    ['special-models', 'How does SCS model product substitution', ['Hard Transitioned Quantity', 'Consumption Edge Group', '<td>200</td><td>0</td><td>0</td>']],
+  ];
+  for (const [id, start, phrases] of cases) {
+    const all = (await import(`../modules/${id}.js`)).IQ.filter(x => x.q.startsWith(start));
+    assert.equal(all.length, 1, `${id}: one "${start}" question`);
+    quotes(all[0].a, phrases);
+  }
+});

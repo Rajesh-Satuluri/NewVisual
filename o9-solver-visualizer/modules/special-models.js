@@ -59,6 +59,34 @@ export const IQ = [
 <p><strong>Use cases:</strong> a vendor that can only deliver on Mondays, a facility closed for shipping and receiving, or a plant on holiday whose shipping is still handled by a third party.</p>
 <p><strong>Key takeaway:</strong> edge holidays block shipping or receiving in a bucket without stretching lead time; activity holidays stretch it.</p>`,
     tip: 'Edge (shipping/receiving) holidays = closed for that node in that bucket, work moves earlier, lead time NOT stretched. Activity holidays = lead time stretched.' },
+  { q: 'How does SCS model product substitution, and what is the difference between a hard and a soft transition? How are alternate components handled?',
+    a: `<p><strong>Substitution is modelled as a substitution lane: an activity at the location that consumes the substitute item and produces the base item (zero lead time in the wiki's examples). A transition adds a date: after it, the base item is phased out. In a hard transition its remaining stock is obsolete; in a soft transition that stock can still be used, but no new supply is made.</strong></p>
+<ul>
+<li><strong>Substitution lane:</strong> for example "Product Substitution Lane from FG_2 to FG_1 at DC_1" consumes FG_2 and produces FG_1. Its consumed and produced quantity-per can differ, for example when one base pack equals two smaller substitute packs.</li>
+<li><strong>Fulfilment order for the base item's demand:</strong> (1) its own inventory, (2) the substitute's inventory, (3) supply from the base item's own upstream chain. In the wiki's set-up the substitution lane gets a lower production priority than the normal supply lane, plus a WIP Sweep depth and priority; time-varying WIP sweep priority can express a weekly preference between several substitutes.</li>
+<li><strong>Customer-specific substitutes:</strong> when customer C1 accepts B instead of A but C2 accepts C, this is handled with Demand Activity Priority on the substitution lanes.</li>
+<li><strong>Hard transition:</strong> the base item's material node gets an <em>Effectivity End Date</em>, after which its inventory cannot be used for planning; demands after that date are met through the substitute. The stock left over is reported as <em>Hard Transitioned Quantity</em> in the inventory plan. In the wiki's example the base item's own supply lane is also blocked with a production holiday from the transition, and Minimize Inventory Build Ahead is set so later demands are not built ahead before the date.</li>
+<li><strong>Soft transition:</strong> after the transition bucket, demands on the base item can still consume its existing stock; only its upstream supply stops. Lanes in both directions allow the substitute's demand to use the base item's leftover stock too.</li>
+<li><strong>Promo phase-in / phase-out:</strong> repeated soft transitions in waves. During a promotion the promo SKU substitutes for the regular one and the regular SKU gets no new production; afterwards the promo SKU gets no new production.</li>
+<li><strong>Component alternates:</strong> components that can replace each other in one activity are put in the same <em>Consumption Edge Group</em>, with <em>Consumption Edge Priority</em> deciding which is tried first. No alternate BOM structure is needed. Group substitution handles a whole set of components, for example a new set of packaging materials for a promotion.</li>
+</ul>
+<p><strong>Example, hard transition (wiki): FG_1 and FG_2 each have a demand of 100 a week at DC_1; FG_1 starts with 500 on hand, FG_2 with 800, and FG_1's effectivity ends after W3.</strong></p>
+<table>
+<tr><th>FG_1 at DC_1</th><th>W1</th><th>W2</th><th>W3</th><th>W4</th><th>W5</th></tr>
+<tr><td>Beginning on hand</td><td>500</td><td>400</td><td>300</td><td>200</td><td>0</td></tr>
+<tr><td>Ending on hand</td><td>400</td><td>300</td><td>200</td><td>0</td><td>0</td></tr>
+<tr><td>Hard Transitioned Quantity</td><td>0</td><td>0</td><td>0</td><td>200</td><td>0</td></tr>
+</table>
+<p>From W4, FG_1's demand of 100 a week is met by the substitution lane, which consumes 100 of FG_2 each week. The 200 units of FG_1 still on hand are written off as transitioned, not used.</p>
+<p><strong>Key differences:</strong></p>
+<table>
+<tr><th></th><th>Hard transition</th><th>Soft transition</th></tr>
+<tr><td>Base item's stock after the date</td><td>Obsolete (Hard Transitioned Quantity)</td><td>Can still be consumed</td></tr>
+<tr><td>Base item's upstream supply after the date</td><td>Stopped</td><td>Stopped</td></tr>
+<tr><td>Typical case</td><td>The base item is obsolete after the transition</td><td>End of a life cycle or a promotion, where remaining stock may still be sold</td></tr>
+</table>
+<p><strong>Key takeaway:</strong> substitution = a lane from substitute to base item, tried after the base item's own stock; hard transition makes the old stock obsolete, soft transition lets it run out.</p>`,
+    tip: 'Describe the substitution lane first, then the fulfilment order (own stock → substitute stock → own upstream). Contrast hard (stock obsolete, Hard Transitioned Quantity) with soft (stock still usable, no new supply).' },
 ];
 
 // ── Six special cases. Each draws a small, distinct schematic. ────────────────
