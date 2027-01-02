@@ -113,13 +113,49 @@ export function FACTS(summary) {
 
 export const IQ = [
   { q: 'Why is Tweedie the default objective in o9\'s ML forecasting, and when would you change it?',
-    a: 'Most ML losses implicitly assume errors are normal: symmetric around the mean with constant variance. Item-level demand is usually the opposite — skewed toward small values, with many zero periods and occasional spikes, and variance that grows with the level. The <strong>Tweedie</strong> family with variance power 1 &lt; ρ &lt; 2 is a compound Poisson–gamma: a point mass at zero plus a continuous, right-skewed part, and Var = φ·μ<sup>ρ</sup>. It is fitted on a log link, so predictions cannot be negative. I would move ρ toward 1 for sparse count-like demand, toward 2 for continuous skewed volumes, consider Poisson for pure counts, regression (L2) for smooth high-volume aggregates, L1 or quantile when the business wants a median or a service-level quantile — and decide by backtest, per slice if needed.',
-    tip: 'Mention the log link (no negative forecasts) and the point mass at zero — those two properties are the practical reason.' },
+    a: `<p><strong>The DP Product Guide explains that most ML methods implicitly assume normally distributed data, while item-level demand is skewed toward low values with many zeros. Tweedie is the default to fit that shape. Other objectives are available when the demand distribution is different, and the choice should be confirmed by backtest.</strong></p>
+<ul>
+<li><strong>Normal assumption:</strong> symmetric around the mean, constant variance. Near zero, it puts probability on negative demand.</li>
+<li><strong>Tweedie (1 &lt; ρ &lt; 2):</strong> a compound Poisson–gamma distribution: a point mass at zero plus a continuous, right-skewed part, with variance growing with the mean. It is fitted on a log scale, so predictions are not negative.</li>
+<li><strong>Other options listed in the Guide:</strong> regression, poisson, regression_l1, regression_l2, fair, quantile, gamma.</li>
+</ul>
+<p><strong>When to change (general practice):</strong> Poisson for count data; regression (L2) for smooth, high-volume aggregates; L1 or quantile when the business wants a median or a service-level quantile. Decide by backtest, per slice if needed.</p>
+<p><strong>Example (this module, 30-series panel, backtest WMAPE):</strong></p>
+<table>
+<tr><th>Objective</th><th>All items</th><th>Spare part (intermittent)</th></tr>
+<tr><td>Tweedie</td><td>15.1%</td><td>76.5%</td></tr>
+<tr><td>Regression</td><td>15.6%</td><td>82.1%</td></tr>
+<tr><td>Poisson</td><td>13.9%</td><td>78.2%</td></tr>
+</table>
+<p>Poisson is best overall on this data while Tweedie wins on the spare part: a sensible default, not a guaranteed winner.</p>
+<p><strong>Key takeaway:</strong> Tweedie fits zero-heavy, skewed demand and cannot go negative; validate it against the alternatives.</p>`,
+    tip: 'Mention the log link (no negative forecasts) and the point mass at zero: those two properties are the practical reason.' },
   { q: 'What does the Tweedie variance power do?',
-    a: 'It sets how variance scales with the mean, Var = φ μ<sup>ρ</sup>, and so which distribution the loss assumes: ρ = 1 is Poisson-like, ρ = 2 is gamma, and in between is the compound Poisson–gamma used for demand. Closer to 1 suits data with a large discrete, zero-heavy component; closer to 2 suits continuous, skewed data. In o9 it is a CML parameter next to the objective; you tune it by looking at how variance grows with the level in your data and by backtesting.',
-    tip: 'Give the formula Var = φμ^ρ — it shows you know what "variance power" literally means.' },
+    a: `<p><strong>It sets how variance grows with the mean, Var = φ·μ<sup>ρ</sup>, and so which distribution the loss assumes. The DP Product Guide says values between 1 and 2 give a compound of discrete and continuous distributions: closer to 1 suits data with a large discrete, zero-heavy part, closer to 2 suits continuous, skewed data.</strong></p>
+<table>
+<tr><th>ρ</th><th>Distribution</th><th>Suits</th></tr>
+<tr><td>1</td><td>Poisson-like</td><td>Counts</td></tr>
+<tr><td>Between 1 and 2</td><td>Compound Poisson–gamma</td><td>Demand with zeros and skew</td></tr>
+<tr><td>2</td><td>Gamma</td><td>Continuous, skewed, no zeros</td></tr>
+</table>
+<ul>
+<li><strong>How to set it (from the Guide):</strong> analyse how your target's variance behaves and tune the power to match.</li>
+<li><strong>Then:</strong> confirm with a backtest.</li>
+</ul>
+<p><strong>Example (this module, the spare part: 44% of months are zero):</strong> with ρ = 1.5 the model puts <strong>27%</strong> of probability at zero; with ρ = 1.1 it puts <strong>49%</strong>, much closer to what is observed. That is the Guide's advice in numbers: a power near 1 suits sparse, count-like data.</p>
+<p><strong>Key takeaway:</strong> Var = φμ<sup>ρ</sup>; lower ρ for sparse counts, higher for continuous skewed volumes.</p>`,
+    tip: 'Give the formula Var = φμ^ρ: it shows you know what "variance power" literally means.' },
   { q: 'A forecast for an intermittent spare part is trained with squared error. What problems do you expect?',
-    a: 'Squared error targets the conditional mean under a symmetric, constant-variance assumption: it lets a few large spikes dominate the fit, treats zeros as just small numbers, and with a linear model can even produce negative forecasts. With trees it usually stays non-negative but tends to chase spikes. A Tweedie (or Poisson) objective models the zero mass and the skew, weights errors relative to the level, and uses a log link. Also: judge it with a metric that suits intermittent demand, and remember the objective changes explainability — o9\'s SHAP does not work with Tweedie, so use stepwise decomposition.',
+    a: `<p><strong>Squared error aims at the mean under a symmetric, constant-variance assumption. On intermittent demand it lets a few spikes dominate the fit, treats zeros as just small numbers, and in a linear model can even produce negative forecasts. A Tweedie or Poisson objective models the zeros and the skew.</strong></p>
+<ul>
+<li><strong>Spikes dominate:</strong> squaring makes the few large orders drive the fit.</li>
+<li><strong>Zeros misunderstood:</strong> there is no point mass at zero, only a continuum.</li>
+<li><strong>Negatives:</strong> possible in linear models; tree models average training values, so they usually stay non-negative.</li>
+<li><strong>Measurement:</strong> judge it with a metric that suits intermittent demand, such as cumulative error.</li>
+<li><strong>Explainability link (DP Product Guide):</strong> the choice of objective matters for decomposition. SHAP works best with regression and does not work with Tweedie, where stepwise decomposition is the documented alternative.</li>
+</ul>
+<p><strong>Example (this module, the spare part: mean 0.88 units a month, 44% zeros):</strong> a normal distribution puts <strong>10%</strong> of probability below zero; on HELMET, a high-volume item, the same figure is only <strong>0.37%</strong>. The trained spare-part models score <strong>82.1%</strong> with regression against <strong>76.5%</strong> with Tweedie.</p>
+<p><strong>Key takeaway:</strong> match the loss to the demand's shape; for intermittent items that means Tweedie or Poisson, and stepwise decomposition for explanations.</p>`,
     tip: 'Linking objective choice to explainability (SHAP vs stepwise) is a strong, o9-specific touch.' },
 ];
 

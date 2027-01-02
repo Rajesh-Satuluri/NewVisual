@@ -127,16 +127,78 @@ export function FACTS(off = complexityLab('off'), on = complexityLab('on')) {
 
 export const IQ = [
   { q: 'How does a machine-learning forecast differ from a classical statistical model like exponential smoothing?',
-    a: 'A classical model fixes the structure in advance — level, trend, season — and estimates a handful of parameters per series from that series\' own history. An ML model is told what the inputs are (lags, rolling means, calendar, drivers, attributes) and <em>learns</em> the structure and interactions from data, usually <strong>across many series at once</strong>, so a short or noisy series borrows strength from similar ones and driver effects such as promotions or price are learned directly. The price: it needs more data and careful validation, it is less transparent (hence importance and SHAP), and it can overfit if complexity is not controlled. Classical models remain strong baselines and win on short, simple series.',
-    tip: 'Say "global model across series" and "learns interactions with drivers" — those are the two reasons ML wins in demand planning.' },
+    a: `<p><strong>A classical model fixes the structure in advance (level, trend, season) and estimates a few parameters per series from that series alone. An ML model is given inputs (lags, rolling means, calendar, drivers, attributes) and learns the structure and interactions from data, usually across many series at once.</strong></p>
+<table>
+<tr><th></th><th>Classical (e.g. exponential smoothing)</th><th>ML (e.g. gradient-boosted trees)</th></tr>
+<tr><td>Structure</td><td>Fixed by the modeller</td><td>Learned from data</td></tr>
+<tr><td>Data used</td><td>One series at a time</td><td>Many series at once (a global model)</td></tr>
+<tr><td>Drivers</td><td>Hard to add</td><td>Promotions, price, holidays learned directly, including interactions</td></tr>
+<tr><td>Needs</td><td>Little data</td><td>More data and careful validation</td></tr>
+<tr><td>Transparency</td><td>High</td><td>Lower, so importance and decomposition are needed</td></tr>
+</table>
+<ul>
+<li><strong>Why ML often wins in demand planning:</strong> a short or noisy series borrows strength from similar series, and driver effects are learned rather than hand-modelled.</li>
+<li><strong>Why classical still matters:</strong> strong baselines that often win on short, simple series.</li>
+<li><strong>In o9 (DP Product Guide):</strong> CML is o9's ML forecasting method, built on decision-tree algorithms such as LightGBM and XGBoost, with independent models per forecast bucket, group modelling, automatic feature engineering and a choice of objective functions.</li>
+</ul>
+<p><strong>Key takeaway:</strong> a global model across series that learns driver effects and interactions: those are the two reasons ML wins.</p>`,
+    tip: 'Say "global model across series" and "learns interactions with drivers": those are the two reasons ML wins in demand planning.' },
   { q: 'What is overfitting and how do you detect and prevent it in a forecasting model?',
-    a: 'Overfitting is when a model learns the noise of its training data rather than the signal: training error keeps falling while error on unseen data rises. Detect it by keeping a true holdout — for time series, the most recent periods, never a random shuffle — and comparing in-sample and out-of-sample error (or rolling-origin backtests). Prevent it by limiting complexity (tree depth or number of leaves, minimum samples per leaf, regularisation), stopping boosting early when validation error stops improving, using fewer, better features, and pooling more data. In o9\'s CML the corresponding knobs are the number of leaves, minimum leaf data and number of estimators.',
-    tip: 'Mention that time-series validation must respect time order — random cross-validation leaks the future.' },
+    a: `<p><strong>Overfitting is when a model learns the noise of its training data instead of the signal: training error keeps falling while error on unseen data rises. Detect it with a true, time-ordered holdout; prevent it by limiting complexity, stopping early, and using fewer, better features.</strong></p>
+<ul>
+<li><strong>Detect:</strong> hold out the most recent periods (never a random shuffle, which leaks the future) and compare training and test error, or use rolling-origin backtests.</li>
+<li><strong>Limit complexity:</strong> tree depth or number of leaves, minimum samples per leaf, regularisation.</li>
+<li><strong>Stop early:</strong> stop adding trees when validation error stops improving.</li>
+<li><strong>Features and data:</strong> fewer, better features; more pooled data.</li>
+<li><strong>In o9 (DP Product Guide):</strong> the matching CML knobs are CML Leaves, CML Min Leaf Data and CML Estimators.</li>
+</ul>
+<p><strong>Example (this module: boosted trees on 30 series, 715 training rows from Y1–Y3, 360 test rows from Y4):</strong></p>
+<table>
+<tr><th>Tree depth</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th></tr>
+<tr><td>Training WMAPE</td><td>12.2%</td><td>8.5%</td><td>4.5%</td><td>1.7%</td><td>0.4%</td><td>0.1%</td></tr>
+<tr><td>Test WMAPE</td><td>15.7%</td><td>14.5%</td><td>14.5%</td><td>16.0%</td><td>15.6%</td><td>16.4%</td></tr>
+</table>
+<p>Training error only falls; test error is lowest at depth 2 and rises again. At depth 6, the test error is lowest after only <strong>18</strong> boosting rounds, so early stopping would have helped; adding regularisation brings its test error from 16.4% to <strong>15.3%</strong>.</p>
+<p><strong>Key takeaway:</strong> judge on time-ordered unseen data; control complexity with depth, leaf size, regularisation and early stopping.</p>`,
+    tip: 'Mention that time-series validation must respect time order: random cross-validation leaks the future.' },
   { q: 'Which CML parameters control model complexity, and what are their documented starting points?',
-    a: 'Three tree parameters. <strong>CML Leaves</strong> is the main one — the Guide starts at 150 for weekly and 64 for monthly or planning-month buckets; too many leaves overfit, too few underfit. <strong>CML Min Leaf Data</strong> sets the smallest number of samples a leaf may hold (50 weekly, 20 monthly); raising it stops splits on a handful of rows and generalises better. <strong>CML Estimators</strong> is the number of boosted trees (default 100). Around them: the objective (Tweedie by default, variance power between 1 and 2 with no stated default), and the runtime lever <strong>CML Model Horizon</strong>, which must divide the ML Forecast Period. I would tune complexity against a time-ordered backtest, in a test environment, remembering that the UI does not validate the values — errors only show in the logs.',
+    a: `<p><strong>Three tree parameters: CML Leaves (the main one), CML Min Leaf Data and CML Estimators. The DP Product Guide gives starting points for each, and describes which direction over- and under-fits.</strong></p>
+<table>
+<tr><th>Parameter</th><th>What it controls</th><th>Documented starting point</th><th>Direction</th></tr>
+<tr><td>CML Leaves</td><td>Tree complexity (depth)</td><td>150 for weekly, 64 for monthly or planning-month</td><td>Too high overfits, too low underfits</td></tr>
+<tr><td>CML Min Leaf Data</td><td>Minimum samples per leaf</td><td>50 weekly, 20 monthly</td><td>Higher generalises better</td></tr>
+<tr><td>CML Estimators</td><td>Number of boosted trees</td><td>100</td><td>More trees, more complexity</td></tr>
+</table>
+<ul>
+<li><strong>Objective:</strong> Tweedie by default, with a Tweedie variance power between 1 and 2.</li>
+<li><strong>CML Model Horizon:</strong> a runtime lever that groups forecast buckets into fewer models; it must divide the ML forecast period (for a 104-week period: 1, 2, 4, 13, 26, 52 or 104).</li>
+<li><strong>How to tune:</strong> against a time-ordered backtest, in a test environment. The Guide notes that the UI does not validate CML parameters; validation checks only show in the logs.</li>
+</ul>
+<p><strong>Key takeaway:</strong> quote the defaults as starting points, and pair each knob with the direction it moves over- or under-fitting.</p>`,
     tip: 'Quote the defaults as "starting points", and pair each knob with the over- or under-fitting direction it moves.' },
   { q: 'What is the Bayesian approach and why is it attractive for demand forecasting?',
-    a: 'Start from a <strong>prior</strong> belief about a quantity (e.g. a new product\'s level from analogue products), and update it with the <strong>likelihood</strong> of the data observed: posterior ∝ likelihood × prior (Bayes\' theorem, with the evidence term normalising). The posterior is a full distribution, not a point. Attractive because it encodes business knowledge where data is thin (launches), shrinks noisy estimates toward sensible values — which reduces overfitting — and quantifies uncertainty directly, which feeds safety stock and scenario ranges. As data accumulates the data dominates the prior.',
+    a: `<p><strong>Start from a prior belief about a quantity, such as a new product's sales level taken from similar products, and update it with the data as it arrives: posterior ∝ likelihood × prior (Bayes' theorem). The result is a full distribution, not a single number.</strong></p>
+<ul>
+<li><strong>Prior P(A):</strong> what we believe before the data.</li>
+<li><strong>Likelihood P(B | A):</strong> how probable the observed sales are for each possible level.</li>
+<li><strong>Posterior P(A | B):</strong> the updated belief, with its uncertainty.</li>
+</ul>
+<p><strong>Why it is attractive (the course's three pros):</strong></p>
+<ul>
+<li><strong>Imposes prior beliefs:</strong> business knowledge enters formally where data is thin, as at a launch.</li>
+<li><strong>Reduces overfitting:</strong> the prior pulls noisy estimates toward plausible values.</li>
+<li><strong>Quantifies uncertainty:</strong> the posterior's spread feeds safety stock and scenario ranges.</li>
+</ul>
+<p><strong>Example (this module, a new KIDS-BIKE variant):</strong> prior from analogues 40 ± 15 units a month; monthly sales scatter with a standard deviation of 12; actuals arrive at 62, 55 and 58.</p>
+<table>
+<tr><th>After</th><th>Estimated level</th><th>Uncertainty (sd)</th></tr>
+<tr><td>Prior only</td><td>40</td><td>15</td></tr>
+<tr><td>Month 1 (62)</td><td>53.4</td><td>9.4</td></tr>
+<tr><td>Month 2 (55)</td><td>54.0</td><td>7.4</td></tr>
+<tr><td>Month 3 (58)</td><td>55.1</td><td>6.3</td></tr>
+</table>
+<p>The estimate moves toward the data but not all the way, and the uncertainty shrinks with each month.</p>
+<p><strong>Key takeaway:</strong> prior from analogues, then each month of actuals moves the estimate and narrows the uncertainty.</p>`,
     tip: 'Give the launch example: prior from analogues, then each month of actuals moves the estimate and narrows the uncertainty.' },
 ];
 

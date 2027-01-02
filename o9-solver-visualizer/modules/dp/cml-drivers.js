@@ -71,14 +71,44 @@ function getMarketSync(long) { return runByMarket(MARKET_SUB(), { cut: PANEL.his
 
 export const IQ = [
   { q: 'What features does an ML demand model like o9\'s CML learn from?',
-    a: 'Four families. <strong>Lags</strong> of the target (<code>lag_1</code>, <code>lag_2</code>, the seasonal <code>lag_12</code> or <code>lag_52</code>) — with the rule that a model forecasting h buckets ahead only sees lags ≥ h. <strong>Rolling windows</strong> such as <code>window_7_lag_1_mean</code>, the mean of the last seven buckets ending at lag 1, which are steadier than single lags. <strong>Date features</strong> — month or week of year, week of month, a trend index. And <strong>drivers</strong>: holidays, promotions, price, marketing spend, weather, plus series attributes (item, location, channel levels, segmentation classes). Drivers enter at their value <em>in the target period</em>, which is why their future values must be known or planned. CML\'s pre-processing generates the lag, window and date features automatically and handles driver null values, encoding and categorical casting.',
-    tip: 'State the leakage rule and the "driver must be known in the future" rule — those separate someone who has built ML forecasts from someone who has read about them.' },
+    a: `<p><strong>Four families: lags of the target, rolling-window statistics, date features, and drivers with series attributes. The DP Product Guide says CML's pre-processing adds the lag, lag-window and date features automatically, and handles driver nulls, encoding and categorical casting.</strong></p>
+<ul>
+<li><strong>Lags:</strong> past values of demand, such as lag_1, lag_2 or the seasonal lag_12 (monthly) / lag_52 (weekly).</li>
+<li><strong>Rolling windows:</strong> for example window_7_lag_1_mean, the mean of the last seven buckets ending at lag 1. Steadier than a single lag.</li>
+<li><strong>Date features:</strong> week or month of year, and similar calendar fields.</li>
+<li><strong>Drivers and attributes:</strong> holidays, promotions, price and other external drivers, plus item, location and channel attributes.</li>
+</ul>
+<p><strong>Two rules that matter:</strong></p>
+<ul>
+<li><strong>No leakage:</strong> a model forecasting h buckets ahead may only use lags of h or more. In this module, the step-1 model uses lags 1, 2, 3 and 12; the step-6 model uses lags 6, 7, 8 and 12.</li>
+<li><strong>Drivers must be known for the future:</strong> a driver enters at its value in the target period, so its future values must be planned or forecast.</li>
+</ul>
+<p><strong>Example (this module, 30-series panel, backtest WMAPE):</strong> all drivers <strong>14.0%</strong>; without the promotion driver <strong>15.5%</strong>; with no business drivers at all (lags, windows and calendar only) <strong>18.1%</strong>. In one promoted month for KIDS-BIKE (actual 86), the forecast is <strong>59.1</strong> with the promotion column and <strong>46.7</strong> without.</p>
+<p><strong>Key takeaway:</strong> lags, windows, dates and drivers, with the leakage rule and the known-future rule.</p>`,
+    tip: 'State the leakage rule and the "driver must be known in the future" rule: those separate someone who has built ML forecasts from someone who has read about them.' },
   { q: 'Why encode a categorical driver like holiday type with one-hot or triangular encoding instead of a single holiday flag?',
-    a: 'A single 0/1 flag forces every holiday to have the same effect. One-hot encoding gives each category its own column, so the model can learn that Christmas lifts kids\' bikes while Easter lifts road bikes; with <strong>lead/lag</strong> columns it can also learn effects in the weeks before (gift buying) or after an event. Triangular encoding is the other documented option; o9 does not publish its formula, so the version on this page is <em>our interpretation</em> — a weight per category that ramps up toward the event and down after it, capturing a shopping run-up with one column per category. In o9 the choice is the ML Driver Lead Lag Method on the driver setup (triangular first, one-hot from R2024.12.03), with a lead (default 3) and lag (default 2). It matters most when events move in the calendar or differ in effect; for a fixed-date event the seasonal lag already knows a lot.',
-    tip: 'Give one business example per encoding (Christmas vs Easter; the run-up to Black Friday) — concrete beats abstract.' },
+    a: `<p><strong>A single 0/1 flag forces every holiday to have the same effect. One-hot or triangular encoding lets the model learn a separate effect per category. The DP Product Guide's example: Easter may lift chocolate sales strongly while Christmas does not, and a front-of-store promotion can outperform an in-shelf one.</strong></p>
+<ul>
+<li><strong>Single flag:</strong> one column, is_holiday = 1. Every holiday is treated alike.</li>
+<li><strong>One-hot:</strong> one column per category, optionally with lead and lag columns, so the model can learn an effect per holiday and in the periods before or after it.</li>
+<li><strong>Triangular:</strong> the Guide names it but does not publish its formula. The version in this tool is our interpretation: one column per category whose value ramps up toward the event and down after it.</li>
+</ul>
+<p><strong>In o9 (DP Product Guide):</strong> the choice is the ML Driver Lead Lag Method in the driver setup. Triangular came first; one-hot and triangular encoding support is documented from release R2024.12.03. ML Driver Lead defaults to 3 and ML Driver Lag to 2.</p>
+<p><strong>Example (this module):</strong> holiday encoded as a single flag scores <strong>13.6%</strong>, one-hot <strong>14.0%</strong>, triangular <strong>13.7%</strong>: almost identical, because the fixed-date Christmas peak is already in lag_12. Encoding pays when events move in the calendar or differ in effect.</p>
+<p><strong>Key takeaway:</strong> encode categories separately when their effects differ; test whether it helps on your data.</p>`,
+    tip: 'Give one business example per encoding; the Guide\'s own (Easter vs Christmas, front-of-store vs in-shelf) is the safest.' },
   { q: 'Two markets know their promotion plans for different distances ahead and one has no price data. How do you set up the ML forecast?',
-    a: 'Run one forecast iteration per market with its own driver set — in o9 the <strong>ML Driver Control Tables</strong>. Exclude a driver where it is unavailable (no price column in that market\'s model) and treat drivers beyond their known horizon as neutral rather than guessing them; otherwise the model learns a promo effect from history but sees "no promo" for every unplanned future month, or worse, sees data that will never arrive. Also set aggregation / disaggregation rules when the driver level differs from the forecast level, flag categorical drivers, and define null handling.',
-    tip: 'The key phrase is "driver availability differs by market and by horizon" — it is exactly why driver control tables exist.' },
+    a: `<p><strong>Give each market its own driver set. The DP Product Guide's ML Driver Control Tables let you choose which drivers each forecast iteration uses. Exclude a driver where it does not exist, and treat a driver as neutral beyond the horizon where its plan is known, rather than guessing it.</strong></p>
+<ol>
+<li><strong>Per-market driver set:</strong> price is included where it exists and excluded where it does not.</li>
+<li><strong>Known horizon:</strong> beyond the months where promotions are planned, set the driver to neutral (no promotion).</li>
+<li><strong>Level mismatch:</strong> set aggregation and disaggregation rules when the driver's level differs from the forecast level. The Guide notes this only works within one hierarchy (week to planning month, not week to calendar month).</li>
+<li><strong>Categorical flags and null handling:</strong> defined per driver in the same setup.</li>
+</ol>
+<p><strong>Example (this module):</strong> SOUTH has no price data, so price is excluded there, and its promotion plan is known only 3 months ahead. KIDS-BIKE @ S1 has a promotion planned in month 5: with the 3-month horizon the model sees no promotion and forecasts <strong>42.2</strong>; with a 12-month plan it forecasts <strong>54.7</strong>.</p>
+<p><strong>What is the trade-off?</strong> Neutral is the honest choice when the plan is unknown, but the forecast will jump once the promotion enters the known window.</p>
+<p><strong>Key takeaway:</strong> driver availability differs by market and by horizon, which is exactly why driver control tables exist.</p>`,
+    tip: 'The key phrase is "driver availability differs by market and by horizon": it is exactly why driver control tables exist.' },
 ];
 
 export function mount(container) {

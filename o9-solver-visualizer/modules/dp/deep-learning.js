@@ -104,14 +104,51 @@ export function FACTS() {
 
 export const IQ = [
   { q: 'Explain how a neural network learns — perceptron, activation, backpropagation, learning rate.',
-    a: 'A <strong>perceptron</strong> takes inputs, multiplies each by a weight, adds them with a bias (the summation function) and passes the result through an <strong>activation function</strong> — a step or sign function in the original perceptron; sigmoid, tanh or ReLU in modern networks, which make the network non-linear. A <strong>multilayer perceptron</strong> stacks layers: inputs → hidden layers → output; information flows forward (feed-forward). Training compares the output with the target through a loss, then <strong>backpropagation</strong> applies the chain rule backwards through the layers to get the gradient of the loss for every weight, and gradient descent moves each weight a small step against its gradient. The <strong>learning rate</strong> sets that step: too small and training crawls, too large and it overshoots and diverges.',
+    a: `<p><strong>A network passes inputs forward through weighted sums and activation functions to a prediction, measures the error with a loss, then backpropagation sends the error backwards to work out how each weight should change, and gradient descent moves every weight a small step. The learning rate sets the size of that step.</strong></p>
+<ol>
+<li><strong>Perceptron:</strong> multiplies each input by a weight, adds them (with a bias), and passes the sum through an activation function. The course shows a sign function; modern networks use sigmoid, tanh or ReLU, which make the network non-linear.</li>
+<li><strong>Layers:</strong> inputs → hidden layers → output. In a feed-forward network, information flows one way, with no feedback from outputs to inputs.</li>
+<li><strong>Loss:</strong> compares the prediction with the actual.</li>
+<li><strong>Backpropagation:</strong> applies the chain rule backwards through the layers to get the gradient of the loss for every weight. The course describes it as the network's auto-adjustment of weights, moving toward a minimum of the error function.</li>
+<li><strong>Update:</strong> each weight moves a small step against its gradient.</li>
+</ol>
+<p><strong>Example (this module: a 4 → 6 → 1 network, 37 parameters, 3,000 epochs):</strong></p>
+<table>
+<tr><th>Learning rate</th><th>Result</th></tr>
+<tr><td>0.1</td><td>Training loss falls from 0.414 to 0.0121; test loss 0.0131</td></tr>
+<tr><td>0.005</td><td>Still at 0.021 after 3,000 epochs: steps too small</td></tr>
+<tr><td>3</td><td>Overshoots: the loss diverges instead of settling</td></tr>
+</table>
+<p>Trained longer at 0.1, test loss is lowest near epoch <strong>2,600</strong> (0.0128) and then rises while training loss keeps falling: overfitting, in a network.</p>
+<p><strong>Key takeaway:</strong> forward pass → loss → backward pass (chain rule) → update; the learning rate decides whether that converges.</p>`,
     tip: 'Walk forward pass → loss → backward pass → update in that order; interviewers listen for "chain rule" and "gradient".' },
   { q: 'What is a recurrent neural network and why is it suited to time series?',
-    a: 'A feed-forward network treats each input row as independent. An <strong>RNN</strong> keeps a hidden state that is carried from one time step to the next: h<sub>t</sub> = f(W<sub>x</sub>x<sub>t</sub> + W<sub>h</sub>h<sub>t−1</sub> + b), and the output is read from h<sub>t</sub>. The same weights are reused at every step, so the network can learn dependencies between past and future values of a sequence. Training unrolls the sequence and backpropagates through time. Plain RNNs struggle with long memories (vanishing gradients), which is why gated variants (LSTM, GRU) are used in practice.',
+    a: `<p><strong>A feed-forward network treats each input as independent. A recurrent neural network (RNN) carries a hidden state from one time step to the next, so it can learn dependencies between past and future values of a sequence. The course describes RNNs as networks for sequential data with a strong dependence between past and future, unlike conventional networks, which assume each data point is independent.</strong></p>
+<ul>
+<li><strong>Hidden state:</strong> h<sub>t</sub> = f(W<sub>x</sub>·x<sub>t</sub> + W<sub>h</sub>·h<sub>t−1</sub> + b); the output is read from h<sub>t</sub>.</li>
+<li><strong>Shared weights:</strong> the same weights are used at every time step.</li>
+<li><strong>Training:</strong> forward propagation through the unrolled sequence, then backpropagation through time.</li>
+<li><strong>A known weakness (general practice):</strong> plain RNNs struggle with long memories (vanishing gradients), which is why gated variants such as LSTM and GRU are used.</li>
+<li><strong>Other uses (from the course):</strong> sequence tasks such as sentiment analysis of text.</li>
+</ul>
+<p><strong>Example (this module: one hidden unit, h<sub>t</sub> = tanh(0.8·x<sub>t</sub> + 0.5·h<sub>t−1</sub>)):</strong> inputs 1, 0.5 and −0.5 give hidden states <strong>0.664</strong>, <strong>0.624</strong> and <strong>−0.088</strong>. Without the memory term, the third state would be tanh(−0.4) ≈ −0.38; the state carried from the first two steps pulls it most of the way back toward zero.</p>
+<p><strong>Key takeaway:</strong> feed-forward rows are independent; in an RNN the state carries across time.</p>`,
     tip: 'Contrast "rows are independent" (feed-forward) with "state carries across time" (recurrent) in one sentence.' },
   { q: 'Deep learning promises automatic feature learning. Why do most enterprise demand engines — o9\'s CML included — use gradient-boosted trees instead?',
-    a: 'Deep learning shines when there is a lot of data and the features are hard to engineer (images, text, very long sequences); it learns representations itself and does not need stationarity assumptions. Demand data is mostly tabular — lags, calendar, promotions, prices, attributes — at a few years of monthly or weekly history per series. On such data, gradient-boosted trees are typically as accurate or better, train much faster, need less tuning, handle mixed and missing features naturally, and are easier to explain (gain/split importance, SHAP, stepwise). o9 describes CML as built on decision-tree algorithms such as LightGBM and XGBoost. Neural approaches remain an option for very large, rich datasets.',
-    tip: 'Tie the choice to data shape (tabular, moderate history) and to explainability — not to fashion.' },
+    a: `<p><strong>Because demand data is mostly tabular, with a few years of history per series, and on that kind of data gradient-boosted trees are typically as accurate, much faster to train, easier to tune and easier to explain. Deep learning pays off when data is very large and features are hard to engineer.</strong></p>
+<table>
+<tr><th></th><th>Deep learning</th><th>Gradient-boosted trees</th></tr>
+<tr><td>Best on</td><td>Very large data; images, text, long sequences</td><td>Tabular data: lags, calendar, promotions, prices, attributes</td></tr>
+<tr><td>Features</td><td>Learns its own</td><td>Engineered (lags, windows, dates)</td></tr>
+<tr><td>Training and tuning</td><td>Slower, more tuning</td><td>Faster, less tuning</td></tr>
+<tr><td>Explainability</td><td>Harder</td><td>Gain and split importance, SHAP, stepwise decomposition</td></tr>
+</table>
+<ul>
+<li><strong>What the course says deep learning offers for time series:</strong> stationarity is no longer a concern, and there is no need to set up hypotheses about the system in advance.</li>
+<li><strong>What o9 uses (DP Product Guide):</strong> CML is built on decision-tree algorithms such as LightGBM and XGBoost, with extensive automatic feature engineering (lag, lag-window and date features).</li>
+</ul>
+<p><strong>Key takeaway:</strong> tie the choice to the shape of the data and to explainability, not to fashion.</p>`,
+    tip: 'Tie the choice to data shape (tabular, moderate history) and to explainability, not to fashion.' },
 ];
 
 export function mount(container) {

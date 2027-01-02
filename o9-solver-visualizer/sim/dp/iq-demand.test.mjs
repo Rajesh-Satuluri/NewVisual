@@ -325,3 +325,83 @@ test('B5 dp-consensus: weights, bias and out-of-sample blends', async () => {
   assert.deepEqual([pc(f.streamBias.sales), f.salesHigh, pc(f.streamErr.sales), pc(f.streamErr.stat), pc(f.streamBias.marketing), pc(f.kidsMktBias)], [10.6, 11, 13.5, 8.0, 2.0, 7.9]);
   quotes(await answers('consensus'), ['<strong>10.3%</strong>', '<strong>9.5%</strong>', '<strong>7 of 11</strong>', '<td>8%</td><td>12.5</td><td>43.5%</td>', '<td>16%</td><td>6.25</td><td>21.7%</td>', '<td>10%</td><td>10</td><td>34.8%</td>', '<td>10.3%</td><td>10.0%</td>', '<td>10.4%</td><td>10.3%</td>', '<td>9.5%</td><td>9.6%</td>', '<strong>+10.6%</strong>', '<strong>11 of 11</strong>', '<strong>13.5%</strong>', '<strong>8.0%</strong>', '(+2.0%)', '<strong>+7.9%</strong>']);
 });
+
+// ── B6: ML Forecasting (the ML panel engine) ────────────────────────────────
+const { runML } = await import('../dp-ml.js');
+const { PANEL } = await import('./ml/panel.js');
+
+test('B6 dp-ml-basics: overfitting by depth and the Bayesian update', async () => {
+  const f = (await load('ml-basics')).FACTS();
+  assert.deepEqual([f.trainRows, f.testRows], [715, 360]);
+  assert.deepEqual(f.trainOff.map(v => pc(v)), [12.2, 8.5, 4.5, 1.7, 0.4, 0.1]);
+  assert.deepEqual(f.testOff.map(v => pc(v)), [15.7, 14.5, 14.5, 16.0, 15.6, 16.4]);
+  assert.deepEqual([f.bestDepth, f.deep.bestRound, pc(f.deepOn.test)], [2, 18, 15.3]);
+  assert.deepEqual(f.bayes.map(b => [r(b.mean, 1), r(b.sd, 1)]), [[53.4, 9.4], [54.0, 7.4], [55.1, 6.3]]);
+  quotes(await answers('ml-basics'), ['715 training rows', '360 test rows', '<td>12.2%</td><td>8.5%</td><td>4.5%</td><td>1.7%</td><td>0.4%</td><td>0.1%</td>', '<td>15.7%</td><td>14.5%</td><td>14.5%</td><td>16.0%</td><td>15.6%</td><td>16.4%</td>', '<strong>18</strong> boosting', '<strong>15.3%</strong>', '<td>53.4</td><td>9.4</td>', '<td>54.0</td><td>7.4</td>', '<td>55.1</td><td>6.3</td>', '150 for weekly, 64 for monthly', '50 weekly, 20 monthly']);
+});
+
+test('B6 dp-deep-learning: learning rates and the RNN state', async () => {
+  const f = (await load('deep-learning')).FACTS();
+  assert.deepEqual([f.params, r(f.good.start, 3), r(f.good.train, 4), r(f.good.test, 4), r(f.slow.train, 3), f.wildDiverged], [37, 0.414, 0.0121, 0.0131, 0.021, true]);
+  assert.deepEqual([f.long.bestTestEpoch, r(f.long.bestTest, 4)], [2600, 0.0128]);
+  assert.deepEqual(f.rnn.map(x => r(x.h, 3)), [0.664, 0.624, -0.088]);
+  assert.equal(r(Math.tanh(-0.4), 2), -0.38);
+  quotes(await answers('deep-learning'), ['37 parameters', 'from 0.414 to 0.0121; test loss 0.0131', 'Still at 0.021', 'epoch <strong>2,600</strong> (0.0128)', '<strong>0.664</strong>', '<strong>0.624</strong>', '<strong>−0.088</strong>', 'tanh(−0.4) ≈ −0.38']);
+});
+
+test('B6 dp-cml-drivers: driver value, encodings and per-market drivers', async () => {
+  const f = (await load('cml-drivers')).FACTS();
+  assert.deepEqual([pc(f.all), pc(f.noPromo), pc(f.none), pc(f.flag), pc(f.tri)], [14.0, 15.5, 18.1, 13.6, 13.7]);
+  assert.deepEqual([f.promoActual, r(f.promoWith, 1), r(f.promoWithout, 1)], [86, 59.1, 46.7]);
+  assert.deepEqual([f.southStep, r(f.southShort, 1), r(f.southLong, 1)], [5, 42.2, 54.7]);
+  assert.deepEqual(f.southLog.map(l => [l.driver, l.action]), [['price', 'excluded'], ['promo', 'neutral-beyond']]);
+  quotes(await answers('cml-drivers'), ['all drivers <strong>14.0%</strong>', '<strong>15.5%</strong>', '<strong>18.1%</strong>', '(actual 86)', '<strong>59.1</strong>', '<strong>46.7</strong>', 'single flag scores <strong>13.6%</strong>, one-hot <strong>14.0%</strong>, triangular <strong>13.7%</strong>', '<strong>42.2</strong>', '<strong>54.7</strong>', 'lags 1, 2, 3 and 12', 'lags 6, 7, 8 and 12']);
+  const st = (await load('cml-strategy')).FACTS();
+  assert.deepEqual([st.lags1, st.lags6, st.lags13], [[1, 2, 3, 12], [6, 7, 8, 12], [13, 14, 15, 24]]);
+});
+
+test('B6 dp-cml-objective: zero mass, negatives and trained objectives', async () => {
+  const m = await load('cml-objective');
+  const runs = Object.fromEntries(m.OBJ.map(o => [o.key, runML(PANEL, m.ML_CFG(o.key))]));
+  const f = m.FACTS(m.objectiveSummary(runs));
+  assert.deepEqual([r(f.spareMean, 2), pc(f.spareZeros, 0), pc(f.spareNormalNeg, 0), pc(f.helmetNormalNeg, 2), pc(f.spareTweedieZero, 0), pc(f.spareTweedieZero11, 0)], [0.88, 44, 10, 0.37, 27, 49]);
+  assert.deepEqual([pc(f.overall.tweedie), pc(f.overall.regression), pc(f.overall.poisson), f.bestOverall], [15.1, 15.6, 13.9, 'poisson']);
+  assert.deepEqual([pc(f.spare.tweedie), pc(f.spare.regression), pc(f.spare.poisson)], [76.5, 82.1, 78.2]);
+  quotes(await answers('cml-objective'), ['<td>15.1%</td><td>76.5%</td>', '<td>15.6%</td><td>82.1%</td>', '<td>13.9%</td><td>78.2%</td>', '44% of months are zero', '<strong>27%</strong>', '<strong>49%</strong>', 'mean 0.88 units a month, 44% zeros', '<strong>10%</strong>', '<strong>0.37%</strong>', '<strong>82.1%</strong> with regression against <strong>76.5%</strong>']);
+});
+
+test('B6 dp-cml-strategy: direct vs recursive vs hybrid', async () => {
+  const f = (await load('cml-strategy')).FACTS();
+  assert.deepEqual([pc(f.direct), pc(f.recursive), pc(f.hybrid), pc(f.fed)], [13.8, 15.1, 13.4, 15.3]);
+  assert.deepEqual(f.models, { direct: 6, recursive: 1, hybrid: 3 });
+  assert.deepEqual([f.step1Same, f.recWorseSteps, pc(f.recStepLast), pc(f.dirStepLast), pc(f.driftMax)], [true, 5, 18.5, 17.4, 6.1]);
+  quotes(await answers('cml-strategy'), ['direct <strong>13.8%</strong> WMAPE with <strong>6</strong>', 'recursive <strong>15.1%</strong> with <strong>1</strong>', '<strong>13.4%</strong> with <strong>3</strong>', 'at <strong>5</strong> of steps 2–6', '<strong>18.5%</strong> against <strong>17.4%</strong>', '<strong>6.1%</strong>', '15.3% against 15.1%', 'up to 40% faster', '24 months mid term and 36 planning months']);
+});
+
+test('B6 dp-cml-slicing: backtest by slicing and the size-based score', async () => {
+  const f = (await load('cml-slicing')).FACTS(), e = f.example;
+  assert.deepEqual([pc(f.global), pc(f.sliced.item), pc(f.sliced.region), pc(f.sliced.store)], [15.1, 13.7, 16.5, 19.0]);
+  assert.deepEqual([pc(f.gain.item), pc(f.gain.region), pc(f.gain.store)], [1.5, -1.4, -3.8]);
+  assert.deepEqual([pc(f.kidsGlobal), pc(f.kidsSliced), pc(f.spareSliced), pc(f.spareGlobal), r(f.storeScore, 3)], [17.4, 11.0, 79.5, 73.4, 0.037]);
+  assert.deepEqual([e.sizes, r(e.medianBalance, 2), r(e.iqrScore, 2), r(e.shapePenalty, 2), r(e.imbalancePenalty, 2), r(e.sliceCountPenalty, 2)], [[18, 6, 3, 2, 1], 0.5, 0.67, 3.84, 3.6, 0.17]);
+  assert.equal(f.docTie, true);
+  quotes(await answers('cml-slicing'), ['<td>1</td><td>15.1%</td>', '<td>5</td><td>13.7%</td><td>−1.5 pts</td>', '<td>2</td><td>16.5%</td><td>+1.4 pts</td>', '<td>6</td><td>19.0%</td><td>+3.8 pts</td>', '17.4% to 11.0%', '<strong>79.5%</strong> against <strong>73.4%</strong>', '= <strong>0.5</strong>', '<strong>0.67</strong>', '<strong>3.84</strong>', '= <strong>3.6</strong>', '= <strong>0.17</strong>', '<strong>0.037</strong>', 'exceeds 45,000']);
+});
+
+test('B6 dp-multi-level: iterations and seams', async () => {
+  const f = (await load('multi-level')).FACTS();
+  assert.deepEqual(f.iterations.map(i => [i.name, i.level, i.start, i.end, i.strategy, i.models]), [['short', 'store', 1, 4, 'direct', 5], ['mid', 'region', 5, 8, 'hybrid', 2], ['long', 'item', 9, 12, 'recursive', 1]]);
+  assert.deepEqual([pc(f.byIteration.short), pc(f.byIteration.mid), pc(f.byIteration.long), pc(f.wmape), f.totalModels], [15.6, 17.3, 18.9, 17.3, 8]);
+  assert.deepEqual(f.seams.map(s => [s.at, r(s.jump, 1), r(s.typical, 1), r(s.disagreement, 1), r(s.ratio, 2)]), [[5, 5.1, 5.8, 4.4, 0.88], [9, 6.3, 5.8, 1.3, 1.09]]);
+  quotes(await answers('multi-level'), ['<td>1–4</td><td>Store</td><td>Direct</td><td>5</td><td>15.6%</td>', '<td>5–8</td><td>Region</td><td>Hybrid</td><td>2</td><td>17.3%</td>', '<td>9–12</td><td>Item</td><td>Recursive</td><td>1</td><td>18.9%</td>', '<strong>8</strong> models', '<strong>17.3%</strong>', '<td>5.1</td><td>5.8</td><td>4.4</td>', '<td>6.3</td><td>5.8</td><td>1.3</td>', '0.88× and 1.09×', '200,000', 'up to 50%']);
+});
+
+test('B6 dp-explainability: SHAP vs stepwise and importance', async () => {
+  const f = (await load('explainability')).FACTS(runML(PANEL, { focus: 'KIDS-BIKE@N1' }));
+  assert.deepEqual([f.objective, f.shapAddsUp, f.stepwiseAddsUp], ['tweedie', true, true]);
+  assert.deepEqual([r(f.promoPred, 1), r(f.promoBase, 1), r(f.promoShap, 1), r(f.promoBaseline, 1), r(f.promoStepwise, 1)], [63.0, 47.1, 12.5, 46.6, 16.4]);
+  const q = f.quietShapPromo.map(v => r(v, 1));
+  assert.ok(Math.max(...q) <= -2.2 && Math.min(...q) >= -2.8 && f.quietStepwisePromo.every(v => v === 0));
+  assert.deepEqual([f.gainTop, f.splitTop, f.topFeatureGain, f.topFeatureSplit, pc(f.priceGain), pc(f.promoGain), f.order], ['Seasonality', 'Recent history', 'lag_12', 'lag_1', 17.8, 8.3, ['Price', 'Promo', 'Holiday']]);
+  quotes(await answers('explainability'), ['<strong>63.0</strong>', 'base <strong>47.1</strong>', '<strong>+12.5</strong>', 'about −2.2 to −2.8', 'baseline <strong>46.6</strong>', '<strong>+16.4</strong>', '<strong>Seasonality</strong> (top feature lag_12)', '<strong>Recent history</strong> (top feature lag_1)', '<strong>17.8%</strong>', '<strong>8.3%</strong>', 'Price, Promo, Holiday', 'not available for backtests']);
+});

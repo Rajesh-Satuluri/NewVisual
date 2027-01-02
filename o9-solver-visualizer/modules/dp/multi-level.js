@@ -50,17 +50,70 @@ export function FACTS(lab = horizonLab()) {
 
 export const IQ = [
   { q: 'What is a multi-level, multi-horizon forecast and why not forecast everything at the lowest level?',
-    a: 'Different decisions need different horizons and grains: allocation and replenishment need weeks at item × location for the next months; capacity planning needs months at a family or category level for one to two years; strategy needs a long, aggregate view. A multi-horizon set-up runs separate <strong>forecast iterations</strong> — each with its own level, time bucket, horizon, engine and drivers — and reconciles them into one common forecast. Forecasting everything at the lowest grain for the full horizon stores fake detail (a store-level forecast three years out is noise), costs batch time and storage, and often forecasts worse than an aggregate that is split later.',
-    tip: 'Tie each horizon to a decision and a lead time — that is the business reason, the technical benefits follow.' },
+    a: `<p><strong>Different decisions need different horizons and grains, so a multi-horizon set-up runs separate forecast iterations, each with its own level, time bucket, horizon, engine and drivers, and then combines them into one forecast. Forecasting everything at the lowest grain for the whole horizon stores detail nobody can use, costs runtime, and often forecasts worse.</strong></p>
+<p><strong>How o9 structures it (DP Product Guide):</strong></p>
+<ul>
+<li><strong>Forecast types</strong> separate forecasts by decision: Short-Term for allocation and replenishment, Mid-Term for capacity planning, Long-Term for strategic planning.</li>
+<li><strong>Forecast iterations</strong> allow several forecasts for the same type, for example a short-term weekly forecast at planning level and another at brand level. Using a dimension for this lets one set of reports serve short, mid and long term.</li>
+<li><strong>Per iteration:</strong> engine (Stat, ML or both), best fit or ensemble, CML settings and drivers.</li>
+</ul>
+<p><strong>Why not the lowest level everywhere:</strong> a store-level forecast three years out is noise, it costs batch time and storage, and an aggregate forecast split down later is often more accurate.</p>
+<p><strong>Example (this module: a 12-month line on the 30-series panel):</strong></p>
+<table>
+<tr><th>Iteration</th><th>Months</th><th>Level</th><th>Strategy</th><th>Models</th><th>WMAPE</th></tr>
+<tr><td>Short</td><td>1–4</td><td>Store</td><td>Direct</td><td>5</td><td>15.6%</td></tr>
+<tr><td>Mid</td><td>5–8</td><td>Region</td><td>Hybrid</td><td>2</td><td>17.3%</td></tr>
+<tr><td>Long</td><td>9–12</td><td>Item</td><td>Recursive</td><td>1</td><td>18.9%</td></tr>
+</table>
+<p>The whole line needs <strong>8</strong> models and scores <strong>17.3%</strong>. Error rises with the horizon, partly from the longer lead and partly from the coarser levels being split back to stores.</p>
+<p><strong>Key takeaway:</strong> tie each horizon to a decision and a lead time; the technical benefits follow.</p>`,
+    tip: 'Tie each horizon to a decision and a lead time: that is the business reason, the technical benefits follow.' },
   { q: 'Why can a stitched multi-horizon forecast jump at the horizon boundaries, and what would you do about it?',
-    a: 'Each iteration is a different model, at a different level, often with a different strategy and driver set; at the handover month the stitched line switches from one model\'s answer to another\'s. o9 reconciles by simply taking each iteration up to its horizon end — its own documentation notes this naive stitching can create odd jumps between short, mid and long term. I would measure the jump against the normal month-to-month change, check the two iterations\' disagreement in the overlap month, align drivers and history across levels, and if jumps matter downstream (e.g. capacity), smooth the handover — for example a short blended overlap — or review at the seams in the consensus process.',
-    tip: 'Name the cause precisely (two models disagree at the boundary), quantify it, then propose mitigation — and be clear which mitigations are general practice, not product features.' },
+    a: `<p><strong>Each iteration is a different model, at a different level, often with a different strategy and drivers. At the handover month the combined line switches from one model's answer to another's. The DP Product Guide notes that o9 reconciles the iterations by simply stitching them at each horizon end, and that this can create odd jumps between short, mid and long term.</strong></p>
+<ul>
+<li><strong>Cause:</strong> two models disagree at the boundary, and the stitch takes one or the other.</li>
+<li><strong>Measure:</strong> compare the jump at the seam with the normal month-to-month change, and check how far the two iterations disagree in that month.</li>
+<li><strong>Reduce (general practice, not product features):</strong> align drivers and history across levels; if jumps matter downstream (for example capacity), smooth the handover with a short blended overlap, or review the seams in the consensus process.</li>
+</ul>
+<p><strong>Example (this module's panel):</strong></p>
+<table>
+<tr><th>Seam</th><th>Average jump</th><th>Typical month-to-month step</th><th>Disagreement between iterations</th></tr>
+<tr><td>Month 5 (short → mid)</td><td>5.1</td><td>5.8</td><td>4.4</td></tr>
+<tr><td>Month 9 (mid → long)</td><td>6.3</td><td>5.8</td><td>1.3</td></tr>
+</table>
+<p>Here the jumps are about the size of a normal step (0.88× and 1.09×), so the stitch is acceptable; on noisier data, or when iterations use very different drivers, they can be much larger.</p>
+<p><strong>Key takeaway:</strong> name the cause, quantify the jump against normal movement, then mitigate, and say which mitigations are general practice rather than product features.</p>`,
+    tip: 'Name the cause precisely (two models disagree at the boundary), quantify it, then propose mitigation, and be clear which mitigations are general practice.' },
   { q: 'What limits would you keep in mind when scoping CML?',
-    a: 'o9 recommends CML for scopes under roughly <strong>200,000 time series</strong>; beyond that, training can be slow or fail and needs experienced data-science support. Direct strategies need more memory (one model per bucket), and a memory optimisation release cut memory substantially at a small runtime cost. Multi-level CML levels are configured once at implementation — changing them after go-live needs the success / COE and product teams. Driver aggregation and disaggregation only work within one hierarchy (week to planning month yes, week to calendar month no), and drivers must be wired in several places.',
-    tip: 'Scope questions are where implementation experience shows — mention series count, slicing and strategy as the runtime levers.' },
+    a: `<p><strong>The DP Product Guide lists several: CML is recommended for fewer than about 200,000 time series, multi-level levels are configured once at implementation, driver aggregation only works within one hierarchy, and the UI does not validate CML parameters.</strong></p>
+<table>
+<tr><th>Limit (DP Product Guide)</th><th>What it means for scoping</th></tr>
+<tr><td>Fewer than about 200,000 time series (intersections)</td><td>Beyond that, training may be slow or fail; work with an experienced data scientist or o9's product team</td></tr>
+<tr><td>Multi-CML levels are a one-time configuration</td><td>Changing forecast levels after go-live needs customer success / COE and product involvement</td></tr>
+<tr><td>Stat attribute members cannot be deleted; a wrong stat-parent set-up cannot be rolled back once Generate Stat Actuals has run</td><td>Get the stat hierarchy right in design; a mistake may mean deleting tenant data and redoing the iteration</td></tr>
+<tr><td>Driver aggregation only within one hierarchy</td><td>Week → planning month works; week → calendar month does not</td></tr>
+<tr><td>No UI validation of CML parameters</td><td>Check the logs after setting parameters</td></tr>
+<tr><td>Drivers must be added in several places</td><td>Plugin inputs, plugin script and the driver control table</td></tr>
+</table>
+<p><strong>Runtime levers:</strong> strategy (direct needs one model per bucket and more memory), CML Model Horizon, slicing, and the memory optimisation from R2024.12.03, which the Guide says can cut memory by up to 50% for about 10% more runtime.</p>
+<p><strong>Key takeaway:</strong> series count, irreversible level choices and driver wiring are where scoping goes wrong.</p>`,
+    tip: 'Scope questions are where implementation experience shows: mention series count, slicing and strategy as the runtime levers.' },
   { q: 'Walk me through setting up Multi-CML for a new client. What do you check before the first run?',
-    a: 'First the route: if one planning-level ML forecast is enough, the legacy planning-level CML still works; otherwise Multi-CML. Prerequisites: compliant master data — stat and stat-parent attributes populated — the Python infrastructure configured, history loaded with the population and refresh procedures run, and iteration types and reconciliation set up. Then per iteration in Forecast Setup → Forecast Engine: the engine (Stat, ML or both) and best fit vs ensemble; the CML setup parameters; driver aggregation / disaggregation, categorical flags and null handling; and the driver setup with lead/lag. Generation runs through the System Stat actions (batch) or the full-scope ML action; review in the Details view, the ML Drivers / Outlook / Breakdown views and the Analysis Cockpit best fit. Two things I would flag in the design workshop: the stat-parent set-up is effectively irreversible once Generate Stat Actuals has run, and the UI does not validate CML parameters — the checks only show in the logs.',
-    tip: 'End with the irreversibility warning — it shows you know where implementations actually go wrong.' },
+    a: `<p><strong>Confirm Multi-CML is needed at all, check the prerequisites, configure each forecast iteration, then generate and review. Before the first run, flag the two traps the DP Product Guide documents: the stat-parent set-up cannot be rolled back once initialised, and the UI does not validate CML parameters.</strong></p>
+<ol>
+<li><strong>Route:</strong> if one planning-level ML forecast is enough, the existing planning-level CML remains available for backwards compatibility; otherwise Multi-CML.</li>
+<li><strong>Prerequisites (from the Guide):</strong> compliant master data with stat attributes (Stat Item, Stat Account) and stat-parent attributes (Stat Item Group, Stat Account Group) populated; Python infrastructure configured; history uploaded and the population and daily-refresh procedures run; iteration types and reconciliation set up.</li>
+<li><strong>Per iteration (Forecast Setup → Forecast Engine):</strong> forecast engine (Stat, ML or both); forecast strategy (ensemble or best fit); CML set-up parameters; driver aggregation and disaggregation, categorical flags and null handling; driver selection with lead and lag.</li>
+<li><strong>Generate:</strong> through the System Stat actions (typically a batch), or the full-scope ML action.</li>
+<li><strong>Review:</strong> the Details view; the ML Drivers, Outlook and Breakdown views; and the Analysis Cockpit, where CML appears in the System Best Fit.</li>
+</ol>
+<p><strong>The two warnings for the design workshop:</strong></p>
+<ul>
+<li><strong>Stat-parent set-up:</strong> effectively irreversible. If it is configured wrongly and Generate Stat Actuals has been run, it cannot be rolled back.</li>
+<li><strong>No parameter validation in the UI:</strong> errors only appear in the logs.</li>
+</ul>
+<p><strong>Key takeaway:</strong> prerequisites, per-iteration set-up, generate, review, and the irreversibility warning up front.</p>`,
+    tip: 'End with the irreversibility warning: it shows you know where implementations actually go wrong.' },
 ];
 
 export function mount(container) {

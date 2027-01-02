@@ -75,19 +75,67 @@ export function FACTS(lab = strategyLab(), lagsOnly = null) {
 
 export const IQ = [
   { q: 'Explain direct, recursive and hybrid multi-step ML forecasting. When would you pick each?',
-    a: '<strong>Direct</strong> trains one model per forecast step: the step-h model learns "demand h months ahead" from lags of h or more, so each horizon is optimised on its own and errors do not feed forward — usually the most accurate near term, but it costs one model per bucket and each long-range model only sees old lags. <strong>Recursive</strong> trains one step-ahead model and feeds each prediction back as the newest lag — cheap, and it can use recent information at every step, but errors propagate. <strong>Hybrid</strong> runs direct up to a cutoff, then rolls the cutoff model forward on the direct predictions, so long horizons can use nearer (predicted) seasonal lags with far fewer models. Pick direct with long, continuous history (o9 guidance: around three years or more) and short-to-mid horizons; recursive for short histories, new products or when direct forecasts look volatile; hybrid for long horizons where training a model per bucket is too expensive.',
+    a: `<p><strong>Direct trains one model per forecast step; recursive trains one next-step model and feeds its predictions back as inputs; hybrid runs direct up to a cutoff and then uses the direct predictions recursively. Direct is usually the most accurate near term but the most expensive; recursive is cheap but errors build up; hybrid balances the two for long horizons.</strong></p>
+<table>
+<tr><th></th><th>Direct</th><th>Recursive</th><th>Hybrid</th></tr>
+<tr><td>Models</td><td>One per step</td><td>One</td><td>One per step up to the cutoff</td></tr>
+<tr><td>Inputs for step h</td><td>Only lags ≥ h</td><td>Its own earlier predictions as the newest lags</td><td>Direct, then predicted lags after the cutoff</td></tr>
+<tr><td>Strength</td><td>Accuracy, horizon-specific patterns</td><td>Cheap, less memory</td><td>Long horizons with fewer models</td></tr>
+<tr><td>Weakness</td><td>Compute and memory, especially for many buckets (e.g. >52)</td><td>Errors accumulate over the horizon</td><td>Some propagation beyond the cutoff</td></tr>
+</table>
+<p><strong>When to pick each (DP Product Guide):</strong></p>
+<ul>
+<li><strong>Direct:</strong> typically more accurate, especially near term; most effective with continuous history of 3+ years.</li>
+<li><strong>Recursive:</strong> for limited history, such as new product launches, or to stabilise forecasts when direct ones are volatile.</li>
+<li><strong>Hybrid:</strong> for accurate short-term forecasts plus scalable long-term ones.</li>
+</ul>
+<p><strong>Example (this module: 6-month horizon, 30-series panel):</strong> direct <strong>13.8%</strong> WMAPE with <strong>6</strong> models; recursive <strong>15.1%</strong> with <strong>1</strong>; hybrid with a 3-month cutoff <strong>13.4%</strong> with <strong>3</strong>: direct's accuracy for half the training.</p>
+<p><strong>Key takeaway:</strong> say what each model is allowed to see: a step-h direct model may only use lags of h or more.</p>`,
     tip: 'Say what each model is allowed to see: a step-h direct model may only use lags ≥ h. That one sentence shows you understand leakage.' },
   { q: 'Why do recursive forecasts degrade with horizon, and how do you limit it?',
-    a: 'From step 2 on, the model\'s inputs include its own earlier predictions instead of actuals, so any error becomes part of the next input — error propagation. You can measure it by running the same model with the true lags ("teacher forcing") and comparing. To limit it: lean on <strong>rolling statistics</strong> (window means) rather than the single most recent lags, which average out one bad prediction; keep strong known-in-advance drivers (calendar, planned promotions); use hybrid so the first months come from direct models; and watch directional accuracy, which tends to be weaker for recursive in the short term.',
-    tip: 'The o9 guidance explicitly recommends rolling means over recent lags for stability — quoting that shows product awareness.' },
+    a: `<p><strong>From step 2 on, the model's inputs include its own earlier predictions instead of actuals, so each error becomes part of the next input: error propagation. The DP Product Guide notes this risk grows with the horizon, and recommends rolling statistics rather than the most recent lags for stability.</strong></p>
+<ul>
+<li><strong>Why it degrades:</strong> an error at step 1 sits in the lag features used at step 2, and so on.</li>
+<li><strong>Rolling means over recent lags (from the Guide):</strong> using the latest lags as features intensifies propagation; window means average out a single bad prediction.</li>
+<li><strong>Directional accuracy (from the Guide):</strong> tends to be lower for recursive than for direct, especially short term.</li>
+<li><strong>Other levers (general practice):</strong> keep strong drivers that are known in advance (calendar, planned promotions), and use hybrid so the first periods come from direct models.</li>
+<li><strong>How to measure it:</strong> run the same model with the true lags filled in and compare.</li>
+</ul>
+<p><strong>Example (this module):</strong> recursive is worse than direct at <strong>5</strong> of steps 2–6, and at step 6 scores <strong>18.5%</strong> against <strong>17.4%</strong>. The propagated moves reach up to <strong>6.1%</strong> of volume, but on this smooth panel they partly cancel: given the true lags, the same model scores 15.3% against 15.1%. On noisier, shorter or trending data propagation matters more.</p>
+<p><strong>Key takeaway:</strong> propagation is the cost of recursion; rolling means, known drivers and hybrid limit it.</p>`,
+    tip: 'The o9 guidance explicitly recommends rolling means over recent lags for stability: quoting that shows product awareness.' },
   { q: 'A data scientist switched CML from direct to recursive to cut runtime and accuracy dropped. What do you check?',
-    a: 'First, that it was re-tuned: switching strategy changes which features carry the signal, so parameters tuned for direct (lag list, windows, tree size) are not automatically right for recursive. Second, horizon: compare the error <em>by step</em> in a backtest, not one overall number — recursive often matches direct at step 1 and loses further out. Third, consider hybrid with a short cutoff, which keeps direct accuracy for the first months at a fraction of the models, or grouping forecast buckets into fewer direct models (the Model Horizon idea). And confirm the history is long enough — direct needs it; recursive tolerates short series better.',
-    tip: 'Quote error by step, not a single WMAPE — interviewers want to hear that strategy effects are horizon-dependent.' },
+    a: `<p><strong>First, whether the parameters were re-tuned: the DP Product Guide says switching from direct to recursive requires manual adjustment of the CML parameters. Then compare error step by step, not one overall number, and consider hybrid or grouped buckets as cheaper alternatives that keep direct's near-term accuracy.</strong></p>
+<ol>
+<li><strong>Re-tuning:</strong> the lag list, windows and tree size tuned for direct are not automatically right for recursive.</li>
+<li><strong>Error by step:</strong> recursive often matches direct at step 1 (the same first model) and loses further out.</li>
+<li><strong>History length:</strong> direct needs long continuous history (3+ years, per the Guide); recursive tolerates short series better, so the right answer can differ by segment.</li>
+<li><strong>Cheaper alternatives:</strong> hybrid with a short cutoff, or CML Model Horizon, which groups several buckets into one direct model (it must divide the ML forecast period).</li>
+</ol>
+<p><strong>Example (this module):</strong> step 1 is identical for both strategies, but recursive is worse at 5 of steps 2–6, reaching 18.5% against 17.4% at step 6. Hybrid with a 3-month cutoff scores 13.4% against direct's 13.8% with half the models.</p>
+<p><strong>Key takeaway:</strong> strategy effects depend on the horizon; re-tune after switching and compare error by step.</p>`,
+    tip: 'Quote error by step, not a single WMAPE: interviewers want to hear that strategy effects are horizon-dependent.' },
   { q: 'Why would you switch a long-horizon CML iteration to the hybrid strategy, and what set-up rule comes with it?',
-    a: 'Two reasons the Guide gives. <strong>Stability and seasonality</strong>: far-out direct models only see very old lags — for week + 104 just lag_104 — and its example shows a direct forecast dipping implausibly after week 52, while the hybrid, which also uses a predicted lag_52, keeps the recurring pattern. <strong>Runtime</strong>: hybrid reuses the trained short-term models for the long range, quoted as up to 40% faster than direct. The cutoff (CML Hybrid Direct Horizon) is configurable. The rule: monthly and planning-month forecast periods must be a multiple of the hybrid direct horizon — the Guide\'s example pairs a 104-week short term and a cutoff of 52 with 24 months mid term and 36 planning months long term. And like any strategy switch, re-tune the CML parameters and compare error by step against the old setting before going live.',
-    tip: 'Quote the evidence (direct dips after week 52; up to 40% faster) and the horizon-multiple rule — specifics beat "hybrid is the best of both worlds".' },
+    a: `<p><strong>The DP Product Guide gives two reasons: better capture of recurring patterns at long horizons, and runtime (up to 40% faster than direct, by reusing the short-term models). The set-up rule: monthly and planning-month forecast horizons must be a multiple of the CML Hybrid Direct Horizon.</strong></p>
+<ul>
+<li><strong>Seasonality at long horizons:</strong> to forecast week + 104, direct can only use lag_104; hybrid can also use a predicted lag_52. The Guide's example shows a direct forecast dipping after the first 52 weeks in a way that is hard to explain, while hybrid stays stable with recurring patterns.</li>
+<li><strong>Runtime:</strong> short-term models are reused for long-term horizons instead of training one model per bucket.</li>
+<li><strong>The cutoff:</strong> the CML Hybrid Direct Horizon is fully configurable.</li>
+<li><strong>The rule:</strong> with a 104-week short-term iteration and a cutoff of 52, the Guide's example allows 24 months mid term and 36 planning months long term.</li>
+<li><strong>Before go-live:</strong> like any strategy switch, re-tune the parameters and compare error by step against the old setting.</li>
+</ul>
+<p><strong>Key takeaway:</strong> quote the evidence (the direct dip after week 52, up to 40% faster) and the horizon-multiple rule.</p>`,
+    tip: 'Quote the evidence (direct dips after week 52; up to 40% faster) and the horizon-multiple rule: specifics beat "hybrid is the best of both worlds".' },
   { q: 'In a hybrid strategy with a 12-month cutoff, how is month 24 forecast?',
-    a: 'Months 1–12 come from twelve direct models. For month 24 the step-12 model is applied again with its lag_12 filled by the hybrid\'s own forecast for month 12 — a predicted value — plus any older actual lags. A pure direct model for month 24 could only use lag_24 and older. So hybrid reaches further with nearer seasonal information and only twelve models, at the price of some propagation beyond the cutoff.',
+    a: `<p><strong>Months 1–12 come from twelve direct models. For month 24, the step-12 model is applied again, with its lag_12 filled by the hybrid's own forecast for month 12 (a predicted value) plus any older actual lags. A pure direct model for month 24 could only use lag_24 and older.</strong></p>
+<ol>
+<li><strong>Months 1–12:</strong> one direct model per month; the step-h model uses lags of h or more.</li>
+<li><strong>Month 24:</strong> reuse the step-12 model. Its lag_12 input is month 12's hybrid forecast.</li>
+<li><strong>Compare with direct:</strong> a month-24 direct model only sees lag_24 and older, so its nearest seasonal information is two years old.</li>
+</ol>
+<p><strong>Example (this module's lag lists):</strong> the step-1 model uses lags 1, 2, 3 and 12; step 6 uses 6, 7, 8 and 12; a step-13 direct model could only use 13, 14, 15 and 24.</p>
+<p><strong>What is the trade-off?</strong> Hybrid reaches further with nearer seasonal information and only twelve models, at the price of some error propagation beyond the cutoff.</p>
+<p><strong>Key takeaway:</strong> this is the Guide's week-104 example (predicted lag_52 vs lag_104) in monthly terms.</p>`,
     tip: 'This mirrors the Guide\'s week-104 example (lag_52 predicted vs lag_104) in monthly terms.' },
 ];
 

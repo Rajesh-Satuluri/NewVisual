@@ -45,17 +45,73 @@ export function FACTS(r) {
 
 export const IQ = [
   { q: 'A planner asks why the decomposition at her planning level shows a promo contribution on a store that never ran the promotion. What do you tell her?',
-    a: 'That is a documented limit of decomposing a <strong>global</strong> model: CML learns across many intersections, so a promo correlation learnt on one series can be projected onto another where it does not reflect reality — spurious correlations can show up as contributions. I would check the driver data for that store (is the promo flag really zero?), whether the store shares a slice with heavily promoted stores, and whether slicing or better driver features would separate them. I would also remind her of the other limits: decomposition is not available for backtests, it exists only for CML, the baseline cannot be split into trend and seasonality, and under Tweedie SHAP output is on a log scale — stepwise is the safer method there. At planning level the components arrive via System Stat → Disaggregate Stat → Reconciled Fcst after setting CML Decomposition to True, and the useful check is to compare the driver contributions with her demand assumptions so nothing is counted twice.',
-    tip: 'Say "global model — contributions can spill over between intersections" and then turn it into an action: check the driver data, the slice, and double-counting against DAs.' },
+    a: `<p><strong>That is a documented limit of decomposing a global model. The DP Product Guide says that because CML is a global model, a contribution learned on one intersection may appear on another where it does not reflect reality, and spurious correlations can be picked up as contributions. Then check the data and the set-up that could cause it.</strong></p>
+<ol>
+<li><strong>Check the driver data:</strong> is the promotion flag for that store really zero? The Guide stresses that driver data must be high quality and well correlated with actuals.</li>
+<li><strong>Check the slice:</strong> does the store share a slice with heavily promoted stores? Slicing or better driver features can separate them.</li>
+<li><strong>Check double counting:</strong> the Guide highlights comparing driver contributions with demand assumptions (DAs), so a promotion is not counted in both.</li>
+</ol>
+<p><strong>Other documented limits to mention:</strong></p>
+<ul>
+<li><strong>No backtests:</strong> decomposition is not available for backtests.</li>
+<li><strong>CML only:</strong> it is not available for the other forecasting methods.</li>
+<li><strong>Baseline not split:</strong> the forecast splits into baseline and driver contributions only, not into trend and seasonality.</li>
+<li><strong>Tweedie:</strong> SHAP components come out on a log scale; stepwise decomposition is the safer method there.</li>
+</ul>
+<p><strong>How it reaches her planning level (from the Guide):</strong> set CML Decomposition to True, run System Stat, then Disaggregate Stat and Reconciled Fcst, and review in Review Forecast.</p>
+<p><strong>Key takeaway:</strong> a global model lets contributions spill between intersections; turn that into checks on driver data, slicing and double counting.</p>`,
+    tip: 'Say "global model: contributions can spill over between intersections", then turn it into an action: check the driver data, the slice, and double counting against DAs.' },
   { q: 'Feature importance by gain vs by split — what is the difference, and what does neither tell you?',
-    a: '<strong>Gain</strong> sums the loss reduction a feature delivered across every split that used it — how much it improved the model. <strong>Split</strong> counts how often a feature was used to split, ignoring how useful each split was. They can rank features differently: a feature used in many small refinements ranks high by split but modestly by gain. o9 defaults to gain and also groups features into buckets (seasonality, trend, holiday, promo…). Neither says how much a driver <em>contributed to a particular forecast</em>, or in which direction: importance is predictive power across the training set. For per-forecast attribution you need a decomposition — SHAP or stepwise.',
-    tip: 'The o9 Guide says it plainly: importance is predictive power, not contribution to the prediction. Interviewers like that distinction.' },
+    a: `<p><strong>Gain measures how much a feature improved the model: the total reduction in the loss across every split that used it. Split counts how often a feature was used, ignoring how useful each split was. Neither tells you how much a driver contributed to a particular forecast, or in which direction.</strong></p>
+<table>
+<tr><th></th><th>Gain</th><th>Split</th></tr>
+<tr><td>Measures</td><td>Total loss reduction from the feature's splits</td><td>How many splits used the feature (normalised)</td></tr>
+<tr><td>Emphasises</td><td>How valuable the feature's splits are</td><td>How often it is used</td></tr>
+<tr><td>o9 default</td><td>Yes (DP Product Guide)</td><td>Optional</td></tr>
+</table>
+<ul>
+<li><strong>Buckets:</strong> o9 groups individual features into buckets such as seasonality, trend and holidays, with a feature-level view underneath.</li>
+<li><strong>What neither tells you:</strong> importance is predictive power across the training data, not the contribution to one prediction. For per-forecast attribution you need a decomposition (SHAP or stepwise).</li>
+</ul>
+<p><strong>Example (this module, KIDS-BIKE panel model):</strong> by gain the top bucket is <strong>Seasonality</strong> (top feature lag_12); by split it is <strong>Recent history</strong> (top feature lag_1). Price carries <strong>17.8%</strong> of the gain and promotion <strong>8.3%</strong>, yet in a promoted month promotion is the largest driver contribution.</p>
+<p><strong>Key takeaway:</strong> importance is predictive power, not contribution to the prediction.</p>`,
+    tip: 'Importance is predictive power, not contribution to the prediction: interviewers like that distinction.' },
   { q: 'Explain SHAP to a planner, and name its limitations in o9.',
-    a: 'SHAP splits one forecast into a base value (the model\'s average prediction) plus a contribution per driver, so that base + contributions = the forecast. Each driver\'s share is its average marginal effect over every order in which drivers could be added — the Shapley value from game theory, which is the unique split satisfying efficiency (shares add up), symmetry (equal drivers get equal credit), dummy (an unused driver gets zero) and additivity. Limitations o9 documents: the base is a global average, not the business baseline planners expect (so a promo driver gets a negative share in a month without a promotion); it works best with the regression objective — under Tweedie the components come out on a log scale and o9 states its SHAP does not work with Tweedie; and sensible SHAP can require compromising accuracy settings. Spurious correlations and poor driver data also make any decomposition unreliable.',
-    tip: 'Say "base + contributions = forecast" first; then the baseline problem — it is the one that confuses planners in practice.' },
+    a: `<p><strong>SHAP splits one forecast into a base value (the model's average prediction) plus a contribution for each driver, so that base + contributions = the forecast. Each driver's share is its average marginal effect over every order in which drivers could be added: the Shapley value from game theory.</strong></p>
+<ul>
+<li><strong>Adds up:</strong> base + contributions = forecast.</li>
+<li><strong>Fair split (general theory):</strong> Shapley values are the unique split with efficiency (shares add up), symmetry (equal drivers get equal credit), dummy (an unused driver gets zero) and additivity.</li>
+</ul>
+<p><strong>Limitations the DP Product Guide documents:</strong></p>
+<ul>
+<li><strong>Baseline:</strong> SHAP's base is a global average, not the business baseline planners expect (volume without drivers).</li>
+<li><strong>Accuracy trade-off:</strong> a sensible SHAP decomposition often needs compromises in the model, such as changing recent lags, lag lists or the objective.</li>
+<li><strong>Tweedie:</strong> SHAP works best with the regression objective; with Tweedie its components are on a log scale, and the Guide states SHAP does not work with Tweedie.</li>
+<li><strong>Data:</strong> spurious correlations and poor driver data make any decomposition unreliable.</li>
+</ul>
+<p><strong>Example (this module, KIDS-BIKE @ N1):</strong> in the promoted month the forecast is <strong>63.0</strong>: SHAP base <strong>47.1</strong> with promotion <strong>+12.5</strong>. In the months without a promotion, SHAP gives promotion a <em>negative</em> share of about −2.2 to −2.8, because the global-average base already includes some promotion; stepwise gives it exactly zero.</p>
+<p><strong>Key takeaway:</strong> "base + contributions = forecast" first, then the baseline problem, which is the one that confuses planners.</p>`,
+    tip: 'Say "base + contributions = forecast" first; then the baseline problem: it is the one that confuses planners in practice.' },
   { q: 'What is stepwise decomposition and when would you prefer it to SHAP?',
-    a: 'Train the model as usual; predict with real drivers; then switch every external driver to a business-neutral value (no promotion, regular price, no holiday) and predict again — that is the baseline. Add drivers back one at a time in importance order and credit each driver with the change in prediction. Baseline + deltas equals the forecast. It is model-agnostic, works with Tweedie, gives the baseline planners mean ("volume without drivers") and needs no accuracy compromise. Downsides: more runtime (one prediction per driver step), and the result depends on the order drivers are added, which can confuse scenario analysis. I prefer it whenever the objective is Tweedie or planners will read the baseline.',
-    tip: 'Mention the order dependence — it shows you know stepwise is not "free" Shapley.' },
+    a: `<p><strong>The DP Product Guide describes stepwise decomposition as a sequential, model-agnostic method: predict with the real drivers, switch every external driver to a neutral value to get the baseline, then add the drivers back one at a time in importance order and credit each with the change in prediction. Baseline + deltas = forecast.</strong></p>
+<ol>
+<li><strong>Train as usual</strong> on real driver data.</li>
+<li><strong>Predict with real drivers:</strong> in-sample and future.</li>
+<li><strong>Baseline:</strong> turn off all external drivers (zero, mean or a business-defined neutral value) and predict again.</li>
+<li><strong>Order the drivers</strong> by a feature-importance method.</li>
+<li><strong>Add them back one by one,</strong> crediting each with the change in prediction, until all are back.</li>
+</ol>
+<table>
+<tr><th></th><th>Stepwise</th><th>SHAP</th></tr>
+<tr><td>Baseline</td><td>Business-interpretable: volume without drivers</td><td>Global average</td></tr>
+<tr><td>Tweedie</td><td>Works</td><td>Does not work in o9</td></tr>
+<tr><td>Model accuracy</td><td>No compromise needed</td><td>May need compromises</td></tr>
+<tr><td>Weakness</td><td>Order of drivers matters</td><td>Confusing baseline</td></tr>
+</table>
+<p><strong>The documented weakness:</strong> the order of drivers matters, which can create disconnects when planners use CML for scenarios (changing promotion weeks or discount %). Each step also needs another prediction run (our inference).</p>
+<p><strong>Example (this module, KIDS-BIKE @ N1, promoted month):</strong> stepwise baseline <strong>46.6</strong>, promotion credited <strong>+16.4</strong> (SHAP credits +12.5). Drivers are added in the order Price, Promo, Holiday.</p>
+<p><strong>Key takeaway:</strong> prefer stepwise when the objective is Tweedie or when planners will read the baseline; remember it depends on driver order.</p>`,
+    tip: 'Mention the order dependence: it shows you know stepwise is not "free" Shapley.' },
 ];
 
 export function mount(container) {

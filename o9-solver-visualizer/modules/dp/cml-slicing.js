@@ -38,16 +38,63 @@ export function FACTS(gvs = Object.fromEntries(ATTRS.map(a => [a, globalVsSliced
 
 export const IQ = [
   { q: 'Why would you slice the data and train separate ML models instead of one global model?',
-    a: 'A global model learns one set of relationships across every series. If parts of the business behave differently — different seasonality, different promo response, different price elasticity (stores vs e-commerce, bikes vs parts) — one model has to average them, and it may fit none of them well. Training one model per <strong>slice</strong> lets each model specialise and cross-learn only among similar series (a new store\'s ramp-up transfers to other items in that store). The cost: each slice has less data, so too fine a slicing raises variance, and more models mean more runtime and maintenance. The right answer is found by backtesting global vs sliced, not by intuition.',
-    tip: 'Say "cross-learning within similar series" — that is the reason global models work at all, and slicing is about choosing who learns from whom.' },
+    a: `<p><strong>A global model learns one set of relationships across every series. If parts of the business behave differently, one model has to average them. Slicing trains a model per group so each can specialise, while still cross-learning among similar series. The cost is less data per model, so the choice has to be backtested.</strong></p>
+<ul>
+<li><strong>Why slice (DP Product Guide):</strong> segments can have different buying characteristics (the Guide's examples: shirts vs boots, e-commerce vs physical stores) and different levels of noise, so a single model may not be optimal.</li>
+<li><strong>Cross-learning within a slice (from the Guide):</strong> a slice of similar series learns together, for example an upward trend for a newly opened store applied to the other items in that store. Similar patterns should be grouped.</li>
+<li><strong>The cost:</strong> each slice has less data, so too fine a slicing raises variance; more models also mean more runtime and maintenance.</li>
+</ul>
+<p><strong>Example (this module: backtest at three origins, six months each, 30 series):</strong></p>
+<table>
+<tr><th>Slicing</th><th>Models</th><th>WMAPE</th><th>vs global</th></tr>
+<tr><td>None (global)</td><td>1</td><td>15.1%</td><td>—</td></tr>
+<tr><td>By item</td><td>5</td><td>13.7%</td><td>−1.5 pts</td></tr>
+<tr><td>By region</td><td>2</td><td>16.5%</td><td>+1.4 pts</td></tr>
+<tr><td>By store</td><td>6</td><td>19.0%</td><td>+3.8 pts</td></tr>
+</table>
+<p>Items respond very differently to promotions, so slicing by item helps (KIDS-BIKE alone goes from 17.4% to 11.0%). Regions and stores do not differ enough to make up for the lost data.</p>
+<p><strong>Key takeaway:</strong> slicing chooses who learns from whom; backtest global against sliced.</p>`,
+    tip: 'Say "cross-learning within similar series": that is the reason global models work at all, and slicing is about choosing who learns from whom.' },
   { q: 'What does o9\'s Slice Recommender do, and what would you still check yourself?',
-    a: 'It analyses master and transaction data and returns a <strong>ranked list of candidate slicing attributes</strong> (or combinations) with supporting statistics, and the top-ranked one can populate the CML slice level as a starting point. Its documented scoring looks at slice sizes: <strong>Median Balance</strong> (median ÷ mean, ideally near 1), <strong>IQR Score</strong>, a <strong>Shape Penalty</strong> for skewed or peaked size distributions, an <strong>Imbalance Penalty</strong> for one dominant slice (doubled for very large slices) and a <strong>Slice Count Penalty</strong> for fragmentation; a weighted composite is rescaled to 1–99 and ranked. Its known limits include fixed weights and no awareness of seasonal or lifecycle patterns or driver data. So I would still validate the recommendation with a backtest — global vs sliced, several origins, error per slice — and check that no slice is too small to train on.',
+    a: `<p><strong>The DP Product Guide describes it as a tool that analyses master and transaction data and returns a ranked list of recommended slicing attributes, with supporting statistics, as a starting point for CML slicing. The top-ranked combination automatically populates the CML Slice Level. Because its score is about slice sizes, a backtest is still needed to prove the slicing forecasts better.</strong></p>
+<ul>
+<li><strong>What it scores:</strong> slice-size statistics: Median Balance, IQR Score, Shape Penalty, Imbalance Penalty and Slice Count Penalty, combined with fixed weights and rescaled to 1–99.</li>
+<li><strong>Set-up:</strong> attributes that must be included are set in an Attribute Inclusion pivot; a planner can override the result in the CML Planner Slice Level before running the ML forecast.</li>
+<li><strong>Documented limits:</strong> fixed scoring weights, no pattern-aware slicing (such as seasonal or trend patterns), and no use of driver data to explain slice behaviour.</li>
+</ul>
+<p><strong>What I would still check:</strong></p>
+<ul>
+<li><strong>A backtest:</strong> global against sliced, at several origins, with error per slice.</li>
+<li><strong>Slice sizes:</strong> no slice too small to train on.</li>
+<li><strong>Behaviour:</strong> do the slices actually differ in seasonality or driver response?</li>
+</ul>
+<p><strong>Example (this module):</strong> even when slicing by item wins overall, the spare part on its own model scores <strong>79.5%</strong> against <strong>73.4%</strong> in the global model: six intermittent series are a thin training set.</p>
+<p><strong>Key takeaway:</strong> statistically tidy slices (what the recommender scores) are not the same as slices that forecast better (what a backtest proves).</p>`,
     tip: 'Distinguish "statistically tidy slices" (what a recommender scores) from "slices that forecast better" (what a backtest proves).' },
   { q: 'How does the Slice Recommender score a candidate slicing, and what can that score not tell you?',
-    a: 'It describes the slicing by the <strong>sizes of its slices</strong> and computes five components: Median Balance (median ÷ mean slice size — near 1 means evenly spread), IQR Score (interquartile range ÷ mean — lower is better), Shape Penalty (0.7 × skew + 0.3 × kurtosis + max ÷ mean — penalises skewed, peaked distributions), Imbalance Penalty (max ÷ total plus max ÷ mean, the latter doubled above 45,000 — penalises one dominant slice) and Slice Count Penalty (slices ÷ intersections — penalises fragmentation). Each has a fixed weight; the weighted composite is MinMax-rescaled to 1–99 and ranked. What it cannot tell you is whether the slices <em>behave</em> differently — it is not pattern-aware and ignores drivers. Two equally balanced slicings get the same score even if one separates very different promo responses and the other separates look-alike stores. So I use it to shortlist healthy, runnable slicings and a backtest to pick the accurate one.',
-    tip: 'Naming even two components with their direction ("median ÷ mean near 1; slice count ÷ intersections, lower is better") plus "rescaled 1–99" shows you have read past the marketing summary.' },
+    a: `<p><strong>It describes the slicing by the sizes of its slices and computes five components, each with a fixed weight. The weighted composite is rescaled to 1–99 with a MinMax scaler and ranked. It cannot tell you whether the slices behave differently, because it looks at sizes, not patterns or drivers.</strong></p>
+<table>
+<tr><th>Component</th><th>Formula (DP Product Guide)</th><th>Better when</th></tr>
+<tr><td>Median Balance</td><td>median ÷ mean slice size</td><td>Closer to 1</td></tr>
+<tr><td>IQR Score</td><td>IQR ÷ mean</td><td>Lower</td></tr>
+<tr><td>Shape Penalty</td><td>0.7 × skew + 0.3 × kurtosis + max ÷ mean</td><td>Lower</td></tr>
+<tr><td>Imbalance Penalty</td><td>max ÷ total + max ÷ mean, the second term doubled if the largest slice exceeds 45,000</td><td>Lower</td></tr>
+<tr><td>Slice Count Penalty</td><td>slices ÷ intersections</td><td>Lower</td></tr>
+</table>
+<p><strong>Worked example (this module: 5 slices of 18, 6, 3, 2 and 1 series, 30 intersections, mean 6):</strong> Median Balance 3 ÷ 6 = <strong>0.5</strong>; IQR Score <strong>0.67</strong>; Shape Penalty <strong>3.84</strong>; Imbalance Penalty 18 ÷ 30 + 18 ÷ 6 = <strong>3.6</strong>; Slice Count Penalty 5 ÷ 30 = <strong>0.17</strong>.</p>
+<p><strong>What the score cannot tell you (this module's panel):</strong> scored this way, slicing by item and slicing by store get exactly the same composite, because their slice sizes are alike. The backtest separates them sharply: by item improves WMAPE by 1.5 points, by store worsens it by 3.8.</p>
+<p><strong>Key takeaway:</strong> use the score to shortlist healthy, runnable slicings, and a backtest to pick the accurate one.</p>`,
+    tip: 'Naming even two components with their direction, plus "rescaled 1–99", shows you have read past the summary.' },
   { q: 'Slicing by store made the forecast worse. Why might that happen?',
-    a: 'Each store model only sees that store\'s handful of series, so it has far less data — and if the stores behave alike (same seasonality, same promo response), there was nothing to specialise on. The model loses the cross-learning from other stores and gains nothing, so variance goes up and accuracy goes down. Slice on the attribute that explains real differences in behaviour (here: item, where promo response varies a lot), and keep slices large enough.',
+    a: `<p><strong>Each store model sees only that store's few series, so it has much less data, and if stores behave alike there was nothing to specialise on. The model loses the cross-learning from other stores and gains nothing, so variance rises and accuracy falls.</strong></p>
+<ul>
+<li><strong>Less data per model:</strong> every slice is trained on a fraction of the history.</li>
+<li><strong>No real difference:</strong> if stores share seasonality and promotion response, specialising adds nothing.</li>
+<li><strong>Lost cross-learning:</strong> the global model learned from every store at once.</li>
+<li><strong>Bias–variance:</strong> slicing lowers bias only if the slices really differ, and always raises variance.</li>
+</ul>
+<p><strong>Example (this module):</strong> stores within a region behave alike (this module's own behaviour-based scoring, separate from o9's size-based one, rates store at only <strong>0.037</strong>), and each store model sees only 5 series. Slicing by store scores <strong>19.0%</strong> against <strong>15.1%</strong> for the global model; slicing by item, where promotion response really varies, scores <strong>13.7%</strong>.</p>
+<p><strong>Key takeaway:</strong> slice on the attribute that explains real differences in behaviour, and keep slices large enough to train on.</p>`,
     tip: 'Name the bias–variance trade-off explicitly: slicing lowers bias only if the slices really differ, and always raises variance.' },
 ];
 
