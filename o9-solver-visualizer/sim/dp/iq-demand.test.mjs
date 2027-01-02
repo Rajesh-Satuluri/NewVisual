@@ -558,3 +558,11 @@ test('B9 cross-module answers: every quoted number still matches its engine', as
   assert.deepEqual([ts.d4.problemType, ts.d4.at, ts.peak.kpi.onTimePct, ts.peak.types], ['LeadTimePlanBeforeCurrent', 'ASSY-B', 47.5, ['CapacityShort']]);
   quotes(X(22), ['at ASSY-B', '<strong>47.5%</strong>']);
 });
+
+test('D dp-ml-basics: supervised vs unsupervised example uses the module panel sizes', async () => {
+  const m = await load('ml-basics'), f = m.FACTS();
+  assert.deepEqual([f.trainRows, f.testRows, f.features], [715, 360, 17]);
+  const q = m.IQ.filter(x => x.q.startsWith('What is the difference between supervised and unsupervised'));
+  assert.equal(q.length, 1);
+  quotes(q[0].a, ['715 training rows', '360 test rows', '17 features', 'general practice, not from the course']);
+});

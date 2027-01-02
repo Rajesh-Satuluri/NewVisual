@@ -200,6 +200,25 @@ export const IQ = [
 <p>The estimate moves toward the data but not all the way, and the uncertainty shrinks with each month.</p>
 <p><strong>Key takeaway:</strong> prior from analogues, then each month of actuals moves the estimate and narrows the uncertainty.</p>`,
     tip: 'Give the launch example: prior from analogues, then each month of actuals moves the estimate and narrows the uncertainty.' },
+  { q: 'What is the difference between supervised and unsupervised learning, and where does each fit in demand planning?',
+    a: `<p><strong>The difference is whether the training data carries the answer. In supervised learning every training row has a label, the value to predict, so the model learns to map inputs to that label; a demand forecast is supervised, with past actual demand as the label. In unsupervised learning there are no labels, so the algorithm can only find structure in the data, such as clusters.</strong></p>
+<ul>
+<li><strong>Supervised:</strong> labelled training set → train the algorithm → evaluate on a testing set → use the model to predict on new data. The course shows this workflow ending in a prediction.</li>
+<li><strong>Unsupervised:</strong> unlabelled training set → the algorithm groups the data → evaluate → apply. The course shows this workflow ending in clusters.</li>
+<li><strong>Forecasting is supervised:</strong> each row is a set of features (lags, rolling statistics, calendar and driver values) labelled with the demand that followed. o9's ML forecasting (CML) trains this way.</li>
+<li><strong>Where unsupervised helps (general practice, not from the course):</strong> grouping series with a similar demand shape, for example to inform segments or slices before forecasting. It does not produce a forecast itself.</li>
+</ul>
+<p><strong>Example (this module's ML panel):</strong> the supervised set-up has 715 training rows from years 1–3 and 360 test rows from year 4, each with 17 features and labelled with the next month's actual demand. The model is judged only on the 360 test rows it never saw.</p>
+<p><strong>Key differences:</strong></p>
+<table>
+<tr><th></th><th>Supervised</th><th>Unsupervised</th></tr>
+<tr><td>Training data</td><td>Labelled (the answer is known)</td><td>Unlabelled</td></tr>
+<tr><td>Output</td><td>A prediction, such as next month's demand</td><td>Structure, such as clusters</td></tr>
+<tr><td>How it is evaluated</td><td>Error against the labels on a test set</td><td>Whether the structure is useful</td></tr>
+<tr><td>Demand planning use</td><td>The forecast itself</td><td>Preparing the forecast, for example grouping series</td></tr>
+</table>
+<p><strong>Key takeaway:</strong> labels or no labels; forecasting is supervised learning with past actuals as the labels, and unsupervised methods at most help organise the series.</p>`,
+    tip: 'Lead with "labels": supervised learns from known answers and is evaluated against them; unsupervised finds structure. Then say that a demand forecast is supervised, with actuals as labels.' },
 ];
 
 export function mount(container) {
