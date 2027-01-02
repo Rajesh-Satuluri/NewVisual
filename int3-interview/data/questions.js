@@ -459,7 +459,11 @@ window.INT3_QUESTIONS = {
     ["t21-93", "hard", "The BOM load succeeded, but the planning screen is missing a component for one dealer. Debug it.", "S"],
     ["t21-94", "hard", "After a rerun the edge count doubled. Why, and how do you make graph reruns safe?", "S"],
     ["t21-95", "medium", "Edges carry a version too (the project filters CurrentWorkingView). What does that mean for scenarios and archives?"],
-    ["t21-96", "medium", "Explain graphs to an SSIS/SQL developer. Where does the bridge-table analogy break?"]
+    ["t21-96", "medium", "Explain graphs to an SSIS/SQL developer. Where does the bridge-table analogy break?"],
+    ["t21-97", "medium", "What is a Currency measure type, and how is it different from a number measure with a $ format?"],
+    ["t21-98", "medium", "How does conditional formatting on a measure work (condition formula and colour), and when would you use it?"],
+    ["t21-99", "hard", "Pick-list measures: why would a status measure use Null, DistinctSum or Max aggregation, and how do planners use them?"],
+    ["t21-100", "medium", "What is a measure property such as Validation_Status, and why use it instead of a second measure?"]
   ],
   t22: [
     ['t22-01','easy','Write an IBPL select that lists the members of one level attribute, and then of several levels.'],
@@ -1013,7 +1017,9 @@ window.INT3_QUESTIONS = {
     ["t35-17", "hard", "The rollover did not run on Monday. What breaks, and how do you catch up safely?", "S"],
     ["t35-18", "hard", "Two weeks show $IsCurrent = true. What breaks, and how do you fix it?", "S"],
     ["t35-19", "hard", "The calendar must be extended by two years on a live tenant. Give the steps and the risks.", "S"],
-    ["t35-20", "hard", "A fact file has dates outside the Time dimension, or uses a different week convention. What happens on load, and how do you handle it?", "S"]
+    ["t35-20", "hard", "A fact file has dates outside the Time dimension, or uses a different week convention. What happens on load, and how do you handle it?", "S"],
+    ["t35-21", "medium", "One Time dimension with Calendar and Fiscal hierarchies: how do you choose a measure group's time level, and what happens when you report a Fiscal Week measure by Calendar Month?"],
+    ["t35-22", "hard", "Why would a model keep more than one Time dimension (for example a SnapshotDate), and how do snapshot or lag measures use it?"]
   ],
   t31: [
     ["t31-01", "easy", "Walk me through an ODM validate transformer from your project, block by block."],

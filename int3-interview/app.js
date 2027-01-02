@@ -11,6 +11,7 @@
   var TOPSET = {}; (window.INT3_TOP || []).forEach(function (id) { TOPSET[id] = 1; });
   var PLINES = window.INT3_PROJECT_LINES || {};
   var PROJ_OPEN = false;
+  var CMPN = window.INT3_CATMPN || {};
   function hasProj(id) { return !!PLINES[id] && PLINES[id].indexOf('class="np"') < 0; }
   var GOT = window.INT3_GOTCHAS || { conflicts: [], dontSay: [] };
   var EKG = window.INT3_EKG_GUIDE || null;
@@ -197,6 +198,7 @@
     return (a.s ? '<div class="short"><b class="lbl">30-second answer</b>' + xrefHtml(a.s) + '</div>' : '') +
       '<div class="detail">' + xrefHtml(a.a || '') + '</div>' +
       (PLINES[x.id] ? '<details class="myproj' + (hasProj(x.id) ? '' : ' np') + '"' + (PROJ_OPEN ? ' open' : '') + '><summary class="lbl">🏭 In my project' + (hasProj(x.id) ? '' : ' <span class="np-tag">not used, how to answer</span>') + '</summary><div class="myproj-b">' + xrefHtml(PLINES[x.id]) + '</div></details>' : '') +
+      (CMPN[x.id] ? '<details class="myproj cmpn"' + (PROJ_OPEN ? ' open' : '') + '><summary class="lbl">🧩 Example from CATMPN <span class="np-tag">other project: parts supply-chain tenant</span></summary><div class="myproj-b">' + xrefHtml(CMPN[x.id]) + '</div></details>' : '') +
       (a.tip ? '<div class="tip">💡 <b>Interview tip:</b> ' + xrefHtml(a.tip) + '</div>' : '');
   }
   function qaCard(x, showSrc) {
@@ -272,7 +274,7 @@
   }
 
   var topState = { d: 'all', topic: 'all', status: 'all', type: 'top', query: '' };
-  function typeOk(ty, x) { return ty === 'all' || (ty === 'proj' ? hasProj(x.id) : ty === 'top' ? x.top : (ty === 'scen') === x.sc); }
+  function typeOk(ty, x) { return ty === 'all' || (ty === 'proj' ? hasProj(x.id) : ty === 'cmpn' ? !!CMPN[x.id] : ty === 'top' ? x.top : (ty === 'scen') === x.sc); }
   var studyState = { d: 'all', topic: 'all', status: 'all', type: 'all', query: '' };
   function trBlock() {
     var n = TR.groups.reduce(function (a, g) { return a + g.rows.length; }, 0);
@@ -299,7 +301,7 @@
       (fixedTopic ? '' : '<select class="select" data-f="topic"><option value="all">All topics</option>' + TOPICS.map(function (t) {
         return '<option value="' + t.id + '"' + (st.topic === t.id ? ' selected' : '') + '>' + (t.num || t.id.slice(1)) + ' · ' + esc(t.label) + '</option>';
       }).join('') + '</select>') +
-      '<select class="select" data-f="type">' + [['all', 'All question types'], ['top', '★ Top 60 must-know'], ['scen', 'Scenarios only'], ['concept', 'Concepts only'], ['proj', '🏭 Has project example']].map(function (o) {
+      '<select class="select" data-f="type">' + [['all', 'All question types'], ['top', '★ Top 60 must-know'], ['scen', 'Scenarios only'], ['concept', 'Concepts only'], ['proj', '🏭 Has project example'], ['cmpn', '🧩 Has CATMPN example']].map(function (o) {
         return '<option value="' + o[0] + '"' + (st.type === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
       }).join('') + '</select>' +
       (opts.reviewOnly ? '' : '<select class="select" data-f="status">' + [['all', 'Any status'], ['new', 'Not marked yet'], ['known', 'Known'], ['review', 'Review later']].map(function (o) {
@@ -309,6 +311,7 @@
       (fixedTopic && fixedTopic.id === TR_TOPIC && TR ? trBlock() : '') +
       (fixedTopic && fixedTopic.id === 'm07-03' && window.INT3_SPREAD_CALC ? window.INT3_SPREAD_CALC.html() : '') +
       (fixedTopic && fixedTopic.id === 'm03-04' && window.INT3_DRIFT ? window.INT3_DRIFT.html() : '') +
+      (fixedTopic && window.INT3_CATMPN_GLANCE && /^m06-/.test(fixedTopic.id) ? window.INT3_CATMPN_GLANCE : '') +
       (fixedTopic && EKG && EKG_TOPICS.indexOf(fixedTopic.id) >= 0 ? '<a class="ekg-banner" href="#ekg"><span class="eb-ic">🧬</span><span><b>New to EKG? Read "How EKG works" first.</b><br><span class="eb-sub">Both tenants in one diagram, each Configurator setting mapped to your generated code, Tasks 1 to 22, one change traced end to end, and the traps.</span></span><span class="eb-go">→</span></a>' : '') +
       '<div class="count-row"><span id="count"></span><span><button class="btn small" id="projtog">🏭 ' + (PROJ_OPEN ? 'Close' : 'Open') + ' project boxes</button> <button class="btn small" id="expand">Expand all</button> <button class="btn small" id="collapse">Collapse all</button></span></div>' +
       '<div id="list"></div>';
@@ -330,7 +333,7 @@
           (st.topic === 'all' || x.topic.id === st.topic) &&
           (st.status === 'all' || stt === st.status) &&
           typeOk(st.type, x) &&
-          (!q || (x.q + ' ' + plain(a.s) + ' ' + plain(a.a) + ' ' + plain(PLINES[x.id] || '') + ' ' + plain(a.tip)).toLowerCase().indexOf(q) >= 0);
+          (!q || (x.q + ' ' + plain(a.s) + ' ' + plain(a.a) + ' ' + plain(PLINES[x.id] || '') + ' ' + plain(CMPN[x.id] || '') + ' ' + plain(a.tip)).toLowerCase().indexOf(q) >= 0);
       });
       if (!fixedTopic) rows.sort(function (a, b) { return TOPICS.indexOf(a.topic) - TOPICS.indexOf(b.topic) || a.n - b.n; });
       else rows.sort(function (a, b) { return a.n - b.n; });
@@ -376,7 +379,7 @@
         return '<option value="' + t.id + '"' + (mock.topics === t.id ? ' selected' : '') + '>' + (t.num ? t.num + ' · ' : '') + esc(t.label) + '</option>'; }).join('') + '</select>' +
       '<div class="chips" id="m-d">' + ['all', 'easy', 'medium', 'hard'].map(function (d) {
         return '<button class="chip ' + (mock.d === d ? 'active' : '') + '" data-v="' + d + '">' + (d === 'all' ? 'All levels' : d[0].toUpperCase() + d.slice(1)) + '</button>'; }).join('') + '</div>' +
-      '<select class="select" id="m-type">' + [['all', 'All question types'], ['top', '★ Top 60 must-know'], ['scen', 'Scenarios only'], ['concept', 'Concepts only'], ['proj', '🏭 Has project example']].map(function (o) {
+      '<select class="select" id="m-type">' + [['all', 'All question types'], ['top', '★ Top 60 must-know'], ['scen', 'Scenarios only'], ['concept', 'Concepts only'], ['proj', '🏭 Has project example'], ['cmpn', '🧩 Has CATMPN example']].map(function (o) {
         return '<option value="' + o[0] + '"' + (mock.type === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
       '<button class="btn primary" id="m-start">Start new round</button></div>' +
       '<div id="mock-card"></div>';
@@ -441,7 +444,7 @@
     ALL.forEach(function (x) {
       var a = ANS[x.id] || {};
       SIDX.push({ type: x.sc ? 'Scenario' : 'Question', icon: x.topic.icon, title: x.q, sub: x.topic.label + ' · ' + x.d + (x.top ? ' · top 60' : ''),
-        body: plain(a.s) + ' ' + plain(a.a) + ' ' + plain(PLINES[x.id] || '') + ' ' + plain(a.tip), hash: '#' + x.topic.id + '?open=' + x.id });
+        body: plain(a.s) + ' ' + plain(a.a) + ' ' + plain(PLINES[x.id] || '') + ' ' + plain(CMPN[x.id] || '') + ' ' + plain(a.tip), hash: '#' + x.topic.id + '?open=' + x.id });
     });
     if (TR) TR.groups.forEach(function (g) { g.rows.forEach(function (r) {
       SIDX.push({ type: 'Cheat Sheet', icon: '🔁', title: r[0] + ' → ' + r[1], sub: 'SSIS translator · ' + g.name, body: plain(r[2] + ' ' + (r[3] || '')), hash: '#' + TR_TOPIC }); }); });
