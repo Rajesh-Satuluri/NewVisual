@@ -454,12 +454,24 @@ window.INT3_STRUCTURE = {
        ]
       },
       {
+       "name": "Moving data across environments",
+       "ids": [
+        "t07-28",
+        "t07-29",
+        "t07-30",
+        "t07-31",
+        "t07-32",
+        "t07-33"
+       ]
+      },
+      {
        "name": "Troubleshooting",
        "ids": [
         "t07-12",
         "t07-21",
         "t07-22",
-        "t07-23"
+        "t07-23",
+        "t07-36"
        ]
       },
       {
@@ -470,7 +482,9 @@ window.INT3_STRUCTURE = {
         "t07-24",
         "t07-25",
         "t07-26",
-        "t07-27"
+        "t07-27",
+        "t07-34",
+        "t07-35"
        ]
       }
      ]

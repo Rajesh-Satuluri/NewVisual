@@ -196,7 +196,16 @@ window.INT3_QUESTIONS = {
     ["t07-24", "hard", "Preprod has an improved Batch_Maintenance pipeline (params instead of a hard-coded 4 months). How do you promote it safely?", "S"],
     ["t07-25", "medium", "AutoRetriggerFailedPipelines_EOS exists only in preprod. Is it ready for prod? What do you check?", "S"],
     ["t07-26", "medium", "A comparison shows 1,081 transformers differ between tenants, but only 55 really do. Explain it and how you find the real changes.", "S"],
-    ["t07-27", "hard", "Nobody knows which tenant is the source of truth. How do you set up a promotion process?", "S"]
+    ["t07-27", "hard", "Nobody knows which tenant is the source of truth. How do you set up a promotion process?", "S"],
+    ["t07-28", "easy", "Does a Full Tenant Backup include the Int3 workspace and the Delta tables?"],
+    ["t07-29", "medium", "Config moves with packages. How does data move between environments?"],
+    ["t07-30", "medium", "Where do a tenant's Delta tables live, and can one tenant's Spark read another tenant's tables?"],
+    ["t07-31", "medium", "How do you move Delta table data from one tenant to another?"],
+    ["t07-32", "medium", "Write a PySpark step that copies Delta tables from another tenant's schema into the current tenant."],
+    ["t07-33", "medium", "How do you replay an archived batch's IN files to rebuild Delta tables, in the same or another tenant?"],
+    ["t07-34", "hard", "UAT needs preprod refreshed with live data, both plan data and Delta tables. Walk through your plan.", "S"],
+    ["t07-35", "hard", "A batch-tenant pipeline runs use ekg_schema_catprismlive. What's the risk and how do you fix it?", "S"],
+    ["t07-36", "medium", "After copying a Delta table, the target's pipeline fails with missing or mismatched columns. Cause and fix?", "S"]
   ],
   t08: [
     ['t08-01','easy','What is the o9 Data Lake?'],
