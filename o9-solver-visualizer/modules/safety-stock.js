@@ -42,6 +42,28 @@ export const IQ = [
 <p><strong>Example:</strong> nodes A and B both need 40 units of safety stock at the same priority, and only 40 units of supply are available. Without bands, one node would be served fully first and the other left short. With 4 bands, each requirement becomes four parts of 10, served in turn, so each node ends up with 20 — in proportion to their equal requirements.</p>
 <p><strong>Key takeaway:</strong> SS Priority orders, Safety Stock Bands share fairly, and the SS Build Ahead Limit bounds how early.</p>`,
     tip: 'Three names win this: SS Priority (ordering), Inventory Plan Bands / Safety Stock Bands (fair-share split), SS Build Ahead Limit (how far earlier SS can produce).' },
+  { q: 'How is a safety-stock target expressed in SCS: as a quantity, as weeks of supply, or both? How does a weeks-of-supply target become units?',
+    a: `<p><strong>The parameter Inventory Plan Type decides it: QUANTITY plans to a number of units, WOS plans to a number of buckets' worth of supply, and QUANTITY_WOS uses both and plans to the larger of the two in each bucket. Either kind of target can be constant over the horizon or time-varying.</strong></p>
+<ul>
+<li><strong>Inventory Plan Type:</strong> NONE (the default: no inventory planning), QUANTITY, WOS, QUANTITY_WOS, and CHRONOLOGICAL, which the documentation reserves for a specific use.</li>
+<li><strong>The four target measures:</strong> Constant Target Inventory and the time-varying IL Target Inventory (units); Constant WOS Target and the time-varying IL WOS Target (weeks of supply).</li>
+<li><strong>Only the chosen type counts:</strong> with WOS, any quantity target that is modelled is ignored, and with QUANTITY any WoS target is ignored.</li>
+<li><strong>Several WoS nodes in a chain:</strong> the solver computes a node's WoS target just before planning that node, starting at the most downstream node and moving upstream, so each upstream target includes what the downstream planning has just asked for.</li>
+<li><strong>Units for the planner:</strong> the solver can export <em>WOS For Total Demand</em> (dependent plus independent demand on the node) and <em>WOS For Independent Demand</em>, so a time-based target can be read in units.</li>
+<li><strong>Soft by default:</strong> with WoS targets the solver puts demand ahead of the target and may not fill it. A target that must be held even at the cost of demand is a Hard Safety Stock target, which is added to the soft one.</li>
+</ul>
+<p><strong>How it works:</strong> a weeks-of-supply target is covered by the demand in the following buckets, so the stock is pulled in ahead of the demand it protects.</p>
+<p><strong>Example (wiki): FG_1 at RDC_1 has Constant Target Inventory 20 and Constant WOS Target 2, with one demand of 100 in W30 and Inventory Plan Type QUANTITY_WOS.</strong></p>
+<table>
+<tr><th>Weeks</th><th>Quantity target</th><th>WoS target in units</th><th>Target planned (the larger)</th></tr>
+<tr><td>W27 (plan start)</td><td>20</td><td>0</td><td>20</td></tr>
+<tr><td>W28–W29</td><td>20</td><td>100</td><td>100</td></tr>
+<tr><td>W30 to end</td><td>20</td><td>0</td><td>20</td></tr>
+</table>
+<p>In W28 and W29 the 100 units due in W30 fall inside the next two weeks, so the WoS target is 100; after W30 there is no further demand, so only the quantity target of 20 remains.</p>
+<p><strong>When to use which:</strong> the wiki notes that fast-moving items are usually given time-based safety stock and slow movers a quantity. QUANTITY_WOS lets one model carry both.</p>
+<p><strong>Key takeaway:</strong> Inventory Plan Type picks units, weeks of supply or both (larger wins); WoS targets move with future demand and are planned downstream to upstream.</p>`,
+    tip: 'Name the Inventory Plan Type values, then the "larger of the two" rule for QUANTITY_WOS. Give the W30 example: a 2-week WoS turns a 100-unit demand into a 100-unit target in the two weeks before it.' },
 ];
 
 // ── Tab 1 model: TARGET_LEVEL top-up across 8 buckets ───────────────────────

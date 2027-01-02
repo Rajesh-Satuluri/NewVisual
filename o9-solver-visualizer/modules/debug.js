@@ -61,6 +61,27 @@ export const IQ = [
 <p><strong>Example (the tool's engine, which logs every decision like a demand trace):</strong> D1's trace for steel reads: need 68 on day 4 → split 41 / 27 between the suppliers → supplier 2 fails on lead time → 18 fall back to supplier 1. That is the kind of "why" a Demand Trace answers.</p>
 <p><strong>Key takeaway:</strong> runtime metrics show where time goes; traces show why a specific object went the way it did — and never trace in production.</p>`,
     tip: 'Separate the two: runtime metrics (Total Plan / Write / Solver Run Time) tell you WHERE time goes; traces (Demand Trace, Capacity Trace, WIP Trace, …) tell you WHY a specific demand went the way it did. End with the "never in production" caveat for traces.' },
+  { q: 'A high-priority demand comes out short after a constrained run. How do you troubleshoot it?',
+    a: `<p><strong>Start from the outputs, not the configuration: confirm what happened in the Delivery Plan, read the RCA record to see which constraint bound the demand, then check whether that constraint is real or an input or configuration problem. Only then change anything. The wiki's Debug page stresses that a short or late demand can be caused by material or by capacity, so check both, and check the Material Reallocation flags too.</strong></p>
+<ol>
+<li><strong>Confirm the symptom:</strong> in the Delivery Plan, how much is short and how much is late, and by how many buckets. "Short" and "late" point to different causes.</li>
+<li><strong>Read the RCA record:</strong> the problem type, the constraint item or resource, the bucket, the quantity and the suggested (commit) date. This tells you <em>where</em> to look.</li>
+<li><strong>Check whether the constraint is genuine:</strong> many material problem types point at inputs or settings rather than a real lack of supply: LeadTimePlanBeforeCurrent, FrozenPeriod, Effectiveness, Holiday, ProductionHoliday, NoBuild, ActivityNotAvailable. For a CapacityShort on a resource that should have room, check the capacity feed: with Varying Capacity Buckets = FALSE, empty buckets count as zero capacity.</li>
+<li><strong>Check the planning order:</strong> the demand's priority (and any revised priority) and its position in the demand sort. Pegging shows which demands took the supply or capacity it needed; a demand sorted earlier gets first pick.</li>
+<li><strong>Check the time inputs:</strong> BOH is read only in the plan current bucket, so stock dated earlier is ignored; demands due before plan current are shifted to it; and a zero Build-Late Limit turns "late" into "short".</li>
+<li><strong>Check the flags:</strong> Material Reallocation and the optimisation passes that can replan short and late demands.</li>
+<li><strong>Trace it:</strong> set a Demand Trace on the order to log how the solver traversed its supply chain for material and capacity. While debugging, <em>No Of Demands To Plan</em> can limit the run.</li>
+</ol>
+<p><strong>Example (the tool's worked network, demands planned in the order D1, D4, D2, D3, D5):</strong></p>
+<table>
+<tr><th>Demand</th><th>Outcome</th><th>RCA</th><th>What it means</th></tr>
+<tr><td>D4, priority 2, 30 due day 3</td><td>30 short</td><td>LeadTimePlanBeforeCurrent at ASSY-B, day 1, in every phase tried</td><td>Not a supply shortage: its lead time would need a start before plan current. More capacity will not help; the fixes are stock nearer the customer, a shorter lead time, or a later date.</td></tr>
+<tr><td>D3, priority 3, 70 due day 10</td><td>60 on time, 10 late by one day</td><td>CapacityShort at LINE-1, day 7; suggested date day 11</td><td>LINE-1 is at its 60 per day on days 6 and 7, used by demands planned earlier.</td></tr>
+<tr><td>D5, priority 4, 60 due day 12</td><td>10 on time, 50 short</td><td>MaterialShort at WHEEL, day 9</td><td>A real material shortage at the most upstream node.</td></tr>
+</table>
+<p><strong>Why does this matter?</strong> The most common mistake is to add capacity or supply when the RCA points to a timing rule. D4 above stays 30 short even with unlimited capacity on every resource.</p>
+<p><strong>Key takeaway:</strong> Delivery Plan → RCA → is the constraint real? → sort order and pegging → time inputs and flags → Demand Trace.</p>`,
+    tip: 'Give a sequence, not a list of guesses: symptom (Delivery Plan), cause (RCA), is it genuine (lead time, frozen, effectivity, holiday), who took the supply (sort and pegging), then trace. Mention checking both material and capacity.' },
 ];
 
 // ── validation model ─────────────────────────────────────────────────────────
