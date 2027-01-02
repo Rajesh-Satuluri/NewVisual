@@ -29,8 +29,9 @@ added just to fill space.
 
 - **Examples use the tool's own engines** (the worked Supply network, the
   forecast series, the ML panel). Every number quoted in an answer is checked
-  against the engine in `sim/iq-samples.test.mjs` (extended as modules are
-  rewritten), so an engine change that makes an answer stale fails the build.
+  against the engine in `sim/iq-samples.test.mjs`, `sim/iq-supply.test.mjs`
+  and `sim/dp/iq-demand.test.mjs`, so an engine change that makes an answer
+  stale fails the build.
 - **o9 product details stay within the source documents.** Paraphrase; do not
   quote the documents verbatim. General practice that is not from the sources
   is labelled as such.
@@ -41,10 +42,29 @@ New questions are added only when they fill a real gap: a concept the module
 teaches that no question covers, of a kind an interviewer would plausibly ask,
 not a rewording of an existing question, and answerable without guessing about
 o9. Weak or duplicate questions are merged or replaced rather than kept for the
-count.
+count. The gap review behind the current set, including the candidates that
+were rejected, is in `IQ-GAPS.md`.
+
+## Difficulty
+
+Every question has its own rating in `data/iq-levels.js` (one letter per
+question, e / m / h), shown as the level badge and level filter on the
+Interview Q&A pages:
+
+- **Easy:** define or recall one concept; no mechanism detail needed.
+- **Medium:** explain how something works, compare two options, or work a
+  standard example.
+- **Hard:** a scenario or troubleshooting question, a trade-off or design
+  judgement, or the interaction of several features and their edge cases
+  (precedence, overrides, gotchas).
+
+A test fails if a module's rating string does not have exactly one letter per
+question, so adding or removing a question forces a re-rating.
 
 ## Checking
 
-`node scripts/iq-depth-report.mjs` reports, per module, which answers do not
-yet follow this shape. It checks structure only, never length, and accepts a
-table as the structured part: nothing is added just to pass the check.
+`node scripts/iq-depth-report.mjs` checks every answer against this shape and
+exits with an error if any answer or module fails; CI runs it as a blocking
+step (`.github/workflows/o9-check.yml`). `--all` lists every answer's result.
+It checks structure only, never length, and accepts a table as the structured
+part: nothing is added just to pass the check.
