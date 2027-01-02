@@ -79,17 +79,66 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'What do you do with a new demand history before fitting any model?',
-    a: 'Explore it. A time plot first (level, trend, seasonality, breaks, gaps, launches); then the distribution — a histogram and a box plot for spread, skew and points beyond the IQR fences; then a <strong>seasonal-subseries</strong> view to check whether the same months are high every year. I also check the data itself: missing periods, zeros that are really missing data, unit or calendar changes, and whether orders, shipments and POS are synchronised to the same grain and calendar. Exploration is done <em>without</em> a prior hypothesis — the point is to let the data show its structure before a model imposes one.',
+    a: `<p><strong>Explore it. The course defines data exploration as summarising the data's main characteristics without a statistical model and without a prior hypothesis: let the data show its structure before a model imposes one.</strong></p>
+<ol>
+<li><strong>Time plot:</strong> level, trend, seasonality, breaks, gaps and launch dates.</li>
+<li><strong>Distribution:</strong> a histogram (with a density curve) and a box plot for spread, skew and points beyond the fences.</li>
+<li><strong>Seasonal view:</strong> the same month across years, to see whether the peaks repeat.</li>
+<li><strong>Relationships:</strong> scatter plots against candidate drivers such as price or promotion, split by group where behaviour differs.</li>
+<li><strong>The data itself:</strong> missing periods, zeros that are really missing data, unit or calendar changes.</li>
+</ol>
+<p><strong>Example (this module's engine data):</strong></p>
+<ul>
+<li><strong>HELMET @ DC-NORTH:</strong> the box plot flags Sep Y2 above the upper fence of <strong>152.4</strong>: a keying error.</li>
+<li><strong>CITY-BIKE @ DC-NORTH:</strong> wide spread, but the seasonal view shows July averaging <strong>1.53×</strong> the mean month every year. That spread is signal, for a seasonal model.</li>
+<li><strong>SPARE-WHEEL @ DC-NORTH:</strong> <strong>25 of 36</strong> months are zero. It is intermittent, and ordinary smoothing and outlier rules both misbehave on it.</li>
+<li><strong>Across the portfolio:</strong> the top 3 of 11 series carry <strong>50%</strong> of volume, so exploration already shows where planner attention pays.</li>
+</ul>
+<p><strong>Key takeaway:</strong> plots before models. Each plot answers a different question, and the answers decide which models and cleansing rules to use.</p>`,
     tip: 'Name the plots in a sensible order and say what each one is for.' },
   { q: 'Why look at the median as well as the mean?',
-    a: 'The mean uses every value, so a single outlier drags it; the median only cares about order, so it barely moves. In the tool one keying error on HELMET lifts the 36-month mean by several units and inflates the standard deviation several-fold, while the median hardly changes. A big gap between mean and median is a quick signal of skew or outliers worth investigating before forecasting.',
+    a: `<p><strong>The mean uses every value, so one outlier drags it; the median depends only on the order of the values, so it barely moves. A large gap between them is a quick sign of skew or outliers worth checking before forecasting.</strong></p>
+<ul>
+<li><strong>Sensitive measures:</strong> the mean and the standard deviation. An outlier pulls the mean and inflates the standard deviation, and safety stock calculations inherit that.</li>
+<li><strong>Robust measures:</strong> the median and the interquartile range (IQR), which is why box plots use them.</li>
+</ul>
+<p><strong>Example (this module, HELMET @ DC-NORTH, 36 months, one keying error):</strong></p>
+<table>
+<tr><th></th><th>Raw</th><th>Cleansed</th></tr>
+<tr><td>Mean</td><td>139.6</td><td>132.0</td></tr>
+<tr><td>Standard deviation</td><td>46.2</td><td>7.8</td></tr>
+<tr><td>Median</td><td>134.5</td><td>133.5</td></tr>
+</table>
+<p>One bad month lifts the mean by about 7.6 units and multiplies the standard deviation by about six; the median moves by one unit.</p>
+<p><strong>Key takeaway:</strong> the mean and SD are sensitive, the median and IQR are robust; compare them to spot trouble.</p>`,
     tip: 'Quote the direction: mean and SD are sensitive, median and IQR are robust.' },
   { q: 'Which plot shows the frequency of occurrence of values, and which shows how often categories occur?',
-    a: 'A <strong>histogram</strong> counts how many periods fall into each value range (bin) — the frequency distribution of demand. A <strong>Pareto chart</strong> sorts categories (items, causes, customers) by frequency or volume with a cumulative-share line, showing the vital few. A box plot summarises the distribution in five numbers plus outliers; a scatter plot shows the relationship between two numeric variables.',
+    a: `<p><strong>A histogram shows how often values occur: it counts the data points that fall within each range (bin). A Pareto chart shows how often categories occur: it ranks them (defects, complaints, items) by frequency, with a cumulative line, to show the vital few.</strong></p>
+<table>
+<tr><th>Plot</th><th>What it shows (from the course)</th><th>Use in demand planning</th></tr>
+<tr><td>Histogram</td><td>The number of data points within each bin, for discrete or continuous data</td><td>The shape of demand: normal, skewed, or piled at zero</td></tr>
+<tr><td>Box plot</td><td>Median, 25th and 75th percentiles, and points relative to the IQR</td><td>Spread and outliers at a glance</td></tr>
+<tr><td>Pareto chart</td><td>The most frequent complaints, defects or other categorisable factors</td><td>Which items carry most volume or error</td></tr>
+<tr><td>Scatter plot</td><td>The relationship between two numeric variables</td><td>Demand against price or promotion</td></tr>
+</table>
+<p><strong>A related point:</strong> a histogram's shape changes with the number of bins. A density curve (as in the course's histogram-with-density-line example) shows the shape without bin edges.</p>
+<p><strong>Key takeaway:</strong> histogram for the distribution of values, Pareto for ranked categories, box plot for summary and outliers, scatter for relationships.</p>`,
     tip: 'Keep the four plots distinct: histogram (distribution), box plot (summary + outliers), Pareto (ranked categories), scatter (relationship).' },
   { q: 'What does data synchronisation mean in demand planning?',
-    a: 'Making every data stream describe the same thing at the same grain and time: POS, orders, shipments, returns, promotions and prices aligned to the same item, location and calendar (fiscal weeks vs calendar months, time zones, unit of measure), with consistent master data. Unsynchronised data creates fake signals — a promotion recorded a week off its sales spike looks like an outlier, and a pack-size change looks like a demand drop.',
-    tip: 'Give one concrete failure mode (calendar misalignment, UoM change) — it shows you have cleaned real data.' },
+    a: `<p><strong>Making every data stream describe the same thing at the same grain and time: point-of-sale, orders, shipments, returns, promotions and prices aligned to the same item, location and calendar, with consistent master data. This is general practice rather than a course definition.</strong></p>
+<ul>
+<li><strong>Same grain:</strong> every stream at the same item, location and channel level, in the same unit of measure.</li>
+<li><strong>Same calendar:</strong> fiscal weeks vs calendar months, week start days and time zones reconciled.</li>
+<li><strong>Same master data:</strong> new, renamed and discontinued items mapped the same way in every source.</li>
+</ul>
+<p><strong>What goes wrong without it:</strong></p>
+<ul>
+<li><strong>Calendar shift:</strong> a promotion recorded a week away from its sales spike makes the spike look like an unexplained outlier, and the promotion look like it did nothing.</li>
+<li><strong>Unit change:</strong> a change in pack size looks like a drop in demand.</li>
+<li><strong>Grain mismatch:</strong> the DP Product Guide notes that drivers can only be aggregated or disaggregated within one hierarchy: week to planning month works, week to calendar month does not.</li>
+</ul>
+<p><strong>Key takeaway:</strong> unsynchronised data creates fake signals; align grain, calendar and master data before modelling.</p>`,
+    tip: 'Give one concrete failure mode (calendar misalignment, unit change): it shows you have cleaned real data.' },
 ];
 
 export function mount(container) {

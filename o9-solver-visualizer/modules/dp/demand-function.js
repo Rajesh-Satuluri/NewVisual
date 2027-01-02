@@ -125,17 +125,63 @@ export function FACTS() {
 
 export const IQ = [
   { q: 'What is a demand function, and how is it different from a forecast?',
-    a: 'A demand function states quantity demanded as a function of its <strong>determinants</strong>: Q = f(own price, income, prices of related goods, tastes, expectations, promotion, distribution, season…). A forecast is a number for a future period. The function explains <em>why</em> demand moves, so it supports what-if questions ("what if we cut price 10% in April?") and causal forecasting — but to forecast with it you need future values of every determinant, which is often the hard part.',
+    a: `<p><strong>A demand function describes how the quantity bought depends on its determinants: the product's own price, the prices of related goods, buyers' income, tastes and other variables. A forecast is a number for a future period. The function explains why demand moves; the forecast says how much to expect.</strong></p>
+<ul>
+<li><strong>The function:</strong> Q<sub>d</sub> = f(own price, income, prices of related goods, tastes, design and style, …). The course describes it as the relationship between the quantity purchased and alternative prices, income levels and values of the other variables that affect demand.</li>
+<li><strong>What it is good for:</strong> what-if questions ("what if we cut price 10% in April?") and causal forecasting.</li>
+<li><strong>The catch:</strong> to forecast with it you need future values of every determinant, which are often harder to predict than demand itself.</li>
+</ul>
+<p><strong>Example (this module's bike demand function, price elasticity −1.5):</strong> cutting the price from €499 to €449 (−10%) scales demand by (449 ÷ 499)<sup>−1.5</sup> ≈ 1.171, so 1,000 units become <strong>1,172</strong>. Revenue rises from €499k to about <strong>€526k</strong>, because demand is elastic (|ε| > 1).</p>
+<p><strong>Key takeaway:</strong> the function is explanation, the forecast is projection; a function only forecasts as well as its drivers can be forecast.</p>`,
     tip: 'Distinguish explanation (the function) from projection (the forecast), and mention needing future driver values.' },
   { q: 'Movement along the demand curve vs a shift of the curve?',
-    a: 'A change in the good\'s <strong>own price</strong> moves you along the curve — quantity changes, the curve stays put. A change in any <strong>other determinant</strong> (income, a competitor\'s price, tastes, promotion, season) shifts the whole curve, so the quantity demanded at every price changes. For a substitute, a higher competitor price shifts demand out; for a complement, a higher complement price shifts it in.',
-    tip: 'Use one substitute and one complement example — interviewers check you get the signs right.' },
+    a: `<p><strong>A change in the product's own price moves you along the demand curve: the quantity changes, the curve stays where it is. A change in any other determinant, such as income, a related good's price, tastes or the season, shifts the whole curve, so the quantity demanded at every price changes.</strong></p>
+<ul>
+<li><strong>Along the curve:</strong> own price up → quantity down.</li>
+<li><strong>Shift out (right):</strong> higher income for a normal good, a higher price of a substitute, improved tastes.</li>
+<li><strong>Shift in (left):</strong> a higher price of a complement, lower income, falling tastes.</li>
+</ul>
+<p><strong>Example (this module's canvas: each determinant +10% from base, everything else fixed):</strong></p>
+<table>
+<tr><th>Determinant</th><th>Effect on bike demand</th><th>Kind</th></tr>
+<tr><td>Own price</td><td>−13.3%</td><td>Movement along the curve</td></tr>
+<tr><td>Buyer income</td><td>+7.9%</td><td>Shift out</td></tr>
+<tr><td>Substitute price (competitor bike)</td><td>+5.9%</td><td>Shift out</td></tr>
+<tr><td>Complement price (helmet)</td><td>−1.9%</td><td>Shift in</td></tr>
+<tr><td>Tastes</td><td>+10%</td><td>Shift out</td></tr>
+</table>
+<p><strong>Key takeaway:</strong> own price moves along the curve; everything else shifts it. Substitutes shift demand the same way as their price, complements the opposite way.</p>`,
+    tip: 'Use one substitute and one complement example: interviewers check you get the signs right.' },
   { q: 'How many determinants should a demand function have?',
-    a: 'There is no fixed number. Start from the objective and domain knowledge for the variables most likely to drive demand, then keep adding only while each one improves out-of-sample fit — use <strong>adjusted R²</strong> or a holdout rather than R², because plain R² never falls when you add a variable. Drop determinants that are insignificant, unforecastable, or collinear with others. In the tool, R² keeps creeping up as determinants are added, but adjusted R² stops improving once the real drivers are in and the irrelevant one (frame colours) is rejected.',
+    a: `<p><strong>There is no fixed number; the course's answer is "none of the above" to a fixed count. Start from the objective and domain knowledge, add determinants while each one improves fit on data the model has not seen, and drop those that are insignificant, unforecastable or duplicate another.</strong></p>
+<ul>
+<li><strong>Start with domain knowledge:</strong> the variables most likely to influence what the customer buys.</li>
+<li><strong>Judge by adjusted R² or a holdout, not R²:</strong> plain R² never falls when a variable is added, even a useless one.</li>
+<li><strong>Drop what does not earn its place:</strong> insignificant coefficients, drivers you cannot forecast, and drivers that move together with another (collinear).</li>
+<li><strong>Parsimony:</strong> every determinant you keep must itself be forecast for the future.</li>
+</ul>
+<p><strong>Example (this module: log demand regressed on determinants added one at a time, 48 simulated months):</strong></p>
+<ul>
+<li><strong>The first few do the work:</strong> season alone gives R² = <strong>0.922</strong>, plus price <strong>0.947</strong>, plus promotion <strong>0.955</strong>.</li>
+<li><strong>R² never falls:</strong> it is <strong>0.984</strong> with seven determinants and still <strong>0.984</strong> with eight.</li>
+<li><strong>Adjusted R² peaks at 6:</strong> frame colours enter with t = <strong>−0.18</strong>, nowhere near significant, and should be dropped.</li>
+<li><strong>A real but weak driver can be invisible:</strong> the helmet price genuinely affects demand, yet enters with t = <strong>−0.63</strong>, and adjusted R² slips from 0.9818 to 0.9815.</li>
+</ul>
+<p><strong>Key takeaway:</strong> keep determinants that improve out-of-sample fit and can themselves be forecast; the count follows from that.</p>`,
     tip: 'Say "parsimony" and "adjusted R² or holdout", and add that each determinant must itself be forecastable.' },
   { q: 'Walk me through the steps to frame a demand function.',
-    a: '<strong>1. Set objectives</strong> — what the customer buys, which variables likely influence it, and how much demand varies when they change. <strong>2. Collect data</strong> — history of demand and of each candidate determinant, at the same grain and calendar. <strong>3. Deal with outliers</strong> — so one bad month does not distort the estimates. <strong>4. Measure and analyse</strong> — correlations and regressions to find the relevant variables. <strong>5. Derive the function</strong> — estimate coefficients, check signs and significance, and validate on data the model has not seen.',
-    tip: 'Five steps, in order, each with one concrete action. Note that outlier handling comes before estimation.' },
+    a: `<p><strong>The course lays out five steps that lead to the demand function: set objectives, collect data, explore it, deal with outliers, and measure and analyse. The function is derived from the result.</strong></p>
+<ol>
+<li><strong>Set objectives:</strong> what is the customer willing to buy, which variables are most likely to influence demand, and how much demand varies when those variables change.</li>
+<li><strong>Collect data:</strong> history of demand and of each candidate determinant, at the same grain and calendar; the course mentions integrating POS data.</li>
+<li><strong>Explore the data:</strong> summarise its main characteristics with plots (histogram, box plot, scatter) before any model, with no prior hypothesis.</li>
+<li><strong>Deal with outliers:</strong> find and correct points that are not real demand, so one bad month does not distort the estimates.</li>
+<li><strong>Measure and analyse:</strong> correlations and regressions to find the relevant variables and how strongly each moves demand.</li>
+</ol>
+<p><strong>Then derive the function:</strong> estimate the coefficients, check signs and significance, and validate on data the model has not seen.</p>
+<p><strong>Why this order?</strong> Outliers are handled before anything is estimated: a keyed ×3 month left in the data could fake a price effect.</p>
+<p><strong>Key takeaway:</strong> objectives, data, exploration, outliers, analysis, and only then the equation.</p>`,
+    tip: 'Give the steps in order with one concrete action each, and note that outlier handling comes before estimation.' },
 ];
 
 export function mount(container) {

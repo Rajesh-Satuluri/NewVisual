@@ -57,16 +57,72 @@ export function FACTS() {
 
 export const IQ = [
   { q: 'What is a forecast grain, and how do you choose it?',
-    a: 'The grain is the combination of dimensions and time bucket at which a number exists — for example item × DC × channel × week. You choose it from the <strong>decision</strong> that consumes the forecast: store replenishment needs item × store × day or week, supplier orders need item or component × plant × week or month, budgets need family × region × month. Then you check the trade-off: the lower the grain, the more <strong>noise</strong> per series and the fewer data points per bucket, so the statistical forecast is often made at a higher, more stable <em>planning level</em> and split down.',
-    tip: 'Lead with "decision first, then noise". Mention that one company runs several grains for several processes.' },
+    a: `<p><strong>The grain is the combination of dimension levels and time bucket at which a forecast number exists, for example item × DC × channel × week. You choose it from the decision that consumes the forecast, then check whether each series at that grain still has enough signal.</strong></p>
+<ul>
+<li><strong>Decision first:</strong> store replenishment needs item × store × week; supplier orders need component group × plant × month; budgets need family × region × month.</li>
+<li><strong>Then noise:</strong> the finer the grain, the smaller and noisier each series, with less history per bucket.</li>
+<li><strong>Often two levels:</strong> the statistical forecast is made at a steadier planning level and split down to the grain each decision needs.</li>
+<li><strong>Several grains at once:</strong> one company typically runs several forecasts, each at the grain and horizon of its process.</li>
+</ul>
+<p><strong>Example (the DP Product Guide's business case):</strong> a weekly forecast for the next 6 months at planning-item level for the USA but brand level (L2) for Canada, plus a monthly forecast for the next 2 years at category level (L3). Different horizons, different grains, same demand.</p>
+<p><strong>What is the trade-off?</strong> A fine grain matches the decision exactly but is noisy to forecast directly; a coarse grain forecasts better but has to be split down, and the split adds its own error.</p>
+<p><strong>Key takeaway:</strong> decision first, then noise. Pick the grain the decision needs and the level the signal supports, and connect them by aggregation and disaggregation.</p>`,
+    tip: 'Lead with "decision first, then noise", and mention that one company runs several grains for several processes.' },
   { q: 'Planning level vs reporting level — what is the difference?',
-    a: 'The <strong>planning (or stat) level</strong> is where the statistical forecast is generated and where planners adjust it, chosen for signal quality and workload — in this tool item × location. The <strong>reporting levels</strong> are everything else the business looks at: totals by family, region, channel, account. Numbers move between them by aggregation (sum up) and disaggregation (split down by a mix or profile), and the system keeps every level consistent so finance, sales and supply all see the same number.',
-    tip: 'Say "aggregate up, disaggregate down by mix" and that consistency across levels is the point.' },
+    a: `<p><strong>The planning (stat) level is where the statistical forecast is generated and adjusted, chosen for signal quality and planner workload. Reporting levels are the other cuts the business looks at: family, region, channel, account. Numbers move between them by aggregation and disaggregation, so every level shows the same demand.</strong></p>
+<table>
+<tr><th></th><th>Planning (stat) level</th><th>Reporting levels</th></tr>
+<tr><td>Purpose</td><td>Generate and adjust the statistical forecast</td><td>Show the numbers in the business's own cuts</td></tr>
+<tr><td>Chosen for</td><td>Signal quality, data volume, workload</td><td>The questions people ask</td></tr>
+<tr><td>In this tool</td><td>Item × location (11 series)</td><td>Total, family, item, leaf</td></tr>
+<tr><td>Numbers arrive by</td><td>Forecasting</td><td>Summing up, or splitting down by mix %</td></tr>
+</table>
+<ul>
+<li><strong>Aggregation:</strong> sum the planning-level forecast up to family, region or total.</li>
+<li><strong>Disaggregation:</strong> split it down to leaves (for example item × DC × channel) by a mix % or profile.</li>
+<li><strong>Consistency:</strong> finance, sales and supply all see numbers that add up to the same total.</li>
+</ul>
+<p><strong>In o9 (DP Product Guide):</strong> the stat level is defined through stat attributes in master data, such as Stat Item and Stat Account, with parent attributes such as Stat Item Group. The Guide also notes that driver data can only be aggregated or disaggregated between levels of the same hierarchy: week to planning month is supported, week to calendar month is not.</p>
+<p><strong>Key takeaway:</strong> forecast where the signal is, report where the questions are, and keep the levels consistent.</p>`,
+    tip: 'Say "aggregate up, disaggregate down by mix", and that consistency across levels is the point.' },
   { q: 'Why are leaf-level series noisier, and what do you do about it?',
-    a: 'Random fluctuations in separate leaves partly cancel when you add them, so an aggregate has a smaller coefficient of variation than its parts. In the tool, a run made at the leaf level has a higher volume-weighted backtest error than one made at item level, and both are worse than total. The remedies are to forecast at a level with enough signal and disaggregate (top-down or middle-out), pool information across similar series (as ML global models do), or measure accuracy at the level where the decision is taken rather than flattering it at the top.',
-    tip: 'Quote the direction with a number and avoid claiming aggregation always wins — heterogeneous series mixed together can hide patterns.' },
+    a: `<p><strong>Random ups and downs in separate series partly cancel when you add them, so a total varies less, relative to its size, than its parts. Leaves are the smallest series, so they carry the most noise relative to their volume.</strong></p>
+<ul>
+<li><strong>The mechanism:</strong> random fluctuations in different leaves are not perfectly correlated, so summing them smooths them out; the coefficient of variation (standard deviation ÷ mean) falls as you go up.</li>
+<li><strong>Not a law:</strong> adding unlike series (seasonal bikes with flat accessories) can make the total harder, not easier, to model.</li>
+</ul>
+<p><strong>Example (this module: the whole engine run with the stat forecast at each level):</strong></p>
+<table>
+<tr><th>Level</th><th>Series</th><th>Volume-weighted CoV</th><th>Backtest WMAPE</th></tr>
+<tr><td>Total</td><td>1</td><td>0.20</td><td>5.8%</td></tr>
+<tr><td>Family</td><td>2</td><td>0.25</td><td>5.4%</td></tr>
+<tr><td>Item</td><td>6</td><td>0.33</td><td>7.5%</td></tr>
+<tr><td>Item × location</td><td>11</td><td>0.34</td><td>9.1%</td></tr>
+<tr><td>Leaf</td><td>13</td><td>0.34</td><td>9.6%</td></tr>
+</table>
+<p>Error rises toward the leaves, but family beats total. The smallest CITY-BIKE leaf, DC-SOUTH ONLINE, scores <strong>11.4%</strong> on its own against <strong>5.9%</strong> for the RETAIL leaf at the same DC.</p>
+<p><strong>What to do about it:</strong></p>
+<ul>
+<li><strong>Forecast higher and split down:</strong> top-down or middle-out, with mix % to reach the leaves.</li>
+<li><strong>Pool across similar series:</strong> ML models trained on many series at once borrow strength from each other.</li>
+<li><strong>Measure honestly:</strong> each level's error is measured at that level; a total-level forecast still has to be split, and the leaf-level error is what supply feels.</li>
+</ul>
+<p><strong>Key takeaway:</strong> aggregation usually reduces noise, but it is a tendency, not a law; measure it on your own data.</p>`,
+    tip: 'Quote the direction with a number, and avoid claiming aggregation always wins: mixing unlike series can hide patterns.' },
   { q: 'How has forecast granularity changed, and what made it possible?',
-    a: 'Historically companies forecast down a single product chain — company, brand, package, SKU. Today the same forecast is cut by country, channel, customer and location as well, because data collection (POS, e-commerce, EDI), cheap storage and fast processing allow large-scale forecasts across complex networks and hierarchies. The cost is many more, much smaller series — which is why segmentation, automation and exception-based planning matter.',
+    a: `<p><strong>Forecasting used to follow one product chain, company → brand → package → SKU. Today the same demand is also cut by country, channel, customer and location. The course credits improvements in data collection, storage and processing speed for making large-scale forecasts across complex networks and hierarchies possible.</strong></p>
+<table>
+<tr><th></th><th>Then</th><th>Now</th></tr>
+<tr><td>Dimensions</td><td>Company, brand, package, SKU</td><td>Plus country, channel, customer, location</td></tr>
+<tr><td>Number of series</td><td>A handful</td><td>Thousands, each small</td></tr>
+<tr><td>How they are run</td><td>Often by hand</td><td>Automated, with exception review</td></tr>
+</table>
+<ul>
+<li><strong>Enablers:</strong> data collection (point-of-sale, e-commerce, EDI feeds), cheap storage and fast processing.</li>
+<li><strong>The cost:</strong> many more, much smaller series. Each is noisier and has less history per bucket.</li>
+<li><strong>The consequence:</strong> segmentation, automation and management by exception become necessary, because no team can review every series.</li>
+</ul>
+<p><strong>Key takeaway:</strong> finer granularity became possible through data and computing, and manageable only through automation and exception-based planning.</p>`,
     tip: 'Name the enablers (collection, storage, processing speed) and the consequence (more series, more noise, more automation).' },
 ];
 

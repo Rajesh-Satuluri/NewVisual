@@ -111,19 +111,93 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'What does a correlation coefficient tell you — and what does it not?',
-    a: 'Pearson\'s <strong>r</strong> measures the strength and direction of a <em>linear</em> relationship between two variables, from −1 (perfect negative) through 0 (no linear relationship) to +1 (perfect positive). It does not tell you causation, the size of the effect in units (that is the regression slope), or anything about non-linear patterns; it is also sensitive to outliers and to shared trends — two series that both grow over time correlate strongly even if unrelated.',
+    a: `<p><strong>Pearson's r measures how tightly two variables move together in a straight-line relationship, from −1 (perfect negative) through 0 (no linear relationship) to +1 (perfect positive). It does not tell you causation, the size of the effect in units, or anything about non-linear patterns.</strong></p>
+<ul>
+<li><strong>What it is:</strong> r = Σ(x − x̄)(y − ȳ) ÷ √[Σ(x − x̄)² · Σ(y − ȳ)²], unit-free and always between −1 and +1.</li>
+<li><strong>Not causation:</strong> both variables may follow a third factor such as season or trend.</li>
+<li><strong>Not the size of the effect:</strong> that is the regression slope, in units of y per unit of x.</li>
+<li><strong>Not non-linear:</strong> r ≈ 0 only means no linear relationship; a U-shape can hide behind it.</li>
+<li><strong>Not robust:</strong> one extreme point can move it a lot.</li>
+</ul>
+<p><strong>Example (this module, 36 months of engine data):</strong></p>
+<table>
+<tr><th>Pair</th><th>r</th><th>Reading</th></tr>
+<tr><td>KIDS-BIKE demand vs its price</td><td>−0.87</td><td>Strong negative: lower price, more bikes</td></tr>
+<tr><td>CITY-BIKE at DC-NORTH vs DC-SOUTH</td><td>0.98</td><td>Strong positive: the same season in both regions</td></tr>
+<tr><td>HELMET vs E-BIKE demand</td><td>0.06</td><td>Essentially none</td></tr>
+<tr><td>E-BIKE demand vs month number</td><td>0.97</td><td>Strong, but it is only the trend</td></tr>
+</table>
+<p>Adding one extreme point to the KIDS-BIKE data moves r from <strong>−0.87</strong> to <strong>−0.28</strong>.</p>
+<p><strong>Key takeaway:</strong> r is tightness of a linear relationship; check causation, size and shape separately, and always plot the scatter.</p>`,
     tip: 'Mention three traps: causation, non-linearity, and spurious correlation from a common trend.' },
   { q: 'Read me a regression output: what do coef, std err, t and R² mean?',
-    a: 'Each <strong>coefficient</strong> is the expected change in the dependent variable for a one-unit change in that independent variable, holding the others constant; the intercept is the prediction when all are zero. The <strong>standard error</strong> is the uncertainty of that estimate; <strong>t = coef ÷ std err</strong>, and |t| above about 2 (p &lt; 0.05) means the effect is distinguishable from zero. <strong>R²</strong> is the share of variance in the dependent variable the model explains; <strong>adjusted R²</strong> penalises extra variables, so it is the one to compare across models. In the tool, KIDS-BIKE demand falls about 2.5 units for every euro of price, with |t| around 11.',
+    a: `<p><strong>Each coefficient is the expected change in the dependent variable for a one-unit change in that variable, holding the others constant. The standard error is its uncertainty, t is the coefficient divided by its standard error, and R² is the share of the variation in the dependent variable the model explains.</strong></p>
+<ul>
+<li><strong>coef:</strong> the effect size, in units of the dependent variable per unit of the driver. The intercept is the prediction when every driver is zero, often outside the data.</li>
+<li><strong>std err:</strong> how precisely the coefficient is estimated.</li>
+<li><strong>t = coef ÷ std err:</strong> roughly, |t| above about 2 (p < 0.05) means the effect is distinguishable from zero.</li>
+<li><strong>R²:</strong> the share of variance explained. It never falls when a variable is added, so compare models with <strong>adjusted R²</strong>, which penalises extra variables.</li>
+</ul>
+<p><strong>Example (this module, KIDS-BIKE demand on price and a Christmas flag, 36 months):</strong></p>
+<table>
+<tr><th>Term</th><th>coef</th><th>std err</th><th>t</th></tr>
+<tr><td>Price (per €)</td><td>−2.582</td><td>0.216</td><td>−11.97</td></tr>
+<tr><td>Christmas (December = 1)</td><td>+21.937</td><td>6.504</td><td>3.37</td></tr>
+</table>
+<p>Reading: each extra euro of price goes with about 2.6 fewer bikes a month, and December adds about 22, each holding the other constant. R² is <strong>0.820</strong>, adjusted R² <strong>0.809</strong>.</p>
+<p><strong>Key takeaway:</strong> quote every coefficient with its units and "holding the others constant"; use adjusted R² to compare models.</p>`,
     tip: 'Always interpret a coefficient "holding the others constant" and give its units.' },
   { q: 'Walk me through this regression table.',
-    a: 'I read it top to bottom. First the model: what is the dependent variable, how many observations, and the residual <strong>degrees of freedom</strong> (n minus the number of estimated coefficients) — in the tool, 36 months of KIDS-BIKE demand on price and a Christmas flag leaves 33. Then fit: <strong>R²</strong> and, to compare models, <strong>adjusted R²</strong>. Then each row: the <strong>coef</strong> with its units and "holding the others constant" (about −2.6 bikes per euro; roughly +22 in December), the <strong>std err</strong> as its uncertainty, <strong>t = coef ÷ std err</strong>, <strong>P&gt;|t|</strong> as the probability of a t that extreme if the true effect were zero, and the <strong>95 % interval</strong> as coef ± t<sub>crit</sub>·se. An interval that excludes zero is the same statement as p &lt; 0.05. Finally the caveats: significance is not size or causation, the intercept is often an extrapolation, and in-sample fit is not forecast accuracy — check residuals and a holdout.',
+    a: `<p><strong>Read it top to bottom: what the model is and how much data it used, how well it fits, then each coefficient with its uncertainty, and finally the caveats.</strong></p>
+<ol>
+<li><strong>The model:</strong> the dependent variable, the number of observations, and the residual degrees of freedom (n minus the number of estimated coefficients).</li>
+<li><strong>Fit:</strong> R², and adjusted R² for comparing models.</li>
+<li><strong>Each row:</strong> coef (with units, holding others constant), std err, t = coef ÷ std err, P>|t| (the probability of a t that extreme if the true effect were zero), and the 95% interval, coef ± t<sub>crit</sub> × std err.</li>
+<li><strong>Caveats:</strong> significance is not size or causation, the intercept is often an extrapolation, and in-sample fit is not forecast accuracy; check residuals and a holdout.</li>
+</ol>
+<p><strong>Example (this module, KIDS-BIKE, 36 months, price and Christmas: 36 − 3 = 33 degrees of freedom, t<sub>crit</sub> = 2.03):</strong></p>
+<table>
+<tr><th>Term</th><th>coef</th><th>std err</th><th>t</th><th>P>|t|</th><th>95% interval</th></tr>
+<tr><td>Intercept</td><td>585.58</td><td>41.86</td><td>13.99</td><td>&lt; 0.001</td><td>[500.42, 670.74]</td></tr>
+<tr><td>Price</td><td>−2.582</td><td>0.216</td><td>−11.97</td><td>&lt; 0.001</td><td>[−3.02, −2.14]</td></tr>
+<tr><td>Christmas</td><td>21.937</td><td>6.504</td><td>3.37</td><td>0.002</td><td>[8.70, 35.17]</td></tr>
+</table>
+<p><strong>A non-significant contrast (same module):</strong> HELMET demand on E-BIKE units gives coef 0.018, t = 0.33, p = 0.745 and an interval of [−0.092, 0.127], which crosses zero. "Interval contains zero" and "p > 0.05" are the same statement.</p>
+<p><strong>Key takeaway:</strong> model, fit, coefficients, caveats; an interval that excludes zero means p &lt; 0.05.</p>`,
     tip: 'Say out loud that "CI crosses zero" and "p > 0.05" are the same test, and always quote a coefficient with its units.' },
   { q: 'Why use multiple regression rather than several simple ones?',
-    a: 'Demand responds to several determinants at once, and they are often correlated with each other. A simple regression on price alone attributes to price everything that moves with price; multiple regression separates the effects, so each coefficient is the effect of that variable with the others held fixed. The cost is multicollinearity: if two predictors move together (promo flag and promo price), their separate coefficients become unstable or impossible to estimate.',
+    a: `<p><strong>Demand responds to several drivers at once, and the drivers often move together. A simple regression on one driver credits it with everything that moves alongside it; multiple regression estimates each effect with the others held fixed. The course notes that multiple regression is used when the dependent variable is measured against several independent variables.</strong></p>
+<ul>
+<li><strong>Separates effects:</strong> each coefficient is that driver's effect holding the others constant.</li>
+<li><strong>Explains more:</strong> drivers that are left out end up in the error term.</li>
+<li><strong>The cost, multicollinearity:</strong> if two drivers move together (a promotion flag and the promotion price), their separate coefficients become unstable or cannot be estimated at all.</li>
+</ul>
+<p><strong>Example (this module, KIDS-BIKE):</strong></p>
+<table>
+<tr><th>Model</th><th>R²</th></tr>
+<tr><td>Price only</td><td>0.758</td></tr>
+<tr><td>Price + Christmas flag</td><td>0.820 (adjusted 0.809)</td></tr>
+</table>
+<p>Adding the Christmas flag explains December demand that the price-only model left in its errors, and the price effect is then estimated net of it (−2.58 bikes per euro, against −2.54 on its own).</p>
+<p><strong>What is the trade-off?</strong> More drivers explain more, but each must be significant, not collinear with another, and forecastable for the future.</p>
+<p><strong>Key takeaway:</strong> multiple regression separates effects that simple regressions confuse, at the price of watching for multicollinearity.</p>`,
     tip: 'Name multicollinearity and give the promo-flag vs promo-price example.' },
   { q: 'Positive vs negative correlation — give demand-planning examples.',
-    a: 'Positive: the same item\'s demand in two regions (shared season), a product and its complement (bikes and helmets in a launch), demand and advertising spend. Negative: demand and own price, demand and a competitor\'s promotion intensity, demand for a product and its replacement after launch. Near zero: two unrelated items — no linear relationship, which says nothing about a possible non-linear one.',
+    a: `<p><strong>Positive correlation means both variables rise together; negative means one rises as the other falls. Near zero means no linear relationship, which does not rule out a non-linear one.</strong></p>
+<table>
+<tr><th>Kind</th><th>Demand-planning examples</th></tr>
+<tr><td>Positive (r > 0)</td><td>The same item in two regions (a shared season); demand and advertising spend; a product and its complement at launch</td></tr>
+<tr><td>Negative (r &lt; 0)</td><td>Demand and its own price; demand and a competitor's promotion intensity; an old product and its replacement after launch</td></tr>
+<tr><td>Near zero</td><td>Two unrelated items</td></tr>
+</table>
+<p><strong>Example (this module's engine data):</strong></p>
+<ul>
+<li><strong>Positive:</strong> CITY-BIKE at DC-NORTH and DC-SOUTH, r = <strong>0.98</strong>, because both follow the summer season.</li>
+<li><strong>Negative:</strong> KIDS-BIKE demand and its price, r = <strong>−0.87</strong>: about 2.5 more bikes for every euro off.</li>
+<li><strong>Near zero:</strong> HELMET and E-BIKE demand, r = <strong>0.06</strong>.</li>
+</ul>
+<p><strong>A caveat:</strong> E-BIKE demand correlates <strong>0.97</strong> with the month number. Time does not sell bikes; both simply trend. A shared trend produces correlation without any relationship.</p>
+<p><strong>Key takeaway:</strong> give one example of each, then add the caveats: non-linear relationships and shared trends.</p>`,
     tip: 'Give one of each and add the caveat about non-linear relationships.' },
 ];
 

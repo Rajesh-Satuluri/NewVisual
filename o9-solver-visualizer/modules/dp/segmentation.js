@@ -71,16 +71,61 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'Why segment a demand portfolio before forecasting?',
-    a: 'Because one method does not fit every series. A smooth, high-volume seasonal item, a trending new product and an intermittent spare part need different model families, different error metrics and different amounts of planner attention. Segmentation classifies each series — by <strong>volume</strong> (ABC), <strong>variability</strong> (XYZ by coefficient of variation), <strong>demand class</strong> (smooth / erratic / intermittent / lumpy from ADI and CV²), <strong>trend</strong>, <strong>seasonality</strong> and <strong>lifecycle</strong> — and then assigns rules: candidate models, scoring metric and review cadence by segment.',
+    a: `<p><strong>Because one method does not fit every series. A smooth seasonal item, a trending new product and an intermittent spare part need different models, different error measures and different amounts of planner attention. Segmentation classifies each series so those choices can be made by rule.</strong></p>
+<ul>
+<li><strong>Volume (ABC):</strong> cumulative share of total volume, biggest first.</li>
+<li><strong>Variability (XYZ):</strong> coefficient of variation (CoV = standard deviation ÷ mean).</li>
+<li><strong>Demand class:</strong> smooth, erratic, intermittent or lumpy, from ADI and CV² (general practice, not from the course).</li>
+<li><strong>Trend, seasonality and lifecycle:</strong> growing or not, a repeating annual pattern or not, new or mature.</li>
+</ul>
+<p><strong>What each segment changes:</strong> the candidate models, the error measure used to score them, and how often a planner reviews the series.</p>
+<p><strong>Example (this module, 11 engine series):</strong> A 6, B 2, C 3, with the A class holding <strong>81%</strong> of volume. Two series are seasonal, four trend upward, two are new products and one (SPARE-WHEEL) is intermittent. The engine maps these segments to <strong>6</strong> distinct forecasting rules.</p>
+<p><strong>In o9 (DP Product Guide):</strong> the Stat workflow's segmentation generates classes such as AX, AY, BX, BY, NEW and DISC, and A/B/C volume segments. The ML forecasting (CML) setup can use them to build separate models per segment, because low- and high-volume items typically behave differently.</p>
+<p><strong>Key takeaway:</strong> segment first, then assign models, metrics and attention by segment.</p>`,
     tip: 'List the dimensions, then say what each segment changes: models, metric, attention.' },
   { q: 'Explain ADI and CV² and the four demand classes.',
-    a: '<strong>ADI</strong> (average demand interval) is periods ÷ periods with non-zero demand — how sporadic the series is. <strong>CV²</strong> is the squared coefficient of variation of the non-zero demand sizes — how variable the order sizes are. With the commonly used cut-offs ADI 1.32 and CV² 0.49: <em>smooth</em> (regular, stable sizes), <em>erratic</em> (regular, variable sizes), <em>intermittent</em> (sporadic, stable sizes), <em>lumpy</em> (sporadic and variable). Intermittent and lumpy series go to Croston-type methods and are scored on cumulative or interval-aware error, because period WMAPE rewards forecasting zero.',
+    a: `<p><strong>ADI (average demand interval) measures how sporadic demand is; CV² measures how much the non-zero order sizes vary. Together they sort series into smooth, erratic, intermittent and lumpy. The cut-offs used here, ADI 1.32 and CV² 0.49, are common general practice, not from the course.</strong></p>
+<ul>
+<li><strong>ADI:</strong> number of periods ÷ number of periods with non-zero demand. ADI 1 means demand every period; ADI 3 means about one period in three.</li>
+<li><strong>CV²:</strong> the squared coefficient of variation of the non-zero demand sizes only.</li>
+</ul>
+<table>
+<tr><th></th><th>CV² ≤ 0.49 (stable sizes)</th><th>CV² > 0.49 (variable sizes)</th></tr>
+<tr><td>ADI ≤ 1.32 (regular)</td><td>Smooth</td><td>Erratic</td></tr>
+<tr><td>ADI > 1.32 (sporadic)</td><td>Intermittent</td><td>Lumpy</td></tr>
+</table>
+<p><strong>Why it matters:</strong> intermittent and lumpy series suit Croston-type methods (general practice), and should be scored on cumulative or interval-aware error. Period WMAPE rewards a forecast of zero, which would never put stock on the shelf.</p>
+<p><strong>Example (this module):</strong> SPARE-WHEEL @ DC-NORTH has ADI <strong>2.36</strong> and CV² <strong>0.11</strong>: orders come about one month in 2.4, but when they come the sizes are steady, so it is <strong>intermittent</strong>. The engine scores it on cumulative error. Every other series has ADI <strong>1.00</strong>.</p>
+<p><strong>Key takeaway:</strong> ADI for how often, CV² for how much; sporadic series need their own methods and their own error measure.</p>`,
     tip: 'Give the formulas in words and say why ordinary WMAPE misleads on intermittent demand.' },
   { q: 'What does an AX vs a CZ segment mean for the planner?',
-    a: '<strong>AX</strong>: high volume, low variability — forecastable and important; automate the statistical forecast and spend time only on exceptions. <strong>AZ/AY</strong>: important but volatile — that is where planner judgment, drivers and collaboration pay. <strong>CZ</strong>: low volume and volatile — do not over-engineer; use simple methods or let inventory policy absorb the noise. The point is allocating scarce planner attention where it changes outcomes.',
+    a: `<p><strong>AX is high volume and low variability: important and forecastable, so automate it and review only exceptions. CZ is low volume and highly variable: do not over-engineer it. The point of the matrix is to put scarce planner attention where it changes outcomes.</strong></p>
+<table>
+<tr><th>Segment</th><th>Meaning</th><th>What the planner does</th></tr>
+<tr><td>AX</td><td>High volume, stable</td><td>Automate the statistical forecast; review exceptions only</td></tr>
+<tr><td>AY / AZ</td><td>High volume, volatile</td><td>Where judgment, drivers and collaboration pay off most</td></tr>
+<tr><td>BX / BY</td><td>Medium volume</td><td>Mostly automated, periodic review</td></tr>
+<tr><td>CZ</td><td>Low volume, volatile</td><td>Simple methods; let inventory policy absorb the noise</td></tr>
+</table>
+<p><strong>A caution on XYZ:</strong> CoV mixes predictable pattern with noise. In this module CITY-BIKE has CoV <strong>0.33</strong>, mostly from its summer season, which a seasonal model explains; HELMET's <strong>0.06</strong> is pure noise. That is why seasonality and trend are flagged separately rather than read from CoV.</p>
+<p><strong>Key takeaway:</strong> segmentation allocates attention, not just models: automate the AX items, think hard about the volatile A items, keep the C items simple.</p>`,
     tip: 'Frame segmentation as an attention-allocation tool, not just a model selector.' },
   { q: 'How do you set segment boundaries?',
-    a: 'Start with conventional cut-offs (cumulative volume 80/95% for ABC, CoV 0.5/1.0 for XYZ, ADI 1.32 / CV² 0.49 for demand class), then tune them to the portfolio and to workload — the A class should be a set planners can actually review. Re-run segmentation on a schedule, because series migrate (a launch becomes mature, a declining item becomes intermittent), and avoid cuts that make many series flip class each cycle.',
+    a: `<p><strong>Start with conventional cut-offs, tune them to the portfolio and to planner workload, and re-run segmentation on a schedule because series move between classes. These cut-offs are general practice, not from the course.</strong></p>
+<table>
+<tr><th>Dimension</th><th>Conventional cut-offs</th></tr>
+<tr><td>Volume (ABC)</td><td>A until 80% of cumulative volume, B until 95%, C after</td></tr>
+<tr><td>Variability (XYZ)</td><td>CoV ≤ 0.5 → X, ≤ 1.0 → Y, above → Z</td></tr>
+<tr><td>Demand class</td><td>ADI 1.32, CV² 0.49</td></tr>
+</table>
+<ul>
+<li><strong>Tune to workload:</strong> the A class should be a set planners can actually review.</li>
+<li><strong>Check sensitivity:</strong> in this module, moving the X/Y cut from 0.5 to 0.3 leaves only <strong>4</strong> series in X.</li>
+<li><strong>Re-segment periodically:</strong> a launch becomes mature, a declining item becomes intermittent.</li>
+<li><strong>Avoid churn:</strong> cut-offs that make many series flip class every cycle also flip their models, and the forecast jumps for no business reason.</li>
+</ul>
+<p><strong>In o9 (DP Product Guide):</strong> the class and volume segments come from a segmentation workflow that must be run first. The ML slicing settings that use them are described as one-time setup, reviewed periodically (every 6 or 12 months) rather than every planning cycle.</p>
+<p><strong>Key takeaway:</strong> conventional cut-offs as a start, tuned to workload, reviewed periodically, stable between reviews.</p>`,
     tip: 'Mention re-segmenting periodically and avoiding class churn.' },
 ];
 

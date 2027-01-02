@@ -74,17 +74,68 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'How do you decide the forecast horizon?',
-    a: 'From the decisions the forecast feeds. The horizon must reach at least as far as the <strong>longest lead time</strong> among the supply chain activities that act on it — if frames take four months to arrive, a forecast that only sees two months ahead is useless for ordering frames. Different decisions need different horizons (store labour a few weeks, capacity and budgets a year or more), which is why one company often runs several horizons at different grains. The service level sets the stakes: the share of orders you can fill within the customer\'s expected order lead time depends on commitments made a full supply lead time earlier, so those commitments need a forecast that far out.',
-    tip: 'Say "longest lead time of the decision it feeds" and give one short-horizon and one long-horizon example.' },
+    a: `<p><strong>From the decisions the forecast feeds. The course defines the forecast horizon as the longest lead time among all the supply chain activities that act on the forecast: if the slowest step takes four months, a forecast that only looks two months ahead is too late for it.</strong></p>
+<ul>
+<li><strong>Expected order lead time:</strong> how long customers are willing to wait for an order.</li>
+<li><strong>Customer service level:</strong> the share of orders the business can fill within that expected order lead time.</li>
+<li><strong>Activity lead time:</strong> the time each supply chain step takes before the product reaches the customer: buying, packaging, moving between DCs and so on.</li>
+<li><strong>The gap:</strong> whenever an activity takes longer than the customer will wait, it has to be started on a forecast. The slowest such activity sets the horizon.</li>
+</ul>
+<p><strong>Example (the course's restaurant case):</strong> each activity has its own lead time and cycle.</p>
+<table>
+<tr><th>Activity</th><th>Lead time</th><th>Cycle</th></tr>
+<tr><td>Move buns and burgers from the central DC to a store</td><td>2 days</td><td>Every day</td></tr>
+<tr><td>Buy buns and burgers from the vendor into the DC</td><td>1 week</td><td>Every week</td></tr>
+<tr><td>Plan store labour capacity</td><td>3 weeks</td><td>Every week</td></tr>
+</table>
+<p><strong>Why does this matter?</strong> Different decisions need different horizons, so one company often runs several forecasts at different horizons and grains. In this module's canvas the default chain gives a <strong>4-month</strong> horizon: the supplier step dominates, and the faster steps do not change it.</p>
+<p><strong>Key takeaway:</strong> the horizon is set by the longest lead time of the decisions the forecast drives.</p>`,
+    tip: 'Say "longest lead time of the decision it feeds", and give one short-horizon and one long-horizon example.' },
   { q: 'What is a forecast version, and why keep them?',
-    a: 'Each planning cycle publishes a new forecast for the next h periods, and the old ones are frozen as <strong>versions</strong>. With a monthly cycle and a 6-month horizon every target month is forecast six times — at lag 6, 5, …, 1. Keeping them is the only way to measure <strong>accuracy by lag</strong> (the lag at which supply actually commits is the one that matters), to see forecast instability (how much a target moved between cycles), and to compute FVA of each process step on a like-for-like basis.',
-    tip: 'Define lag precisely: lag = target − cycle + 1 in the tool; lag 1 is the forecast made the period before.' },
+    a: `<p><strong>Each planning cycle publishes a new forecast for the whole horizon, and the one it replaces is kept as a version. Because horizons overlap, every future period is forecast several times, and keeping those versions is the only way to measure accuracy at the lag where supply actually committed.</strong></p>
+<ul>
+<li><strong>How many versions:</strong> horizon ÷ cycle length. A monthly cycle with a 6-month horizon gives 6 versions of each month (lag 6 down to lag 1); the course's 21-day horizon with a daily cycle gives 21.</li>
+<li><strong>Accuracy by lag:</strong> if supply commits 6 months ahead, the lag-6 version is the one that drove the decision. Scoring only lag 1 overstates the accuracy supply received.</li>
+<li><strong>Instability:</strong> how much a target period moved between cycles. Large swings make supply nervous.</li>
+<li><strong>Forecast value added:</strong> each process step (stat, sales, consensus) can only be compared fairly at the same lag.</li>
+</ul>
+<p><strong>Example (this module's engine data):</strong></p>
+<ul>
+<li><strong>CITY-BIKE @ DC-NORTH:</strong> WMAPE is <strong>5.1%</strong> at lag 1 but <strong>6.8%</strong> at lag 6.</li>
+<li><strong>E-BIKE @ DC-SOUTH, Dec Y3:</strong> forecast 6 times, with versions spanning <strong>14.9</strong> units. The lag-6 forecast was <strong>96.7</strong>, the lag-1 forecast <strong>106.8</strong>, and the actual <strong>96</strong>: the newest version is not automatically the best.</li>
+<li><strong>E-BIKE @ DC-NORTH:</strong> lag-6 WMAPE (<strong>5.3%</strong>) is lower than lag 1 (<strong>8.4%</strong>) on this sample, so error does not always grow with lag; lag curves have to be measured.</li>
+</ul>
+<p><strong>Key takeaway:</strong> versions let you score the forecast that drove each decision, and see how much the plan moved before it arrived.</p>`,
+    tip: 'Define lag precisely (lag 1 is the forecast made the period before), and say supply is judged at its commitment lag.' },
   { q: 'Day-0, Day-1, Day-2 cycles — what changes from one to the next?',
-    a: 'The window rolls forward by one bucket. The Day-0 cycle covers day 0 through day H−1; the Day-1 cycle drops day 0 (it is now history), adds day H, and re-forecasts every day in between with one more actual in hand. The overlap is what creates versions: with a 21-day horizon and a daily cycle, any given day has been forecast 21 times by the time it arrives.',
-    tip: 'Draw the rolling window; interviewers like candidates who can show the overlap rather than just name it.' },
+    a: `<p><strong>The forecast window rolls forward by one bucket each cycle. Day 1's cycle drops the day that is now history, adds one new day at the far end, and re-forecasts every day in between with one more actual in hand.</strong></p>
+<ul>
+<li><strong>Day-0 cycle:</strong> forecasts days 1 to H (H = the horizon).</li>
+<li><strong>Day-1 cycle:</strong> forecasts days 2 to H + 1. Day 1 has become history; day H + 1 is new.</li>
+<li><strong>The overlap:</strong> days 2 to H are forecast by both cycles. That overlap is what creates versions.</li>
+</ul>
+<p><strong>Example (the course's case, 21-day horizon, daily cycle):</strong></p>
+<table>
+<tr><th>Cycle</th><th>Window</th></tr>
+<tr><td>Day 1</td><td>Days 1–21</td></tr>
+<tr><td>Day 2</td><td>Days 2–22</td></tr>
+<tr><td>Day 3</td><td>Days 3–23</td></tr>
+</table>
+<p>By the time any given day arrives, it has been forecast <strong>21</strong> times, once in every cycle whose window contained it.</p>
+<p><strong>Key takeaway:</strong> a rolling window means overlapping forecasts; number of versions = horizon ÷ cycle length.</p>`,
+    tip: 'Draw the rolling window: interviewers like candidates who can show the overlap rather than just name it.' },
   { q: 'Should you refresh the forecast as often as possible?',
-    a: 'Not automatically. A faster cycle uses newer actuals, which usually helps the near term, but it also creates more versions to govern, more nervousness for supply (plans change every run) and more work for planners. The cycle should match how often decisions can actually change — and near-term changes are usually protected with time fences so the plan does not churn inside the lead time.',
-    tip: 'Balance responsiveness against plan stability; mention time fences.' },
+    a: `<p><strong>Not automatically. A faster cycle uses newer actuals, which usually helps the near term, but it also creates more versions to govern, more plan changes for supply to react to, and more work for planners. Match the cycle to how often the decisions it feeds can actually change.</strong></p>
+<ul>
+<li><strong>Gain:</strong> each cycle starts from the latest data, so near-term periods are usually forecast better.</li>
+<li><strong>Cost, nervousness:</strong> every run can move the plan, and supply reacts to every move, even when the change is noise.</li>
+<li><strong>Cost, governance:</strong> more versions to store, score and explain, and more planner review time.</li>
+<li><strong>Protection:</strong> time fences keep the near-term plan from changing inside the lead time, however often the forecast is refreshed.</li>
+</ul>
+<p><strong>Example (the course's case):</strong> store replenishment moves every day, so it is forecast every day; vendor purchasing and labour planning move weekly, so a weekly cycle is enough for them.</p>
+<p><strong>What is the trade-off?</strong> Responsiveness against plan stability. A daily cycle pays off where decisions are daily; for a monthly purchasing decision it adds changes without adding decisions.</p>
+<p><strong>Key takeaway:</strong> the cycle follows the decision cadence, and time fences protect the near term.</p>`,
+    tip: 'Balance responsiveness against plan stability, and mention time fences.' },
 ];
 
 export function mount(container) {

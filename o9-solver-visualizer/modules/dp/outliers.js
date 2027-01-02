@@ -87,16 +87,66 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'What is an outlier in demand data, and why does it matter?',
-    a: 'A point far outside the norm for the series that is <strong>not repeatable demand</strong> — a keying error, a one-off bulk order, a stock-out dip, a system migration. It matters because models learn from every point: the mean, the standard deviation (and therefore safety stock), smoothing levels, seasonal indices and fitted parameters all shift. In the tool, one ×3 keying error on HELMET makes Holt–Winters forecast a September peak next year that never existed.',
-    tip: 'Say "not repeatable" — that is the test for whether a spike should be corrected.' },
+    a: `<p><strong>An outlier is a point far outside the norm for the series. In demand planning the test is whether it is repeatable demand: a keying error, a one-off bulk order or a stock-out dip is not, and models that learn from it carry the error forward.</strong></p>
+<ul>
+<li><strong>Typical causes:</strong> a mis-keyed quantity, a one-time order, a stock-out, a system migration.</li>
+<li><strong>Why it matters:</strong> the course's own quiz answer: removing outliers avoids a skewed mean, a skewed variance, and so forecasts better.</li>
+<li><strong>What it distorts:</strong> the mean and standard deviation (so safety stock), smoothing levels, seasonal indices and tuned model parameters.</li>
+</ul>
+<p><strong>Example (this module, HELMET @ DC-NORTH, one ×3 keying error in Sep Y2):</strong></p>
+<table>
+<tr><th></th><th>Raw history</th><th>Cleansed</th></tr>
+<tr><td>Holt–Winters forecast, next September</td><td>178.5</td><td>132.7</td></tr>
+<tr><td>Holt–Winters forecast, next 12 months</td><td>1,887</td><td>1,637</td></tr>
+<tr><td>Moving-average window chosen by tuning</td><td>6 months</td><td>12 months</td></tr>
+</table>
+<p>The September seasonal index absorbed a one-off error, so the model forecasts a September peak every year that never existed, and even the tuning picks a different window.</p>
+<p><strong>Key takeaway:</strong> an outlier is "not repeatable demand"; left in, it changes levels, seasons, parameters and safety stock.</p>`,
+    tip: 'Say "not repeatable": that is the test for whether a spike should be corrected.' },
   { q: 'Compare z-score, IQR and rolling-band detection.',
-    a: '<strong>Z-score</strong> flags points more than k standard deviations from the mean — simple, but the outlier inflates the very SD it is judged against, and on seasonal data one global band is meaningless. <strong>IQR fences</strong> (Q1 − 1.5·IQR, Q3 + 1.5·IQR, Tukey) are robust to the outliers themselves but still global. A <strong>rolling band</strong> compares each point with its own neighbourhood (excluding itself), so it follows level and season and catches local anomalies. Whatever the method, months with a <em>known cause</em> — promotions, holidays — must be excluded, or the detector "corrects" real demand.',
-    tip: 'Mention masking (the outlier inflates the SD) and known-cause exclusion; those two points separate strong answers.' },
+    a: `<p><strong>All three flag points far from "normal"; they differ in what normal means. A z-score measures distance from the mean in standard deviations, an IQR fence uses quartiles, and a rolling band compares each point with its own neighbours. The course covers z-score and IQR filtering; the rolling band is the engine's method.</strong></p>
+<table>
+<tr><th>Method</th><th>Rule</th><th>Strength</th><th>Weakness</th></tr>
+<tr><td>Z-score</td><td>|x − mean| > k × SD</td><td>Simple</td><td>The outlier inflates the SD it is judged against (masking); one global band ignores season</td></tr>
+<tr><td>IQR fence</td><td>Below Q1 − 1.5 × IQR or above Q3 + 1.5 × IQR</td><td>Robust to the outliers themselves</td><td>Still one band for the whole series, so seasonal peaks get flagged</td></tr>
+<tr><td>Rolling band</td><td>Compare each point with its neighbours (excluding itself)</td><td>Follows level and season, catches local anomalies</td><td>Narrow at the edges of the history, where neighbours exist on one side only</td></tr>
+</table>
+<p><strong>Known causes must be excluded:</strong> whatever the method, promotion and holiday months must be protected, or the detector "corrects" real demand.</p>
+<p><strong>Example (this module's engine data):</strong></p>
+<ul>
+<li><strong>HELMET Sep Y2 (405):</strong> caught by every method, and corrected to 133.</li>
+<li><strong>KIDS-BIKE, global IQR fence:</strong> flags <strong>4 of the 6</strong> promotion months (Apr Y1, Apr Y2, Apr Y3, Oct Y3): real demand, wrongly flagged.</li>
+<li><strong>KIDS-BIKE Feb Y1:</strong> the rolling band corrects 95 to 73. This is the second month of history, so the band is narrow; a planner should confirm before accepting.</li>
+</ul>
+<p><strong>Key takeaway:</strong> prefer local, robust detection, and always protect months with a known cause.</p>`,
+    tip: 'Mention masking (the outlier inflates the SD) and known-cause exclusion: those two points separate strong answers.' },
   { q: 'Once flagged, how do you correct an outlier?',
-    a: 'Options: <strong>cap</strong> it at the band limit (keeps the direction, limits the damage), replace it with the <strong>expected value</strong> (band centre or a model fit), or <strong>interpolate</strong> from unflagged neighbours. Deletion is rarely right for time series because it breaks the calendar. Keep the raw value alongside the corrected one for audit, and never correct months with a known business cause — model them as drivers instead.',
+    a: `<p><strong>Replace it with a value that reflects normal demand for that period, keep the original for audit, and never "correct" a month with a known business cause. Deleting the point is rarely right for time series, because it breaks the calendar.</strong></p>
+<ul>
+<li><strong>Cap:</strong> limit the value to the band edge. It keeps the direction of the spike but limits the damage.</li>
+<li><strong>Replace with the expected value:</strong> the band centre or a model's fitted value for that period.</li>
+<li><strong>Interpolate:</strong> from neighbouring, unflagged periods.</li>
+<li><strong>Do not delete:</strong> a missing month shifts seasonal positions and breaks lags.</li>
+<li><strong>Keep raw and cleansed side by side:</strong> so the correction can be audited and reversed.</li>
+<li><strong>Known causes are not corrected:</strong> promotions and holidays are modelled as drivers instead.</li>
+</ul>
+<p><strong>Example (the engine):</strong> HELMET Sep Y2 was recorded as <strong>405</strong> and replaced by <strong>133</strong>, in line with the surrounding months. The raw value stays in the history for reference; every model downstream uses the cleansed one.</p>
+<p><strong>What is the trade-off?</strong> Aggressive correction removes real demand changes (a genuine step up looks like an outlier at first); cautious correction lets errors through. That is why flagged points at the edge of the history deserve a planner's check.</p>
+<p><strong>Key takeaway:</strong> replace, do not delete; keep the raw value; correct errors, model causes.</p>`,
     tip: 'Mention keeping raw and cleansed history side by side.' },
   { q: 'Should a promotion spike be removed as an outlier?',
-    a: 'No — it is real demand with a known cause. Removing it teaches the model that promotions do nothing, so the next promotion is under-forecast. Either keep the spike and model the promotion as a driver (causal or ML), or build a baseline from the non-promo history and add a promotion lift on top. In the tool, switching off known-cause protection makes the rolling band flag a KIDS-BIKE promotion month as an outlier.',
+    a: `<p><strong>No. A promotion spike is real demand with a known cause. Removing it teaches the model that promotions do nothing, so the next promotion is under-forecast.</strong></p>
+<ul>
+<li><strong>Outlier:</strong> unexplained and not repeatable. Correct it.</li>
+<li><strong>Event:</strong> explained and plannable. Model it.</li>
+</ul>
+<p><strong>Two ways to handle it:</strong></p>
+<ul>
+<li><strong>Model the promotion as a driver:</strong> keep the spike and give a causal or ML model a promotion flag, so it learns the lift.</li>
+<li><strong>Baseline plus lift:</strong> build the baseline from non-promotion history and add an expected promotion lift on top as a separate layer.</li>
+</ul>
+<p><strong>Example (this module):</strong> with known-cause protection switched off, the engine's rolling band flags <strong>Apr Y2</strong> on KIDS-BIKE, a promotion month, as an outlier; the global IQR fence flags 4 of the 6 promotion months. With protection on, none of them are touched.</p>
+<p><strong>Key takeaway:</strong> outliers are corrected, events are modelled; outlier detection must know the promotion calendar.</p>`,
     tip: 'Contrast "outlier" (unexplained, not repeatable) with "event" (explained, plannable).' },
 ];
 

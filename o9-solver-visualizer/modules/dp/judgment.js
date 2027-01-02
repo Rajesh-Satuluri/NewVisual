@@ -92,17 +92,67 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'When should a planner override the statistical forecast?',
-    a: 'When they have <strong>information the model does not</strong>: a confirmed promotion or price change not yet in the drivers, a new listing or a lost customer, a competitor stock-out, a supply-constrained month in the history. Not because of a hunch, a target, or a desire to "round up to be safe". Overrides should be few, large enough to matter, documented with a reason, and measured — Forecast Value Added compares the overridden forecast with the stat forecast it replaced, and planners whose overrides do not add value should make fewer of them.',
-    tip: 'Say "information the model does not have" and "measure it with FVA". Mention that small tweaks rarely add value.' },
+    a: `<p><strong>When they have information the model does not: a confirmed promotion or price change not yet in the drivers, a new listing or a lost customer, a competitor stock-out. Not because of a hunch, a target, or a wish to round up "to be safe". Overrides should be few, material, documented with a reason, and measured.</strong></p>
+<ul>
+<li><strong>Good reasons:</strong> specific information about the future that the history and drivers cannot contain.</li>
+<li><strong>Bad reasons:</strong> optimism, a sales target, or a blanket safety margin. Safety belongs in safety stock, not the forecast.</li>
+<li><strong>How to override:</strong> few, large enough to matter, with a recorded reason, owner and expected effect, logged before the actuals arrive.</li>
+<li><strong>How to check:</strong> forecast value added (FVA) compares the overridden forecast with the statistical forecast it replaced, over many cycles, not one lucky month.</li>
+</ul>
+<p><strong>Example (this module, HELMET @ DC-NORTH, lag-1 forecasts Jan–Dec Y3):</strong> a blanket +10% "to be safe" raises WMAPE from <strong>6.2%</strong> to <strong>10.7%</strong> and pushes the bias to <strong>+10.3%</strong>. It made the forecast worse in <strong>9</strong> months and better in <strong>3</strong>.</p>
+<p><strong>Key takeaway:</strong> override for information the model does not have, and measure every override with FVA.</p>`,
+    tip: 'Say "information the model does not have" and "measure it with FVA"; small tweaks rarely add value.' },
   { q: 'What is the right way to bring judgment into a forecast?',
-    a: 'Structure it. Domain knowledge plus statistics makes the forecast; anecdotes do not. Generate several possible explanations for an expected change, turn each into a hypothesis, and test each one independently against data before changing the number. Then record the override and its reason, and review afterwards whether it helped. Structured methods (consensus meetings with a clear owner, Delphi-style rounds) reduce the bias that loud or senior voices bring.',
+    a: `<p><strong>Structure it. The course contrasts the art of forecasting (knowledge of the market) with statistics (collecting and analysing data), and says effective forecasts combine them into unbiased forecasts that capture the predictable structure in demand history. Anecdotes are not inputs; tested hypotheses are.</strong></p>
+<ul>
+<li><strong>The wrong approach (the course's example):</strong> "we had the exact same situation last year and it worked out on its own", one remembered story accepted because it is familiar.</li>
+<li><strong>The correct approach:</strong> list all the possible explanations for an expected change, turn each into a hypothesis, and test each one independently against data.</li>
+<li><strong>Record it:</strong> the override, its reason and its expected effect, before the actuals arrive.</li>
+<li><strong>Review it:</strong> FVA of the judgment step, every cycle.</li>
+<li><strong>Weight by track record:</strong> in consensus, inputs earn their weight from past accuracy, which limits the pull of loud or senior voices.</li>
+</ul>
+<p><strong>Example (this module, KIDS-BIKE @ DC-NORTH, lag-1 WMAPE):</strong></p>
+<table>
+<tr><th>Forecast</th><th>WMAPE</th></tr>
+<tr><td>Naïve (last month)</td><td>36.0%</td></tr>
+<tr><td>Statistical (causal, knows the promotion calendar)</td><td>7.8%</td></tr>
+<tr><td>Sales input (bias +8.3%)</td><td>9.9%</td></tr>
+<tr><td>Marketing input (adds a promotion lift again)</td><td>12.2%</td></tr>
+<tr><td>Weighted consensus (50/25/25)</td><td>6.2%</td></tr>
+</table>
+<p>The blend helps at DC-NORTH, but the same blend at DC-SOUTH is worse than the statistical forecast (<strong>11.7%</strong> against <strong>8.5%</strong>). Judgment has to be measured per series, not assumed.</p>
+<p><strong>Key takeaway:</strong> domain knowledge plus statistics makes the forecast; hypotheses are tested, and every judgment step is measured.</p>`,
     tip: 'Contrast "I remember this happened last year" with a tested hypothesis.' },
   { q: 'Who are the stakeholders in a demand forecast?',
-    a: '<strong>Internal</strong>: sales or commercial teams (customer intelligence, but optimistic), marketing (promotions, launches, pricing), regions and subsidiaries (local market knowledge), finance (budget and revenue), supply chain and operations (capacity, constraints), product management (lifecycle). <strong>External</strong>: distributors and retailers (sell-through, inventory, POS), key customers (collaborative forecasts), and suppliers who need visibility. Each brings information and bias; the demand planner\'s job is to combine the information and neutralise the bias.',
+    a: `<p><strong>Internal teams (sales, marketing, regions and subsidiaries, finance, supply chain, product management) and external partners (distributors, retailers, key customers). Each brings information and a typical bias; the planner's job is to keep the information and remove the bias.</strong></p>
+<table>
+<tr><th>Stakeholder</th><th>Brings</th><th>Typical bias</th></tr>
+<tr><td>Sales / commercial</td><td>Customer plans, listings, deals</td><td>Optimistic, or sandbagging near quota time</td></tr>
+<tr><td>Marketing</td><td>Promotions, launches, pricing</td><td>Overstates campaign lift</td></tr>
+<tr><td>Regions and subsidiaries</td><td>Local market knowledge</td><td>Local priorities over the global view</td></tr>
+<tr><td>Finance</td><td>Budget, revenue targets</td><td>Pulls the forecast toward the budget</td></tr>
+<tr><td>Supply chain / operations</td><td>Capacity, lead times, constraints</td><td>Confuses constrained supply with demand</td></tr>
+<tr><td>Distributors and retailers</td><td>Sell-through, POS, channel stock</td><td>Order patterns distort true consumption</td></tr>
+<tr><td>Key customers</td><td>Collaborative forecasts</td><td>Hedging; late changes</td></tr>
+</table>
+<p><strong>Example (the course):</strong> forecasts from regions and subsidiaries, with teams contributing different shares (18%, 37% and 45% in the course's illustration), roll up into one number. The typical biases above are general practice, not from the course.</p>
+<p><strong>Key takeaway:</strong> pair every stakeholder with what they know and how they tend to bias the number.</p>`,
     tip: 'Pair each stakeholder with what they know and how they tend to bias the number.' },
   { q: 'How do budgets relate to the forecast?',
-    a: 'The <strong>forecast</strong> is the best unbiased estimate of what will happen; the <strong>budget</strong> is a financial plan with funds allocated to teams; a <strong>target</strong> is an ambition. Budgets are built from contributions of several teams and should be updated once the forecast feedback loop closes — actuals versus forecast reviewed, assumptions revised — so funds follow the latest view of demand. Forcing the forecast to equal the budget turns it into a target and destroys its value for supply.',
-    tip: 'Keep forecast, budget and target distinct — interviewers probe exactly this.' },
+    a: `<p><strong>The forecast is the best unbiased estimate of demand; the budget is a financial plan with funds allocated to teams; a target is an ambition. The course says that once the forecast feedback loop closes, budget plans are updated and funds allocated accordingly: the budget follows the forecast, not the other way round.</strong></p>
+<table>
+<tr><th></th><th>Forecast</th><th>Budget</th><th>Target</th></tr>
+<tr><td>What it is</td><td>Best unbiased estimate</td><td>A funded financial plan</td><td>An ambition</td></tr>
+<tr><td>Who uses it</td><td>Supply, finance, sales</td><td>Finance, team leads</td><td>Sales, management</td></tr>
+<tr><td>Judged by</td><td>Accuracy and bias</td><td>Spend against plan</td><td>Achievement</td></tr>
+</table>
+<ul>
+<li><strong>How a budget is built:</strong> from the contributions of several teams, each owning part of the total.</li>
+<li><strong>When it updates:</strong> after the forecast feedback loop closes, actuals are compared with the forecast, assumptions revised, and funds re-allocated to the latest view of demand.</li>
+<li><strong>The failure mode:</strong> forcing the forecast to equal the budget turns it into a target. Supply then plans to a wish, and bias appears that safety stock cannot absorb.</li>
+</ul>
+<p><strong>Key takeaway:</strong> keep forecast, budget and target distinct; update the budget from the forecast.</p>`,
+    tip: 'Keep forecast, budget and target distinct: interviewers probe exactly this.' },
 ];
 
 export function mount(container) {
