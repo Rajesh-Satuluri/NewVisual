@@ -139,7 +139,17 @@ window.INT3_QUESTIONS = {
     ["t04-45", "medium", "How do you add a new Spark setting or create a custom Spark profile, and roll it out?"],
     ["t04-46", "hard", "A colleague raised the memory in the default Spark param set to fix one slow pipeline. Next day the whole batch is slower. What happened, and what do you do?", "S"],
     ["t04-47", "hard", "After you moved a pipeline to the XLarge profile, its Spark job sits in Starting for a long time. Why, and what do you do?", "S"],
-    ["t04-48", "hard", "Why would a project create a custom profile for its frequent small loads with the same memory as the default but 20 shuffle partitions and broadcast joins on?", "S"]
+    ["t04-48", "hard", "Why would a project create a custom profile for its frequent small loads with the same memory as the default but 20 shuffle partitions and broadcast joins on?", "S"],
+    ["t04-49", "medium", "How does Kubernetes fit into Int3? Where do Airflow, Livy, the Spark driver pod and the executor pods each run, and who creates them?"],
+    ["t04-50", "medium", "Walk through one PySpark task's life in Kubernetes terms: Airflow task → Livy → driver pod → executor pods → pods deleted. Which log shows each stage?"],
+    ["t04-51", "hard", "What do spark.kubernetes.node.selector.orgid and app_group do? Read your log values (orgid 2, app_group pyp) and explain why a wrong value leaves a job stuck in 'starting'."],
+    ["t04-52", "hard", "spark.kubernetes.executor.request.cores vs spark.executor.cores: what is the difference, and what happens when the node pool cannot fit the request?"],
+    ["t04-53", "medium", "What are the driver pod and executor pods you see in Cluster Job Details, and why is the real Python error usually in the driver pod log rather than the task log?"],
+    ["t04-54", "medium", "What does deleteOnTermination do, why do pods disappear after a failure, and when would you set it to false?"],
+    ["t04-55", "medium", "Where does the Python environment (/opt/conda/envs/myenv1) come from, and why can't you pip install a library inside a PySpark transformer?"],
+    ["t04-56", "hard", "Scenario: 20 PySpark tasks start together at the Saturday 03:30 UTC batch start and half of them sit in 'starting' for 10 minutes. Explain it in pod and node terms, and what you would change.", "S"],
+    ["t04-57", "hard", "Scenario: a month-end run fails with 'executor lost', OOMKilled or exit code 137. How do executor memory, memory overhead and the pod memory limit relate, and what is the fix?", "S"],
+    ["t04-58", "medium", "Compare the SSIS runtime on one server with Spark on Kubernetes pods in Int3: what changes for scaling, isolation and debugging?"]
   ],
   t05: [
     ['t05-01','easy','What parameter types does Int3 support?'],

@@ -303,6 +303,19 @@ window.INT3_STRUCTURE = {
        ]
       },
       {
+       "name": "Kubernetes: where the Spark pods run",
+       "ids": [
+        "t04-49",
+        "t04-50",
+        "t04-51",
+        "t04-52",
+        "t04-53",
+        "t04-54",
+        "t04-55",
+        "t04-58"
+       ]
+      },
+      {
        "name": "Spark config: where it lives & how it is chosen",
        "ids": [
         "t04-40",
@@ -333,7 +346,9 @@ window.INT3_STRUCTURE = {
         "t04-28",
         "t04-46",
         "t04-47",
-        "t04-48"
+        "t04-48",
+        "t04-56",
+        "t04-57"
        ]
       }
      ]
