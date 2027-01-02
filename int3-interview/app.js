@@ -9,6 +9,7 @@
   var TR = window.INT3_TRANSLATOR || null;
   var OPS = window.INT3_PROJECT_OPS || null;
   var TOPSET = {}; (window.INT3_TOP || []).forEach(function (id) { TOPSET[id] = 1; });
+  var TOPN = (window.INT3_TOP || []).length, TOPL = 'Top ' + TOPN;
   var PLINES = window.INT3_PROJECT_LINES || {};
   var PROJ_OPEN = false;
   var CMPN = window.INT3_CATMPN || {};
@@ -116,7 +117,7 @@
     var html = '<div class="nav-tools"><input class="nav-filter" type="text" placeholder="Filter topics…  ( / )" aria-label="Filter topics" />' +
       '<button class="icon-btn nav-collapse-all" title="Collapse / expand all sections" aria-label="Collapse or expand all sections">⇕</button></div>' +
       '<a class="nav-link nav-search-link" data-h="search" href="#search"><span class="ic">🔎</span><span class="lbl">Search everything</span><span class="n kbd-hint">Ctrl K</span></a>' +
-      section('Start', link('home', '🏠', 'Home') + link('dashboard', '📊', 'Dashboard') + link('study', '📚', 'Study Hub', ALL.length) + link('top60', '★', 'Top 60 must-know', 60) +
+      section('Start', link('home', '🏠', 'Home') + link('dashboard', '📊', 'Dashboard') + link('study', '📚', 'Study Hub', ALL.length) + link('top60', '★', TOPL + ' must-know', TOPN) +
         link('mock', '🎯', 'Mock Interview') + link('review', '🔖', 'Marked for Review') + link('cheatsheet', '📝', 'Cheat Sheet') + link('project', '🗺️', 'Project Story') + (EKG ? link('ekg', '🧬', 'How EKG works') : '') + GUIDES.map(function (g) { return link(g.route, '🧠', g.nav); }).join('') + link('gotchas', '⚠️', 'Docs disagree & don\'t say', (GOT.conflicts.length + GOT.dontSay.length) || ''));
     groups.forEach(function (g) {
       html += section(g, byGroup[g].map(function (t) { return link(t.id, t.icon, (t.num ? t.num + ' ' : '') + t.label, (QMAP[t.id] || []).length, topicDone(t)); }).join(''));
@@ -214,7 +215,7 @@
       '<div class="qa-head" tabindex="0" role="button" aria-expanded="false">' +
       '<span class="qa-num" title="Question id ' + x.id + '">' + x.num + '</span>' +
       '<span class="qa-q">' + xrefText(esc(x.q)) + '</span>' +
-      (x.top ? '<span class="badge top" title="Top 60 must-know">★ top 60</span>' : '') + (x.sc ? '<span class="badge scen">scenario</span>' : '') + '<span class="badge ' + x.d + '">' + x.d + '</span><span class="caret">▾</span></div>' +
+      (x.top ? '<span class="badge top" title="' + TOPL + ' must-know">★ top ' + TOPN + '</span>' : '') + (x.sc ? '<span class="badge scen">scenario</span>' : '') + '<span class="badge ' + x.d + '">' + x.d + '</span><span class="caret">▾</span></div>' +
       '<div class="qa-wrap"><div class="qa-body">' +
       (showSrc ? '<div class="qa-src"><a href="#' + x.topic.id + '">' + x.topic.icon + ' ' + esc(x.topic.label) + '</a></div>' : '') +
       answerHtml(x) +
@@ -308,7 +309,7 @@
       (fixedTopic ? '' : '<select class="select" data-f="topic"><option value="all">All topics</option>' + TOPICS.map(function (t) {
         return '<option value="' + t.id + '"' + (st.topic === t.id ? ' selected' : '') + '>' + (t.num || t.id.slice(1)) + ' · ' + esc(t.label) + '</option>';
       }).join('') + '</select>') +
-      '<select class="select" data-f="type">' + [['all', 'All question types'], ['top', '★ Top 60 must-know'], ['scen', 'Scenarios only'], ['concept', 'Concepts only'], ['proj', '🏭 Has project example'], ['cmpn', '🧩 Has CATMPN example']].map(function (o) {
+      '<select class="select" data-f="type">' + [['all', 'All question types'], ['top', '★ ' + TOPL + ' must-know'], ['scen', 'Scenarios only'], ['concept', 'Concepts only'], ['proj', '🏭 Has project example'], ['cmpn', '🧩 Has CATMPN example']].map(function (o) {
         return '<option value="' + o[0] + '"' + (st.type === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
       }).join('') + '</select>' +
       (opts.reviewOnly ? '' : '<select class="select" data-f="status">' + [['all', 'Any status'], ['new', 'Not marked yet'], ['known', 'Known'], ['review', 'Review later']].map(function (o) {
@@ -388,7 +389,7 @@
         return '<option value="' + t.id + '"' + (mock.topics === t.id ? ' selected' : '') + '>' + (t.num ? t.num + ' · ' : '') + esc(t.label) + '</option>'; }).join('') + '</select>' +
       '<div class="chips" id="m-d">' + ['all', 'easy', 'medium', 'hard'].map(function (d) {
         return '<button class="chip ' + (mock.d === d ? 'active' : '') + '" data-v="' + d + '">' + (d === 'all' ? 'All levels' : d[0].toUpperCase() + d.slice(1)) + '</button>'; }).join('') + '</div>' +
-      '<select class="select" id="m-type">' + [['all', 'All question types'], ['top', '★ Top 60 must-know'], ['scen', 'Scenarios only'], ['concept', 'Concepts only'], ['proj', '🏭 Has project example'], ['cmpn', '🧩 Has CATMPN example']].map(function (o) {
+      '<select class="select" id="m-type">' + [['all', 'All question types'], ['top', '★ ' + TOPL + ' must-know'], ['scen', 'Scenarios only'], ['concept', 'Concepts only'], ['proj', '🏭 Has project example'], ['cmpn', '🧩 Has CATMPN example']].map(function (o) {
         return '<option value="' + o[0] + '"' + (mock.type === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
       '<button class="btn primary" id="m-start">Start new round</button></div>' +
       '<div id="mock-card"></div>';
@@ -452,7 +453,7 @@
     });
     ALL.forEach(function (x) {
       var a = ANS[x.id] || {};
-      SIDX.push({ type: x.sc ? 'Scenario' : 'Question', icon: x.topic.icon, title: x.q, sub: x.topic.label + ' · ' + x.d + (x.top ? ' · top 60' : ''),
+      SIDX.push({ type: x.sc ? 'Scenario' : 'Question', icon: x.topic.icon, title: x.q, sub: x.topic.label + ' · ' + x.d + (x.top ? ' · top ' + TOPN : ''),
         body: plain(a.s) + ' ' + plain(a.a) + ' ' + plain(PLINES[x.id] || '') + ' ' + plain(CMPN[x.id] || '') + ' ' + plain(a.tip), hash: '#' + x.topic.id + '?open=' + x.id });
     });
     if (TR) TR.groups.forEach(function (g) { g.rows.forEach(function (r) {
@@ -614,7 +615,7 @@
       '<div class="db-legend"><span><i class="k"></i>Known ' + known + '</span><span><i class="r"></i>Review ' + review + '</span><span><i class="n"></i>Not marked ' + fresh + '</span></div></div>' +
       '<div class="db-panel"><h3>By area</h3>' + groups.map(function (g) { var t0 = TOPICS.filter(function (t) { return t.group === g; })[0]; return bar(esc(g), bucket(gl[g]), '#' + t0.id); }).join('') + '</div></div>' +
       '<div class="section-h">At a glance</div><div class="db-stats">' +
-      stat(top.got + '/' + top.total, 'Top 60 known', top.pct + '%') + stat(known, 'Known') + stat(review, 'To review') + stat(scen.got + '/' + scen.total, 'Scenarios known', scen.pct + '%') + stat(pj.got + '/' + pj.total, '🏭 Project examples known', pj.pct + '%') +
+      stat(top.got + '/' + top.total, TOPL + ' known', top.pct + '%') + stat(known, 'Known') + stat(review, 'To review') + stat(scen.got + '/' + scen.total, 'Scenarios known', scen.pct + '%') + stat(pj.got + '/' + pj.total, '🏭 Project examples known', pj.pct + '%') +
       stat(diffs[2].b.got + '/' + diffs[2].b.total, 'Hard known', diffs[2].b.pct + '%') +
       stat(mockAll, 'Mock answers', mockAll ? Math.round(mockGot / mockAll * 100) + '% got it' : 'none yet') +
       stat(streak, 'Day streak', activeDays + ' active day' + (activeDays === 1 ? '' : 's')) + '</div>' +
@@ -625,7 +626,7 @@
       '<div class="db-panel"><h3>🎚️ By level and type</h3>' + diffs.map(function (x) { return bar(x.d[0].toUpperCase() + x.d.slice(1), x.b); }).join('') +
       bar('Scenario questions', scen) + bar('Concept questions', conc) + '</div></div>' +
       '<div class="db-grid2"><div class="db-panel"><h3>▶ Recommended next</h3>' +
-      (top.got < top.total ? '<a class="db-next" href="#top60"><span class="ic">★</span><span class="b"><span class="t">Top 60 must-know</span><span class="d">' + top.got + ' of ' + top.total + ' known. Cover these before anything else.</span></span><span class="ar">→</span></a>' : '') +
+      (top.got < top.total ? '<a class="db-next" href="#top60"><span class="ic">★</span><span class="b"><span class="t">' + TOPL + ' must-know</span><span class="d">' + top.got + ' of ' + top.total + ' known. Cover these before anything else.</span></span><span class="ar">→</span></a>' : '') +
       (started ? '<a class="db-next" href="#' + started.t.id + '"><span class="ic">' + started.t.icon + '</span><span class="b"><span class="t">Finish: ' + esc(started.t.label) + '</span><span class="d">' + started.b.got + ' of ' + started.b.total + ' known. You have already started this one.</span></span><span class="ar">→</span></a>' : '') +
       (next && (!started || next.t.id !== started.t.id) ? '<a class="db-next" href="#' + next.t.id + '"><span class="ic">' + next.t.icon + '</span><span class="b"><span class="t">' + esc(next.t.label) + '</span><span class="d">Your lowest topic: ' + next.b.got + ' of ' + next.b.total + ' known.</span></span><span class="ar">→</span></a>' : '') +
       (review ? '<a class="db-next" href="#review"><span class="ic">🔖</span><span class="b"><span class="t">Go through your review list</span><span class="d">' + review + ' question' + (review === 1 ? '' : 's') + ' marked “Review later”.</span></span><span class="ar">→</span></a>' : '') +
@@ -893,7 +894,7 @@
       var oq = params.open && BY_ID[params.open], tgt = oq ? oq.topic.id : REDIRECT[h];
       if (tgt) { location.replace('#' + tgt + (params.open ? '?open=' + params.open : '')); return; }
     }
-    var titles = { dashboard: 'Dashboard', search: 'Search everything', home: 'Home', study: 'Study Hub', mock: 'Mock Interview', review: 'Marked for Review', cheatsheet: 'Cheat Sheet', project: 'Project Story', ekg: 'How EKG works', mental: 'o9 model: mental map', mental7: 'IBPL & rules: mental map', top60: 'Top 60 must-know', gotchas: 'Docs disagree & don\'t say' };
+    var titles = { dashboard: 'Dashboard', search: 'Search everything', home: 'Home', study: 'Study Hub', mock: 'Mock Interview', review: 'Marked for Review', cheatsheet: 'Cheat Sheet', project: 'Project Story', ekg: 'How EKG works', mental: 'o9 model: mental map', mental7: 'IBPL & rules: mental map', top60: TOPL + ' must-know', gotchas: 'Docs disagree & don\'t say' };
     if (t) {
       viewList({ topic: t, tag: t.group + ' · Topic ' + (t.num || t.id.slice(1)), title: t.icon + ' ' + t.label,
         sub: (QMAP[t.id] || []).length + ' questions in this topic.' });
@@ -903,8 +904,8 @@
         sub: 'Every interview question in one place. Filter by level, topic, your status or a keyword.' });
       $('#topbar-title').textContent = titles.study;
     } else if (h === 'top60') {
-      viewList({ topOnly: true, tag: '★ Start here', title: 'Top 60 must-know',
-        sub: 'The 60 questions most likely to come up. If you only have a day or two, learn these first, then move on to the scenarios in your project topics.' });
+      viewList({ topOnly: true, tag: '★ Start here', title: TOPL + ' must-know',
+        sub: 'The ' + TOPN + ' questions to cover before the interview: the original 60 most likely questions plus picks so that every topic you have studied is represented. Learn these first, then the scenarios in your project topics.' });
       $('#topbar-title').textContent = titles.top60;
     } else if (h === 'gotchas') { viewGotchas(); $('#topbar-title').textContent = titles.gotchas;
     } else if (h === 'review') {
