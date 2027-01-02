@@ -35,6 +35,9 @@ jobs:
       - name: Unit tests (node --test — sim engine + data logic)
         run: node scripts/test.mjs
 
+      - name: Interview answer structure (IQ-STANDARD.md, blocking)
+        run: node scripts/iq-depth-report.mjs
+
       - name: Headless smoke sweep (best-effort)
         continue-on-error: true
         run: |

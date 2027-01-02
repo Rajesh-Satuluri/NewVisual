@@ -12,6 +12,7 @@ import { DP_INTERVIEW, DP_QUESTION_COUNT } from '../data/dp-interview-bank.js';
 import { MODULES } from '../components/nav.js';
 import { DP_MODULES } from '../components/dp-curriculum.js';
 import { keyFor } from '../components/iq-overrides.js';
+import { IQ_LEVELS, ratedLevel } from '../data/iq-levels.js';
 
 const sets = [
   ['supply', supplyRows, INTERVIEW, QUESTION_COUNT, MODULES],
@@ -29,8 +30,7 @@ for (const [name, rowsOf, bank, count, mods] of sets) {
       assert.ok(r, `${e.moduleId}:${i}`);
       assert.equal(r.q, qq.q); assert.equal(r.a, qq.a);
       assert.ok(LEVELS.includes(r.level));
-      const m = mods.find(x => x.id === e.moduleId);
-      if (m) assert.equal(r.level, levelOf(m.level));
+      assert.equal(r.level, ratedLevel(e.moduleId, i), `${e.moduleId}:${i} uses its own rating`);
     });
   });
 
@@ -55,4 +55,15 @@ test('levels map from module levels; unknown defaults to medium', () => {
   assert.equal(levelOf('Core'), 'medium');
   assert.equal(levelOf('Advanced'), 'hard');
   assert.equal(levelOf(undefined), 'medium');
+});
+
+test('every interview question has exactly one difficulty rating', () => {
+  const banks = [...INTERVIEW, ...DP_INTERVIEW];
+  assert.deepEqual(Object.keys(IQ_LEVELS).sort(), banks.map(e => e.moduleId).sort(), 'one rating string per module, no strays');
+  for (const e of banks) {
+    assert.match(IQ_LEVELS[e.moduleId], /^[emh]+$/, e.moduleId);
+    assert.equal(IQ_LEVELS[e.moduleId].length, e.questions.length, `${e.moduleId}: one letter per question — re-rate after adding or removing a question`);
+  }
+  const all = banks.flatMap(e => [...IQ_LEVELS[e.moduleId]]);
+  for (const c of 'emh') assert.ok(all.includes(c), `some questions are rated ${c}`);
 });

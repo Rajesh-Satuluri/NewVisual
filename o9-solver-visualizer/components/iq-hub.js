@@ -15,7 +15,8 @@ import { cloud } from './cloudsync.js';
 
 export const LEVELS = ['easy', 'medium', 'hard'];
 const LEVEL_ORDER = { easy: 0, medium: 1, hard: 2 };
-// A question's level follows its module's level in the curriculum.
+// Each question's level comes from data/iq-levels.js; levelOf maps a module's
+// curriculum level and is only the fallback for an unrated question.
 export const LEVEL_OF = { Beginner: 'easy', Core: 'medium', Advanced: 'hard' };
 export const levelOf = lvl => LEVEL_OF[lvl] || 'medium';
 
