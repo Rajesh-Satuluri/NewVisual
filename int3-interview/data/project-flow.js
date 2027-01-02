@@ -10,9 +10,9 @@ window.INT3_PROJECT_FLOW = {
   ],
   rows: [
     { k: 'pre', layer: 'ctl', name: 'Before the pull', lvl: 'L00–L05',
-      sub: 'Scheduler → polling → signal check → IN_Queries param',
-      items: ['CAT_Weekly_Batch_Scheduler', 'CAT_Weekly_Signal_Table_Check', 'CAT_Weekly_Update_IN_Queries_Param'],
-      trig: 'CAT_Weekly_Batch_Scheduler runs on cron <code>30 3 * * 6</code> (Saturday 03:30 UTC). Polling waits for Snowflake, the signal check confirms the feeds were refreshed, and the query-param step writes the 24 view queries into <code>CAT_Weekly_Batch.IN_Queries</code>.' },
+      sub: 'Scheduler → polling → config-port check → batch start → signal check → IN_Queries param',
+      items: ['CAT_Weekly_Batch_Scheduler', 'CAT_Weekly_Batch_Polling_Start', 'CAT_Weekly_CheckStatusOfBatches', 'CAT_Weekly_TriggerOrWaitOrAbort', 'CAT_Weekly_Config_Port_Start', 'Weekly_ConfigPort_CheckStatus_1', 'Weekly_ConfigPort_TriggerOrWaitOrAbort', 'CAT_Weekly_Batch_Start', 'CAT_Weekly_BatchInitSteps', 'CAT_Weekly_Signal_Table_Check', 'CAT_Update_Monthly_Flag', 'CAT_Weekly_Update_IN_Queries_Param'],
+      trig: '<ol><li><code>CAT_Weekly_Batch_Scheduler</code> runs on cron <code>30 3 * * 6</code> (Saturday 03:30 UTC) → <code>CAT_Weekly_Batch_Polling_Start</code> → <code>CAT_Weekly_CheckStatusOfBatches</code> (is another batch running?).</li><li><code>CAT_Weekly_TriggerOrWaitOrAbort</code> either re-polls (ExecuteAPI → CheckStatusOfBatches) or, when the way is clear, calls <code>CAT_Weekly_Config_Port_Start</code>.</li><li>The config-port steps check whether a configuration refresh is in progress; <code>Weekly_ConfigPort_CheckStatus_1</code> or <code>Weekly_ConfigPort_TriggerOrWaitOrAbort</code> then calls <code>CAT_Weekly_Batch_Start</code> through ExecuteAPI (it has a Manual schedule).</li><li>After the init steps, the signal check confirms the Snowflake feeds were refreshed, and <code>CAT_Weekly_Update_IN_Queries_Param</code> (waits for ALL: signal check + monthly flag) writes the 24 view queries into <code>CAT_Weekly_Batch.IN_Queries</code>.</li></ol>' },
     { k: 'work', layer: 'in', name: 'CAT_Weekly_SNF_IN_Pull', lvl: 'L06', sub: 'Iterates over 24 Snowflake views → parquet in EKG/EKG_IN',
       trig: 'Success of <code>CAT_Weekly_Update_IN_Queries_Param</code>. One pipeline, run once per view by its iterator (<code>IN_SNF_Pull_List</code>).' },
     { k: 'cp', layer: 'ctl', name: 'CAT_FlowControl_IN_Start', lvl: 'L07',

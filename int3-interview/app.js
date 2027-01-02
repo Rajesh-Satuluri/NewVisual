@@ -9,6 +9,8 @@
   var TR = window.INT3_TRANSLATOR || null;
   var OPS = window.INT3_PROJECT_OPS || null;
   var PFLOW = window.INT3_PROJECT_FLOW || null;
+  var FFLOW = window.INT3_FREQ_FLOW || null, FPIPES = window.INT3_FLOW_PIPES || {};
+  var FLOWS = [PFLOW ? { key: 'weekly', label: 'Weekly batch', icon: '📅', F: PFLOW } : null, FFLOW ? { key: 'frequent', label: 'Frequent batch', icon: '⏱️', F: FFLOW } : null].filter(Boolean);
   var TOPSET = {}; (window.INT3_TOP || []).forEach(function (id) { TOPSET[id] = 1; });
   var TOPN = (window.INT3_TOP || []).length, TOPL = 'Top ' + TOPN;
   var PLINES = window.INT3_PROJECT_LINES || {};
@@ -119,7 +121,7 @@
       '<button class="icon-btn nav-collapse-all" title="Collapse / expand all sections" aria-label="Collapse or expand all sections">⇕</button></div>' +
       '<a class="nav-link nav-search-link" data-h="search" href="#search"><span class="ic">🔎</span><span class="lbl">Search everything</span><span class="n kbd-hint">Ctrl K</span></a>' +
       section('Start', link('home', '🏠', 'Home') + link('dashboard', '📊', 'Dashboard') + link('study', '📚', 'Study Hub', ALL.length) + link('top60', '★', TOPL + ' must-know', TOPN) +
-        link('mock', '🎯', 'Mock Interview') + link('review', '🔖', 'Marked for Review') + link('cheatsheet', '📝', 'Cheat Sheet') + link('project', '🗺️', 'Project Story') + (EKG ? link('ekg', '🧬', 'How EKG works') : '') + GUIDES.map(function (g) { return link(g.route, '🧠', g.nav); }).join('') + link('gotchas', '⚠️', 'Docs disagree & don\'t say', (GOT.conflicts.length + GOT.dontSay.length) || ''));
+        link('mock', '🎯', 'Mock Interview') + link('review', '🔖', 'Marked for Review') + link('cheatsheet', '📝', 'Cheat Sheet') + link('project', '🗺️', 'Project Story') + (FLOWS.length ? link('flows', '🔀', 'Batch flows') : '') + (EKG ? link('ekg', '🧬', 'How EKG works') : '') + GUIDES.map(function (g) { return link(g.route, '🧠', g.nav); }).join('') + link('gotchas', '⚠️', 'Docs disagree & don\'t say', (GOT.conflicts.length + GOT.dontSay.length) || ''));
     groups.forEach(function (g) {
       html += section(g, byGroup[g].map(function (t) { return link(t.id, t.icon, (t.num ? t.num + ' ' : '') + t.label, (QMAP[t.id] || []).length, topicDone(t)); }).join(''));
     });
@@ -565,11 +567,12 @@
       Object.keys(OPS.layers || {}).forEach(function (k) { (OPS.layers[k].failures || []).forEach(function (f) { addEntry({ type: 'Project', icon: '🗺️', title: k + ' layer failure: ' + txt(f.symptom), body: deepTxt([f.cause, f.look, f.fix]), hash: '#project?at=px-arch' }); }); });
       Object.keys(OPS.batches || {}).forEach(function (k) { addEntry({ type: 'Project', icon: '🗺️', title: k + ' batch: what to watch', body: deepTxt(OPS.batches[k]), hash: '#project?at=px-batches' }); });
     }
-    if (PFLOW) {
-      addEntry({ type: 'Project', icon: '🔀', title: 'Weekly batch flow: Snowflake pull → LSU load', body: deepTxt([PFLOW.intro, PFLOW.notes, PFLOW.example]), hash: '#project?at=px-wflow' });
+    FLOWS.forEach(function (f) {
+      var base = '#flows?b=' + f.key, lab = f.key === 'weekly' ? 'Weekly' : 'Frequent';
+      addEntry({ type: 'Project', icon: '🔀', title: lab + ' batch flow (diagram)', body: deepTxt([f.F.intro, f.F.notes, f.F.example]), hash: base });
       (function walk(rows) { rows.forEach(function (r) { if (r.lanes) r.lanes.forEach(function (l) { walk(l.rows); });
-        else addEntry({ type: 'Project', icon: '🔀', title: 'Weekly flow · ' + txt(r.name), body: deepTxt([r.sub || '', r.items || [], r.trig || '']), hash: '#project?at=px-wflow' }); }); })(PFLOW.rows);
-    }
+        else addEntry({ type: 'Project', icon: '🔀', title: lab + ' flow · ' + txt(r.name), body: deepTxt([r.sub || '', r.items || [], r.trig || '', r.steps || []]), hash: base + '&at=' + wfSlug(r.name) }); }); })(f.F.rows);
+    });
     GUIDES.forEach(function (G) {
       G.chapters.forEach(function (c, i) {
         addEntry({ type: 'Guide', icon: '🧠', title: 'M' + G.module + ' map ' + i + ' · ' + txt(c.title), sub: G.nav,
@@ -1011,35 +1014,80 @@
     return '<div class="table-wrap"><table><tr>' + t.cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>' +
       t.rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
   }
+  function wfSlug(x) { return 'wf-' + String(x).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60); }
+  function wfTrig(p) {
+    var t = p.t || {};
+    if (t.k === 'cron') return '⏰ Timer <code>' + esc(t.v) + '</code> UTC';
+    if (t.k === 'ev') return (t.up.length > 1 ? '<b>ALL</b> of: ' : 'Success of ') + t.up.map(function (u) { return '<code>' + esc(u) + '</code>'; }).join(', ');
+    return 'Manual' + (p.api && p.api.length ? ', called by ExecuteAPI from ' + p.api.map(function (u) { return '<code>' + esc(u) + '</code>'; }).join(', ') : '');
+  }
+  function wfPipes(n) {
+    var seen = {}, names = [];
+    [n.name].concat(n.items || []).forEach(function (x) { (String(x).match(/[A-Za-z0-9_]+/g) || []).forEach(function (tok) { if (FPIPES[tok] && !seen[tok]) { seen[tok] = 1; names.push(tok); } }); });
+    if (!names.length) return '';
+    return '<div class="wf-pl"><b class="lbl">Pipelines in this box (' + names.length + ')</b><div class="table-wrap"><table><tr><th>Pipeline</th><th>Starts when</th><th>Steps</th></tr>' +
+      names.map(function (nm) {
+        var p = FPIPES[nm], cnt = {};
+        p.st.forEach(function (x) { cnt[x[1]] = (cnt[x[1]] || 0) + 1; });
+        var types = Object.keys(cnt).map(function (k) { return '<span class="wf-ty wf-ty-' + k.toLowerCase() + '">' + esc(k) + (cnt[k] > 1 ? ' ×' + cnt[k] : '') + '</span>'; }).join('');
+        return '<tr><td><code>' + esc(nm) + '</code><div class="wf-meta">' + esc(p.g || '') + ' · ' + esc(p.ds) + (p.it ? ' · 🔁 iterates <code>' + esc(p.it) + '</code>' : '') + (p.sk ? ' · <span class="wf-skip">SKIPPED</span>' : '') + '</div></td>' +
+          '<td>' + wfTrig(p) + '</td><td>' + types + (p.st.length ? '<details class="wf-steps"><summary>' + p.st.length + ' step' + (p.st.length > 1 ? 's' : '') + '</summary><ol>' + p.st.map(function (x) { return '<li><code>' + esc(x[0]) + '</code> <span class="muted">' + esc(x[1]) + '</span></li>'; }).join('') + '</ol></details>' : '') + '</td></tr>';
+      }).join('') + '</table></div></div>';
+  }
   function wfNode(n) {
     if (n.k === 'split') {
-      return '<div class="wf-split">' + n.lanes.map(function (l) {
+      return '<div class="wf-split" style="--lanes:' + n.lanes.length + '">' + n.lanes.map(function (l) {
         return '<div class="wf-lane"><div class="wf-lane-h">' + l.title + '</div>' + l.rows.map(function (r, i) { return (i ? '<div class="wf-arr"></div>' : '') + wfNode(r); }).join('') + '</div>';
       }).join('') + '</div>';
     }
     var items = n.items && n.items.length ? '<div class="wf-items">' + n.items.map(function (x) { return '<span class="wf-chip">' + esc(x) + '</span>'; }).join('') + '</div>' : '';
     var steps = n.steps ? '<div class="wf-pat">' + n.steps.map(function (st, i) { return (i ? '<span class="wf-pa">→</span>' : '') + '<span class="wf-ps wf-' + st[0] + '">' + st[1] + '</span>'; }).join('') + '</div>' : '';
-    var fam = n.steps && items ? '<div class="wf-fam-h">Fact families</div>' : '';
-    return '<details class="wf-node wf-k-' + n.k + ' wf-' + n.layer + '"><summary>' +
+    return '<details class="wf-node wf-k-' + n.k + ' wf-' + n.layer + '" id="' + wfSlug(n.name) + '"><summary>' +
       (n.k === 'gate' ? '<span class="wf-all">ALL</span>' : '') +
       '<span class="wf-name">' + esc(n.name) + '</span>' + (n.lvl ? '<span class="wf-lvl">' + esc(n.lvl) + '</span>' : '') +
       (n.sub ? '<span class="wf-sub">' + n.sub + '</span>' : '') + '</summary>' +
-      steps + fam + items + (n.trig ? '<div class="wf-trig"><b class="lbl">Starts when</b>' + n.trig + '</div>' : '') + '</details>';
+      steps + (n.steps && items ? '<div class="wf-fam-h">Shown for Set1 / per family</div>' : '') + (n.steps ? '' : items) +
+      (n.trig ? '<div class="wf-trig"><b class="lbl">How it starts</b>' + n.trig + '</div>' : '') + wfPipes(n) + '</details>';
   }
-  function viewFlow(F) {
-    return '<div class="section-h" id="px-wflow">Weekly batch flow: Snowflake pull → LSU load</div><p class="px-intro">' + F.intro + '</p>' +
+  function wfDiagram(F) {
+    return '<p class="px-intro">' + F.intro + '</p>' +
       '<div class="wf-legend">' + F.legend.map(function (l) { return '<span class="wf-lg wf-' + l[0] + '"><i></i>' + l[1] + '</span>'; }).join('') +
       '<button type="button" class="btn small wf-toggle">Expand all</button></div>' +
       '<div class="wf">' + F.rows.map(function (r, i) { return (i ? '<div class="wf-arr"></div>' : '') + wfNode(r); }).join('') + '</div>' +
       '<div class="px-sub">' + esc(F.example.title) + '</div><div class="wf-ex">' + F.example.steps.map(function (s, i) {
         return (i ? '<span class="wf-pa">→</span>' : '') + '<span class="wf-ps wf-' + s[0] + '">' + esc(s[1]) + '</span>'; }).join('') + '</div>' +
-      '<div class="cheat"><ul class="wf-notes">' + F.notes.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' +
+      '<div class="cheat"><h3>Reading this flow</h3><ul class="wf-notes">' + F.notes.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' +
       (F.ids && F.ids.length ? '<div class="g-qs">' + qLinks(F.ids) + '</div>' : '') + '</div>';
+  }
+  function viewFlows(bkey) {
+    var cur = FLOWS.filter(function (f) { return f.key === bkey; })[0] || FLOWS[0];
+    if (!cur) { view.innerHTML = '<div class="empty">Batch flows not available.</div>'; return; }
+    var cmp = [
+      ['Runs', 'Saturday 03:30 UTC (<code>30 3 * * 6</code>)', 'Every 4 hours at :10 UTC (<code>10 */4 * * *</code>)'],
+      ['Scope', 'All 24 Snowflake views: dimensions, facts, KPIs', 'Dealer Inventory and Dealer Open PO only'],
+      ['Which dealers', 'All', 'Only dealers in the signal table since the last run (net change)'],
+      ['Layers', 'IN → ODM → LSU, plus LSD last-run copies', 'Merged IN/ODM steps → LSU, with LSD net-change tables'],
+      ['Order enforced by', 'Event schedules + <code>CAT_FlowControl_*</code> checkpoints (ALL gates)', 'Event schedules + Conditional steps that call the next pipeline via ExecuteAPI'],
+      ['Tenant procedures', 'Post-load procedure sets after the load', '5 parallel procedure sets, looped over dealer groups, only for changed parts'],
+      ['Size', '426 pipelines in the chain (L00–L36)', '94 pipelines in the chain (L00–L20)'],
+      ['Can end early', 'Polling abort; a failed gate stops the chain', 'Polling abort, no dealers, or no dealer list for the procedures']
+    ];
+    var h = '<div class="hero"><div class="hero-tag">My Project · Batch orchestration</div><h1>Batch flows</h1><p>How the Weekly and Frequent batches actually run, box by box: what starts each pipeline, which ones wait for ALL of a group, and what every box contains. Traced from the Event schedules, Conditional steps and ExecuteAPI calls in the workspace backup.</p></div>' +
+      '<div class="section-h">At a glance</div><div class="table-wrap"><table class="wf-cmp"><tr><th></th><th>📅 Weekly</th><th>⏱️ Frequent</th></tr>' + cmp.map(function (r) { return '<tr><td><b>' + r[0] + '</b></td><td>' + r[1] + '</td><td>' + r[2] + '</td></tr>'; }).join('') + '</table></div>' +
+      '<div class="cheat-grid"><div class="cheat"><h3>How to read the boxes</h3><ul class="wf-notes"><li><b>Arrow</b> = the lower pipeline has an Event schedule on the upper one ("start on success"). Nothing on a canvas links pipelines.</li><li><b>Red box with ALL</b> = waits for every upstream pipeline (SSIS: AND constraints), or a Conditional that decides the branch.</li><li><b>Dashed pill</b> = a checkpoint: a one-line Python pipeline that exists only so others can wait on one name.</li><li><b>Side-by-side panels</b> run in parallel.</li></ul></div>' +
+      '<div class="cheat"><h3>Inside each box</h3><ul class="wf-notes"><li><b>How it starts</b>: the trigger in plain words.</li><li><b>Pipelines in this box</b>: folder, data store (o9DataLake = Spark, GraphCube = tenant), exact trigger, iterator, and every step with its type.</li><li>Pipelines with a Manual schedule show <b>which ExecuteAPI step calls them</b>, the link you won\'t see in Scheduling Info.</li></ul></div></div>' +
+      '<nav class="wf-tabs">' + FLOWS.map(function (f) { return '<a href="#flows?b=' + f.key + '" class="wf-tab' + (f === cur ? ' on' : '') + '">' + f.icon + ' ' + f.label + '</a>'; }).join('') + '</nav>' +
+      '<div class="section-h" id="wf-top">' + cur.icon + ' ' + esc(cur.label) + '</div>' + wfDiagram(cur.F);
+    view.innerHTML = h;
+    view.querySelectorAll('.wf-toggle').forEach(function (b) { b.addEventListener('click', function () {
+      var nodes = view.querySelectorAll('.wf details.wf-node'), open = b.textContent === 'Expand all';
+      nodes.forEach(function (d) { d.open = open; }); b.textContent = open ? 'Collapse all' : 'Expand all';
+    }); });
   }
   function viewProject() {
     if (!PROJ) { view.innerHTML = '<div class="empty">Project story not available.</div>'; return; }
     var P = PROJ, X = PX || {}, J = X.journey, D = X.decisions, A = X.anatomy, L = X.ladder;
-    var secs = [['px-pitch', 'Pitch'], ['px-arch', 'Architecture'], J ? ['px-journey', 'Follow one record'] : null, ['px-batches', 'Batches'], PFLOW ? ['px-wflow', 'Weekly flow'] : null,
+    var secs = [['px-pitch', 'Pitch'], ['px-arch', 'Architecture'], J ? ['px-journey', 'Follow one record'] : null, ['px-batches', 'Batches'], FLOWS.length ? ['px-wflow', 'Batch flows'] : null,
       D ? ['px-decisions', 'Design decisions'] : null, ['px-rules', 'Business rules'], A ? ['px-anatomy', 'Read a transformer'] : null,
       ['px-recovery', 'If a batch fails'], OPS ? ['px-ops', 'Production view'] : null, L ? ['px-ladder', 'Follow-up ladder'] : null].filter(Boolean);
     var h = '<div class="hero"><div class="hero-tag">My Project · How to explain it</div><h1>Project Story</h1><p>' + esc(P.intro) + '</p></div>' +
@@ -1074,7 +1122,10 @@
       return '<div class="cheat batch-' + b.color + '"><h3>' + esc(b.name) + ' <span class="when">' + esc(b.when) + '</span></h3><ol>' + b.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
         (ob ? (ob.watch ? '<div class="px-note">👀 ' + ob.watch + '</div>' : '') + (ob.ids && ob.ids.length ? '<div class="g-qs">' + qLinks(ob.ids) + '</div>' : '') : '') + '</div>';
     }).join('') + '</div>';
-    if (PFLOW) h += viewFlow(PFLOW);
+    if (FLOWS.length) {
+      h += '<div class="section-h" id="px-wflow">Batch flows</div><p class="px-intro">The full box-by-box flow of each batch, with what starts every pipeline, is on its own page.</p><div class="cheat-grid">' +
+        FLOWS.map(function (f) { return '<a class="cheat wf-card" href="#flows?b=' + f.key + '"><h3>' + f.icon + ' ' + esc(f.label) + ' flow →</h3><div class="muted">' + (f.key === 'weekly' ? 'Saturday 03:30 UTC · Snowflake pull → 24 IN → dimension ODM → dimension LSU → fact ODM → fact LSU → KPIs → procedures' : 'Every 4 hours · polling → signal check → inventory + open PO pull → net-change LSU → 5 parallel procedure sets') + '</div></a>'; }).join('') + '</div>';
+    }
     // decisions
     if (D) {
       h += '<div class="section-h" id="px-decisions">Design decisions &amp; trade-offs</div><p class="px-intro">The question behind most experienced-level follow-ups: why was it built this way, and what did it cost?</p><div class="px-dec">' +
@@ -1274,8 +1325,9 @@
       fav = String(guide.module); col = TAB_COLORS[(+guide.module) % TAB_COLORS.length];
     } else {
       var names = { top60: '★ ' + TOPL, study: 'Study Hub', review: '🔖 Review list', dashboard: 'Dashboard', mock: 'Mock interview',
-        cheatsheet: 'Cheat sheet', project: 'Project story', ekg: 'EKG guide', gotchas: 'Gotchas', home: 'Home' };
-      var favs = { top60: '★', review: '🔖', search: '🔍', dashboard: '▦', mock: '🎤', project: 'P', ekg: 'E' };
+        cheatsheet: 'Cheat sheet', project: 'Project story', ekg: 'EKG guide', gotchas: 'Gotchas', home: 'Home',
+        flows: params.b === 'frequent' ? '⏱️ Frequent flow' : '📅 Weekly flow' };
+      var favs = { top60: '★', review: '🔖', search: '🔍', dashboard: '▦', mock: '🎤', project: 'P', ekg: 'E', flows: 'F' };
       title = h === 'search' ? '🔍 ' + (params.q ? '"' + params.q + '"' : 'Search') : (names[h] || 'Home');
       fav = favs[h] || '⌂';
       col = h === 'top60' ? '#F59E0B' : TAB_COLORS[0];
@@ -1318,6 +1370,7 @@
     } else if (h === 'mock') { viewMock(); $('#topbar-title').textContent = titles.mock; }
     else if (h === 'cheatsheet') { viewCheat(); $('#topbar-title').textContent = titles.cheatsheet; }
     else if (h === 'project') { viewProject(); $('#topbar-title').textContent = titles.project; }
+    else if (h === 'flows' && FLOWS.length) { viewFlows(params.b); $('#topbar-title').textContent = 'Batch flows'; }
     else if (h === 'ekg' && EKG) { viewEkg(); $('#topbar-title').textContent = titles.ekg; }
     else if (GUIDES.some(function (g) { return g.route === h; })) { var gg = GUIDES.filter(function (g) { return g.route === h; })[0]; viewMental(gg, params.c); $('#topbar-title').textContent = gg.nav; }
     else { viewHome(); h = 'home'; $('#topbar-title').textContent = titles.home; }
