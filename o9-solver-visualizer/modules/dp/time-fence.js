@@ -56,13 +56,53 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'What are time fences and why do you need them?',
-    a: 'Time fences divide the horizon by how much the plan may still change. Inside the <strong>demand time fence</strong> (the frozen zone) the plan is fixed: materials are bought, capacity is booked, changes are rejected or need senior approval. Between the demand and the <strong>planning time fence</strong> (the slushy zone) changes are allowed within limits — a tolerance, available capacity, or a planner\'s sign-off. Beyond the planning fence (the liquid zone) the new forecast flows straight in. Without fences every forecast revision ripples into production and purchasing, causing nervousness, expediting and cost; with them, the forecast can keep improving where the supply chain can still react.',
+    a: `<p><strong>The course describes time fences as rules that allow educated, realistic changes to the master production schedule after it has been released. They divide the horizon by how much the plan may still change: frozen inside the demand time fence, changeable within limits up to the planning time fence, and open beyond it.</strong></p>
+<table>
+<tr><th>Zone</th><th>Where</th><th>Rule</th></tr>
+<tr><td>Frozen</td><td>Inside the demand time fence (DTF)</td><td>Plan fixed: materials bought, capacity booked; changes rejected or need senior approval</td></tr>
+<tr><td>Slushy</td><td>Between the DTF and the planning time fence (PTF)</td><td>Changes allowed within limits: a tolerance, available capacity, a planner's sign-off</td></tr>
+<tr><td>Liquid</td><td>Beyond the PTF</td><td>The new forecast flows straight in</td></tr>
+</table>
+<ul>
+<li><strong>Why:</strong> without fences, every forecast revision ripples into production and purchasing: nervousness, expediting and cost.</li>
+<li><strong>Policy:</strong> the course stresses that rules inside the demand time fence must be enforced and that everyone, including the master scheduler, knows about changes made there.</li>
+</ul>
+<p><strong>Example (this module: frozen for 2 months, slushy until month 5, ±10% tolerance; the forecast asks for +30% everywhere):</strong></p>
+<table>
+<tr><th>Month</th><th>Previous plan</th><th>Asked</th><th>New plan</th></tr>
+<tr><td>M1 (frozen)</td><td>104.7</td><td>136.2</td><td>104.7 (rejected)</td></tr>
+<tr><td>M4 (slushy)</td><td>225.8</td><td>293.5</td><td>248.3 (capped at +10%)</td></tr>
+<tr><td>M8 (liquid)</td><td>277.0</td><td>360.1</td><td>360.1 (accepted)</td></tr>
+</table>
+<p><strong>Key takeaway:</strong> three zones, two fences, and the forecast keeps improving where supply can still react.</p>`,
     tip: 'Use the three zone names plus DTF/PTF, and tie fence length to lead times.' },
   { q: 'How would you decide where to set the fences?',
-    a: 'From lead times and the cost of change. The frozen zone usually covers the shortest horizon in which changes are physically impossible or very expensive — final assembly and committed purchase orders. The planning fence covers the cumulative lead time of the critical path, the period in which materials and capacity can still be adjusted at a cost. Then tune with data: how often near-term changes happened, what they cost, and how accurate the forecast is at each lag. A product with flexible, short-lead-time supply can live with short fences; a long-lead, capacity-constrained one needs longer ones.',
-    tip: 'Mention cumulative lead time and "cost of change" — fences are an economic choice, not a convention.' },
+    a: `<p><strong>From lead times and the cost of change. The frozen zone covers the horizon where changes are physically impossible or very expensive; the planning fence covers the cumulative lead time of the critical path, where materials and capacity can still be adjusted at a cost. Then tune with data. This is general practice; the course describes the fences, not how to size them.</strong></p>
+<ul>
+<li><strong>Demand time fence:</strong> final assembly and committed purchase orders; changes here cost the most.</li>
+<li><strong>Planning time fence:</strong> the cumulative lead time of the critical path.</li>
+<li><strong>Tune with data:</strong> how often near-term changes happened, what they cost, and how accurate the forecast is at each lag.</li>
+<li><strong>By product:</strong> flexible, short-lead-time supply can live with short fences; long-lead, capacity-constrained items need longer ones.</li>
+</ul>
+<p><strong>Example (this module):</strong> with the canvas policy (2 frozen months, slushy until month 5) a +30% request in month 2 is rejected. The engine's own default is tighter in time (1 frozen month, slushy until month 3), so the same request in month 2 falls in the slushy zone and is capped at +10%, to <strong>120.2</strong>.</p>
+<p><strong>What is the trade-off?</strong> Longer fences mean a stabler plan but a forecast that cannot react to real changes; shorter fences mean responsiveness at the cost of nervousness and expediting.</p>
+<p><strong>Key takeaway:</strong> fences are an economic choice based on cumulative lead time and the cost of change, not a convention.</p>`,
+    tip: 'Mention cumulative lead time and "cost of change": fences are an economic choice, not a convention.' },
   { q: 'Explain design capacity, effective capacity, utilisation and efficiency.',
-    a: '<strong>Design capacity</strong> is the maximum output a resource could achieve in a period under ideal conditions. <strong>Effective capacity</strong> is the maximum it can realistically achieve given quality losses, changeovers, maintenance, delays and material handling. <strong>Utilisation = actual output ÷ design capacity</strong>; <strong>efficiency = actual output ÷ effective capacity</strong>. With design 1,000, effective 850 and actual 765 bikes a month, utilisation is 76.5% and efficiency 90%. In DSI the supply review should plan against effective, not design, capacity — otherwise the capacity forecast is optimistic by construction.',
+    a: `<p><strong>The course defines design capacity as the maximum amount of work an entity can do in a given time, and effective capacity as the maximum it can realistically do given limits such as quality issues, delays and material handling. Utilisation divides actual output by design capacity; efficiency divides it by effective capacity.</strong></p>
+<ul>
+<li><strong>Design capacity:</strong> the ideal maximum.</li>
+<li><strong>Effective capacity:</strong> the realistic maximum after quality losses, changeovers, maintenance, delays and material handling.</li>
+<li><strong>Utilisation:</strong> actual output ÷ design capacity.</li>
+<li><strong>Efficiency:</strong> actual output ÷ effective capacity.</li>
+</ul>
+<p><strong>Example (this module):</strong> design 1,000 bikes a month, effective 850, actual 765.</p>
+<ul>
+<li><strong>Utilisation:</strong> 765 ÷ 1,000 = <strong>76.5%</strong>.</li>
+<li><strong>Efficiency:</strong> 765 ÷ 850 = <strong>90%</strong>.</li>
+</ul>
+<p><strong>Why does this matter?</strong> In DSI the supply review should plan against effective capacity, not design capacity; otherwise the capacity forecast is optimistic by construction.</p>
+<p><strong>Key takeaway:</strong> two denominators: design for utilisation, effective for efficiency.</p>`,
     tip: 'Give the two ratios with a numeric example; interviewers often check which denominator you use.' },
 ];
 

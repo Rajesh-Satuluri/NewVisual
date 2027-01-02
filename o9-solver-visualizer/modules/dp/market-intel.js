@@ -93,16 +93,63 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'What is market intelligence, and how does it differ from business intelligence?',
-    a: 'Market intelligence is <strong>external</strong> information about the market — customers (existing, lost, targeted), competitors, channel sell-through, regulation, macro trends — collected and analysed to make confident decisions about market potential, penetration and growth, and in planning to correct a statistical forecast for things history cannot know. Business intelligence is <strong>internal</strong> data — order history, shipments, promotions, prices, financials. A statistical forecast is built on internal history; market intelligence is the outside-in layer that tells you when the future will not look like the past: a customer changing its plant schedule, a competitor exiting, a regulation coming into force.',
+    a: `<p><strong>The course defines market intelligence as collecting and integrating data about a company's market trends, competitors and consumers (existing, lost and targeted), analysed to make accurate, confident decisions about market potential, penetration strategy and growth. Market intelligence is external data; business intelligence is internal data.</strong></p>
+<table>
+<tr><th></th><th>Business intelligence</th><th>Market intelligence</th></tr>
+<tr><td>Data</td><td>Internal: orders, shipments, prices, promotions, financials</td><td>External: customers, competitors, channel sell-through, regulation</td></tr>
+<tr><td>Looks at</td><td>What happened</td><td>What is about to change</td></tr>
+<tr><td>In the forecast</td><td>The statistical forecast is built on it</td><td>Corrects the forecast for what history cannot know</td></tr>
+</table>
+<p><strong>Example signals:</strong> a customer changing its plant schedule, a competitor leaving the market, a regulation coming into force.</p>
+<p><strong>Key takeaway:</strong> business intelligence looks inward at what happened; market intelligence looks outward at what is about to change.</p>`,
     tip: 'One line: "BI looks inward at what happened; MI looks outward at what is about to change."' },
   { q: 'How do you know whether a market-intelligence input is worth keeping?',
-    a: 'Measure it with <strong>Forecast Value Added</strong>: record the forecast before and after the input, score both against the same actuals with the same metric and lag, and compare. If the error drops consistently, the input adds value; if not, stop applying it — or restrict it to the items, customers and events where it has shown value. Do it per signal and per segment, because an overall number hides a signal that helps a lot on a few items and hurts everywhere else. And check for <strong>double counting</strong>: a promotion lift added on top of a causal model that already knows the promotion makes the forecast worse.',
-    tip: 'Mention "per signal, per segment" and "double counting" — the two traps.' },
+    a: `<p><strong>Measure it with forecast value added, as the course prescribes: compare the forecast accuracy after applying the intelligence with the statistical forecast's accuracy. If accuracy improves, it adds value; if it does not, remove it. Do it per signal and per segment, and watch for double counting.</strong></p>
+<ul>
+<li><strong>Same basis:</strong> same actuals, same metric, same lag, before and after the input.</li>
+<li><strong>Per signal, per segment:</strong> an overall number can hide a signal that helps a lot on a few items and hurts everywhere else.</li>
+<li><strong>Double counting:</strong> a promotion lift added on top of a model that already knows the promotion calendar makes the forecast worse.</li>
+</ul>
+<p><strong>Example (this module: each signal alone on top of the lag-1 statistical forecast, 11 series, Jan–Dec Y3):</strong></p>
+<table>
+<tr><th>Signal</th><th>Portfolio FVA</th><th>Series where it helps</th></tr>
+<tr><td>Customer forecast (simulated)</td><td>+2.8 pts</td><td>11 of 11</td></tr>
+<tr><td>Retail sell-through (POS)</td><td>+1.1 pts</td><td>8 of 11</td></tr>
+<tr><td>Social-media buzz</td><td>−2.0 pts</td><td>4 of 11</td></tr>
+<tr><td>Promotion calendar (marketing lift)</td><td>−1.8 pts</td><td>3 of 11</td></tr>
+<tr><td>Sales-team outlook</td><td>−5.5 pts</td><td>1 of 11</td></tr>
+</table>
+<p>On KIDS-BIKE @ DC-NORTH, whose causal model already uses the promotion calendar, marketing's lift takes WMAPE from <strong>7.8%</strong> to <strong>12.2%</strong>; the customer forecast plus sell-through, which carry genuinely new information, bring it to <strong>5.6%</strong>.</p>
+<p><strong>Key takeaway:</strong> keep what has positive FVA, per signal and per segment; check for double counting.</p>`,
+    tip: 'Mention "per signal, per segment" and "double counting": the two traps.' },
   { q: 'A key customer offers to share its own forecast. How would you use it?',
-    a: 'Treat it as a signal, not the answer. Agree the content and cadence (what, when, where, why, how), map it to your items and locations, and compare it with your statistical forecast for that customer. Track its accuracy and bias over time — customer forecasts are often optimistic or lumpy — and blend it in where it has shown value, typically in the near term and around events the customer knows and you do not (plant shutdowns, launches, promotions). Feed back the accuracy you measure: collaboration improves both sides\' forecasts.',
-    tip: 'Say you would measure its bias and FVA before trusting it — that is the senior answer.' },
+    a: `<p><strong>Treat it as a signal, not the answer. Agree what is shared and when, map it to your items and locations, compare it with your statistical forecast, and measure its accuracy and bias before relying on it. Blend it in where it has shown value, typically the near term and events the customer knows about and you do not.</strong></p>
+<ol>
+<li><strong>Agree the content and cadence:</strong> what, when and at what level.</li>
+<li><strong>Map and compare:</strong> to your items and locations, against your statistical forecast for that customer.</li>
+<li><strong>Measure:</strong> accuracy, bias and forecast value added over time. Customer forecasts are often optimistic or lumpy.</li>
+<li><strong>Blend where it helps:</strong> near term, and around events the customer knows (plant shutdowns, launches, promotions).</li>
+<li><strong>Feed back:</strong> share the accuracy you measure, so both sides' forecasts improve.</li>
+</ol>
+<p><strong>Example (this module):</strong> the simulated customer forecast is the strongest outside signal in the portfolio: <strong>+2.8</strong> points of FVA, helping on all <strong>11</strong> series. That is an illustration; a real customer's forecast has to earn its weight the same way.</p>
+<p><strong>A related course point:</strong> in sell-in versus sell-out, a customer's own forecast can run well above consumer demand when it is building stock; see Collaboration &amp; Exceptions.</p>
+<p><strong>Key takeaway:</strong> measure its bias and FVA before trusting it.</p>`,
+    tip: 'Say you would measure its bias and FVA before trusting it: that is the senior answer.' },
   { q: 'When is market intelligence most valuable?',
-    a: 'When history is a poor guide: <strong>new or discontinued products</strong>, <strong>changes in a customer\'s plant operations</strong> or an unplanned outage, <strong>regulatory or environmental changes</strong>, competitor moves, and large one-off events. For a stable, mature item the statistical forecast is usually hard to beat and extra touches mostly add noise. Before investing, ask: are we getting the information we need from customers, is our accuracy where we want it, do we know which SKUs to prioritise, and are we delivering on time?',
+    a: `<p><strong>When history is a poor guide. The course lists the scenarios: changes in regulatory and environmental laws, changes in customer plant operations, new or discontinued products, and unplanned customer plant outages. For a stable, mature item the statistical forecast is usually hard to beat, and extra touches mostly add noise.</strong></p>
+<ul>
+<li><strong>Regulatory or environmental change:</strong> demand shifts that no history contains.</li>
+<li><strong>Customer plant changes or outages:</strong> the customer knows first.</li>
+<li><strong>New or discontinued products:</strong> no history, or history that will stop.</li>
+</ul>
+<p><strong>Questions the course suggests asking before applying it:</strong></p>
+<ul>
+<li>Are we receiving all the information we need from customers to manage their demand?</li>
+<li>Is our forecast accuracy as good as we would like?</li>
+<li>Do we know which SKUs to prioritise?</li>
+<li>Can we consistently deliver to customers at the right time?</li>
+</ul>
+<p><strong>Key takeaway:</strong> use market intelligence where history is a poor guide; leave the statistical forecast alone on stable, mature items.</p>`,
     tip: 'Contrast "history is a poor guide" (use MI) with "stable mature item" (leave the stat alone).' },
 ];
 

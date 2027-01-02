@@ -113,14 +113,51 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'How does a published demand forecast become input to a supply plan?',
-    a: 'The consensus forecast is released at an agreed level and lag, then converted into <strong>independent demand records</strong> for the supply planner: item, location, quantity, due date (the forecast bucket is spread into dates, e.g. weekly or by a profile) and priority. Booked customer orders <strong>consume</strong> the forecast in the same bucket — net forecast = forecast − orders, floored at zero — so demand is not counted twice. Orders usually carry a higher priority than forecast; forecast for strategic customers or promotions may be ranked above base forecast. Safety stock is planned as its own, lowest-priority demand. The supply solver then plans all of it against materials, capacity and lead times.',
-    tip: 'Say "forecast consumption" and "priority from demand type" — those are the two things interviewers probe.' },
+    a: `<p><strong>The released consensus forecast is converted into independent demand records for the supply planner: item, location, quantity, due date and priority. Booked customer orders consume the forecast in the same period, so demand is not counted twice, and the supply solver then plans everything against materials, capacity and lead times.</strong></p>
+<ol>
+<li><strong>Release:</strong> at an agreed level and lag.</li>
+<li><strong>Convert to demand records:</strong> item, location, quantity, due date (the forecast bucket spread into dates) and priority.</li>
+<li><strong>Consume with orders:</strong> net forecast = forecast − booked orders, floored at zero.</li>
+<li><strong>Prioritise:</strong> orders usually above forecast; forecast for strategic customers or promotions can rank above base forecast; safety stock as its own, lowest-priority demand (general practice).</li>
+<li><strong>Plan:</strong> the supply solver plans all demands against constraints.</li>
+</ol>
+<p><strong>Example (this module, a teaching bridge into the Supply engine, Mar Y4):</strong> the statistical forecast sends <strong>171</strong> units of Bike A and <strong>93</strong> of Bike B. Booked orders consume them: Bike A has order D1 for 80, so the net forecast is 171 − 80 = <strong>91</strong>; Bike B has D2 for 40 and D4 for 30, so 93 − 70 = <strong>23</strong>.</p>
+<p><strong>Key takeaway:</strong> forecast consumption by orders, and priority by demand type; sending both forecast and orders unconsumed double-counts demand.</p>`,
+    tip: 'Say "forecast consumption" and "priority from demand type": those are the two things interviewers probe.' },
   { q: 'The supply plan shows shortages against the consensus forecast. What goes back to the demand side?',
-    a: 'The <strong>supply response</strong>: for each item, location and period, what can be delivered on time, late (with a suggested available date) or not at all, and the root cause — material short, capacity short, or lead time (the demand is inside the lead time). Demand planning uses it to produce a <strong>constrained</strong> demand view and to bring options to the reconciliation review: shape demand into periods with capacity, change priorities or allocation, accept lost sales, or ask supply to add capacity or expedite materials. The unconstrained forecast is kept as is, so the lost demand stays visible.',
+    a: `<p><strong>The supply response: for each item, location and period, what can be delivered on time, late (with a suggested date) or not at all, and the root cause: material short, capacity short, or inside the lead time. Demand planning uses it to build a constrained view and to bring options to the reconciliation review, while keeping the unconstrained forecast so lost demand stays visible.</strong></p>
+<ul>
+<li><strong>What comes back:</strong> on time, late and short quantities, suggested dates, and root causes.</li>
+<li><strong>The three problem types:</strong> material short, capacity short, and lead time (the demand falls inside the lead time, so it cannot be made in time).</li>
+<li><strong>Options for reconciliation:</strong> shape demand into periods with capacity, change priorities or allocation, accept lost sales, or ask supply to add capacity or expedite materials.</li>
+<li><strong>Keep the unconstrained forecast:</strong> the course's DSI demand review produces an unconstrained consensus; constraining happens in reconciliation, visibly.</li>
+</ul>
+<p><strong>Example (this module):</strong></p>
+<ul>
+<li><strong>Mar Y4, consensus:</strong> <strong>87.1%</strong> on time, <strong>35</strong> units short, root cause material short.</li>
+<li><strong>The rush order D4:</strong> short in every scenario, with lead time as the cause at ASSY-B: it is due on day 3, inside its lead time. That is a time-fence problem, not a forecast problem.</li>
+<li><strong>Jul Y4, the peak:</strong> the consensus sends 339 units of Bike A, and the plan is only <strong>47.5%</strong> on time with <strong>199</strong> short, all capacity short: a DSI conversation (build ahead, shape demand), not a forecasting one.</li>
+</ul>
+<p><strong>Key takeaway:</strong> keep the unconstrained forecast; constrain in a separate, visible step, and name the three problem types.</p>`,
     tip: 'Keep the unconstrained forecast; constrain in a separate, visible step. Name the three problem types.' },
   { q: 'Why compare statistical, consensus and an upside scenario in supply terms?',
-    a: 'Forecast differences only matter where they change decisions. Running each version through the supply plan shows which ones are <em>feasible</em> and where the binding constraint moves — in a quiet month all three are fine; near capacity, an upside can flip the root cause from material to capacity and push forecast demands late. It quantifies the risk of the upside (what it would cost to be ready for it) and tells the demand review whether arguing about the last few percent is worth it.',
-    tip: 'Frame it as "is the difference decision-relevant?" — that is the bridge between DP and SP.' },
+    a: `<p><strong>Forecast differences only matter where they change decisions. Running each version through the supply plan shows which are feasible and where the binding constraint moves: in a quiet month all versions are fine, while near capacity an upside can add a new root cause and push demands late.</strong></p>
+<ul>
+<li><strong>Feasibility:</strong> which versions supply can meet.</li>
+<li><strong>Binding constraint:</strong> where it shifts from material to capacity.</li>
+<li><strong>Cost of readiness:</strong> what it would take to be ready for the upside.</li>
+<li><strong>Focus for the demand review:</strong> whether arguing about the last few percent changes anything.</li>
+</ul>
+<p><strong>Example (this module, Mar Y4):</strong></p>
+<table>
+<tr><th>Forecast sent</th><th>Bike A → net</th><th>Bike B → net</th><th>On time</th><th>Short</th><th>Root causes</th></tr>
+<tr><td>Statistical</td><td>171 → 91</td><td>93 → 23</td><td>88.3%</td><td>31</td><td>Material short</td></tr>
+<tr><td>Consensus</td><td>175 → 95</td><td>97 → 27</td><td>87.1%</td><td>35</td><td>Material short</td></tr>
+<tr><td>Upside</td><td>210 → 130</td><td>117 → 47</td><td>70.3%</td><td>80</td><td>Capacity short and material short</td></tr>
+</table>
+<p>Statistical and consensus lead to almost the same plan, so their difference hardly matters here. The upside adds capacity as a new constraint and pushes <strong>17</strong> units late. In a quiet month (Jan Y4) the forecast version barely matters at all: no forecast record has a root cause.</p>
+<p><strong>Key takeaway:</strong> ask whether the difference between forecast versions is decision-relevant; that is the bridge between demand and supply planning.</p>`,
+    tip: 'Frame it as "is the difference decision-relevant?": that is the bridge between DP and SP.' },
 ];
 
 export function mount(container) {

@@ -115,19 +115,77 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'What is demand–supply integration, and how is it different from S&OP as it is often practised?',
-    a: 'DSI is the discipline of balancing what the market will take with what the supply chain can deliver, using market intelligence from the demand side and capacity and cost information from the supply side, in one integrated management process. Many S&OP processes end up <strong>tactical and supply-led</strong>: a short horizon (often the current quarter), owned by the supply chain, used to flex supply up or down when demand surprises — and when inventory piles up, the forecast gets the blame. DSI keeps the same goal but insists on a <strong>longer horizon</strong>, <strong>demand-side levers</strong> (price, promotion, sales incentives, distribution) alongside supply levers, and full participation of sales, marketing, finance and senior leadership. Many companies use the labels interchangeably; the substance is whether both sides and finance actually decide together.',
+    a: `<p><strong>The course defines demand–supply integration (DSI) as balancing demand and supply market information and business intelligence through integrated management processes, to manage demand and supply strategically and create better customer value. It shares S&OP's goal; the course's point is that S&OP often ends up tactical, short-horizon and supply-led, and fails without sales, marketing and finance taking part.</strong></p>
+<table>
+<tr><th></th><th>S&OP as often practised (from the course)</th><th>DSI</th></tr>
+<tr><td>Nature</td><td>Tactical: balancing demand and supply in the short term</td><td>Strategic and tactical</td></tr>
+<tr><td>Horizon</td><td>Often limited to the current fiscal quarter</td><td>Longer, so capacity and demand-generation decisions can be made</td></tr>
+<tr><td>Owner</td><td>Often started and run by the supply chain</td><td>Cross-functional, including finance and senior leadership</td></tr>
+<tr><td>Failure mode</td><td>Inventory piles up and sales and marketing are blamed for the forecast</td><td>Both sides decide together</td></tr>
+</table>
+<ul>
+<li><strong>The course's framing:</strong> DSI is an alternative label and a new opportunity to achieve what S&OP intended. Many companies use the terms interchangeably; what matters is whether both sides and finance actually decide together.</li>
+<li><strong>The ideal state:</strong> an unconstrained demand forecast and a capacity forecast (including inventory) are integrated into one demand plan and operational plan.</li>
+</ul>
+<p><strong>Key takeaway:</strong> same objective as S&OP, but demand-driven, longer-horizon and genuinely cross-functional.</p>`,
     tip: 'Do not say "S&OP is bad". Say "same objective, but DSI is demand-driven, longer-horizon and genuinely cross-functional".' },
   { q: 'Annual demand equals annual capacity, yet you expect stock-outs in summer. What are your options?',
-    a: 'The totals match but the months do not: a seasonal demand curve against flat capacity leaves a peak gap. Four families of levers: <strong>shape demand</strong> (pull purchases into quiet months with price or promotion, or dampen the peak); <strong>flex supply</strong> (overtime, extra shifts, extra sourcing, faster throughput); <strong>build inventory</strong> in slack months and draw it down in the peak; and, for whatever is still short, <strong>allocate</strong> — decide which customers are protected. Which mix is right "depends": on holding cost and shelf life, the overtime premium and labour availability, how elastic demand is, and the margin lost on a missed sale. I would cost each lever and choose the cheapest mix that meets the service targets for key customers.',
-    tip: 'Name all four lever families and say "it depends on the relative costs" — then name the costs.' },
+    a: `<p><strong>The totals match but the months do not: seasonal demand against flat capacity leaves a peak gap. The course's answer is "it depends", because both forecasts rest on assumptions that can be changed. The levers are shaping demand, increasing capacity and building inventory, plus allocation for what is still short.</strong></p>
+<ul>
+<li><strong>Shape (dampen) demand:</strong> the course lists price point, advertising and promotional support, sales incentives, the number of salespeople and distribution as drivers that can be adjusted.</li>
+<li><strong>Increase capacity:</strong> extra shifts, additional sources of raw materials or parts, faster throughput, exporting output.</li>
+<li><strong>Build inventory:</strong> let stock accumulate in months of excess production and draw it down in months of excess demand.</li>
+<li><strong>Allocate:</strong> decide which customers are protected when supply is still short (general practice).</li>
+</ul>
+<p><strong>Example (this module, BIKES family):</strong> the year's consensus and capacity both total <strong>10,180</strong> units, yet <strong>7</strong> months exceed capacity; the July peak needs <strong>1,029</strong> against <strong>848</strong> (+21%). The cheapest mix depends on the costs (illustrative):</p>
+<table>
+<tr><th>Cost profile</th><th>Cheapest mix</th></tr>
+<tr><td>Cheap to hold</td><td>No shaping, overtime +10%, build 6 months ahead</td></tr>
+<tr><td>Costly to hold</td><td>Shape 25%, overtime +20%, no build-ahead</td></tr>
+<tr><td>Labour scarce (overtime dear)</td><td>Shape 50%, no overtime, build 6 months ahead</td></tr>
+</table>
+<p>Allocation alone closes no gap, but protects key accounts: their service rises from <strong>92.5%</strong> to <strong>100%</strong> while other customers drop to <strong>87.5%</strong>.</p>
+<p><strong>Key takeaway:</strong> name the lever families, then say the right mix depends on holding cost, the overtime premium, demand elasticity and the margin on a lost sale.</p>`,
+    tip: 'Name all four lever families and say "it depends on the relative costs", then name the costs.' },
   { q: 'Which reviews make up a DSI cycle and what does each produce?',
-    a: 'A typical monthly cycle has five steps. <strong>Portfolio and product review</strong> — new launches, phase-outs and SKU changes that alter future demand. <strong>Demand review</strong> — an <em>unconstrained</em> consensus demand forecast. <strong>Supply review</strong> — a capacity forecast: what can be made, bought and moved, including inventory. <strong>Reconciliation review</strong> — gaps between the two and costed options to close them, including the financial view. <strong>Executive review</strong> — senior leaders with P&amp;L responsibility decide the trade-offs that the teams could not. The output is one agreed operating plan that ties to the financial plan.',
+    a: `<p><strong>The course names five essential components: portfolio and product review, demand review, supply review, reconciliation review and the executive DSI review. Together they produce one agreed plan that ties demand, supply and finance together.</strong></p>
+<ol>
+<li><strong>Portfolio and product review:</strong> feeds product portfolio changes (new product development, SKU proliferation, phase-outs) into the demand analysis.</li>
+<li><strong>Demand review:</strong> produces an unconstrained, consensus forecast of future demand.</li>
+<li><strong>Supply review:</strong> arrives at a capacity forecast: what can be made, bought and moved, including inventory.</li>
+<li><strong>Reconciliation review:</strong> closes the gaps between the two with costed options, including the financial view. The course describes the shift from a design that plans the supply chain to one that plans the business.</li>
+<li><strong>Executive DSI review:</strong> senior leaders with P&amp;L responsibility decide the trade-offs the teams could not.</li>
+</ol>
+<p><strong>Why the order matters:</strong> the demand review's forecast is unconstrained; constraining happens in reconciliation, visibly, so lost demand is never hidden inside the forecast.</p>
+<p><strong>Key takeaway:</strong> five reviews, one plan; unconstrained demand in, visible trade-offs out.</p>`,
     tip: 'Stress that the demand review produces an unconstrained forecast; constraining happens in reconciliation, visibly.' },
   { q: 'What is the S&OP / DSI "sweet spot", and how do you find it?',
-    a: 'It is the balance point between three goals that conflict: <strong>maximum customer service</strong>, <strong>minimum inventory</strong> and <strong>minimum operating cost</strong>. Each has a natural champion — sales wants service, finance wants less working capital, operations wants long efficient runs — and each one optimised alone pushes cost onto the others. You find the sweet spot by putting all three on one table in the integrated process: cost the options (holding, overtime or expediting, shaping spend, lost margin on missed sales), differentiate by segment — high service for key accounts and A-items, leaner on the tail — and let an executive with P&amp;L ownership choose the trade-off. It is not a fixed point: when holding cost, labour cost or the margin on a lost sale changes, it moves, so it is re-evaluated each cycle.',
+    a: `<p><strong>The balance point between goals that pull against each other: high customer service, low inventory and low operating cost. Each has a natural champion, and optimising one alone pushes cost onto the others. You find it by putting all three on one table, costing the options, and letting an executive with P&amp;L ownership choose. The course presents the sweet spot as a diagram; the detail below is general practice.</strong></p>
+<table>
+<tr><th>Goal</th><th>Natural champion</th><th>Pushed alone, it costs</th></tr>
+<tr><td>Customer service</td><td>Sales</td><td>Inventory and expediting</td></tr>
+<tr><td>Low inventory</td><td>Finance</td><td>Service and flexibility</td></tr>
+<tr><td>Low operating cost</td><td>Operations</td><td>Long runs of the wrong items, lost sales</td></tr>
+</table>
+<ul>
+<li><strong>Cost the options:</strong> holding, overtime or expediting, shaping spend, margin lost on missed sales.</li>
+<li><strong>Segment it:</strong> high service for key accounts and A-items, leaner on the tail.</li>
+<li><strong>It moves:</strong> when holding, labour or lost-sale costs change, the balance point changes, so re-evaluate it each cycle.</li>
+</ul>
+<p><strong>Example (this module):</strong> the same BIKES gap costs <strong>7,666</strong> to close when stock is cheap to hold, <strong>8,841</strong> when it is costly to hold, and <strong>13,359</strong> (still 116 short) when labour is scarce: three different sweet spots for one demand curve.</p>
+<p><strong>Key takeaway:</strong> name the three goals and their owners, segment the trade-off, and say it moves with the relative costs.</p>`,
     tip: 'Name the three corners and their owners, then say "segment it" and "it moves with the relative costs".' },
   { q: 'What principles make DSI work in practice?',
-    a: 'It is <strong>demand-driven</strong> (starts from what customers want, not what the plant can make), <strong>collaborative</strong> (sales, marketing, supply, finance and key partners share the same information) and <strong>disciplined</strong> (a fixed calendar, agendas and pre-reads ahead of meetings, the right decision-makers present, decisions recorded). Senior leadership has to take part, and evaluation and reward schemes have to support it — if sales is paid on volume alone and operations on cost alone, the meetings become negotiations instead of decisions.',
+    a: `<p><strong>The course gives three guiding principles: demand-driven, collaborative and disciplined. It adds that DSI must listen to customers, be supported by evaluation and reward schemes, and have senior management taking part.</strong></p>
+<ul>
+<li><strong>Demand-driven:</strong> start from what customers want, not from what the plant can make. The course contrasts "how best to satisfy each customer" with "make what we can sell".</li>
+<li><strong>Collaborative:</strong> sales, marketing, supply, finance and key partners share the same, reliable information.</li>
+<li><strong>Disciplined:</strong> the right people present, agendas set ahead, a fixed calendar.</li>
+<li><strong>Evaluation and reward schemes:</strong> if sales is paid on volume alone and operations on cost alone, meetings become negotiations instead of decisions.</li>
+<li><strong>Senior management:</strong> the course's success factors include an executive in charge who believes in the benefits, and top management taking responsibility for each process step.</li>
+<li><strong>Scope:</strong> DSI is recognised as a process for managing the whole business, not just supply.</li>
+</ul>
+<p><strong>Key takeaway:</strong> demand-driven, collaborative, disciplined, and backed by incentives and senior leadership; misaligned rewards break DSI faster than bad tools.</p>`,
     tip: 'Incentives are the answer interviewers listen for: misaligned rewards break DSI faster than bad tools.' },
 ];
 

@@ -65,13 +65,46 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'What is a rolling forecast and why do companies move to one?',
-    a: 'A rolling forecast is re-made every cycle for a <strong>fixed number of periods ahead</strong> — with a 12-month horizon, when a month closes another month is added at the end, so you always see the next twelve months (NTM). A traditional annual forecast is made once for the fiscal year and only refreshed near year end, so by Q4 it sees one quarter ahead and nothing beyond December. Rolling gives a constant planning horizon for supply decisions that cross the year end (capacity, long-lead materials), uses the latest actuals and market intelligence every cycle, and supports driver-based rather than budget-based planning.',
-    tip: 'Use the words "fixed horizon", "NTM" and "crosses the fiscal year end".' },
+    a: `<p><strong>The course defines a rolling forecast as planning continuously for a fixed number of periods ahead: with a 12-month horizon, when a month ends another month is added, so you always see the next twelve months. A conventional static annual forecast only produces new predictions near the end of the year.</strong></p>
+<table>
+<tr><th></th><th>Static annual forecast</th><th>Rolling forecast</th></tr>
+<tr><td>Horizon</td><td>To the end of the fiscal year; shrinks through the year</td><td>Always the same length (e.g. next 12 months)</td></tr>
+<tr><td>Updated</td><td>Near year end</td><td>Every cycle</td></tr>
+<tr><td>Basis</td><td>Budget</td><td>Latest actuals, drivers and market intelligence</td></tr>
+</table>
+<ul>
+<li><strong>Why move (the course's comparison):</strong> budgeting approach, accuracy, agility and driver-based planning.</li>
+<li><strong>The guaranteed benefit:</strong> a constant horizon for decisions that cross the fiscal year end, such as capacity and long-lead materials.</li>
+</ul>
+<p><strong>Example (this module, KIDS-BIKE @ DC-NORTH):</strong> in the December cycle the budget has <strong>1</strong> month of view left, while the rolling forecast still sees <strong>12</strong>, out to Nov Y4. Averaged over twelve cycles, next-quarter WMAPE is <strong>7.3%</strong> for the rolling forecast against <strong>10.9%</strong> for the budget.</p>
+<p><strong>A caution:</strong> the accuracy gain is not guaranteed. On E-BIKE @ DC-SOUTH the budget is slightly better (<strong>5.5%</strong> against <strong>6.4%</strong>), because re-tuning a smooth series every month partly fits noise; rolling wins on only <strong>1</strong> of the <strong>4</strong> series compared.</p>
+<p><strong>Key takeaway:</strong> a fixed horizon that crosses the fiscal year end is guaranteed; the accuracy benefit has to be measured.</p>`,
+    tip: 'Use the words "fixed horizon", "next twelve months" and "crosses the fiscal year end".' },
   { q: 'What are the challenges of moving to rolling forecasts?',
-    a: 'Culture first: many organisations are anchored on the annual budget, and a course-cited survey found fewer than half of companies use rolling forecasts. Then effort: re-forecasting every month is expensive without an automated statistical baseline and a consensus workflow — otherwise the planning or finance team carries it by hand. You also need version management (to compare cycles and measure accuracy by lag), clear ownership of each cycle, and a way to reconcile the rolling view with the annual targets that the business is still measured on. And rolling forecasts change every month, so near-term changes have to be governed with time fences to keep supply stable.',
-    tip: 'Mention automation, versioning and time fences — not just "people resist change".' },
+    a: `<p><strong>Culture and effort first. The course cites an EPM Channel survey in which only 42% of companies used a rolling forecast, and warns that without automation, rolling forecasts are time-consuming and expensive, with the accountant bearing the brunt. Versioning, ownership and stability need solving too.</strong></p>
+<ul>
+<li><strong>Culture:</strong> many organisations are anchored on the annual budget and cannot let go of conventional forecasting.</li>
+<li><strong>Effort:</strong> re-forecasting every month needs an automated statistical baseline and a consensus workflow, or the planning and finance teams carry it by hand.</li>
+<li><strong>Version management (general practice):</strong> to compare cycles and measure accuracy by lag.</li>
+<li><strong>Ownership:</strong> who runs and signs off each cycle.</li>
+<li><strong>Reconciliation with targets:</strong> the business is still measured against annual targets.</li>
+<li><strong>Stability:</strong> the forecast changes every month, so near-term changes are governed with time fences to keep supply stable.</li>
+</ul>
+<p><strong>Key takeaway:</strong> mention automation, versioning and time fences, not just "people resist change".</p>`,
+    tip: 'Mention automation, versioning and time fences, not just "people resist change".' },
   { q: 'Does a rolling forecast replace the budget?',
-    a: 'Usually not. The budget remains the target and the basis for incentives; the rolling forecast is the best current estimate of what will happen. Keeping them separate is healthy: the gap between them is the signal that triggers gap-closing actions in the demand–supply review. Forcing the forecast to equal the budget turns it into a target and introduces bias.',
+    a: `<p><strong>Usually not. The budget remains the target and the basis for incentives; the rolling forecast is the best current estimate of what will happen. Keeping them separate is healthy: the gap between them is the signal that triggers gap-closing actions in the demand–supply review.</strong></p>
+<table>
+<tr><th></th><th>Budget</th><th>Rolling forecast</th></tr>
+<tr><td>What it is</td><td>A funded plan and target</td><td>The best current estimate</td></tr>
+<tr><td>Changes</td><td>Once a year</td><td>Every cycle</td></tr>
+<tr><td>Used for</td><td>Targets, incentives, funding</td><td>Supply, capacity and financial outlook</td></tr>
+</table>
+<ul>
+<li><strong>The gap:</strong> forecast below budget means actions to close it (shape demand, launch, re-plan); above means opportunity or risk to prepare for.</li>
+<li><strong>The failure mode:</strong> forcing the forecast to equal the budget turns it into a target and introduces bias that supply then plans against.</li>
+</ul>
+<p><strong>Key takeaway:</strong> forecast ≠ target; the gap between rolling forecast and budget drives decisions.</p>`,
     tip: 'Say "forecast ≠ target": the gap between rolling forecast and budget drives decisions.' },
 ];
 

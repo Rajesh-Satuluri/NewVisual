@@ -444,3 +444,49 @@ test('B7 dp-collab-exceptions: rules, tracking signals, triangulation', async ()
   assert.deepEqual([f.tri.buildUp, f.tri.lastInv, r(f.tri.lastCover, 1), r(f.tri.avgOut), pc(f.tri.fcstVsOut, 0)], [196, 496, 4.9, 101, 36]);
   quotes(await answers('collab-exceptions'), ['<strong>20</strong> exceptions on all <strong>11</strong>', 'raise <strong>0</strong>', 'raises <strong>23</strong>', '<strong>61%</strong>', '<strong>+41%</strong>', '<td>−7.6</td>', '<td>−7.2</td>', '<td>0.6</td>', '<strong>196</strong>', '<strong>496</strong>', '<strong>4.9</strong>', '<strong>101</strong>', '<strong>36%</strong>']);
 });
+
+test('B8 dp-dsi: peak gap, cost profiles and allocation', async () => {
+  const f = (await load('dsi')).FACTS(), b = f.best;
+  assert.deepEqual([n0(f.annualD), n0(f.annualC), f.shortMonths, f.peakLabel, n0(f.peakDemand), n0(f.capacity), pc(f.peakOver, 0)], ['10,180', '10,180', 7, 'Jul Y4', '1,029', '848', 21]);
+  assert.deepEqual([b.storable.shape, b.storable.overtime, b.storable.buildAhead, n0(b.storable.cost)], [0, 0.1, 6, '7,666']);
+  assert.deepEqual([b.costly.shape, b.costly.overtime, b.costly.buildAhead, n0(b.costly.cost)], [0.25, 0.2, 0, '8,841']);
+  assert.deepEqual([b.scarce.shape, b.scarce.overtime, b.scarce.buildAhead, n0(b.scarce.cost), r(b.scarce.short)], [0.5, 0, 6, '13,359', 116]);
+  assert.deepEqual([pc(f.noAllocKey), pc(f.allocKey, 0), pc(f.allocOther)], [92.5, 100, 87.5]);
+  quotes(await answers('dsi'), ['<strong>10,180</strong>', '<strong>7</strong> months', '<strong>1,029</strong> against <strong>848</strong> (+21%)', 'No shaping, overtime +10%, build 6 months ahead', 'Shape 25%, overtime +20%, no build-ahead', 'Shape 50%, no overtime, build 6 months ahead', '<strong>92.5%</strong> to <strong>100%</strong>', '<strong>87.5%</strong>', '<strong>7,666</strong>', '<strong>8,841</strong>', '<strong>13,359</strong> (still 116 short)']);
+});
+
+test('B8 dp-market-intel: signal-by-signal FVA', async () => {
+  const f = (await load('market-intel')).FACTS();
+  assert.deepEqual(['customer', 'pos', 'social', 'promo', 'sales'].map(k => [pc(f.total[k]), f.helped[k]]), [[2.8, 11], [1.1, 8], [-2.0, 4], [-1.8, 3], [-5.5, 1]]);
+  assert.deepEqual([pc(f.kidsStat), pc(f.kidsPromo), pc(f.kidsCustomerPos), f.kidsWinner], [7.8, 12.2, 5.6, 'causal']);
+  quotes(await answers('market-intel'), ['<td>+2.8 pts</td><td>11 of 11</td>', '<td>+1.1 pts</td><td>8 of 11</td>', '<td>−2.0 pts</td><td>4 of 11</td>', '<td>−1.8 pts</td><td>3 of 11</td>', '<td>−5.5 pts</td><td>1 of 11</td>', '<strong>7.8%</strong>', '<strong>12.2%</strong>', '<strong>5.6%</strong>', '<strong>+2.8</strong> points', 'all <strong>11</strong> series']);
+});
+
+test('B8 dp-rolling-forecast: horizon and measured accuracy', async () => {
+  const f = (await load('rolling-forecast')).FACTS();
+  assert.deepEqual([f.lastVisStatic, f.lastVisRolling, f.rollingEnd, pc(f.kidsRolling), pc(f.kidsStatic), pc(f.ebikeStatic), pc(f.ebikeRolling)], [1, 12, 'Nov Y4', 7.3, 10.9, 5.5, 6.4]);
+  assert.deepEqual([f.rollingWins.length, f.all.length], [1, 4]);
+  quotes(await answers('rolling-forecast'), ['<strong>1</strong> month of view', '<strong>12</strong>, out to Nov Y4', '<strong>7.3%</strong>', '<strong>10.9%</strong>', '(<strong>5.5%</strong> against <strong>6.4%</strong>)', '<strong>1</strong> of the <strong>4</strong>', '42%']);
+});
+
+test('B8 dp-time-fence: zones and capacity ratios', async () => {
+  const m = await load('time-fence'), f = m.FACTS();
+  assert.deepEqual(m.POLICY, { frozen: 2, slush: 5, tolerance: 0.1 });
+  assert.deepEqual([r(f.prev0, 1), r(f.prev0 * 1.3, 1), r(f.frozenPlan, 1)], [104.7, 136.2, 104.7]);
+  assert.deepEqual([r(f.prev3, 1), r(f.prev3 * 1.3, 1), r(f.slushPlan, 1)], [225.8, 293.5, 248.3]);
+  assert.deepEqual([r(f.prev7, 1), r(f.prev7 * 1.3, 1), r(f.liquidPlan, 1)], [277.0, 360.1, 360.1]);
+  assert.deepEqual([f.engineDefaultZone, r(f.engineDefaultMonth1, 1), pc(f.utilisation), pc(f.efficiency, 0)], ['slush', 120.2, 76.5, 90]);
+  quotes(await answers('time-fence'), ['<td>104.7</td><td>136.2</td><td>104.7 (rejected)</td>', '<td>225.8</td><td>293.5</td><td>248.3 (capped at +10%)</td>', '<td>277.0</td><td>360.1</td><td>360.1 (accepted)</td>', '<strong>120.2</strong>', '= <strong>76.5%</strong>', '= <strong>90%</strong>']);
+});
+
+test('B8 dp-to-supply: forecast → supply plan → response', async () => {
+  const f = (await load('to-supply')).FACTS();
+  const row = k => [f[k].F.A, f[k].net.A, f[k].F.B, f[k].net.B, f[k].kpi.onTimePct, f[k].kpi.short, f[k].types];
+  assert.deepEqual(row('stat'), [171, 91, 93, 23, 88.3, 31, ['MaterialShort']]);
+  assert.deepEqual(row('consensus'), [175, 95, 97, 27, 87.1, 35, ['MaterialShort']]);
+  assert.deepEqual(row('upside'), [210, 130, 117, 47, 70.3, 80, ['CapacityShort', 'MaterialShort']]);
+  assert.equal(f.upside.kpi.late, 17);
+  assert.deepEqual([f.monthLabel, f.peakLabel, f.peak.F.A, f.peak.kpi.onTimePct, f.peak.kpi.short, f.peak.types, f.quiet.types], ['Mar Y4', 'Jul Y4', 339, 47.5, 199, ['CapacityShort'], []]);
+  assert.deepEqual([f.d4.problemType, f.d4.at, f.d4.qtyShort], ['LeadTimePlanBeforeCurrent', 'ASSY-B', 30]);
+  quotes(await answers('to-supply'), ['<strong>171</strong> units of Bike A and <strong>93</strong>', '171 − 80 = <strong>91</strong>', '93 − 70 = <strong>23</strong>', '<strong>87.1%</strong> on time, <strong>35</strong> units short', 'at ASSY-B', 'sends 339 units', '<strong>47.5%</strong>', '<strong>199</strong> short', '<td>171 → 91</td><td>93 → 23</td><td>88.3%</td><td>31</td>', '<td>175 → 95</td><td>97 → 27</td><td>87.1%</td><td>35</td>', '<td>210 → 130</td><td>117 → 47</td><td>70.3%</td><td>80</td>', '<strong>17</strong> units late']);
+});
