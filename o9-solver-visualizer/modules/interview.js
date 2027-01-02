@@ -7,6 +7,7 @@ import { INTERVIEW, GROUPS, QUESTION_COUNT } from '../data/interview-bank.js';
 import { QUIZ_BANK } from '../data/quiz-bank.js';
 import { mountIQHub, levelOf } from '../components/iq-hub.js';
 import { ratedLevel } from '../data/iq-levels.js';
+import { isMust } from '../data/iq-must.js';
 
 const pad = n => String(n).padStart(2, '0');
 
@@ -20,7 +21,7 @@ export function supplyRows() {
       moduleId: e.moduleId, idx, srcHref: e.moduleId,
       num: `M${pad(order[e.moduleId] + 1)}`,
       moduleTitle: e.label, icon: m.icon || '📘', group: e.group,
-      level: ratedLevel(e.moduleId, idx) || levelOf(m.level), order: order[e.moduleId],
+      level: ratedLevel(e.moduleId, idx) || levelOf(m.level), must: isMust(e.moduleId, idx), order: order[e.moduleId],
       q: qq.q, a: qq.a, md: qq.md, tip: qq.tip,
     };
   }));
@@ -33,7 +34,7 @@ export function mount(container) {
   return mountIQHub(container, {
     tag: '★ · Practice · Supply Chain Solver',
     title: 'Interview Q&amp;A',
-    subtitle: `Every Supply interview question in the course in one place — filter by level, module or keyword. Pulled straight from all ${INTERVIEW.length} modules; each question has its own easy / medium / hard rating. Press ✎ to rewrite any question or answer in your own words.`,
+    subtitle: `Every Supply interview question in the course in one place — filter by level, module or keyword. Pulled straight from all ${INTERVIEW.length} modules; each question has its own easy / medium / hard rating, and ★ Must learn marks the ones most likely to come up. Press ✎ to rewrite any question or answer in your own words.`,
     rows, groups: GROUPS, modules,
     stats: [
       { val: QUESTION_COUNT, label: 'Interview Q&amp;As' },

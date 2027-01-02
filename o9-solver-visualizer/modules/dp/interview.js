@@ -9,6 +9,7 @@ import { DP_QUIZ_BANK } from '../../data/dp-banks.js';
 import { CROSS_ID } from '../../data/dp/iq-cross.js';
 import { mountIQHub, levelOf } from '../../components/iq-hub.js';
 import { ratedLevel } from '../../data/iq-levels.js';
+import { isMust } from '../../data/iq-must.js';
 
 const LABEL = Object.fromEntries(DP_MODULES.map(m => [m.id, m.label]));
 const pad = n => String(n).padStart(2, '0');
@@ -33,7 +34,7 @@ export function dpRows() {
       moduleId: e.moduleId, idx, srcHref: cross ? null : e.moduleId, tabless: cross,
       num: cross ? `X${pad(idx + 1)}` : `D${pad(order[e.moduleId] + 1)}`,
       moduleTitle: e.label, icon: cross ? '🔗' : (m.icon || '📘'), group: e.group,
-      level: ratedLevel(e.moduleId, idx) || (cross ? 'hard' : levelOf(m.level)), order: cross ? DP_MODULES.length : order[e.moduleId],
+      level: ratedLevel(e.moduleId, idx) || (cross ? 'hard' : levelOf(m.level)), must: isMust(e.moduleId, idx), order: cross ? DP_MODULES.length : order[e.moduleId],
       q: qq.q, a: qq.a, md: qq.md, tip: qq.tip,
       links: cross ? (qq.links || []) : [],
     };
@@ -48,7 +49,7 @@ export function mount(container) {
   return mountIQHub(container, {
     tag: '★ · Practice · Demand Planning',
     title: 'Interview Q&amp;A',
-    subtitle: `Every Demand Planning interview question in the course in one place — filter by level, module or keyword. Pulled straight from all ${covered} modules, plus cross-module questions interviewers love; each question has its own easy / medium / hard rating. Press ✎ to rewrite any question or answer in your own words.`,
+    subtitle: `Every Demand Planning interview question in the course in one place — filter by level, module or keyword. Pulled straight from all ${covered} modules, plus cross-module questions interviewers love; each question has its own easy / medium / hard rating, and ★ Must learn marks the ones most likely to come up. Press ✎ to rewrite any question or answer in your own words.`,
     rows, groups: DP_GROUPS, modules,
     stats: [
       { val: DP_QUESTION_COUNT, label: 'Interview Q&amp;As' },

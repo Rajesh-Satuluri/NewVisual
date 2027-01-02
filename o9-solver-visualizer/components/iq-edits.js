@@ -18,6 +18,7 @@
  * edit made on another device shows up live.
  */
 import { cloud } from './cloudsync.js';
+import { isMust } from '../data/iq-must.js';
 import { loadOverride, saveOverride, syncHint, wireSyncCta } from './iq-overrides.js';
 import { renderMarkdown } from './md.js';
 
@@ -146,6 +147,15 @@ export function initIQEdits(container, moduleId) {
   items.forEach((item, i) => {
     const orig = originals[i];
     const qRow = item.querySelector('.iq-question');
+    // The "Must learn" tag (data/iq-must.js), shown as on the Interview Q&A pages.
+    if (qRow && isMust(moduleId, i) && !qRow.querySelector('.must-badge')) {
+      const mb = document.createElement('span');
+      mb.className = 'must-badge';
+      mb.title = 'Must learn: likely to be asked';
+      mb.textContent = '★ Must learn';
+      const chev = qRow.querySelector('.q-chevron');
+      if (chev) qRow.insertBefore(mb, chev); else qRow.appendChild(mb);
+    }
     if (qRow && !qRow.querySelector('.iqe-tools')) {
       const tools = document.createElement('span');
       tools.className = 'iqe-tools';

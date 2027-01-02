@@ -24,15 +24,16 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const plain = s => String(s || '').replace(/<[^>]+>/g, ' ');
 
 /**
- * Pure filter + sort (tested). `scope` is 'all', a module id, or 'group:<name>'.
+ * Pure filter + sort (tested). `scope` is 'all', a module id, or 'group:<name>';
+ * `must` keeps only questions tagged "Must learn" (data/iq-must.js).
  * Rows sort by level, then curriculum order, then question order.
  */
-export function filterRows(rows, { level = 'all', scope = 'all', text = '' } = {}) {
+export function filterRows(rows, { level = 'all', scope = 'all', text = '', must = false } = {}) {
   const t = String(text || '').trim().toLowerCase();
   const inScope = x => scope === 'all' ||
     (scope.startsWith('group:') ? x.group === scope.slice(6) : x.moduleId === scope);
   return rows
-    .filter(x => (level === 'all' || x.level === level) && inScope(x) &&
+    .filter(x => (level === 'all' || x.level === level) && (!must || x.must) && inScope(x) &&
       (!t || (x.q + ' ' + plain(x.a) + ' ' + (x.tip || '') + ' ' + x.moduleTitle).toLowerCase().includes(t)))
     .sort((a, b) => (LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]) || (a.order - b.order) || (a.idx - b.idx));
 }
@@ -41,7 +42,7 @@ export function filterRows(rows, { level = 'all', scope = 'all', text = '' } = {
  * Mount the hub.
  * cfg = {
  *   tag, title, subtitle,         hero text (subtitle may hold HTML)
- *   rows: [{ moduleId, idx, num, moduleTitle, icon, group, level, order, q, a, tip, links? }],
+ *   rows: [{ moduleId, idx, num, moduleTitle, icon, group, level, must, order, q, a, tip, links? }],
  *   groups: [name],               for the module picker's optgroups
  *   modules: [{ id, label, num }] picker entries (curriculum order)
  *   stats: [{ val, label }],      stat boxes
@@ -51,7 +52,8 @@ export function filterRows(rows, { level = 'all', scope = 'all', text = '' } = {
  */
 export function mountIQHub(container, cfg) {
   const ALL = cfg.rows;
-  const state = { level: 'all', scope: 'all', query: '' };
+  const state = { level: 'all', scope: 'all', query: '', must: false };
+  const mustCount = ALL.filter(x => x.must).length;
   const byGroup = g => cfg.modules.filter(m => m.group === g);
 
   container.innerHTML = `
@@ -72,6 +74,7 @@ export function mountIQHub(container, cfg) {
           ${['all', ...LEVELS].map(d =>
             `<button type="button" class="study-chip ${d === 'all' ? 'active' : ''}" data-val="${d}" aria-pressed="${d === 'all'}">${d === 'all' ? 'All levels' : d[0].toUpperCase() + d.slice(1)}</button>`).join('')}
         </div>
+        <button type="button" class="study-chip iqh-must-chip" aria-pressed="false" title="Questions most likely to come up in an interview: core concepts and classic scenarios (a judgement, not measured data)">★ Must learn (${mustCount})</button>
         <select class="study-select" aria-label="Filter by module">
           <option value="all">All modules</option>
           ${cfg.groups.map(g => `
@@ -103,7 +106,7 @@ export function mountIQHub(container, cfg) {
     ${linksHtml(v)}`;
 
   function apply() {
-    const rows = filterRows(ALL.map(viewOf), { level: state.level, scope: state.scope, text: state.query });
+    const rows = filterRows(ALL.map(viewOf), { level: state.level, scope: state.scope, text: state.query, must: state.must });
     if (!rows.length) {
       resultsEl.innerHTML = `<div class="study-empty">No questions match your filters.</div>`;
       return;
@@ -116,6 +119,7 @@ export function mountIQHub(container, cfg) {
             <div class="iq-question" data-own-toggle>
               <span class="q-num">${esc(x.num)}</span>
               <span class="q-text" style="flex:1" role="button" tabindex="0" aria-expanded="false">${x.q}</span>
+              ${x.must ? '<span class="must-badge" title="Must learn: likely to be asked">★ Must learn</span>' : ''}
               <span class="diff-badge diff-${x.level}">${x.level}</span>
               <span class="iqe-tools">
                 <span class="iqe-badge"${x.edited ? '' : ' hidden'} title="You have edited this question">edited</span>
@@ -233,10 +237,17 @@ export function mountIQHub(container, cfg) {
     const chip = e.target.closest('.study-chip');
     if (!chip) return;
     state.level = chip.dataset.val;
-    container.querySelectorAll('.study-chip').forEach(c => {
+    container.querySelectorAll('.study-chips .study-chip').forEach(c => {
       c.classList.toggle('active', c === chip);
       c.setAttribute('aria-pressed', String(c === chip));
     });
+    apply();
+  });
+  const mustChip = container.querySelector('.iqh-must-chip');
+  mustChip.addEventListener('click', () => {
+    state.must = !state.must;
+    mustChip.classList.toggle('active', state.must);
+    mustChip.setAttribute('aria-pressed', String(state.must));
     apply();
   });
   container.querySelector('.study-select').addEventListener('change', e => { state.scope = e.target.value; apply(); });

@@ -13,6 +13,7 @@ import { MODULES } from '../components/nav.js';
 import { DP_MODULES } from '../components/dp-curriculum.js';
 import { keyFor } from '../components/iq-overrides.js';
 import { IQ_LEVELS, ratedLevel } from '../data/iq-levels.js';
+import { IQ_MUST, isMust } from '../data/iq-must.js';
 
 const sets = [
   ['supply', supplyRows, INTERVIEW, QUESTION_COUNT, MODULES],
@@ -31,6 +32,7 @@ for (const [name, rowsOf, bank, count, mods] of sets) {
       assert.equal(r.q, qq.q); assert.equal(r.a, qq.a);
       assert.ok(LEVELS.includes(r.level));
       assert.equal(r.level, ratedLevel(e.moduleId, i), `${e.moduleId}:${i} uses its own rating`);
+      assert.equal(r.must, isMust(e.moduleId, i), `${e.moduleId}:${i} must-learn tag`);
     });
   });
 
@@ -45,6 +47,11 @@ for (const [name, rowsOf, bank, count, mods] of sets) {
     const g = rows[0].group;
     assert.equal(filterRows(rows, { scope: 'group:' + g }).length, rows.filter(r => r.group === g).length);
     assert.equal(filterRows(rows, { text: 'zzqqxx-no-match' }).length, 0);
+    const must = filterRows(rows, { must: true });
+    assert.ok(must.length > 0 && must.length < rows.length / 2, 'a short must-learn list');
+    assert.ok(must.every(r => r.must));
+    assert.equal(must.length, rows.filter(r => r.must).length);
+    assert.ok(filterRows(rows, { must: true, level: 'hard' }).every(r => r.must && r.level === 'hard'));
     const word = rows[5].q.replace(/<[^>]+>/g, '').split(/\s+/).find(w => w.length > 6);
     assert.ok(filterRows(rows, { text: word.toUpperCase() }).length >= 1);
   });
@@ -66,4 +73,13 @@ test('every interview question has exactly one difficulty rating', () => {
   }
   const all = banks.flatMap(e => [...IQ_LEVELS[e.moduleId]]);
   for (const c of 'emh') assert.ok(all.includes(c), `some questions are rated ${c}`);
+});
+
+test('every must-learn tag points at a real question, with no duplicates', () => {
+  const by = Object.fromEntries([...INTERVIEW, ...DP_INTERVIEW].map(e => [e.moduleId, e]));
+  for (const [mid, ix] of Object.entries(IQ_MUST)) {
+    assert.ok(by[mid], `${mid} is a real module`);
+    assert.equal(new Set(ix).size, ix.length, `${mid}: no duplicate positions`);
+    for (const i of ix) assert.ok(Number.isInteger(i) && i >= 0 && i < by[mid].questions.length, `${mid}[${i}] exists`);
+  }
 });

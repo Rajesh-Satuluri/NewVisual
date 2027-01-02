@@ -61,6 +61,18 @@ Interview Q&A pages:
 A test fails if a module's rating string does not have exactly one letter per
 question, so adding or removing a question forces a re-rating.
 
+## Must learn
+
+`data/iq-must.js` tags the questions most likely to come up in an interview,
+shown as a ★ Must learn badge (on the Interview Q&A pages and in each module's
+Q&A tab) and as a filter on the Interview Q&A pages. It is a judgement, not
+measured interview data. A question is tagged when it is a **core concept** a
+module rests on, a **classic scenario** interviewers repeat, or the
+**hand-off** between demand and supply planning, and it is not a niche
+configuration detail. About three in ten questions are tagged, so the list
+stays short enough to revise before an interview. A test checks that every
+tagged position is a real question.
+
 ## Checking
 
 `node scripts/iq-depth-report.mjs` checks every answer against this shape and

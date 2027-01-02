@@ -2010,6 +2010,10 @@ body[data-domain="dp"] .domain-switch button.active { background: #0F766E; }
 .iqh .iq-question .q-num { min-width: 34px; }
 .iqh .iq-question .diff-badge { margin-left: 8px; }
 .iqh a.study-chip { display: inline-flex; align-items: center; }
+.must-badge {
+  flex-shrink: 0; align-self: center; margin-left: 8px; font-size: 10px; font-weight: 800; letter-spacing: 0.3px;
+  padding: 2px 8px; border-radius: 999px; color: var(--accent-text); background: var(--accent-lo); white-space: nowrap;
+}
 .iqh-links { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--text3); }
 .iqh-links a { border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; color: var(--accent-text); text-decoration: none; font-weight: 600; }
 .iqh-links a:hover { background: var(--accent-lo); }
