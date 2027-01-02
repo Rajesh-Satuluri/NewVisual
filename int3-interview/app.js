@@ -15,6 +15,7 @@
   function hasProj(id) { return !!PLINES[id] && PLINES[id].indexOf('class="np"') < 0; }
   var GOT = window.INT3_GOTCHAS || { conflicts: [], dontSay: [] };
   var EKG = window.INT3_EKG_GUIDE || null;
+  var MM = window.INT3_MENTAL || null;
   var EKG_TOPICS = ['m04-01', 'm04-02', 'm04-03', 'm04-04'];
   var DIFF_ORDER = { easy: 0, medium: 1, hard: 2 };
   var STORE_KEY = 'int3-prep-progress-v1';
@@ -112,7 +113,7 @@
       '<button class="icon-btn nav-collapse-all" title="Collapse / expand all sections" aria-label="Collapse or expand all sections">⇕</button></div>' +
       '<a class="nav-link nav-search-link" data-h="search" href="#search"><span class="ic">🔎</span><span class="lbl">Search everything</span><span class="n kbd-hint">Ctrl K</span></a>' +
       section('Start', link('home', '🏠', 'Home') + link('dashboard', '📊', 'Dashboard') + link('study', '📚', 'Study Hub', ALL.length) + link('top60', '★', 'Top 60 must-know', 60) +
-        link('mock', '🎯', 'Mock Interview') + link('review', '🔖', 'Marked for Review') + link('cheatsheet', '📝', 'Cheat Sheet') + link('project', '🗺️', 'Project Story') + (EKG ? link('ekg', '🧬', 'How EKG works') : '') + link('gotchas', '⚠️', 'Docs disagree & don\'t say', (GOT.conflicts.length + GOT.dontSay.length) || ''));
+        link('mock', '🎯', 'Mock Interview') + link('review', '🔖', 'Marked for Review') + link('cheatsheet', '📝', 'Cheat Sheet') + link('project', '🗺️', 'Project Story') + (EKG ? link('ekg', '🧬', 'How EKG works') : '') + (MM ? link('mental', '🧠', 'o9 model: mental map') : '') + link('gotchas', '⚠️', 'Docs disagree & don\'t say', (GOT.conflicts.length + GOT.dontSay.length) || ''));
     groups.forEach(function (g) {
       html += section(g, byGroup[g].map(function (t) { return link(t.id, t.icon, (t.num ? t.num + ' ' : '') + t.label, (QMAP[t.id] || []).length, topicDone(t)); }).join(''));
     });
@@ -311,6 +312,7 @@
       (fixedTopic && fixedTopic.id === TR_TOPIC && TR ? trBlock() : '') +
       (fixedTopic && fixedTopic.id === 'm07-03' && window.INT3_SPREAD_CALC ? window.INT3_SPREAD_CALC.html() : '') +
       (fixedTopic && fixedTopic.id === 'm03-04' && window.INT3_DRIFT ? window.INT3_DRIFT.html() : '') +
+      (fixedTopic && MM && MM.topicMap[fixedTopic.id] ? (function () { var cid = MM.topicMap[fixedTopic.id], chx = MM.chapters.filter(function (c) { return c.id === cid; })[0]; return '<a class="ekg-banner mm-banner" href="#mental?c=' + cid + '"><span class="eb-ic">🧠</span><span><b>Struggling to picture this? Read the mental model first.</b><br><span class="eb-sub">Chapter: ' + esc(chx.title) + '. One picture, a CATMPN example, the usual wrong ideas and two self-checks.</span></span><span class="eb-go">→</span></a>'; })() : '') +
       (fixedTopic && window.INT3_CATMPN_GLANCE && /^m06-/.test(fixedTopic.id) ? window.INT3_CATMPN_GLANCE : '') +
       (fixedTopic && EKG && EKG_TOPICS.indexOf(fixedTopic.id) >= 0 ? '<a class="ekg-banner" href="#ekg"><span class="eb-ic">🧬</span><span><b>New to EKG? Read "How EKG works" first.</b><br><span class="eb-sub">Both tenants in one diagram, each Configurator setting mapped to your generated code, Tasks 1 to 22, one change traced end to end, and the traps.</span></span><span class="eb-go">→</span></a>' : '') +
       '<div class="count-row"><span id="count"></span><span><button class="btn small" id="projtog">🏭 ' + (PROJ_OPEN ? 'Close' : 'Open') + ' project boxes</button> <button class="btn small" id="expand">Expand all</button> <button class="btn small" id="collapse">Collapse all</button></span></div>' +
@@ -847,6 +849,31 @@
       var el = document.getElementById(b.getAttribute('data-jump')); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); });
   }
 
+  function viewMental(jump) {
+    var h = '<div class="hero"><div class="hero-tag">🧠 · Module 6 · o9 model</div><h1>The o9 model: one mental map</h1><p>' + MM.intro + '</p></div>' +
+      '<nav class="px-toc">' + MM.chapters.map(function (c, i) { return '<button type="button" data-jump="' + c.id + '">' + i + ' · ' + esc(c.title.split(':')[0]) + '</button>'; }).join('') + '<button type="button" data-jump="mm-laws">The 12 laws</button></nav>';
+    MM.chapters.forEach(function (c, i) {
+      h += '<div class="section-h mm-ch-h" id="' + c.id + '">' + i + ' · ' + esc(c.title) + '</div>' +
+        '<div class="mm-pic">' + c.picture + '</div>' + '<div class="mm-diag">' + c.diagram + '</div>';
+      if (c.laws.length) h += '<div class="mm-laws"><b class="lbl">The rules</b><ol>' + c.laws.map(function (l) { return '<li>' + l + '</li>'; }).join('') + '</ol></div>';
+      h += '<div class="mm-ex"><b class="lbl">🧩 In CATMPN</b>' + c.example + '</div>';
+      if (c.wrong.length) h += c.wrong.map(function (w) { return '<div class="g-card"><div class="g-wrong">✗ ' + w[0] + '</div><div class="g-right">✓ ' + w[1] + '</div></div>'; }).join('');
+      if (c.check.length) h += '<div class="mm-check"><b class="lbl">Check yourself</b>' + c.check.map(function (q) { return '<details><summary>' + q[0] + '</summary><div>' + q[1] + '</div></details>'; }).join('') + '</div>';
+      if (c.ids.length) h += '<div class="g-qs">' + qLinks(c.ids) + '</div>';
+    });
+    h += '<div class="section-h" id="mm-laws">The 12 laws (say these and you have the model)</div><div class="mm-laws mm-final"><ol>' + MM.laws.map(function (l) { return '<li>' + l + '</li>'; }).join('') + '</ol></div>';
+    h += '<div class="section-h">Practise</div><div class="topic-grid">' + TOPICS.filter(function (t) { return /^m06-/.test(t.id); }).map(topicCard).join('') + '</div>';
+    view.innerHTML = h;
+    function goTo(id, smooth) {
+      var el = document.getElementById(id); if (!el) return;
+      var toc = view.querySelector('.px-toc'), sticky = toc && getComputedStyle(toc).position === 'sticky';
+      var off = (window.innerWidth < 721 ? 60 : 64) + (sticky ? toc.offsetHeight : 0);
+      window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - off, behavior: smooth ? 'smooth' : 'instant' });
+    }
+    view.querySelectorAll('[data-jump]').forEach(function (b) { b.addEventListener('click', function () { goTo(b.getAttribute('data-jump'), true); }); });
+    if (jump) setTimeout(function () { goTo(jump, false); }, 60);
+  }
+
   // ---------- Router ----------
   function route() {
     clearInterval(mock.timer);
@@ -859,7 +886,7 @@
       var oq = params.open && BY_ID[params.open], tgt = oq ? oq.topic.id : REDIRECT[h];
       if (tgt) { location.replace('#' + tgt + (params.open ? '?open=' + params.open : '')); return; }
     }
-    var titles = { dashboard: 'Dashboard', search: 'Search everything', home: 'Home', study: 'Study Hub', mock: 'Mock Interview', review: 'Marked for Review', cheatsheet: 'Cheat Sheet', project: 'Project Story', ekg: 'How EKG works', top60: 'Top 60 must-know', gotchas: 'Docs disagree & don\'t say' };
+    var titles = { dashboard: 'Dashboard', search: 'Search everything', home: 'Home', study: 'Study Hub', mock: 'Mock Interview', review: 'Marked for Review', cheatsheet: 'Cheat Sheet', project: 'Project Story', ekg: 'How EKG works', mental: 'o9 model: mental map', top60: 'Top 60 must-know', gotchas: 'Docs disagree & don\'t say' };
     if (t) {
       viewList({ topic: t, tag: t.group + ' · Topic ' + (t.num || t.id.slice(1)), title: t.icon + ' ' + t.label,
         sub: (QMAP[t.id] || []).length + ' questions in this topic.' });
@@ -882,6 +909,7 @@
     else if (h === 'cheatsheet') { viewCheat(); $('#topbar-title').textContent = titles.cheatsheet; }
     else if (h === 'project') { viewProject(); $('#topbar-title').textContent = titles.project; }
     else if (h === 'ekg' && EKG) { viewEkg(); $('#topbar-title').textContent = titles.ekg; }
+    else if (h === 'mental' && MM) { viewMental(params.c); $('#topbar-title').textContent = titles.mental; }
     else { viewHome(); h = 'home'; $('#topbar-title').textContent = titles.home; }
     markNav(h);
     closeNav();
