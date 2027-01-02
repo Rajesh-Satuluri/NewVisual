@@ -882,6 +882,50 @@
     if (jump) setTimeout(function () { goTo(jump, false); }, 60);
   }
 
+  // ---------- Tab title + favicon (tells parallel tabs apart) ----------
+  var TAB_COLORS = ['#64748B','#3B82F6','#0EA5E9','#F97316','#EAB308','#22C55E','#A855F7','#14B8A6','#EC4899','#F43F5E','#6366F1','#84CC16','#EF4444'];
+  var FAV_LINK = null, FAV_CACHE = {};
+  function setFavicon(txt, color) {
+    var key = txt + color;
+    if (!FAV_CACHE[key]) {
+      var c = document.createElement('canvas'); c.width = c.height = 64;
+      var x = c.getContext('2d');
+      x.fillStyle = color; x.beginPath();
+      if (x.roundRect) x.roundRect(0, 0, 64, 64, 14); else x.rect(0, 0, 64, 64);
+      x.fill();
+      x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.font = 'bold ' + (txt.length > 1 ? 36 : 46) + 'px system-ui, -apple-system, Segoe UI, Arial, sans-serif';
+      x.fillText(txt, 32, 35);
+      FAV_CACHE[key] = c.toDataURL('image/png');
+    }
+    if (!FAV_LINK) {
+      document.querySelectorAll('link[rel~="icon"]').forEach(function (l) { l.parentNode.removeChild(l); });
+      FAV_LINK = document.createElement('link'); FAV_LINK.rel = 'icon'; FAV_LINK.type = 'image/png';
+      document.head.appendChild(FAV_LINK);
+    }
+    FAV_LINK.href = FAV_CACHE[key];
+  }
+  function setTab(h, t, params, guide) {
+    var title, fav = '⌂', col = TAB_COLORS[0];
+    if (t) {
+      var num = String(t.num || ''), mod = parseInt(num, 10);
+      title = (num ? num + ' ' : '') + t.label;
+      if (mod) { fav = String(mod); col = TAB_COLORS[mod % TAB_COLORS.length]; }
+    } else if (guide) {
+      title = '🧠 M' + guide.module + ' ' + guide.nav.replace(/:\s*mental map$/i, ' map');
+      fav = String(guide.module); col = TAB_COLORS[(+guide.module) % TAB_COLORS.length];
+    } else {
+      var names = { top60: '★ ' + TOPL, study: 'Study Hub', review: '🔖 Review list', dashboard: 'Dashboard', mock: 'Mock interview',
+        cheatsheet: 'Cheat sheet', project: 'Project story', ekg: 'EKG guide', gotchas: 'Gotchas', home: 'Home' };
+      var favs = { top60: '★', review: '🔖', search: '🔍', dashboard: '▦', mock: '🎤', project: 'P', ekg: 'E' };
+      title = h === 'search' ? '🔍 ' + (params.q ? '"' + params.q + '"' : 'Search') : (names[h] || 'Home');
+      fav = favs[h] || '⌂';
+      col = h === 'top60' ? '#F59E0B' : TAB_COLORS[0];
+    }
+    document.title = title + ' · Int3';
+    try { setFavicon(fav, col); } catch (e) {}
+  }
+
   // ---------- Router ----------
   function route() {
     clearInterval(mock.timer);
@@ -920,6 +964,7 @@
     else if (GUIDES.some(function (g) { return g.route === h; })) { var gg = GUIDES.filter(function (g) { return g.route === h; })[0]; viewMental(gg, params.c); $('#topbar-title').textContent = gg.nav; }
     else { viewHome(); h = 'home'; $('#topbar-title').textContent = titles.home; }
     markNav(h);
+    setTab(h, t, params, GUIDES.filter(function (g) { return g.route === h; })[0]);
     closeNav();
     window.scrollTo(0, 0);
     view.classList.remove('fade-in'); void view.offsetWidth; view.classList.add('fade-in');
