@@ -531,7 +531,7 @@
     GOT.dontSay.forEach(function (d, i) { addEntry({ type: 'Gotcha', icon: '🚫', title: 'Don\'t say: ' + txt(d.wrong), body: txt([d.right, d.why].join(' · ')), hash: '#gotchas?g=d' + i }); });
     if (EKG) {
       EKG.map.forEach(function (r) { addEntry({ type: 'Project', icon: '🧬', title: 'EKG setting → code: ' + txt(r[0]).slice(0, 80), body: txt(r.slice(1, 3).join(' · ')), hash: '#ekg?at=ek-map' }); });
-      EKG.timeline.forEach(function (t) { addEntry({ type: 'Project', icon: '🧬', title: 'EKG Task ' + t.n + ': ' + txt(t.title), body: txt([t.click, t.creates, t.check].join(' · ')), hash: '#ekg?at=ek-tasks' }); });
+      EKG.timeline.forEach(function (t) { addEntry({ type: 'Project', icon: '🧬', title: 'EKG Task ' + t.n + ': ' + txt(t.title), body: txt([t.why || '', t.click, t.creates, t.check].join(' · ')), hash: '#ekg?at=ek-tasks' }); });
       EKG.traps.forEach(function (t) { addEntry({ type: 'Gotcha', icon: '🧬', title: 'EKG trap: ' + txt(t.wrong), body: txt(t.right), hash: '#ekg' }); });
       EKG.ssis.forEach(function (r) { addEntry({ type: 'Cheat Sheet', icon: '🧬', title: 'EKG in SSIS terms: ' + txt(r[0]) + ' → ' + txt(r[1]), body: txt(r[2]), hash: '#ekg?at=ek-ssis' }); });
     }
@@ -1138,7 +1138,8 @@
     h += '<div class="section-h" id="ek-tasks">3 · Tasks 1 to 22 as a click path</div><p class="px-intro">' + E.timelineIntro + '</p>' +
       '<div class="ek-legend"><span class="ek-tag ek-C">Configurator</span><span class="ek-tag ek-D">Deployment</span><span class="ek-tag ek-B">Use case</span></div><div class="px-steps">' +
       E.timeline.map(function (t) {
-        return '<div class="px-step"><div class="px-num ek-n-' + t.tenant + '">' + t.n + '</div><div class="px-body"><div class="px-st-h">' + esc(t.title) + '</div>' +
+        return '<div class="px-step"><div class="px-num ek-n-' + t.tenant + '">' + t.n + '</div><div class="px-body"><div class="px-st-h">' + esc(t.title) + (t.phase ? ' <span class="ek-phase">' + esc(t.phase) + '</span>' : '') + '</div>' +
+          (t.why ? '<div class="ek-why"><b class="lbl">In the big picture</b>' + esc(t.why) + '</div>' : '') +
           '<div class="px-grid ek-3"><div><b class="lbl">Where you click</b>' + esc(t.click) + '</div><div><b class="lbl">What gets created</b>' + esc(t.creates) + '</div><div><b class="lbl">Check</b>' + esc(t.check) + '</div></div></div></div>';
       }).join('') + '</div>';
     h += '<div class="section-h" id="ek-change">4 · One change through both tenants</div><p class="px-intro">' + E.changeIntro + '</p><div class="px-steps">' +
