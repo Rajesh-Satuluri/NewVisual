@@ -603,3 +603,7 @@ details.myproj.cmpn .np { margin: 8px 0 0; font-size: 13px; color: var(--muted);
 @media (max-width: 760px) { .wf-split[style*="--lanes"] { grid-template-columns: 1fr; } .wf-split[style*="--lanes:3"] .wf-lane:nth-child(3) { grid-column: auto; }
   .wf-pl table, .wf-pl tbody, .wf-pl tr, .wf-pl td { display: block; width: auto; } .wf-pl tr:first-child { display: none; }
   .wf-pl tr { border-top: 1px solid var(--line); padding: 6px 0; } .wf-pl td { border: 0; padding: 2px 4px; } }
+.wf-split[style*="--lanes:3"] .wf-pl table, .wf-split[style*="--lanes:3"] .wf-pl tbody, .wf-split[style*="--lanes:3"] .wf-pl tr, .wf-split[style*="--lanes:3"] .wf-pl td { display: block; width: auto; }
+.wf-split[style*="--lanes:3"] .wf-pl tr:first-child { display: none; }
+.wf-split[style*="--lanes:3"] .wf-pl tr { border-top: 1px solid var(--line); padding: 6px 0; } .wf-split[style*="--lanes:3"] .wf-pl td { border: 0; padding: 2px 4px; }
+.wf-trig code { overflow-wrap: anywhere; }

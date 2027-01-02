@@ -9,8 +9,8 @@
   var TR = window.INT3_TRANSLATOR || null;
   var OPS = window.INT3_PROJECT_OPS || null;
   var PFLOW = window.INT3_PROJECT_FLOW || null;
-  var FFLOW = window.INT3_FREQ_FLOW || null, FPIPES = window.INT3_FLOW_PIPES || {};
-  var FLOWS = [PFLOW ? { key: 'weekly', label: 'Weekly batch', icon: '📅', F: PFLOW } : null, FFLOW ? { key: 'frequent', label: 'Frequent batch', icon: '⏱️', F: FFLOW } : null].filter(Boolean);
+  var FFLOW = window.INT3_FREQ_FLOW || null, OFLOW = window.INT3_OUT_FLOW || null, FPIPES = window.INT3_FLOW_PIPES || {};
+  var FLOWS = [PFLOW ? { key: 'weekly', label: 'Weekly batch', icon: '📅', F: PFLOW } : null, FFLOW ? { key: 'frequent', label: 'Frequent batch', icon: '⏱️', F: FFLOW } : null, OFLOW ? { key: 'outbound', label: 'Outbound batch', icon: '📤', F: OFLOW } : null].filter(Boolean);
   var TOPSET = {}; (window.INT3_TOP || []).forEach(function (id) { TOPSET[id] = 1; });
   var TOPN = (window.INT3_TOP || []).length, TOPL = 'Top ' + TOPN;
   var PLINES = window.INT3_PROJECT_LINES || {};
@@ -568,7 +568,7 @@
       Object.keys(OPS.batches || {}).forEach(function (k) { addEntry({ type: 'Project', icon: '🗺️', title: k + ' batch: what to watch', body: deepTxt(OPS.batches[k]), hash: '#project?at=px-batches' }); });
     }
     FLOWS.forEach(function (f) {
-      var base = '#flows?b=' + f.key, lab = f.key === 'weekly' ? 'Weekly' : 'Frequent';
+      var base = '#flows?b=' + f.key, lab = f.label.replace(' batch', '');
       addEntry({ type: 'Project', icon: '🔀', title: lab + ' batch flow (diagram)', body: deepTxt([f.F.intro, f.F.notes, f.F.example]), hash: base });
       (function walk(rows) { rows.forEach(function (r) { if (r.lanes) r.lanes.forEach(function (l) { walk(l.rows); });
         else addEntry({ type: 'Project', icon: '🔀', title: lab + ' flow · ' + txt(r.name), body: deepTxt([r.sub || '', r.items || [], r.trig || '', r.steps || []]), hash: base + '&at=' + wfSlug(r.name) }); }); })(f.F.rows);
@@ -1043,7 +1043,7 @@
     var items = n.items && n.items.length ? '<div class="wf-items">' + n.items.map(function (x) { return '<span class="wf-chip">' + esc(x) + '</span>'; }).join('') + '</div>' : '';
     var steps = n.steps ? '<div class="wf-pat">' + n.steps.map(function (st, i) { return (i ? '<span class="wf-pa">→</span>' : '') + '<span class="wf-ps wf-' + st[0] + '">' + st[1] + '</span>'; }).join('') + '</div>' : '';
     return '<details class="wf-node wf-k-' + n.k + ' wf-' + n.layer + '" id="' + wfSlug(n.name) + '"><summary>' +
-      (n.k === 'gate' ? '<span class="wf-all">ALL</span>' : '') +
+      (n.k === 'gate' ? '<span class="wf-all">' + esc(n.badge || 'ALL') + '</span>' : '') +
       '<span class="wf-name">' + esc(n.name) + '</span>' + (n.lvl ? '<span class="wf-lvl">' + esc(n.lvl) + '</span>' : '') +
       (n.sub ? '<span class="wf-sub">' + n.sub + '</span>' : '') + '</summary>' +
       steps + (n.steps && items ? '<div class="wf-fam-h">Shown for Set1 / per family</div>' : '') + (n.steps ? '' : items) +
@@ -1063,18 +1063,19 @@
     var cur = FLOWS.filter(function (f) { return f.key === bkey; })[0] || FLOWS[0];
     if (!cur) { view.innerHTML = '<div class="empty">Batch flows not available.</div>'; return; }
     var cmp = [
-      ['Runs', 'Saturday 03:30 UTC (<code>30 3 * * 6</code>)', 'Every 4 hours at :10 UTC (<code>10 */4 * * *</code>)'],
-      ['Scope', 'All 24 Snowflake views: dimensions, facts, KPIs', 'Dealer Inventory and Dealer Open PO only'],
-      ['Which dealers', 'All', 'Only dealers in the signal table since the last run (net change)'],
-      ['Layers', 'IN → ODM → LSU, plus LSD last-run copies', 'Merged IN/ODM steps → LSU, with LSD net-change tables'],
-      ['Order enforced by', 'Event schedules + <code>CAT_FlowControl_*</code> checkpoints (ALL gates)', 'Event schedules + Conditional steps that call the next pipeline via ExecuteAPI'],
-      ['Tenant procedures', 'Post-load procedure sets after the load', '5 parallel procedure sets, looped over dealer groups, only for changed parts'],
-      ['Size', '426 pipelines in the chain (L00–L36)', '94 pipelines in the chain (L00–L20)'],
-      ['Can end early', 'Polling abort; a failed gate stops the chain', 'Polling abort, no dealers, or no dealer list for the procedures']
+      ['Runs', 'Saturday 03:30 UTC (<code>30 3 * * 6</code>)', 'Every 4 hours at :10 UTC (<code>10 */4 * * *</code>)', '06:00 and 20:00 UTC (<code>0 6,20 * * *</code>)'],
+      ['Direction', 'Snowflake → tenant', 'Snowflake → tenant', 'Tenant data → OUT tables → Snowflake'],
+      ['Scope', 'All 24 Snowflake views: dimensions, facts, KPIs', 'Dealer Inventory and Dealer Open PO only', 'B2B uploads: Dealer Inventory, Dealer BOM, CRC Build Plan'],
+      ['Which data', 'All dealers', 'Only dealers in the signal table since the last run (net change)', 'Latest finished, not-yet-sent request per dealer'],
+      ['Layers', 'IN → ODM → LSU, plus LSD last-run copies', 'Merged IN/ODM steps → LSU, with LSD net-change tables', 'LSD_OUT_* copy → OUT_* table → Snowflake extract'],
+      ['Order enforced by', 'Event schedules + <code>CAT_FlowControl_*</code> checkpoints (ALL gates)', 'Event schedules + Conditional steps that call the next pipeline via ExecuteAPI', 'Event schedules; one Conditional per feed (write to Snowflake or not)'],
+      ['Tenant procedures', 'Post-load procedure sets after the load', '5 parallel procedure sets, looped over dealer groups', 'None'],
+      ['Size', '426 pipelines in the chain (L00–L36)', '94 pipelines in the chain (L00–L20)', '5 pipelines (L00–L02)'],
+      ['Can end early', 'Polling abort; a failed gate stops the chain', 'Polling abort, no dealers, or no dealer list for the procedures', 'No; a feed with nothing new writes nothing']
     ];
-    var h = '<div class="hero"><div class="hero-tag">My Project · Batch orchestration</div><h1>Batch flows</h1><p>How the Weekly and Frequent batches actually run, box by box: what starts each pipeline, which ones wait for ALL of a group, and what every box contains. Traced from the Event schedules, Conditional steps and ExecuteAPI calls in the workspace backup.</p></div>' +
-      '<div class="section-h">At a glance</div><div class="table-wrap"><table class="wf-cmp"><tr><th></th><th>📅 Weekly</th><th>⏱️ Frequent</th></tr>' + cmp.map(function (r) { return '<tr><td><b>' + r[0] + '</b></td><td>' + r[1] + '</td><td>' + r[2] + '</td></tr>'; }).join('') + '</table></div>' +
-      '<div class="cheat-grid"><div class="cheat"><h3>How to read the boxes</h3><ul class="wf-notes"><li><b>Arrow</b> = the lower pipeline has an Event schedule on the upper one ("start on success"). Nothing on a canvas links pipelines.</li><li><b>Red box with ALL</b> = waits for every upstream pipeline (SSIS: AND constraints), or a Conditional that decides the branch.</li><li><b>Dashed pill</b> = a checkpoint: a one-line Python pipeline that exists only so others can wait on one name.</li><li><b>Side-by-side panels</b> run in parallel.</li></ul></div>' +
+    var h = '<div class="hero"><div class="hero-tag">My Project · Batch orchestration</div><h1>Batch flows</h1><p>How the Weekly, Frequent and Outbound batches actually run, box by box: what starts each pipeline, which ones wait for ALL of a group, and what every box contains. Traced from the Event schedules, Conditional steps and ExecuteAPI calls in the workspace backup.</p></div>' +
+      '<div class="section-h">At a glance</div><div class="table-wrap"><table class="wf-cmp"><tr><th></th><th>📅 Weekly</th><th>⏱️ Frequent</th><th>📤 Outbound</th></tr>' + cmp.map(function (r) { return '<tr><td><b>' + r[0] + '</b></td><td>' + r[1] + '</td><td>' + r[2] + '</td><td>' + r[3] + '</td></tr>'; }).join('') + '</table></div>' +
+      '<div class="cheat-grid"><div class="cheat"><h3>How to read the boxes</h3><ul class="wf-notes"><li><b>Arrow</b> = the lower pipeline has an Event schedule on the upper one ("start on success"). Nothing on a canvas links pipelines.</li><li><b>Red box, ALL</b> = waits for every upstream pipeline (SSIS: AND constraints). <b>IF</b> = a Conditional step that picks the branch, often calling the next pipeline via ExecuteAPI.</li><li><b>Dashed pill</b> = a checkpoint: a one-line Python pipeline that exists only so others can wait on one name.</li><li><b>Side-by-side panels</b> run in parallel.</li></ul></div>' +
       '<div class="cheat"><h3>Inside each box</h3><ul class="wf-notes"><li><b>How it starts</b>: the trigger in plain words.</li><li><b>Pipelines in this box</b>: folder, data store (o9DataLake = Spark, GraphCube = tenant), exact trigger, iterator, and every step with its type.</li><li>Pipelines with a Manual schedule show <b>which ExecuteAPI step calls them</b>, the link you won\'t see in Scheduling Info.</li></ul></div></div>' +
       '<nav class="wf-tabs">' + FLOWS.map(function (f) { return '<a href="#flows?b=' + f.key + '" class="wf-tab' + (f === cur ? ' on' : '') + '">' + f.icon + ' ' + f.label + '</a>'; }).join('') + '</nav>' +
       '<div class="section-h" id="wf-top">' + cur.icon + ' ' + esc(cur.label) + '</div>' + wfDiagram(cur.F);
@@ -1124,7 +1125,7 @@
     }).join('') + '</div>';
     if (FLOWS.length) {
       h += '<div class="section-h" id="px-wflow">Batch flows</div><p class="px-intro">The full box-by-box flow of each batch, with what starts every pipeline, is on its own page.</p><div class="cheat-grid">' +
-        FLOWS.map(function (f) { return '<a class="cheat wf-card" href="#flows?b=' + f.key + '"><h3>' + f.icon + ' ' + esc(f.label) + ' flow →</h3><div class="muted">' + (f.key === 'weekly' ? 'Saturday 03:30 UTC · Snowflake pull → 24 IN → dimension ODM → dimension LSU → fact ODM → fact LSU → KPIs → procedures' : 'Every 4 hours · polling → signal check → inventory + open PO pull → net-change LSU → 5 parallel procedure sets') + '</div></a>'; }).join('') + '</div>';
+        FLOWS.map(function (f) { return '<a class="cheat wf-card" href="#flows?b=' + f.key + '"><h3>' + f.icon + ' ' + esc(f.label) + ' flow →</h3><div class="muted">' + ({ weekly: 'Saturday 03:30 UTC · Snowflake pull → 24 IN → dimension ODM → dimension LSU → fact ODM → fact LSU → KPIs → procedures', frequent: 'Every 4 hours · polling → signal check → inventory + open PO pull → net-change LSU → 5 parallel procedure sets', outbound: '06:00 and 20:00 UTC · finished B2B uploads → OUT tables → optional Snowflake extract → mark processed' })[f.key] + '</div></a>'; }).join('') + '</div>';
     }
     // decisions
     if (D) {
@@ -1326,7 +1327,7 @@
     } else {
       var names = { top60: '★ ' + TOPL, study: 'Study Hub', review: '🔖 Review list', dashboard: 'Dashboard', mock: 'Mock interview',
         cheatsheet: 'Cheat sheet', project: 'Project story', ekg: 'EKG guide', gotchas: 'Gotchas', home: 'Home',
-        flows: params.b === 'frequent' ? '⏱️ Frequent flow' : '📅 Weekly flow' };
+        flows: ({ frequent: '⏱️ Frequent flow', outbound: '📤 Outbound flow' })[params.b] || '📅 Weekly flow' };
       var favs = { top60: '★', review: '🔖', search: '🔍', dashboard: '▦', mock: '🎤', project: 'P', ekg: 'E', flows: 'F' };
       title = h === 'search' ? '🔍 ' + (params.q ? '"' + params.q + '"' : 'Search') : (names[h] || 'Home');
       fav = favs[h] || '⌂';
