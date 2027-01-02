@@ -1385,6 +1385,18 @@ window.INT3_STRUCTURE = {
        ]
       },
       {
+       "name": "Scope playbook: before and after",
+       "ids": [
+        "t25-19",
+        "t25-20",
+        "t25-21",
+        "t25-22",
+        "t25-23",
+        "t25-24",
+        "t25-25"
+       ]
+      },
+      {
        "name": "Hands-on & coding",
        "ids": [
         "t23-03",
@@ -1392,6 +1404,21 @@ window.INT3_STRUCTURE = {
         "t25-09",
         "t25-06",
         "t25-15"
+       ]
+      },
+      {
+       "name": "Situations: which scope and why",
+       "ids": [
+        "t25-26",
+        "t25-27",
+        "t25-28",
+        "t25-29",
+        "t25-30",
+        "t25-31",
+        "t25-32",
+        "t25-33",
+        "t25-34",
+        "t25-35"
        ]
       }
      ]

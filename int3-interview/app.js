@@ -320,6 +320,7 @@
       }).join('') + '</select>') +
       '</div>' +
       (fixedTopic && fixedTopic.id === TR_TOPIC && TR ? trBlock() : '') +
+      (fixedTopic && fixedTopic.id === 'm07-02' && window.INT3_SCOPE_GUIDE ? window.INT3_SCOPE_GUIDE : '') +
       (fixedTopic && fixedTopic.id === 'm07-03' && window.INT3_SPREAD_CALC ? window.INT3_SPREAD_CALC.html() : '') +
       (fixedTopic && fixedTopic.id === 'm03-04' && window.INT3_DRIFT ? window.INT3_DRIFT.html() : '') +
       (fixedTopic && guideFor(fixedTopic.id) ? (function () { var G = guideFor(fixedTopic.id), cid = G.topicMap[fixedTopic.id], chx = G.chapters.filter(function (c) { return c.id === cid; })[0]; return '<a class="ekg-banner mm-banner" href="#' + G.route + '?c=' + cid + '"><span class="eb-ic">🧠</span><span><b>Struggling to picture this? Read the mental model first.</b><br><span class="eb-sub">Chapter: ' + esc(chx.title) + '. One picture, a CATMPN example, the usual wrong ideas and two self-checks.</span></span><span class="eb-go">→</span></a>'; })() : '') +
@@ -583,6 +584,7 @@
     [[window.INT3_CATMPN_GLANCE, 'm06-01', 'CATMPN model at a glance (Module 6)'], [window.INT3_CATMPN_GLANCE7, 'm07-01', 'CATMPN rules at a glance (Module 7)']].forEach(function (g) {
       if (g[0]) addEntry({ type: 'Guide', icon: '🧩', title: g[2], body: txt(g[0]), hash: '#' + g[1] + '?at=cmpn-glance' });
     });
+    if (window.INT3_SCOPE_GUIDE) addEntry({ type: 'Guide', icon: '🧭', title: 'Which scope? Decision table (7.2)', body: txt(window.INT3_SCOPE_GUIDE), hash: '#m07-02?at=scope-guide' });
     if (window.INT3_DRIFT) addEntry({ type: 'Project', icon: '🔀', title: 'Environment drift: catprismbatch vs catprismpreprod', body: txt(window.INT3_DRIFT.html()), hash: '#m03-04?at=sc-wrap' });
     // Inverted index with BM25F-style normalised term weights.
     var FIELDS = ['t', 'u', 's', 'b'], lens = { t: 0, u: 0, s: 0, b: 0 }, toks = [];

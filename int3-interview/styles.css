@@ -607,3 +607,22 @@ details.myproj.cmpn .np { margin: 8px 0 0; font-size: 13px; color: var(--muted);
 .wf-split[style*="--lanes:3"] .wf-pl tr:first-child { display: none; }
 .wf-split[style*="--lanes:3"] .wf-pl tr { border-top: 1px solid var(--line); padding: 6px 0; } .wf-split[style*="--lanes:3"] .wf-pl td { border: 0; padding: 2px 4px; }
 .wf-trig code { overflow-wrap: anywhere; }
+/* Topic 7.2 scope cards: before / after grids */
+.bx-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 10px; }
+.bx-pair > .bx { flex: 1 1 260px; min-width: 0; }
+.bx-arrow { font-size: 22px; color: var(--muted); }
+.bx { overflow-x: auto; margin: 6px 0; }
+.bx-t { font-size: 12.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; margin-bottom: 4px; }
+table.bx-g { margin: 0; font-size: 13px; width: 100%; }
+table.bx-g th, table.bx-g td { text-align: center; padding: 5px 8px; }
+table.bx-g tr > th:first-child { text-align: left; white-space: nowrap; }
+.bx-n { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.bx-new { background: color-mix(in srgb, #22C55E 28%, transparent); font-weight: 700; }
+.bx-chg { background: color-mix(in srgb, #F59E0B 30%, transparent); font-weight: 700; }
+.bx-del { background: color-mix(in srgb, #EF4444 22%, transparent); text-decoration: line-through; color: var(--muted); }
+.bx-empty { color: var(--muted); }
+.bx-leg { font-size: 12.5px; margin: 6px 0 2px; }
+.bx-leg span { display: inline-block; padding: 1px 8px; border-radius: 6px; margin-right: 6px; border: 1px solid var(--line); }
+details.scope-guide { border-color: #0EA5E9; }
+details.scope-guide td, details.scope-guide th { vertical-align: top; }
+.sc-links { border-left: 3px solid #0EA5E9; padding: 6px 10px; background: color-mix(in srgb, #0EA5E9 8%, transparent); border-radius: 6px; }
