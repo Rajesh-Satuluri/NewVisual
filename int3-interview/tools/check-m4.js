@@ -23,5 +23,12 @@ for (const t of mod.topics) {
   }
   if (!topicHasExample) fails.push('topic ' + t.num + ': no Example section');
 }
+// Ratings: every Module 4 question has exactly one valid level.
+const Q = {}; for (const t in window.INT3_QUESTIONS) for (const q of window.INT3_QUESTIONS[t]) Q[q[0]] = q;
+for (const t of mod.topics) for (const sec of t.sections) for (const id of sec.ids)
+  if (!Q[id] || !['easy', 'medium', 'hard'].includes(Q[id][1])) fails.push(id + ': missing or invalid difficulty');
+// Must-know tags: every Top entry is a real question, no duplicates.
+const top = window.INT3_TOP || [];
+top.forEach((id, i) => { if (!Q[id]) fails.push('Top list: ' + id + ' is not a question'); if (top.indexOf(id) !== i) fails.push('Top list: duplicate ' + id); });
 console.log('Module 4 answers checked:', n);
 if (fails.length) { console.log(fails.join('\n')); process.exit(1); } else console.log('All structure checks passed');

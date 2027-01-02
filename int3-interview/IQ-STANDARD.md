@@ -24,3 +24,9 @@ No word target: an answer is as long as its content needs.
 ## Checks
 - `node tools/check-m4.js`: 30-second answer of 2 sentences or fewer; 2+ labelled points or a table; Key takeaway; an Example in every topic. Structure only, never length.
 - Browser check of topic pages on desktop and phone, no console errors.
+
+## Module 4 status
+- All 79 answers live in `data/answers-m4a.js` … `answers-m4f.js`, loaded last so they supersede the older entries in `answers-c/n/o/dp/dp2.js`.
+- Gap review: 2 questions added (t10-18 join mappings, t10-19 mapping row fields). Rejected: Multi Tenant and Net Data Change pages (docs only name them), GC Sync / LS-specific columns (niche, names only), File Archival (utility detail), EKG log lines (covered in Module 3).
+- Difficulty re-rated per question (easy = recall, medium = explain/compare/standard example, hard = scenario, troubleshooting, trade-off or edge case): 10 / 36 / 33.
+- Must-know: 25 of 79 in the Top list (a judgement, not measured interview data).
