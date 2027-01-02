@@ -8,6 +8,7 @@
   var PX = window.INT3_PROJECT_X || null;
   var TR = window.INT3_TRANSLATOR || null;
   var OPS = window.INT3_PROJECT_OPS || null;
+  var PFLOW = window.INT3_PROJECT_FLOW || null;
   var TOPSET = {}; (window.INT3_TOP || []).forEach(function (id) { TOPSET[id] = 1; });
   var TOPN = (window.INT3_TOP || []).length, TOPL = 'Top ' + TOPN;
   var PLINES = window.INT3_PROJECT_LINES || {};
@@ -564,6 +565,11 @@
       Object.keys(OPS.layers || {}).forEach(function (k) { (OPS.layers[k].failures || []).forEach(function (f) { addEntry({ type: 'Project', icon: '🗺️', title: k + ' layer failure: ' + txt(f.symptom), body: deepTxt([f.cause, f.look, f.fix]), hash: '#project?at=px-arch' }); }); });
       Object.keys(OPS.batches || {}).forEach(function (k) { addEntry({ type: 'Project', icon: '🗺️', title: k + ' batch: what to watch', body: deepTxt(OPS.batches[k]), hash: '#project?at=px-batches' }); });
     }
+    if (PFLOW) {
+      addEntry({ type: 'Project', icon: '🔀', title: 'Weekly batch flow: Snowflake pull → LSU load', body: deepTxt([PFLOW.intro, PFLOW.notes, PFLOW.example]), hash: '#project?at=px-wflow' });
+      (function walk(rows) { rows.forEach(function (r) { if (r.lanes) r.lanes.forEach(function (l) { walk(l.rows); });
+        else addEntry({ type: 'Project', icon: '🔀', title: 'Weekly flow · ' + txt(r.name), body: deepTxt([r.sub || '', r.items || [], r.trig || '']), hash: '#project?at=px-wflow' }); }); })(PFLOW.rows);
+    }
     GUIDES.forEach(function (G) {
       G.chapters.forEach(function (c, i) {
         addEntry({ type: 'Guide', icon: '🧠', title: 'M' + G.module + ' map ' + i + ' · ' + txt(c.title), sub: G.nav,
@@ -1005,10 +1011,35 @@
     return '<div class="table-wrap"><table><tr>' + t.cols.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr>' +
       t.rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
   }
+  function wfNode(n) {
+    if (n.k === 'split') {
+      return '<div class="wf-split">' + n.lanes.map(function (l) {
+        return '<div class="wf-lane"><div class="wf-lane-h">' + l.title + '</div>' + l.rows.map(function (r, i) { return (i ? '<div class="wf-arr"></div>' : '') + wfNode(r); }).join('') + '</div>';
+      }).join('') + '</div>';
+    }
+    var items = n.items && n.items.length ? '<div class="wf-items">' + n.items.map(function (x) { return '<span class="wf-chip">' + esc(x) + '</span>'; }).join('') + '</div>' : '';
+    var steps = n.steps ? '<div class="wf-pat">' + n.steps.map(function (st, i) { return (i ? '<span class="wf-pa">→</span>' : '') + '<span class="wf-ps wf-' + st[0] + '">' + st[1] + '</span>'; }).join('') + '</div>' : '';
+    var fam = n.steps && items ? '<div class="wf-fam-h">Fact families</div>' : '';
+    return '<details class="wf-node wf-k-' + n.k + ' wf-' + n.layer + '"><summary>' +
+      (n.k === 'gate' ? '<span class="wf-all">ALL</span>' : '') +
+      '<span class="wf-name">' + esc(n.name) + '</span>' + (n.lvl ? '<span class="wf-lvl">' + esc(n.lvl) + '</span>' : '') +
+      (n.sub ? '<span class="wf-sub">' + n.sub + '</span>' : '') + '</summary>' +
+      steps + fam + items + (n.trig ? '<div class="wf-trig"><b class="lbl">Starts when</b>' + n.trig + '</div>' : '') + '</details>';
+  }
+  function viewFlow(F) {
+    return '<div class="section-h" id="px-wflow">Weekly batch flow: Snowflake pull → LSU load</div><p class="px-intro">' + F.intro + '</p>' +
+      '<div class="wf-legend">' + F.legend.map(function (l) { return '<span class="wf-lg wf-' + l[0] + '"><i></i>' + l[1] + '</span>'; }).join('') +
+      '<button type="button" class="btn small wf-toggle">Expand all</button></div>' +
+      '<div class="wf">' + F.rows.map(function (r, i) { return (i ? '<div class="wf-arr"></div>' : '') + wfNode(r); }).join('') + '</div>' +
+      '<div class="px-sub">' + esc(F.example.title) + '</div><div class="wf-ex">' + F.example.steps.map(function (s, i) {
+        return (i ? '<span class="wf-pa">→</span>' : '') + '<span class="wf-ps wf-' + s[0] + '">' + esc(s[1]) + '</span>'; }).join('') + '</div>' +
+      '<div class="cheat"><ul class="wf-notes">' + F.notes.map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' +
+      (F.ids && F.ids.length ? '<div class="g-qs">' + qLinks(F.ids) + '</div>' : '') + '</div>';
+  }
   function viewProject() {
     if (!PROJ) { view.innerHTML = '<div class="empty">Project story not available.</div>'; return; }
     var P = PROJ, X = PX || {}, J = X.journey, D = X.decisions, A = X.anatomy, L = X.ladder;
-    var secs = [['px-pitch', 'Pitch'], ['px-arch', 'Architecture'], J ? ['px-journey', 'Follow one record'] : null, ['px-batches', 'Batches'],
+    var secs = [['px-pitch', 'Pitch'], ['px-arch', 'Architecture'], J ? ['px-journey', 'Follow one record'] : null, ['px-batches', 'Batches'], PFLOW ? ['px-wflow', 'Weekly flow'] : null,
       D ? ['px-decisions', 'Design decisions'] : null, ['px-rules', 'Business rules'], A ? ['px-anatomy', 'Read a transformer'] : null,
       ['px-recovery', 'If a batch fails'], OPS ? ['px-ops', 'Production view'] : null, L ? ['px-ladder', 'Follow-up ladder'] : null].filter(Boolean);
     var h = '<div class="hero"><div class="hero-tag">My Project · How to explain it</div><h1>Project Story</h1><p>' + esc(P.intro) + '</p></div>' +
@@ -1043,6 +1074,7 @@
       return '<div class="cheat batch-' + b.color + '"><h3>' + esc(b.name) + ' <span class="when">' + esc(b.when) + '</span></h3><ol>' + b.steps.map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol>' +
         (ob ? (ob.watch ? '<div class="px-note">👀 ' + ob.watch + '</div>' : '') + (ob.ids && ob.ids.length ? '<div class="g-qs">' + qLinks(ob.ids) + '</div>' : '') : '') + '</div>';
     }).join('') + '</div>';
+    if (PFLOW) h += viewFlow(PFLOW);
     // decisions
     if (D) {
       h += '<div class="section-h" id="px-decisions">Design decisions &amp; trade-offs</div><p class="px-intro">The question behind most experienced-level follow-ups: why was it built this way, and what did it cost?</p><div class="px-dec">' +
@@ -1104,6 +1136,10 @@
       b.addEventListener('click', function () { showLayer(b.getAttribute('data-layer'), b); });
       b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showLayer(b.getAttribute('data-layer'), b); } });
     });
+    view.querySelectorAll('.wf-toggle').forEach(function (b) { b.addEventListener('click', function () {
+      var nodes = view.querySelectorAll('.wf details.wf-node'), open = b.textContent === 'Expand all';
+      nodes.forEach(function (d) { d.open = open; }); b.textContent = open ? 'Collapse all' : 'Expand all';
+    }); });
     view.querySelectorAll('.px-copy').forEach(function (b) { b.addEventListener('click', function () {
       var code = b.closest('details').querySelector('pre code').textContent;
       if (navigator.clipboard) navigator.clipboard.writeText(code).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1200); });
