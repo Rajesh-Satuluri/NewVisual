@@ -481,7 +481,8 @@ window.INT3_QUESTIONS = {
     ['t22-13','hard','Write a query: order quantity for products in two categories, for 2024 and 2025, only where quantity is over 110, highest first.'],
     ['t22-14','medium','Why do you sometimes need ToString or todatetime in a query?'],
     ['t22-15','medium','Where does IBPL show up in Int3 work?'],
-    ['t22-16','hard','An IBPL download from GraphCube returns fewer rows than you expect. How do you debug it?']
+    ['t22-16','hard','An IBPL download from GraphCube returns fewer rows than you expect. How do you debug it?'],
+    ["t22-17", "medium", "How does an IBPL query drive a data alert, and what does filter_by_updates add?"]
   ],
   t23: [
     ['t23-01','easy','What is a rule, and what is a scope?'],
@@ -554,7 +555,11 @@ window.INT3_QUESTIONS = {
     ["t23-68", "medium", "A planner changes a region total and a new product gets 0. Why, and what would you suggest?", "S"],
     ["t23-69", "hard", "After a second spread the split changed. Explain it to the business with numbers.", "S"],
     ["t23-70", "hard", "The source sends forecast by month but the model is weekly. Spread in the platform, split in Int3, or something else?", "S"],
-    ["t23-71", "hard", "Totals reconcile but the leaf values aren't what the business expected. How do you debug the spread?", "S"]
+    ["t23-71", "hard", "Totals reconcile but the leaf values aren't what the business expected. How do you debug the spread?", "S"],
+    ["t23-72", "medium", "How is an active rule stored (rule file, scope line, formulas), and how does the platform know which rules to fire?"],
+    ["t23-73", "medium", "Read a real procedure top to bottom: header comment, backup, main change, clean-up. What do you check in review?"],
+    ["t23-74", "medium", "Parameterized procedures: how does the JSON parameter schema work, and how are single values and lists passed?"],
+    ["t23-75", "medium", "Read an EXEC plugin statement part by part: instance, measures, scope and arguments."]
   ],
   t24: [
     ['t24-01','easy','Which widgets can you build in the Report Designer, and who builds them?'],
@@ -917,7 +922,8 @@ window.INT3_QUESTIONS = {
     ["t33-09", "medium", "What access does a user need to create members or edit a measure through an action button?"],
     ["t33-10", "medium", "Action buttons cannot be restricted by user roles. What are the workarounds?"],
     ["t33-11", "hard", "A planner can open the workspace, but the pivot is empty. Debug it.", "S"],
-    ["t33-12", "hard", "After a master data load, users see members they should not. Why, and how do you fix it?", "S"]
+    ["t33-12", "hard", "After a master data load, users see members they should not. Why, and how do you fix it?", "S"],
+    ["t33-13", "hard", "You inherit a security script with hundreds of grant and deny rules. How do you read it and summarise its design?"]
   ],
   t34: [
     ["t34-01", "easy", "How does Int3 protect secrets like passwords and SAS keys in data stores?"],
