@@ -335,7 +335,7 @@
       view.querySelector('.tr-count').textContent = shown + ' rows';
     });
     function render() {
-      var q = st.query.toLowerCase();
+      var q = st.query.trim(), qhit = q ? searchQids(q) : {};
       var rows = ALL.filter(function (x) {
         var a = ANS[x.id] || {};
         var stt = PROG[x.id] || 'new';
@@ -343,9 +343,10 @@
           (st.topic === 'all' || x.topic.id === st.topic) &&
           (st.status === 'all' || stt === st.status) &&
           typeOk(st.type, x) &&
-          (!q || (x.q + ' ' + plain(a.s) + ' ' + plain(a.a) + ' ' + plain(PLINES[x.id] || '') + ' ' + plain(CMPN[x.id] || '') + ' ' + plain(a.tip)).toLowerCase().indexOf(q) >= 0);
+          (!q || !!qhit[x.id]);
       });
-      if (!fixedTopic) rows.sort(function (a, b) { return TOPICS.indexOf(a.topic) - TOPICS.indexOf(b.topic) || a.n - b.n; });
+      if (q) rows.sort(function (a, b) { return qhit[a.id] - qhit[b.id]; });
+      else if (!fixedTopic) rows.sort(function (a, b) { return TOPICS.indexOf(a.topic) - TOPICS.indexOf(b.topic) || a.n - b.n; });
       else rows.sort(function (a, b) { return a.n - b.n; });
       $('#count').textContent = rows.length + ' question' + (rows.length === 1 ? '' : 's');
       var secCount = {}; if (fixedTopic) rows.forEach(function (x) { secCount[x.sec] = (secCount[x.sec] || 0) + 1; });
@@ -444,100 +445,426 @@
   }
 
   // ---------- Search everything ----------
-  var SIDX = null;
+  // A small in-browser search engine: stemming, stop words, Int3 synonyms, joined/split words,
+  // typo correction, BM25-style field-weighted ranking, "phrases", -exclusions and topic numbers.
+  var SIDX = null, POST = null, DF = null, SURF = null, NDOC = 0;
+  var SEARCH_STOP = Object.create(null);
+  ('a an the is are was were be been am do does did doing done i me my we our us you your it its this that these those ' +
+   'what why how when where which who whom whose can could should would will shall may might must to of in on at by for ' +
+   'with from as and or but if so than then there here about into over under between vs versus tell explain describe ' +
+   'give walk through difference mean means meaning please just also get got use using used way some any all one').split(' ').forEach(function (w) { SEARCH_STOP[w] = 1; });
+  // One-way synonyms: what you might type (often SSIS words) -> what the site calls it. Multi-word targets must appear together.
+  var SEARCH_SYN = {
+    foreach: ['iterator'], loop: ['iterator'], package: ['pipeline'], sproc: ['procedure'], variable: ['param'], param: ['parameter'],
+    parameter: ['param'], config: ['configuration'], configuration: ['config'], conf: ['configuration'], job: ['schedule'],
+    agent: ['airflow', 'schedule'], ftb: ['full tenant backup'], lookup: ['join', 'broadcast'], staging: ['in layer'],
+    error: ['fail', 'exception'], failure: ['fail'], crash: ['fail'], rerun: ['retrigger', 'restart', 'rerunlatestrun'],
+    retrigger: ['rerun'], restart: ['rerun'], upsert: ['merge'], merge: ['upsert'], cdc: ['incremental'], incremental: ['watermark'],
+    scd: ['history'], credential: ['secret', 'password'], secret: ['credential'], mdx: ['ibpl'], cube: ['graphcube'],
+    snf: ['snowflake'], snowflake: ['snf'], gcs: ['gcpgcs'], deploy: ['package', 'promote', 'migrate'], migration: ['migrate', 'promote', 'package'],
+    migrate: ['promote', 'package'], email: ['mail'], mail: ['email'], notification: ['mail', 'alert'], slow: ['performance', 'tune'],
+    performance: ['tune'], oom: ['memory'], reject: ['bad record'], validation: ['validate', 'is_valid'], dup: ['duplicate'],
+    dedupe: ['duplicate'], rollover: ['roll over'], security: ['access control', 'role'], permission: ['role', 'access'],
+    rbac: ['role', 'access control'], namedset: ['named set'], tz: ['timezone'], timezone: ['time zone'], dim: ['dimension'],
+    ssis: ['translator'], sql: ['query']
+  };
+  var SYN_BY_STEM = null;
+  function decodeEnt(s) { return s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&[lr]squo;/g, "'").replace(/&[lr]dquo;/g, '"').replace(/&[a-z]+;|&#\d+;/g, ' '); }
+  function txt(html) { return decodeEnt(plain(html)).replace(/\s+/g, ' ').trim(); }
+  function deepTxt(o) {
+    if (o == null) return '';
+    if (typeof o === 'string') return txt(o);
+    if (typeof o === 'number') return '';
+    if (Array.isArray(o)) return o.map(deepTxt).join(' · ');
+    return Object.keys(o).filter(function (k) { return k !== 'ids' && k !== 'diagram'; }).map(function (k) { return deepTxt(o[k]); }).join(' · ');
+  }
+  function stem(w) {
+    if (w.length < 4 || /\d/.test(w) || w.indexOf('_') >= 0) return w;
+    if (/ies$/.test(w) && w.length > 4) return w.slice(0, -3) + 'y';
+    if (/(ss|us|is)$/.test(w)) return w;
+    if (/(sses|xes|ches|shes|zes)$/.test(w)) w = w.slice(0, -2);
+    else if (/ing$/.test(w) && w.length >= 6) { w = w.slice(0, -3); if (w.length > 3 && /([^aeioulsz])\1$/.test(w)) w = w.slice(0, -1); }
+    else if (/ed$/.test(w) && w.length >= 5) { w = w.slice(0, -2); if (w.length > 3 && /([^aeioulsz])\1$/.test(w)) w = w.slice(0, -1); }
+    else if (/s$/.test(w)) w = w.slice(0, -1);
+    if (/e$/.test(w) && w.length > 4) w = w.slice(0, -1);
+    return w;
+  }
+  // Tokens: lowercase words split on anything not a letter/digit, plus camelCase parts and snake_case whole.
+  function tokens(s, out) {
+    out = out || [];
+    var m = String(s).match(/[A-Za-z0-9_]+/g) || [];
+    for (var i = 0; i < m.length; i++) {
+      var raw = m[i], low = raw.toLowerCase();
+      if (raw.indexOf('_') >= 0) { if (raw.length > 2) out.push(low.replace(/^_+|_+$/g, '')); low.split('_').forEach(function (p) { if (p) out.push(p); }); }
+      else out.push(low);
+      if (/[a-z][A-Z]/.test(raw)) raw.replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/[\s_]+/).forEach(function (p) { if (p && p.toLowerCase() !== low) out.push(p.toLowerCase()); });
+    }
+    return out;
+  }
+  var FIELD_W = { t: 10, u: 3, s: 4, b: 1 }, K1 = 1.2, BB = 0.75;
+  function addEntry(e) { e.short = e.short || ''; e.body = e.body || ''; e.sub = e.sub || ''; SIDX.push(e); }
   function buildIndex() {
     if (SIDX) return SIDX;
     SIDX = [];
+    if (STRUCT) STRUCT.modules.forEach(function (m) {
+      var first = m.topics[0];
+      addEntry({ type: 'Topic', icon: '📦', title: 'Module ' + m.num + ': ' + m.name, num: 'm' + m.num,
+        body: m.topics.map(function (t) { return t.num + ' ' + t.label; }).join(' · '), hash: '#' + first.id });
+    });
     TOPICS.forEach(function (t) {
-      SIDX.push({ type: 'Topic', icon: t.icon, title: t.label, body: t.group + ' · ' + (QMAP[t.id] || []).length + ' questions', hash: '#' + t.id });
+      var secs = {}; (QMAP[t.id] || []).forEach(function (r) { if (r[4]) secs[r[4]] = 1; });
+      addEntry({ type: 'Topic', icon: t.icon, title: (t.num ? t.num + ' ' : '') + t.label, num: t.num || '', tid: t.id,
+        sub: t.group + ' · ' + (QMAP[t.id] || []).length + ' questions', body: 'Sections: ' + Object.keys(secs).join(' · '), hash: '#' + t.id });
     });
     ALL.forEach(function (x) {
       var a = ANS[x.id] || {};
-      SIDX.push({ type: x.sc ? 'Scenario' : 'Question', icon: x.topic.icon, title: x.q, sub: x.topic.label + ' · ' + x.d + (x.top ? ' · top ' + TOPN : ''),
-        body: plain(a.s) + ' ' + plain(a.a) + ' ' + plain(PLINES[x.id] || '') + ' ' + plain(CMPN[x.id] || '') + ' ' + plain(a.tip), hash: '#' + x.topic.id + '?open=' + x.id });
+      addEntry({ type: x.sc ? 'Scenario' : 'Question', icon: x.topic.icon, title: x.q, qid: x.id, top: x.top,
+        sub: (x.topic.num ? x.topic.num + ' ' : '') + x.topic.label + ' · ' + x.d + (x.top ? ' · top ' + TOPN : ''),
+        short: txt(a.s), body: [txt(a.a), txt(a.tip), txt(PLINES[x.id] || ''), txt(CMPN[x.id] || '')].join(' '), hash: '#' + x.topic.id + '?open=' + x.id });
     });
     if (TR) TR.groups.forEach(function (g) { g.rows.forEach(function (r) {
-      SIDX.push({ type: 'Cheat Sheet', icon: '🔁', title: r[0] + ' → ' + r[1], sub: 'SSIS translator · ' + g.name, body: plain(r[2] + ' ' + (r[3] || '')), hash: '#' + TR_TOPIC }); }); });
+      addEntry({ type: 'Cheat Sheet', icon: '🔁', title: r[0] + ' → ' + r[1], sub: 'SSIS translator · ' + g.name, body: txt(r[2] + ' ' + (r[3] || '')), hash: '#' + TR_TOPIC }); }); });
     CHEAT.forEach(function (c, ci) {
-      c.items.forEach(function (it) { SIDX.push({ type: 'Cheat Sheet', icon: c.icon, title: c.title, body: plain(it), hash: '#cheatsheet?sec=' + ci }); });
+      c.items.forEach(function (it) { addEntry({ type: 'Cheat Sheet', icon: c.icon, title: c.title, body: txt(it), hash: '#cheatsheet?sec=' + ci }); });
     });
-    GOT.conflicts.forEach(function (c, i) { SIDX.push({ type: 'Gotcha', icon: '⚖️', title: plain(c.title), body: plain([c.a && c.a.claim, c.b && c.b.claim, c.say].join(' · ')), hash: '#gotchas?g=c' + i }); });
-    GOT.dontSay.forEach(function (d, i) { SIDX.push({ type: 'Gotcha', icon: '🚫', title: 'Don\'t say: ' + plain(d.wrong), body: plain([d.right, d.why].join(' · ')), hash: '#gotchas?g=d' + i }); });
+    GOT.conflicts.forEach(function (c, i) { addEntry({ type: 'Gotcha', icon: '⚖️', title: txt(c.title), body: txt([c.a && c.a.claim, c.b && c.b.claim, c.say].join(' · ')), hash: '#gotchas?g=c' + i }); });
+    GOT.dontSay.forEach(function (d, i) { addEntry({ type: 'Gotcha', icon: '🚫', title: 'Don\'t say: ' + txt(d.wrong), body: txt([d.right, d.why].join(' · ')), hash: '#gotchas?g=d' + i }); });
     if (EKG) {
-      var eh = '#ekg';
-      EKG.map.forEach(function (r) { SIDX.push({ type: 'Project', icon: '🧬', title: 'EKG setting → code: ' + plain(r[0]).slice(0, 80), body: plain(r.slice(1, 3).join(' · ')), hash: eh }); });
-      EKG.timeline.forEach(function (t) { SIDX.push({ type: 'Project', icon: '🧬', title: 'EKG Task ' + t.n + ': ' + t.title, body: plain([t.click, t.creates, t.check].join(' · ')), hash: eh }); });
-      EKG.traps.forEach(function (t) { SIDX.push({ type: 'Gotcha', icon: '🧬', title: 'EKG trap: ' + plain(t.wrong), body: plain(t.right), hash: eh }); });
-      EKG.ssis.forEach(function (r) { SIDX.push({ type: 'Cheat Sheet', icon: '🧬', title: 'EKG in SSIS terms: ' + plain(r[0]) + ' → ' + plain(r[1]), body: plain(r[2]), hash: eh }); });
+      EKG.map.forEach(function (r) { addEntry({ type: 'Project', icon: '🧬', title: 'EKG setting → code: ' + txt(r[0]).slice(0, 80), body: txt(r.slice(1, 3).join(' · ')), hash: '#ekg?at=ek-map' }); });
+      EKG.timeline.forEach(function (t) { addEntry({ type: 'Project', icon: '🧬', title: 'EKG Task ' + t.n + ': ' + txt(t.title), body: txt([t.click, t.creates, t.check].join(' · ')), hash: '#ekg?at=ek-tasks' }); });
+      EKG.traps.forEach(function (t) { addEntry({ type: 'Gotcha', icon: '🧬', title: 'EKG trap: ' + txt(t.wrong), body: txt(t.right), hash: '#ekg' }); });
+      EKG.ssis.forEach(function (r) { addEntry({ type: 'Cheat Sheet', icon: '🧬', title: 'EKG in SSIS terms: ' + txt(r[0]) + ' → ' + txt(r[1]), body: txt(r[2]), hash: '#ekg?at=ek-ssis' }); });
     }
     if (PROJ) {
       var P = PROJ;
-      if (P.intro) SIDX.push({ type: 'Project', icon: '🗺️', title: 'Project pitch', body: plain(P.intro), hash: '#project' });
-      (P.layers || []).forEach(function (l) { SIDX.push({ type: 'Project', icon: '🗺️', title: 'Layer: ' + l.name, body: plain([l.sub, l.note].join(' · ')), hash: '#project' }); });
-      (P.rules || []).forEach(function (r) { SIDX.push({ type: 'Project', icon: '🗺️', title: 'Interface: ' + plain(r[0]), body: plain(r.slice(1).join(' · ')), hash: '#project' }); });
-      (P.recovery || []).forEach(function (r, i) { SIDX.push({ type: 'Project', icon: '🗺️', title: 'If a batch fails, step ' + (i + 1), body: plain(r), hash: '#project' }); });
+      if (P.intro) addEntry({ type: 'Project', icon: '🗺️', title: 'Project pitch', body: txt(P.intro), hash: '#project?at=px-pitch' });
+      (P.layers || []).forEach(function (l) { addEntry({ type: 'Project', icon: '🗺️', title: 'Layer: ' + l.name, body: txt([l.sub, l.note].join(' · ')), hash: '#project?at=px-arch' }); });
+      (P.rules || []).forEach(function (r) { addEntry({ type: 'Project', icon: '🗺️', title: 'Interface: ' + txt(r[0]), body: txt(r.slice(1).join(' · ')), hash: '#project?at=px-rules' }); });
+      (P.batches || []).forEach(function (b) { addEntry({ type: 'Project', icon: '🗺️', title: 'Batch: ' + txt(b.name || b.title || ''), body: deepTxt(b), hash: '#project?at=px-batches' }); });
+      (P.recovery || []).forEach(function (r, i) { addEntry({ type: 'Project', icon: '🗺️', title: 'If a batch fails, step ' + (i + 1), body: txt(r), hash: '#project?at=px-recovery' }); });
     }
-    SIDX.forEach(function (e) { e.body = e.body.replace(/\s+/g, ' ').trim(); e.lt = e.title.toLowerCase(); e.lb = e.body.toLowerCase(); e.ls = (e.sub || '').toLowerCase(); });
+    if (PX) {
+      if (PX.journey) {
+        (PX.journey.steps || []).forEach(function (s) { addEntry({ type: 'Project', icon: '🧭', title: 'Record journey · ' + txt(s.layer) + ': ' + txt(s.title), body: deepTxt([s.what, s.note, s.table]), hash: '#project?at=px-journey' }); });
+        if (PX.journey.badRow) addEntry({ type: 'Project', icon: '🧭', title: 'Record journey: a bad row', body: txt(PX.journey.badRow), hash: '#project?at=px-journey' });
+        if (PX.journey.deletedDealer) addEntry({ type: 'Project', icon: '🧭', title: 'Record journey: a deleted dealer', body: deepTxt(PX.journey.deletedDealer), hash: '#project?at=px-journey' });
+      }
+      (PX.decisions || []).forEach(function (d) { addEntry({ type: 'Project', icon: '⚖️', title: 'Design decision: ' + txt(d.title), short: txt(d.choice), body: deepTxt([d.problem, d.alternative, d.tradeoff]), hash: '#project?at=px-decisions' }); });
+      if (PX.anatomy) {
+        (PX.anatomy.blocks || []).forEach(function (b) { addEntry({ type: 'Project', icon: '🔬', title: 'EKG transformer block ' + b.n + ': ' + txt(b.name), body: deepTxt([b.does, b.ssis]), hash: '#project?at=px-anatomy' }); });
+        addEntry({ type: 'Project', icon: '🔬', title: 'How to read an EKG transformer: checklist and fields', body: deepTxt([PX.anatomy.intro, PX.anatomy.checklist, PX.anatomy.fields, PX.anatomy.ssis]), hash: '#project?at=px-anatomy' });
+      }
+      if (PX.ladder) {
+        if (PX.ladder.short) addEntry({ type: 'Project', icon: '🪜', title: 'Pitch (short and long)', body: deepTxt([PX.ladder.short, PX.ladder.long]), hash: '#project?at=px-ladder' });
+        (PX.ladder.layers || []).forEach(function (l) { (l.followups || []).forEach(function (f) { addEntry({ type: 'Project', icon: '🪜', title: 'Follow-up · ' + txt(l.topic) + ': ' + txt(f.q), body: txt(f.a), hash: '#project?at=px-ladder' }); }); });
+      }
+    }
+    if (OPS) {
+      (OPS.tables || []).forEach(function (t) { addEntry({ type: 'Project', icon: '🗄️', title: 'Control table: ' + txt(t.name), body: deepTxt(t), hash: '#project?at=px-ops' }); });
+      Object.keys(OPS.layers || {}).forEach(function (k) { (OPS.layers[k].failures || []).forEach(function (f) { addEntry({ type: 'Project', icon: '🗺️', title: k + ' layer failure: ' + txt(f.symptom), body: deepTxt([f.cause, f.look, f.fix]), hash: '#project?at=px-arch' }); }); });
+      Object.keys(OPS.batches || {}).forEach(function (k) { addEntry({ type: 'Project', icon: '🗺️', title: k + ' batch: what to watch', body: deepTxt(OPS.batches[k]), hash: '#project?at=px-batches' }); });
+    }
+    GUIDES.forEach(function (G) {
+      G.chapters.forEach(function (c, i) {
+        addEntry({ type: 'Guide', icon: '🧠', title: 'M' + G.module + ' map ' + i + ' · ' + txt(c.title), sub: G.nav,
+          short: txt(c.picture), body: deepTxt([c.laws, c.example, c.wrong, c.check]), hash: '#' + G.route + '?c=' + c.id });
+      });
+      addEntry({ type: 'Guide', icon: '🧠', title: 'M' + G.module + ' map: the ' + G.laws.length + ' laws', sub: G.nav, body: deepTxt(G.laws), hash: '#' + G.route + '?c=mm-laws' });
+    });
+    [[window.INT3_CATMPN_GLANCE, 'm06-01', 'CATMPN model at a glance (Module 6)'], [window.INT3_CATMPN_GLANCE7, 'm07-01', 'CATMPN rules at a glance (Module 7)']].forEach(function (g) {
+      if (g[0]) addEntry({ type: 'Guide', icon: '🧩', title: g[2], body: txt(g[0]), hash: '#' + g[1] + '?at=cmpn-glance' });
+    });
+    if (window.INT3_DRIFT) addEntry({ type: 'Project', icon: '🔀', title: 'Environment drift: catprismbatch vs catprismpreprod', body: txt(window.INT3_DRIFT.html()), hash: '#m03-04?at=sc-wrap' });
+    // Inverted index with BM25F-style normalised term weights.
+    var FIELDS = ['t', 'u', 's', 'b'], lens = { t: 0, u: 0, s: 0, b: 0 }, toks = [];
+    SIDX.forEach(function (e, i) {
+      e.i = i;
+      var f = { t: tokens(e.title), u: tokens(e.sub), s: tokens(e.short), b: tokens(e.body) };
+      toks.push(f); FIELDS.forEach(function (k) { lens[k] += f[k].length; });
+      e.all = (e.title + ' \n ' + e.sub + ' \n ' + e.short + ' \n ' + e.body).toLowerCase();
+      e.lt = e.title.toLowerCase();
+    });
+    NDOC = SIDX.length;
+    var avg = {}; FIELDS.forEach(function (k) { avg[k] = Math.max(1, lens[k] / NDOC); });
+    POST = Object.create(null); DF = Object.create(null); SURF = Object.create(null);
+    toks.forEach(function (f, i) {
+      var acc = Object.create(null);
+      FIELDS.forEach(function (k) {
+        var norm = 1 - BB + BB * (f[k].length / avg[k]);
+        f[k].forEach(function (w) {
+          var s = stem(w); acc[s] = (acc[s] || 0) + FIELD_W[k] / norm;
+          var sf = SURF[s] || (SURF[s] = Object.create(null)); sf[w] = (sf[w] || 0) + 1;
+        });
+      });
+      for (var s in acc) { (POST[s] || (POST[s] = [])).push(i, acc[s]); DF[s] = (DF[s] || 0) + 1; }
+    });
+    SEARCH_VOCAB = Object.keys(POST);
+    SURF_WORDS = [];
+    SEARCH_VOCAB.forEach(function (s) { for (var w in SURF[s]) if (w.length >= 3 && !/\d/.test(w)) SURF_WORDS.push(w); });
     return SIDX;
   }
-  function rankSearch(q, type) {
-    var ql = q.toLowerCase().trim(), words = ql.split(/\s+/).filter(Boolean);
-    if (!words.length) return [];
-    var out = [];
-    buildIndex().forEach(function (e) {
-      if (type !== 'All' && e.type !== type) return;
-      var sc = 0;
-      for (var i = 0; i < words.length; i++) {
-        var w = words[i], inT = e.lt.indexOf(w) >= 0, inB = e.lb.indexOf(w) >= 0 || e.ls.indexOf(w) >= 0;
-        if (!inT && !inB) return;
-        sc += inT ? 10 : 2;
-        if (inT && new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(e.lt)) sc += 4;
+  var SEARCH_VOCAB = [], SURF_WORDS = [];
+  function idf(s) { var d = DF[s] || 0; return Math.log(1 + (NDOC - d + 0.5) / (d + 0.5)); }
+  function bestSurface(s) { var sf = SURF[s] || Object.create(null), b = s, n = -1; for (var w in sf) if (sf[w] > n) { n = sf[w]; b = w; } return b; }
+  function editDist(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    var prev = [], cur = [], pp = [], i, j;
+    for (j = 0; j <= b.length; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      cur = [i]; var rowMin = i;
+      for (j = 1; j <= b.length; j++) {
+        var c = a[i - 1] === b[j - 1] ? 0 : 1;
+        var v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + c);
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, pp[j - 2] + 1);
+        cur[j] = v; if (v < rowMin) rowMin = v;
       }
-      if (e.lt.indexOf(ql) >= 0) sc += 25; else if (e.lb.indexOf(ql) >= 0) sc += 8;
-      if (e.type === 'Topic') sc += 6;
-      out.push({ e: e, s: sc });
+      if (rowMin > max) return max + 1;
+      pp = prev; prev = cur;
+    }
+    return prev[b.length];
+  }
+  function synAlts(w) {
+    if (!SYN_BY_STEM) { SYN_BY_STEM = Object.create(null); Object.keys(SEARCH_SYN).forEach(function (k) { SYN_BY_STEM[stem(k)] = SEARCH_SYN[k]; }); }
+    return SEARCH_SYN[w] || SYN_BY_STEM[stem(w)] || [];
+  }
+  // Parse a query into concepts (one per meaningful word), each with alternative ways to match it.
+  function parseQuery(q) {
+    buildIndex();
+    var res = { concepts: [], phrases: [], excl: [], pins: [], fixes: [], hl: [] };
+    var s = q.replace(/"([^"]+)"/g, function (m, p) { var ph = p.toLowerCase().replace(/\s+/g, ' ').trim(); if (ph) res.phrases.push(ph); return ' ' + p + ' '; });
+    s = s.replace(/(^|\s)-([A-Za-z0-9_]{2,})/g, function (m, a, w) { res.excl.push(stem(w.toLowerCase())); return ' '; });
+    var raw = s.trim();
+    // Topic numbers and ids: 6.3, m6, m06-03, t21-09
+    var mt = raw.match(/^m?(\d{1,2})\.(\d{1,2})$/i), mm = raw.match(/^m(\d{1,2})$/i), mid = raw.match(/^(m\d\d-\d\d|t\d\d-\d\d|t\d\d)$/i);
+    if (mt) { var num = (+mt[1]) + '.' + (+mt[2]); SIDX.forEach(function (e) { if (e.type === 'Topic' && e.num === num) res.pins.push(e); }); }
+    if (mm) { var n = +mm[1]; SIDX.forEach(function (e) { if (e.num === 'm' + n || (e.type === 'Topic' && e.num && e.num.split('.')[0] === String(n)) || (e.type === 'Guide' && e.title.indexOf('M' + n + ' map') === 0)) res.pins.push(e); }); }
+    if (mid) { var id = mid[1].toLowerCase(); id = HIDDEN[id] || id; SIDX.forEach(function (e) { if (e.qid === id || e.tid === id) res.pins.push(e); }); }
+    if (res.pins.length) return res;
+    var words = [], parts = Object.create(null);
+    (raw.match(/[A-Za-z0-9_]+/g) || []).forEach(function (r) {
+      var low = r.toLowerCase().replace(/^_+|_+$/g, ''); if (!low || words.indexOf(low) >= 0) return;
+      words.push(low);
+      var ps = r.replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/[\s_]+/).map(function (x) { return x.toLowerCase(); }).filter(Boolean);
+      if (ps.length > 1) parts[low] = ps;
     });
-    out.sort(function (a, b) { return b.s - a.s || a.e.title.length - b.e.title.length; });
-    return out;
+    var content = words.filter(function (w) { return !SEARCH_STOP[w]; });
+    if (!content.length) content = words;
+    content.forEach(function (w, wi) {
+      var st = stem(w), alts = [], fix = null;
+      if (POST[st]) alts.push({ toks: [st], f: 1, hl: [st] });
+      if (parts[w] && (!POST[st] || DF[st] < 5)) { var pt = parts[w].map(stem); if (pt.every(function (x) { return POST[x]; })) alts.push({ toks: pt, f: 0.8, hl: pt }); }
+      if (w.length >= 3) {
+        var pre = [], sub = [];
+        for (var i = 0; i < SEARCH_VOCAB.length; i++) {
+          var v = SEARCH_VOCAB[i]; if (v === st) continue;
+          var p = v.indexOf(w.length >= 4 ? st : w);
+          if (p === 0) pre.push(v); else if (p > 0 && w.length >= 5 && v.indexOf(w) > 0) sub.push(v);
+        }
+        pre.sort(function (a, b) { return DF[b] - DF[a]; }).slice(0, 40).forEach(function (v) { alts.push({ toks: [v], f: 0.7, hl: [st] }); });
+        sub.sort(function (a, b) { return DF[b] - DF[a]; }).slice(0, 40).forEach(function (v) { alts.push({ toks: [v], f: 0.45, hl: [w] }); });
+      }
+      // joined with the next word: "etl user" -> etluser
+      var nx = content[wi + 1];
+      if (nx) { var j = stem(w + nx); if (POST[j]) alts.push({ toks: [j], f: 0.95, hl: [w + nx], join: wi + 1 }); }
+      var pv = content[wi - 1];
+      if (pv) { var j2 = stem(pv + w); if (POST[j2]) alts.push({ toks: [j2], f: 0.95, hl: [pv + w] }); }
+      // split: "badrecords" -> bad records
+      if (w.length >= 6 && (!POST[st] || DF[st] < 5)) {
+        var best = null;
+        for (var k = 2; k <= w.length - 2; k++) {
+          var a1 = stem(w.slice(0, k)), a2 = stem(w.slice(k));
+          if (POST[a1] && POST[a2] && w.slice(0, k).length >= 3 && w.slice(k).length >= 3) { var sc = Math.min(DF[a1], DF[a2]); if (!best || sc > best.sc) best = { sc: sc, t: [a1, a2] }; }
+        }
+        if (best) alts.push({ toks: best.t, f: 0.85, hl: best.t });
+      }
+      synAlts(w).forEach(function (x) {
+        var tt = tokens(x).map(stem).filter(function (t) { return POST[t]; });
+        if (tt.length && tt.length === tokens(x).length) alts.push({ toks: tt, f: 0.55, hl: tt, syn: x });
+      });
+      // typo: nothing matched at all
+      if (!alts.length && w.length >= 4 && !/\d/.test(w)) {
+        var max = w.length >= 8 ? 2 : 1, cand = null;
+        for (var c = 0; c < SURF_WORDS.length; c++) {
+          var sw = SURF_WORDS[c]; if (Math.abs(sw.length - w.length) > max) continue;
+          var d = editDist(w, sw, max);
+          if (d <= max) { var ss = stem(sw), df = DF[ss] || 0; if (!cand || d < cand.d || (d === cand.d && df > cand.df)) cand = { d: d, df: df, w: sw, s: ss }; }
+        }
+        if (cand) { alts.push({ toks: [cand.s], f: 0.8, hl: [cand.s] }); fix = [w, cand.w]; res.fixes.push(fix); }
+      }
+      res.concepts.push({ w: w, alts: alts });
+      alts.forEach(function (a) { a.hl.forEach(function (h) { if (res.hl.indexOf(h) < 0) res.hl.push(h); }); });
+    });
+    return res;
   }
-  function hl(text, words) {
-    var t = esc(text);
-    words.forEach(function (w) { if (w.length < 2) return; t = t.replace(new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'); });
-    return t;
+  function postMap(s) { var P = POST[s] || [], m = Object.create(null); for (var i = 0; i < P.length; i += 2) m[P[i]] = P[i + 1]; return m; }
+  function conceptScores(c) {
+    var m = Object.create(null);
+    c.alts.forEach(function (alt) {
+      var maps = alt.toks.map(postMap), first = maps[0], w = alt.toks.map(idf);
+      for (var e in first) {
+        var s = 0, ok = true;
+        for (var t = 0; t < maps.length; t++) { var tf = maps[t][e]; if (tf == null) { ok = false; break; } s += w[t] * tf / (K1 + tf); }
+        if (!ok) continue;
+        s = alt.f * s / maps.length;
+        if (!(m[e] >= s)) m[e] = s;
+      }
+    });
+    return m;
   }
-  function snippet(body, words) {
-    var lb = body.toLowerCase(), pos = -1;
-    for (var i = 0; i < words.length && pos < 0; i++) pos = lb.indexOf(words[i]);
-    if (pos < 0) return body.slice(0, 170) + (body.length > 170 ? '…' : '');
-    var st = Math.max(0, pos - 70), en = Math.min(body.length, pos + 130);
+  // Returns every matching entry, best first, with coverage info. type filtering is done by the caller.
+  function rankSearch(q) {
+    var P = parseQuery(q), out = [];
+    if (P.pins.length) return { list: P.pins.map(function (e) { return { e: e, s: 999, hit: 1, of: 1 }; }), P: P };
+    var n = P.concepts.length;
+    if (!n && !P.phrases.length) return { list: [], P: P };
+    var maps = P.concepts.map(conceptScores), union = Object.create(null);
+    maps.forEach(function (m) { for (var e in m) union[e] = 1; });
+    if (!n) SIDX.forEach(function (e) { union[e.i] = 1; });
+    var need = n <= 2 ? n : Math.ceil(n * 0.6), rows = [];
+    var titleRe = P.concepts.map(function (c) { var st = stem(c.w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return st.length >= 2 ? new RegExp('\\b' + st) : null; });
+    var rawl = q.toLowerCase().replace(/"/g, '').replace(/\s+/g, ' ').trim();
+    Object.keys(union).forEach(function (k) {
+      var e = SIDX[k], hit = 0, sc = 0, miss = [];
+      for (var c = 0; c < n; c++) { var v = maps[c][k]; if (v) { hit++; sc += v; } else miss.push(P.concepts[c].w); }
+      if (P.phrases.some(function (ph) { return e.all.indexOf(ph) < 0; })) return;
+      if (P.excl.length && P.excl.some(function (x) { return POST[x] && postMap(x)[k] != null; })) return;
+      if (rawl.length > 3 && e.lt.indexOf(rawl) >= 0) sc *= 1.6;
+      if (n) { var th = 0; for (var c2 = 0; c2 < n; c2++) if (titleRe[c2] && titleRe[c2].test(e.lt)) th++; sc *= 1 + 0.6 * th / n; }
+      if (e.type === 'Topic' || e.type === 'Guide') sc *= 1.15;
+      if (e.top) sc *= 1.08;
+      rows.push({ e: e, s: sc, hit: hit, of: n, miss: miss });
+    });
+    var full = rows.filter(function (r) { return r.hit >= need; });
+    if (!full.length && n > 1) { P.partial = true; full = rows.filter(function (r) { return r.hit >= Math.max(1, n - 1); }); }
+    full.sort(function (a, b) { return b.hit - a.hit || b.s - a.s || a.e.title.length - b.e.title.length; });
+    return { list: full, P: P };
+  }
+  function hlRegex(terms) {
+    var parts = terms.filter(function (w) { return w && w.length >= 2; }).map(function (w) {
+      var x = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return (w.length < 4 ? '\\b' + x + '[a-z0-9]*' : x + '[a-z0-9]*');
+    });
+    return parts.length ? new RegExp('(' + parts.sort(function (a, b) { return b.length - a.length; }).join('|') + ')', 'ig') : null;
+  }
+  function hl(text, re) { var t = esc(text); return re ? t.replace(re, '<mark>$1</mark>') : t; }
+  function snippet(body, re) {
+    if (!body) return '';
+    if (!re) return body.slice(0, 170) + (body.length > 170 ? '…' : '');
+    var pos = [], m; re.lastIndex = 0;
+    while ((m = re.exec(body)) && pos.length < 400) { pos.push([m.index, m[0].toLowerCase()]); if (!m[0].length) re.lastIndex++; }
+    re.lastIndex = 0;
+    if (!pos.length) return body.slice(0, 170) + (body.length > 170 ? '…' : '');
+    var best = pos[0][0], bestN = 0;
+    for (var i = 0; i < pos.length; i++) {
+      var seen = {}, cnt = 0;
+      for (var j = i; j < pos.length && pos[j][0] < pos[i][0] + 190; j++) { var k = pos[j][1].slice(0, 5); if (!seen[k]) { seen[k] = 1; cnt++; } }
+      if (cnt > bestN) { bestN = cnt; best = pos[i][0]; }
+    }
+    var st = Math.max(0, best - 60), en = Math.min(body.length, st + 240);
     return (st ? '…' : '') + body.slice(st, en) + (en < body.length ? '…' : '');
   }
+  // Highlight words inside a rendered element (used when a search result is opened).
+  function markIn(root, terms) {
+    var re = hlRegex(terms); if (!root || !re) return;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), nodes = [], nd;
+    while ((nd = walker.nextNode())) { if (nd.parentNode && !/^(SCRIPT|STYLE|MARK|TEXTAREA)$/.test(nd.parentNode.nodeName)) nodes.push(nd); }
+    var count = 0;
+    nodes.forEach(function (node) {
+      if (count > 150) return;
+      var s = node.nodeValue; re.lastIndex = 0; if (!re.test(s)) return; re.lastIndex = 0;
+      var frag = document.createDocumentFragment(), last = 0, m;
+      while ((m = re.exec(s))) { if (!m[0].length) { re.lastIndex++; continue; } frag.appendChild(document.createTextNode(s.slice(last, m.index))); var mk = document.createElement('mark'); mk.className = 'find-hl'; mk.textContent = m[0]; frag.appendChild(mk); last = m.index + m[0].length; count++; }
+      frag.appendChild(document.createTextNode(s.slice(last)));
+      node.parentNode.replaceChild(frag, node);
+    });
+  }
+  // Used by Study Hub and topic filters so they agree with Search everything.
+  function searchQids(q) {
+    var r = rankSearch(q), m = {};
+    r.list.forEach(function (x, i) { if (x.e.qid) m[x.e.qid] = i + 1; });
+    return m;
+  }
+  if (window.requestIdleCallback) requestIdleCallback(function () { buildIndex(); }, { timeout: 4000 }); else setTimeout(buildIndex, 1500);
+
+  var RECENT_KEY = 'int3-recent-searches', HIDEK_KEY = 'int3-search-hide-known';
+  function getRecent() { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch (e) { return []; } }
+  function addRecent(q) { q = (q || '').trim(); if (q.length < 2) return; var r = getRecent().filter(function (x) { return x.toLowerCase() !== q.toLowerCase(); }); r.unshift(q); try { localStorage.setItem(RECENT_KEY, JSON.stringify(r.slice(0, 8))); } catch (e) {} }
   var searchState = { q: '', type: 'All' };
-  function viewSearch(q0) {
+  var SEARCH_TYPES = ['All', 'Topic', 'Question', 'Scenario', 'Guide', 'Gotcha', 'Cheat Sheet', 'Project'];
+  function viewSearch(q0, t0) {
     if (q0 != null) searchState.q = q0;
-    var TYPES = ['All', 'Topic', 'Question', 'Scenario', 'Gotcha', 'Cheat Sheet', 'Project'];
-    var total = buildIndex().length;
+    if (t0 && SEARCH_TYPES.indexOf(t0) >= 0) searchState.type = t0; else if (q0 != null) searchState.type = 'All';
+    var total = buildIndex().length, hideKnown = false;
+    try { hideKnown = !!localStorage.getItem(HIDEK_KEY); } catch (e) {}
     view.innerHTML =
       '<div class="hero"><div class="hero-tag">🔎 · Search</div><h1>Search everything</h1>' +
-      '<p>One box across all ' + total + ' entries: topics, every question and answer, scenarios, the cheat sheet and the project story. Type a concept, an error message or a screen name.</p></div>' +
-      '<div class="srch-tools"><input class="srch-input" type="search" autocomplete="off" aria-label="Search all content" placeholder="Search, e.g. orchestrator, updateparam, 403 backup, spread, membersearch…" value="' + esc(searchState.q) + '" />' +
-      '<div class="chips srch-chips">' + TYPES.map(function (t) { return '<button class="chip' + (searchState.type === t ? ' active' : '') + '" data-t="' + t + '">' + t + '</button>'; }).join('') + '</div></div>' +
+      '<p>One box across all ' + total + ' entries: topics, every question and answer with its project boxes, scenarios, the mental maps, gotchas, the cheat sheet and the project story. Type a concept, an error message, a table name or a topic number like <b>6.3</b>.</p></div>' +
+      '<div class="srch-tools"><input class="srch-input" type="search" autocomplete="off" aria-label="Search all content" placeholder="Search, e.g. orchestrator, updateparam, 403 backup, spread, 6.3, &quot;exact phrase&quot;, -exclude…" value="' + esc(searchState.q) + '" />' +
+      '<div class="srch-row"><div class="chips srch-chips"></div><label class="srch-hide"><input type="checkbox" id="srch-hidek"' + (hideKnown ? ' checked' : '') + '> Hide what I know</label></div></div>' +
       '<div id="srch-results" aria-live="polite"></div>';
-    var input = $('.srch-input'), res = $('#srch-results'), sel = -1;
+    var input = $('.srch-input'), res = $('#srch-results'), chipsEl = view.querySelector('.srch-chips'), sel = -1, lastHl = [];
+    function syncUrl(q) {
+      var h = '#search' + (q ? '?q=' + encodeURIComponent(q) + (searchState.type !== 'All' ? '&t=' + encodeURIComponent(searchState.type) : '') : '');
+      try { history.replaceState(null, '', h); } catch (e) {}
+      document.title = '🔍 ' + (q ? '"' + q + '"' : 'Search') + ' · Int3';
+    }
+    function drawChips(counts) {
+      chipsEl.innerHTML = SEARCH_TYPES.map(function (t) {
+        var n = counts ? counts[t] || 0 : null;
+        return '<button class="chip' + (searchState.type === t ? ' active' : '') + (counts && !n && t !== 'All' ? ' dim' : '') + '" data-t="' + t + '">' + t + (counts ? ' <span class="chip-n">' + n + '</span>' : '') + '</button>';
+      }).join('');
+      chipsEl.querySelectorAll('.chip').forEach(function (b) { b.addEventListener('click', function () { searchState.type = b.getAttribute('data-t'); render(); input.focus(); }); });
+    }
+    function item(r, re) {
+      var e = r.e, st = e.qid ? PROG[e.qid] : null;
+      var href = e.hash + (lastHl.length ? (e.hash.indexOf('?') >= 0 ? '&' : '?') + 'hl=' + encodeURIComponent(lastHl.join(' ')) : '');
+      return '<a class="srch-item" href="' + href + '"><span class="srch-ic">' + e.icon + '</span><span class="srch-body">' +
+        '<span class="srch-title">' + hl(e.title, re) + (st === 'known' ? ' <span class="srch-st st-k">✓ known</span>' : st === 'review' ? ' <span class="srch-st st-r">🔖 review</span>' : '') + '</span>' +
+        (e.sub ? '<span class="srch-sub">' + esc(e.sub) + '</span>' : '') +
+        '<span class="srch-snip">' + hl(snippet(e.short && e.short.length > 40 ? e.short + ' ' + e.body : e.body || e.short, re), re) + '</span>' +
+        (r.miss && r.miss.length && r.hit < r.of ? '<span class="srch-miss">Not matched: ' + r.miss.map(esc).join(', ') + '</span>' : '') +
+        '</span><span class="srch-type t-' + e.type.replace(/\s/g, '').toLowerCase() + '">' + e.type + '</span></a>';
+    }
+    function renderEmpty() {
+      drawChips(null);
+      var rec = getRecent();
+      res.innerHTML = (rec.length ? '<div class="srch-recent"><b>Recent:</b> ' + rec.map(function (r) { return '<button class="chip srch-rq" type="button">' + esc(r) + '</button>'; }).join('') + ' <button class="srch-clear" type="button">clear</button></div>' : '') +
+        '<div class="srch-hint">Start typing to search. Press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> anywhere to open search, <kbd>↑</kbd> <kbd>↓</kbd> to move, <kbd>Enter</kbd> to open.<br>' +
+        'Tips: plurals and typos are fine · <b>"exact phrase"</b> · <b>-word</b> excludes · <b>6.3</b> or <b>m6</b> jumps to a topic or module · SSIS words work too (foreach, package, lookup).</div>';
+      res.querySelectorAll('.srch-rq').forEach(function (b) { b.addEventListener('click', function () { input.value = b.textContent; render(); input.focus(); }); });
+      var cl = res.querySelector('.srch-clear'); if (cl) cl.addEventListener('click', function () { try { localStorage.removeItem(RECENT_KEY); } catch (e) {} renderEmpty(); });
+    }
     function render() {
       var q = input.value.trim(); searchState.q = input.value; sel = -1;
-      if (!q) { res.innerHTML = '<div class="srch-hint">Start typing to search. Tip: press <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>K</kbd> anywhere to open search, <kbd>↑</kbd> <kbd>↓</kbd> to move, <kbd>Enter</kbd> to open.</div>'; return; }
-      var words = q.toLowerCase().split(/\s+/).filter(Boolean);
-      var all = rankSearch(q, searchState.type), m = all.slice(0, 80);
-      if (!m.length) { res.innerHTML = '<div class="srch-hint">No matches for “' + esc(q) + '”' + (searchState.type !== 'All' ? ' in ' + searchState.type : '') + '. Try fewer or different words.</div>'; return; }
-      res.innerHTML = '<div class="srch-count">' + all.length + ' result' + (all.length === 1 ? '' : 's') + (all.length > 80 ? ', showing the top 80' : '') + '</div>' +
-        m.map(function (r) {
-          var e = r.e;
-          return '<a class="srch-item" href="' + e.hash + '"><span class="srch-ic">' + e.icon + '</span><span class="srch-body">' +
-            '<span class="srch-title">' + hl(e.title, words) + '</span>' + (e.sub ? '<span class="srch-sub">' + esc(e.sub) + '</span>' : '') +
-            '<span class="srch-snip">' + hl(snippet(e.body, words), words) + '</span></span>' +
-            '<span class="srch-type t-' + e.type.replace(/\s/g, '').toLowerCase() + '">' + e.type + '</span></a>';
-        }).join('');
+      syncUrl(q);
+      if (!q) { lastHl = []; renderEmpty(); return; }
+      var R = rankSearch(q), P = R.P, list = R.list;
+      if (hideKnown) list = list.filter(function (r) { return !(r.e.qid && PROG[r.e.qid] === 'known'); });
+      var counts = { All: list.length }; list.forEach(function (r) { counts[r.e.type] = (counts[r.e.type] || 0) + 1; });
+      drawChips(counts);
+      lastHl = P.hl.slice(0, 12);
+      var re = hlRegex(lastHl.concat(P.phrases));
+      var shown = searchState.type === 'All' ? list : list.filter(function (r) { return r.e.type === searchState.type; });
+      var note = '';
+      if (P.fixes.length) note += '<div class="srch-note">Showing results for <b>' + P.fixes.map(function (f) { return esc(f[1]); }).join(', ') + '</b> (you typed ' + P.fixes.map(function (f) { return esc(f[0]); }).join(', ') + ').</div>';
+      if (P.partial) note += '<div class="srch-note">No entry has all your words, so these match most of them.</div>';
+      if (!shown.length) { res.innerHTML = note + '<div class="srch-hint">No matches for “' + esc(q) + '”' + (searchState.type !== 'All' ? ' in ' + searchState.type + '. Try the All chip' : '') + (hideKnown ? ', or untick Hide what I know' : '') + '. Try fewer or different words.</div>'; return; }
+      var h = note + '<div class="srch-count">' + shown.length + ' result' + (shown.length === 1 ? '' : 's') + (P.pins.length ? ' for that number' : '') + '</div>';
+      if (searchState.type === 'All' && shown.length > 10 && !P.pins.length) {
+        var top = shown.slice(0, 8), rest = shown.slice(8), groups = {};
+        h += '<div class="srch-group-h">Best matches</div>' + top.map(function (r) { return item(r, re); }).join('');
+        rest.forEach(function (r) { (groups[r.e.type] = groups[r.e.type] || []).push(r); });
+        SEARCH_TYPES.slice(1).forEach(function (t) {
+          var g = groups[t]; if (!g) return;
+          h += '<div class="srch-group-h">' + t + ' <span class="chip-n">' + g.length + ' more</span></div>' + g.slice(0, 12).map(function (r) { return item(r, re); }).join('') +
+            (g.length > 12 ? '<button class="srch-more" type="button" data-t="' + t + '">Show all ' + counts[t] + ' ' + t + ' results →</button>' : '');
+        });
+      } else {
+        h += shown.slice(0, 120).map(function (r) { return item(r, re); }).join('') + (shown.length > 120 ? '<div class="srch-hint">Showing the top 120. Add a word or pick a type to narrow it down.</div>' : '');
+      }
+      res.innerHTML = h;
+      res.querySelectorAll('.srch-more').forEach(function (b) { b.addEventListener('click', function () { searchState.type = b.getAttribute('data-t'); render(); window.scrollTo(0, 0); input.focus(); }); });
+      res.querySelectorAll('.srch-item').forEach(function (a) { a.addEventListener('click', function () { addRecent(input.value); }); });
     }
     var tmr;
     input.addEventListener('input', function () { clearTimeout(tmr); tmr = setTimeout(render, 90); });
@@ -549,16 +876,10 @@
         items.forEach(function (it, i) { it.classList.toggle('sel', i === sel); });
         items[sel].scrollIntoView({ block: 'nearest' });
       } else if (e.key === 'Enter') {
-        var it = items[sel >= 0 ? sel : 0]; if (it) { e.preventDefault(); location.hash = it.getAttribute('href'); }
+        var it = items[sel >= 0 ? sel : 0]; if (it) { e.preventDefault(); addRecent(input.value); location.hash = it.getAttribute('href'); }
       }
     });
-    view.querySelectorAll('.srch-chips .chip').forEach(function (b) {
-      b.addEventListener('click', function () {
-        searchState.type = b.getAttribute('data-t');
-        view.querySelectorAll('.srch-chips .chip').forEach(function (c) { c.classList.toggle('active', c === b); });
-        render(); input.focus();
-      });
-    });
+    $('#srch-hidek').addEventListener('change', function (e) { hideKnown = e.target.checked; try { if (hideKnown) localStorage.setItem(HIDEK_KEY, '1'); else localStorage.removeItem(HIDEK_KEY); } catch (x) {} render(); });
     render();
     setTimeout(function () { input.focus(); var v = input.value; input.value = ''; input.value = v; }, 30);
   }
@@ -956,7 +1277,7 @@
       viewList({ reviewOnly: true, tag: 'Your list', title: 'Marked for Review', sub: 'Questions you flagged with “🔖 Review later”.' });
       $('#topbar-title').textContent = titles.review;
     } else if (h === 'dashboard') { viewDashboard(); $('#topbar-title').textContent = titles.dashboard;
-    } else if (h === 'search') { viewSearch(params.q != null ? params.q : null); $('#topbar-title').textContent = titles.search;
+    } else if (h === 'search') { viewSearch(params.q != null ? params.q : null, params.t); $('#topbar-title').textContent = titles.search;
     } else if (h === 'mock') { viewMock(); $('#topbar-title').textContent = titles.mock; }
     else if (h === 'cheatsheet') { viewCheat(); $('#topbar-title').textContent = titles.cheatsheet; }
     else if (h === 'project') { viewProject(); $('#topbar-title').textContent = titles.project; }
@@ -973,6 +1294,18 @@
       if (card) { card.classList.add('open', 'flash'); card.querySelector('.qa-head').setAttribute('aria-expanded', true);
         setTimeout(function () { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
         setTimeout(function () { card.classList.remove('flash'); }, 1800); }
+    }
+    if (params.at) {
+      var at = document.getElementById(params.at) || view.querySelector('.' + params.at.replace(/[^\w-]/g, ''));
+      if (at) {
+        var dt = at.tagName === 'DETAILS' ? at : at.querySelector('details') || at.closest('details'); if (dt) dt.open = true;
+        setTimeout(function () { window.scrollTo({ top: at.getBoundingClientRect().top + window.scrollY - (window.innerWidth < 721 ? 64 : 72), behavior: 'smooth' }); }, 80);
+        at.classList.add('flash'); setTimeout(function () { at.classList.remove('flash'); }, 1800);
+      }
+    }
+    if (params.hl) {
+      var hlRoot = (params.open && view.querySelector('.qa[data-id="' + params.open + '"]')) || view;
+      markIn(hlRoot, params.hl.split(' ').filter(Boolean));
     }
     if (params.g) {
       var gc = view.querySelector('[data-g="' + params.g + '"]');
