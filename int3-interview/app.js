@@ -196,7 +196,9 @@
   function answerHtml(x) {
     var a = ANS[x.id];
     if (!a) return '<p class="empty">Answer coming soon.</p>';
-    return (a.s ? '<div class="short"><b class="lbl">30-second answer</b>' + xrefHtml(a.s) + '</div>' : '') +
+    var mma = (window.INT3_MM_ANCHOR || {})[x.id], mmc = mma && MM ? MM.chapters.filter(function (c) { return c.id === mma[0]; })[0] : null;
+    return (mmc ? '<a class="mm-anchor" href="#mental?c=' + mmc.id + '"><span class="mm-a-ic">🧠</span><span><b>Where this fits:</b> ' + esc(mma[1]) + ' <span class="mm-a-ch">Mental map · ' + esc(mmc.title) + ' →</span></span></a>' : '') +
+      (a.s ? '<div class="short"><b class="lbl">30-second answer</b>' + xrefHtml(a.s) + '</div>' : '') +
       '<div class="detail">' + xrefHtml(a.a || '') + '</div>' +
       (PLINES[x.id] ? '<details class="myproj' + (hasProj(x.id) ? '' : ' np') + '"' + (PROJ_OPEN ? ' open' : '') + '><summary class="lbl">🏭 In my project' + (hasProj(x.id) ? '' : ' <span class="np-tag">not used, how to answer</span>') + '</summary><div class="myproj-b">' + xrefHtml(PLINES[x.id]) + '</div></details>' : '') +
       (CMPN[x.id] ? '<details class="myproj cmpn"' + (PROJ_OPEN ? ' open' : '') + '><summary class="lbl">🧩 Example from CATMPN <span class="np-tag">other project: parts supply-chain tenant</span></summary><div class="myproj-b">' + xrefHtml(CMPN[x.id]) + '</div></details>' : '') +

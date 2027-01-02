@@ -510,3 +510,6 @@ details.myproj.cmpn .np { margin: 8px 0 0; font-size: 13px; color: var(--muted);
 .mm-time { display: flex; gap: 4px; flex-wrap: wrap; } .mm-t { padding: 6px 8px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 14%, transparent); font-size: 12.5px; }
 .mm-t-past { opacity: .45; } .mm-t-now { background: #22C55E; color: #0b1020; font-weight: 700; }
 @media (max-width: 700px) { .mm-lift, .mm-graph { grid-template-columns: 1fr; } .mm-lvl { width: 90px; } .mm-tl-i { grid-template-columns: 1fr; gap: 2px; } .mm-edges { flex-direction: row; gap: 10px; flex-wrap: wrap; } }
+
+.mm-anchor { display: flex; gap: 10px; align-items: flex-start; text-decoration: none; color: var(--text); background: color-mix(in srgb, #22C55E 9%, transparent); border: 1px solid color-mix(in srgb, #22C55E 35%, transparent); border-radius: 10px; padding: 8px 12px; margin: 0 0 10px; font-size: 14px; line-height: 1.5; }
+.mm-anchor:hover { border-color: #22C55E; } .mm-a-ic { font-size: 18px; } .mm-a-ch { display: block; font-size: 12px; color: #22C55E; font-weight: 600; margin-top: 2px; }
