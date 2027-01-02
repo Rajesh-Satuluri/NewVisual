@@ -405,3 +405,42 @@ test('B6 dp-explainability: SHAP vs stepwise and importance', async () => {
   assert.deepEqual([f.gainTop, f.splitTop, f.topFeatureGain, f.topFeatureSplit, pc(f.priceGain), pc(f.promoGain), f.order], ['Seasonality', 'Recent history', 'lag_12', 'lag_1', 17.8, 8.3, ['Price', 'Promo', 'Holiday']]);
   quotes(await answers('explainability'), ['<strong>63.0</strong>', 'base <strong>47.1</strong>', '<strong>+12.5</strong>', 'about −2.2 to −2.8', 'baseline <strong>46.6</strong>', '<strong>+16.4</strong>', '<strong>Seasonality</strong> (top feature lag_12)', '<strong>Recent history</strong> (top feature lag_1)', '<strong>17.8%</strong>', '<strong>8.3%</strong>', 'Price, Promo, Holiday', 'not available for backtests']);
 });
+
+test('B7 dp-capability-map: the capability list', async () => {
+  const f = (await load('capability-map')).FACTS();
+  assert.deepEqual([f.capabilities, f.largest, f.byBlock.stat, f.documented, f.documentedBlocks], [92, 'Basic ML / Stat Forecasting', 25, 11, ['ML Advanced Forecasting']]);
+  const n = (await load('npi-promo')).FACTS();
+  assert.deepEqual([n.engineWinner, n.engineForecast, n.lastActual], ['naive', 42, 42]);
+  const c = (await load('collab-exceptions')).FACTS();
+  assert.deepEqual([c.total, c.series, c.top.key, c.top.type], [20, 11, 'E-BIKE@DC-SOUTH', 'reasonability']);
+  quotes(await answers('capability-map'), ['<strong>92</strong> capabilities', '<strong>25</strong>', '<strong>11</strong> are documented', 'flat at its last month (42)', '20 exceptions on 11 series', 'R2024.03', 'R2024.09']);
+});
+
+test('B7 dp-data-foundation: realignment, assortment and the iteration trace', async () => {
+  const f = (await load('data-foundation')).FACTS();
+  assert.deepEqual([f.northBefore, f.southBefore, f.northAfter, f.realignLastSouth, f.groups, f.realignGroups, f.assortmentGroups], [95, 42, 137, 0, 11, 10, 10]);
+  assert.deepEqual([f.events, f.eventTypes, f.counts.cleanse, f.counts.backtest, f.counts['best-fit']], [135, 15, 3, 48, 11]);
+  assert.deepEqual([f.status.leaves, f.status.months, f.status.lateStart.length], [13, 36, 3]);
+  assert.ok(f.cleanses.some(c => c.group === 'HELMET@DC-NORTH' && c.from === 405 && c.to === 133));
+  quotes(await answers('data-foundation'), ['from <strong>95</strong> to <strong>137</strong> (95 + 42)', '<strong>10</strong> series instead of 11', '<strong>135</strong> events of <strong>15</strong> types', '13 leaves, 36 months', 'SPARE-WHEEL from Nov Y1', 'corrects <strong>3</strong> points', 'from 405 to 133', '<strong>48</strong> candidate backtests', '<strong>11</strong> best-fit']);
+});
+
+test('B7 dp-npi-promo: like-item launch, naive bias, promotion lift, deals', async () => {
+  const m = await load('npi-promo'), f = m.FACTS();
+  assert.equal(m.TARGET, 'E-KIT@DC-SOUTH');
+  assert.equal(f.launchLabel, 'Jan Y3');
+  assert.deepEqual([pc(f.like3.ekit.wmape), pc(f.like3.city.wmape), pc(f.like3.ebike.wmape), pc(f.naive3.wmape), pc(f.like3.helmet.wmape), pc(f.launchEstimate50.wmape, 0)], [10.4, 27.2, 31.4, 41.7, 52.9, 69]);
+  assert.deepEqual([pc(f.naive3.bias), pc(f.naive6.wmape), pc(f.naive6.bias)], [-41.7, 20.4, -20.4]);
+  assert.deepEqual([r(f.promoCoef, 1), r(f.priceCoef, 2), f.promoMonths, f.liftAt.map(v => r(v, 1)), r(f.liftTotal), n0(f.baseTotal), r(f.deeperLift)], [47.9, -0.65, ['Apr Y4', 'Oct Y4'], [60.8, 60.8], 122, '1,005', 147]);
+  assert.deepEqual(f.deal, [0, 72, 180, 36, 0, 0]);
+  assert.equal(f.deal.reduce((a, b) => a + b, 0), 288);
+  quotes(await answers('npi-promo'), ['<td>10.4%</td>', '<td>27.2%</td>', '<td>31.4%</td>', '<td>41.7%</td>', '<td>52.9%</td>', '<strong>69%</strong> too high', '<td>41.7%</td><td>−41.7%</td>', '<td>20.4%</td><td>−20.4%</td>', '(<strong>42</strong>)', '<strong>+47.9</strong>', '<strong>−0.65</strong>', '<strong>60.8</strong>', '<strong>122</strong>', '<strong>1,005</strong>', '<strong>147</strong>', '80 × 0.9 = 72', '300 × 0.6 = 180', '120 × 0.3 = 36', '<strong>288</strong>']);
+});
+
+test('B7 dp-collab-exceptions: rules, tracking signals, triangulation', async () => {
+  const f = (await load('collab-exceptions')).FACTS();
+  assert.deepEqual([f.total, f.seriesWith, f.series, f.strict, f.loose, pc(f.pareto, 0), pc(f.ebikeReason, 0)], [20, 11, 11, 0, 23, 61, 41]);
+  assert.deepEqual([r(f.cityTs, 1), r(f.ekitTs, 1), r(f.helmetTs, 1)], [-7.6, -7.2, 0.6]);
+  assert.deepEqual([f.tri.buildUp, f.tri.lastInv, r(f.tri.lastCover, 1), r(f.tri.avgOut), pc(f.tri.fcstVsOut, 0)], [196, 496, 4.9, 101, 36]);
+  quotes(await answers('collab-exceptions'), ['<strong>20</strong> exceptions on all <strong>11</strong>', 'raise <strong>0</strong>', 'raises <strong>23</strong>', '<strong>61%</strong>', '<strong>+41%</strong>', '<td>−7.6</td>', '<td>−7.2</td>', '<td>0.6</td>', '<strong>196</strong>', '<strong>496</strong>', '<strong>4.9</strong>', '<strong>101</strong>', '<strong>36%</strong>']);
+});

@@ -169,14 +169,46 @@ function computeFacts(run) {
 
 export const IQ = [
   { q: 'What is history realignment and why does it matter for the forecast?',
-    a: 'When the business changes structure — a customer is served from a different DC, an item is replaced by a new code, a product moves to another planning group — the history stays recorded against the <strong>old</strong> combination. If you do nothing, the old series looks like it collapsed to zero and the new one looks like a new product with no history: two wrong forecasts. <strong>History realignment</strong> moves (all or a share of) the old history to the new combination so the model sees one continuous series. In the tool, realigning E-KIT’s DC-SOUTH history into DC-NORTH turns two series into one and the engine’s naïve forecast for DC-NORTH rises to the combined level. The o9 Guide lists history realignment at a fixed and at a flexible level, plus <strong>forecast realignment</strong> for future business changes, without documenting the mechanics.',
+    a: `<p><strong>When the business changes structure, such as a customer served from a different DC, an item replaced by a new code, or a product moved to another planning group, the history stays recorded against the old combination. History realignment moves all or part of it to the new combination, so the model sees one continuous series at the new grain.</strong></p>
+<ul>
+<li><strong>Without it:</strong> the old series seems to collapse to zero and the new one looks like a product with no history: two wrong forecasts, a fake drop and a fake launch.</li>
+<li><strong>With it:</strong> one continuous series; the model keeps its level, trend and season.</li>
+<li><strong>Forecast realignment:</strong> the same idea for future business changes already known.</li>
+<li><strong>In o9 (DP Product Guide):</strong> the DP Foundation block lists History Realignment at a fixed and at a flexible level, plus Forecast Realignment. The Guide names them without documenting the mechanics; this tool teaches the concept.</li>
+</ul>
+<p><strong>Example (this module):</strong> realigning E-KIT's DC-SOUTH history into DC-NORTH turns two series into one. The engine's naïve forecast for DC-NORTH rises from <strong>95</strong> to <strong>137</strong> (95 + 42), DC-SOUTH drops to zero, and the iteration forecasts <strong>10</strong> series instead of 11.</p>
+<p><strong>Key takeaway:</strong> one continuous series at the new grain; without it, a fake drop and a fake new product.</p>`,
     tip: 'Use the phrase "one continuous series at the new grain" and give the failure mode: a fake drop and a fake NPI.' },
   { q: 'What is “active assortment” and how does it interact with the statistical forecast?',
-    a: 'The active assortment is the set of item × location (× customer) combinations that are actually sold now or in the plan. The forecast should be generated, reviewed and published only for those: a discontinued combination should not get a statistical forecast from its old history, and a newly listed one needs an NPI or like-item forecast rather than zeros. Filtering also keeps accuracy KPIs honest and saves run time. The Guide lists <em>Active Assortment</em> in DP Foundation and <em>Integration of Active Assortments with Stat Forecast Workflows</em> in the stat block. In the tool, taking SPARE-WHEEL out of the assortment removes its series from the whole iteration.',
+    a: `<p><strong>The active assortment is the set of item × location (× customer) combinations actually sold now or in the plan. Forecasts should be generated, reviewed and published only for those: a discontinued combination should not get a statistical forecast from its old history, and a newly listed one needs a new-product forecast rather than zeros.</strong></p>
+<ul>
+<li><strong>Suppress:</strong> no forecast for inactive combinations, however much history they have.</li>
+<li><strong>Trigger:</strong> new combinations go to new-product (like-item) forecasting.</li>
+<li><strong>Keep KPIs honest:</strong> accuracy is not measured on combinations nobody plans.</li>
+<li><strong>Save run time:</strong> fewer series to model.</li>
+<li><strong>In o9 (DP Product Guide):</strong> Active Assortment is listed in DP Foundation, and the integration of active assortments with the stat forecast workflows in the stat block; both by name only.</li>
+</ul>
+<p><strong>Example (this module):</strong> taking SPARE-WHEEL out of the assortment removes its series from the whole iteration: <strong>10</strong> series are forecast instead of 11.</p>
+<p><strong>Key takeaway:</strong> both directions: suppress forecasts for inactive combinations, and trigger new-product handling for new ones.</p>`,
     tip: 'Mention both directions: suppress forecasts for inactive combinations, and trigger NPI handling for new ones.' },
   { q: 'Describe the steps of a statistical forecast iteration from raw data to published number.',
-    a: 'Load master data and transactional history into the input model; check <strong>data status</strong> (completeness, late starts, zeros, driver coverage); <strong>aggregate</strong> to the forecast level; <strong>cleanse</strong> outliers but keep known causes such as promotions; <strong>segment</strong> by volume, variability, demand class, trend, seasonality and lifecycle; assign candidate models by <strong>rule</strong>; <strong>backtest</strong> the candidates and pick the <strong>best fit</strong>; <strong>forecast</strong> the horizon; <strong>disaggregate</strong> to the planning grain by mix; measure <strong>lag accuracy and FVA</strong>; build the <strong>consensus</strong>; roll up and <strong>publish</strong> the scenario. The order is the orchestration: each step consumes the previous step’s output, which is why process orchestration and data status are platform capabilities in o9 (o9 Shared).',
-    tip: 'Say the steps in order and tie the last one to publishing — it shows you see the forecast as a governed data process.' },
+    a: `<p><strong>Load and check the data, aggregate, cleanse, segment, assign rules, backtest and pick the best fit, forecast, disaggregate, measure, build the consensus and publish. Each step consumes the previous step's output, which is why the Guide treats data status and process orchestration as platform capabilities (o9 Shared).</strong></p>
+<ol>
+<li><strong>Load:</strong> master data and history into the input data model.</li>
+<li><strong>Data status:</strong> completeness, late starts, zeros, driver coverage.</li>
+<li><strong>Aggregate</strong> to the forecast level.</li>
+<li><strong>Cleanse</strong> outliers, keeping known causes such as promotions.</li>
+<li><strong>Segment</strong> by volume, variability, demand class, trend, seasonality and lifecycle.</li>
+<li><strong>Assign rules:</strong> candidate models per segment.</li>
+<li><strong>Backtest and best fit.</strong></li>
+<li><strong>Forecast</strong> the horizon.</li>
+<li><strong>Disaggregate</strong> to the planning grain by mix.</li>
+<li><strong>Measure:</strong> lag accuracy and FVA.</li>
+<li><strong>Consensus</strong>, then <strong>roll up and publish</strong> the scenario.</li>
+</ol>
+<p><strong>Example (this module: one default run as a trace):</strong> <strong>135</strong> events of <strong>15</strong> types, always in this order. The data-status check finds 13 leaves, 36 months of history and three late starts (SPARE-WHEEL from Nov Y1, both E-KIT leaves from Jan Y3). Cleansing corrects <strong>3</strong> points, including HELMET @ DC-NORTH Sep Y2 from 405 to 133; the backtest step runs <strong>48</strong> candidate backtests before <strong>11</strong> best-fit choices.</p>
+<p><strong>Key takeaway:</strong> say the steps in order and end with publishing: the forecast is a governed data process.</p>`,
+    tip: 'Say the steps in order and tie the last one to publishing: it shows you see the forecast as a governed data process.' },
 ];
 
 export function mount(container) {

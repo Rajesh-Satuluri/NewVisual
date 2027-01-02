@@ -140,16 +140,54 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'Walk me through the o9 Demand Planning capability landscape.',
-    a: 'The Product Guide organises DP as a <strong>capability list by forecasting process block</strong>. Underneath sit platform blocks — <strong>o9 Common</strong> (master data), <strong>o9 Shared</strong> (scenario publishing, data status, process orchestration) and <strong>DP Foundation</strong> (the DP input data model, history and forecast realignment, active assortment). The system forecast is produced by <strong>Basic ML / Stat Forecasting</strong> (segmentation, outlier correction, rules, best fit, disaggregation, backtesting, reasonability) and <strong>ML Advanced Forecasting</strong> (CML gradient-boosted trees with driver importance and decomposition), plus a dedicated <strong>Retail Forecasting</strong> flow. Special streams add demand statistics cannot see: <strong>NPI</strong>, <strong>deal</strong>, <strong>key-account</strong>, <strong>promotional & marketing events</strong> and <strong>sell-out</strong> planning. Finally <strong>Collaborative Demand Planning</strong> compares streams, measures FVA and lag accuracy, raises exceptions with recommended actions and creates the consensus, and <strong>Demand Sensing</strong> corrects the near term.',
-    tip: 'Name the layers in flow order — data, system forecast, enrichment streams, consensus — then drop two or three capability names per layer. Structure beats a list.' },
+    a: `<p><strong>The DP Product Guide organises Demand Planning as a list of capabilities grouped into blocks. Read them in flow order: platform and data foundation, the system forecast, enrichment streams that add what statistics cannot see, and collaborative planning that produces the consensus.</strong></p>
+<table>
+<tr><th>Layer</th><th>Blocks (DP Product Guide)</th><th>Example capabilities</th></tr>
+<tr><td>Platform and data</td><td>o9 Common, o9 Shared, DP Foundation</td><td>Master data; scenario publishing, data status, process orchestration; history realignment, forecast realignment, active assortment</td></tr>
+<tr><td>System forecast</td><td>Basic ML / Stat Forecasting, ML Advanced Forecasting, Retail Forecasting</td><td>Segmentation, best fit, backtesting, forecast reasonability, stat rule evaluation; CML with driver importance and decomposition</td></tr>
+<tr><td>Enrichment streams</td><td>NPI Forecasting, Deal Forecasting, Key Account Forecasting, Promotional & Marketing Events, Sell Out Planning</td><td>New product forecasting, product transition and discontinuation; deal-based forecasting and win probability</td></tr>
+<tr><td>Consensus</td><td>Collaborative Demand Planning</td><td>Forecast comparison, FVA, common lag modelling, post-game analysis, over/under, intelligent exceptions with system recommended actions, consensus forecast creation</td></tr>
+<tr><td>Near term</td><td>Demand Sensing</td><td>Short-term correction of the forecast</td></tr>
+</table>
+<p><strong>A caution:</strong> most capabilities appear in the Guide by name only; ML Advanced Forecasting is the block it documents in detail. This tool teaches the named ones at map level.</p>
+<p><strong>Example (this module's map):</strong> <strong>92</strong> capabilities across the blocks, the largest being Basic ML / Stat Forecasting with <strong>25</strong>; <strong>11</strong> are documented in detail, all in ML Advanced Forecasting.</p>
+<p><strong>Key takeaway:</strong> name the layers in flow order (data, system forecast, enrichment, consensus), then two or three capabilities per layer.</p>`,
+    tip: 'Name the layers in flow order (data, system forecast, enrichment streams, consensus), then two or three capability names per layer. Structure beats a list.' },
   { q: 'Which part of o9 DP would you use for a product launching next quarter, and why not the statistical forecast?',
-    a: 'The <strong>NPI Forecasting</strong> block — the Guide lists New Product Forecasting (in two versions), Product Transition and Product Discontinuation, and the Retail flow lists NPI forecasting using a <strong>like item</strong>. A statistical model needs history it can fit; a new item has none, or a few ramp-up months that a naïve or smoothing model mistakes for the level. The standard approach is to borrow the <strong>shape</strong> of a like item or attribute group, set the <strong>level</strong> from the launch plan, then re-anchor to actuals as they arrive and hand over to the stat forecast once enough history exists.',
-    tip: 'Say "shape from the analog, level from the plan, re-anchor with actuals" — and mention the hand-over to the system forecast.' },
+    a: `<p><strong>The NPI Forecasting block: the DP Product Guide lists New Product Forecasting (in two versions, NPI V1 and V2), Product Transition and Product Discontinuation, and the retail flow lists NPI forecasting using a like item. A statistical model needs history to fit, and a new item has none, or only a few ramp-up months that naïve or smoothing mistakes for the level.</strong></p>
+<ul>
+<li><strong>Why not stat:</strong> no history to fit; a few ramp-up months give a flat, biased forecast.</li>
+<li><strong>Shape from an analog:</strong> borrow the launch curve of a like item or attribute group.</li>
+<li><strong>Level from the plan:</strong> the launch plan or an attribute-based estimate.</li>
+<li><strong>Re-anchor:</strong> rescale to actuals as they arrive, keeping the shape.</li>
+<li><strong>Hand over:</strong> to the system forecast once enough history exists.</li>
+</ul>
+<p><strong>Example (this tool's engine):</strong> with its first year of history, E-KIT @ DC-SOUTH can only be forecast by naïve, flat at its last month (42), while it is still ramping. The launch-curve approach in the NPI module does much better on the months still to come.</p>
+<p><strong>Key takeaway:</strong> shape from the analog, level from the plan, re-anchor with actuals, then hand over to the system forecast.</p>`,
+    tip: 'Say "shape from the analog, level from the plan, re-anchor with actuals", and mention the hand-over to the system forecast.' },
   { q: 'Where do exceptions and FVA sit in the o9 DP process, and what do they feed?',
-    a: 'Both are listed under <strong>Collaborative Demand Planning</strong>, next to Forecast Comparison, Common Lag Modeling, Post-Game Analysis, Over/Under and Consensus Forecast Creation. That placement is the point: the consensus review is run <strong>by exception</strong>. Exceptions (the Guide calls them "Intelligent Exceptions with System Recommended Actions") direct planners to the few series with persistent bias, accuracy drops or unreasonable forecasts, and FVA tells them whether their own overrides improved the forecast. On the stat side, <strong>Forecast Reasonability</strong> and <strong>Stat Rule Evaluation</strong> play the same role for the system forecast.',
+    a: `<p><strong>Both sit in the Collaborative Demand Planning block of the DP Product Guide, next to Forecast Comparison, Common Lag Modeling, Post-Game Analysis, Over/Under and Consensus Forecast Creation. That placement is the point: the consensus review is run by exception, and FVA tells planners whether their changes helped.</strong></p>
+<ul>
+<li><strong>Exceptions:</strong> the Guide names them "Intelligent Exceptions with System Recommended Actions". They direct planners to the few series with persistent bias, accuracy drops or unreasonable forecasts.</li>
+<li><strong>FVA:</strong> shows whether each override or input improved the forecast, so planners stop changes that do not add value.</li>
+<li><strong>On the stat side:</strong> Forecast Reasonability and Stat Rule Evaluation (in the stat block) play the same role for the system forecast.</li>
+</ul>
+<p><strong>What they feed:</strong> the consensus meeting's agenda (only the exceptions), and the weights and focus of human inputs (where FVA is positive).</p>
+<p><strong>Example (this tool's exception rules on the engine data):</strong> the Collaboration &amp; Exceptions module raises 20 exceptions on 11 series at default thresholds, and ranking them by units at stake puts E-BIKE @ DC-SOUTH's reasonability breach at the top.</p>
+<p><strong>Key takeaway:</strong> connect the capability to the behaviour it drives: management by exception, and stopping overrides that do not add value.</p>`,
     tip: 'Connect the capability to the behaviour it drives: management by exception, and stopping overrides that do not add value.' },
   { q: 'An interviewer asks how CML differs from the stat forecast in o9. What can you say with confidence?',
-    a: 'The Guide places ML Advanced Forecasting in the <strong>System Forecast</strong> step, accessed from the Demand Analyst workspace, and describes CML as a low-code ML method built on decision-tree algorithms such as LightGBM and XGBoost, with independent per-bucket models, group modelling, extensive feature engineering and flexible objective functions. Since R2024.09 it runs inside the multi-level, multi-horizon framework, so different iterations can use different drivers and stat and ML forecasts can be combined by best fit or ensemble. Driver importance, SHAP-style and stepwise decomposition and a slice recommender explain and structure the model.',
+    a: `<p><strong>What the DP Product Guide documents: CML is a low-code ML forecasting method built on decision-tree algorithms such as LightGBM and XGBoost. Its main features are independent per-bucket models, group modelling (slicing), extensive feature engineering and flexible objective functions. It sits in the System Forecast step, accessed from the Demand Analyst workspace.</strong></p>
+<ul>
+<li><strong>Stat forecast:</strong> the Basic ML / Stat Forecasting block: segmentation, outlier correction, rules, best fit, disaggregation, backtesting and reasonability.</li>
+<li><strong>CML:</strong> gradient-boosted trees trained across series, with drivers set per iteration (lead/lag, encoding) and explained by driver importance and SHAP or stepwise decomposition.</li>
+<li><strong>How they meet:</strong> when ML is switched on for an iteration, CML becomes one of the candidates in the System Best Fit.</li>
+</ul>
+<ul>
+<li><strong>Framework:</strong> o9 introduced the multi-level, multi-horizon framework for statistical forecasting in R2024.03 and extended it to ML in R2024.09, so iterations can use different drivers and combine stat and ML forecasts by best fit or ensemble.</li>
+<li><strong>Structure:</strong> a Slice Recommender proposes how to slice the data for separate models.</li>
+</ul>
+<p><strong>Key takeaway:</strong> claim only what the Guide documents; for blocks that appear only by name, say where they sit and what concept they implement, not how their screens work.</p>`,
     tip: 'Only claim what the Guide documents; for blocks that appear only by name, say you know where they sit and what concept they implement, not their screens.' },
 ];
 

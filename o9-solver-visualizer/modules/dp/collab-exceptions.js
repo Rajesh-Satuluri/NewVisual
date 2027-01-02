@@ -126,13 +126,50 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'How would you design forecast exceptions so planners work only on what matters?',
-    a: 'Define a handful of rules that each catch a different failure — <strong>persistent bias</strong> (tracking signal beyond about ±4), an <strong>accuracy drop</strong> versus the series’ own recent history, a <strong>reasonability</strong> breach (next year versus last year outside a band), <strong>negative FVA</strong> of an override or input, and a large <strong>gap between streams</strong> (consensus vs statistical). Score every exception in <strong>volume terms</strong> — units or revenue at stake — and rank by it, so a 30% miss on a spare part does not outrank a 5% miss on the top seller. Attach a <strong>recommended action</strong> to each (re-run best fit, allow trend models, use a launch curve, lower an input’s weight), track resolution, and tune thresholds until the inbox is small enough to clear every cycle.',
-    tip: 'Say "volume-weighted impact" and "recommended action" — then mention tuning thresholds to inbox size.' },
+    a: `<p><strong>A handful of rules that each catch a different failure, every exception scored by the volume at stake and ranked by it, a recommended action attached to each, and thresholds tuned until the inbox can be cleared every cycle.</strong></p>
+<table>
+<tr><th>Rule</th><th>Catches</th><th>Typical action</th></tr>
+<tr><td>Persistent bias (tracking signal beyond about ±4)</td><td>Errors always on one side</td><td>Allow a trend model, use a launch curve, check inputs</td></tr>
+<tr><td>Accuracy drop vs the series' own recent history</td><td>A model that stopped fitting</td><td>Re-run best fit</td></tr>
+<tr><td>Reasonability (next year vs last year outside a band)</td><td>Implausible growth or decline</td><td>Human check; damp the trend or confirm with supply</td></tr>
+<tr><td>Negative FVA of an input or override</td><td>Human steps that make it worse</td><td>Lower that input's weight</td></tr>
+<tr><td>Large gap between streams (consensus vs stat)</td><td>Double counting or disagreement</td><td>Resolve in the consensus review</td></tr>
+</table>
+<ul>
+<li><strong>Rank by impact:</strong> units or revenue at stake, so a 30% miss on a spare part does not outrank a 5% miss on the top seller.</li>
+<li><strong>Tune to capacity:</strong> thresholds set so the inbox is small enough to clear.</li>
+<li><strong>In o9:</strong> the DP Product Guide names "Intelligent Exceptions with System Recommended Actions" in Collaborative Demand Planning; the rules above are this tool's illustration, not o9's engine.</li>
+</ul>
+<p><strong>Example (this module, engine results):</strong> at default thresholds the five rules raise <strong>20</strong> exceptions on all <strong>11</strong> series; strict thresholds raise <strong>0</strong>, a loose tracking-signal threshold of 2 raises <strong>23</strong>. Ranked by impact, the top 20% of the inbox carries <strong>61%</strong> of the units at stake, led by E-BIKE @ DC-SOUTH's reasonability breach (next year <strong>+41%</strong> on last year).</p>
+<p><strong>Key takeaway:</strong> few rules, volume-weighted ranking, a recommended action each, thresholds tuned to inbox size.</p>`,
+    tip: 'Say "volume-weighted impact" and "recommended action", then mention tuning thresholds to inbox size.' },
   { q: 'What is a tracking signal and what threshold do you use?',
-    a: 'The running sum of forecast errors divided by the MAD: <code>TS = Σ(F − A) / MAD</code>. It measures bias in units of typical error, so it is comparable across items. Random error keeps it near zero; a persistent over- or under-forecast makes it drift. A common alarm is |TS| &gt; 4 (some use 3 to 6 depending on how many alerts the team can handle). In the tool, the new product E-KIT trips it because a flat model trails its ramp, and CITY-BIKE @ DC-NORTH trips it with a small but very consistent under-forecast — a high TS does not have to mean a large error.',
-    tip: 'Point out that TS flags consistency, not size — which is why you rank by volume impact.' },
+    a: `<p><strong>The running sum of forecast errors divided by the MAD: TS = Σ(F − A) ÷ MAD. It measures bias in units of typical error, so it is comparable across items. Random error keeps it near zero; a persistent over- or under-forecast makes it drift. A common alarm is |TS| > 4 (general practice; some teams use 3 to 6 depending on how many alerts they can handle).</strong></p>
+<ul>
+<li><strong>Sign:</strong> with error = F − A, a negative TS means under-forecasting, a positive one over-forecasting.</li>
+<li><strong>Consistency, not size:</strong> a small error that is always on the same side produces a high TS.</li>
+<li><strong>Threshold choice:</strong> lower flags more series; set it to what the team can review, and rank flagged series by volume impact.</li>
+</ul>
+<p><strong>Example (this module):</strong></p>
+<table>
+<tr><th>Series</th><th>Tracking signal</th><th>Reading</th></tr>
+<tr><td>CITY-BIKE @ DC-NORTH</td><td>−7.6</td><td>Small errors, but almost always under</td></tr>
+<tr><td>E-KIT @ DC-SOUTH</td><td>−7.2</td><td>A flat model trailing a launch ramp</td></tr>
+<tr><td>HELMET @ DC-NORTH</td><td>0.6</td><td>Noise, no bias</td></tr>
+</table>
+<p><strong>Key takeaway:</strong> TS flags consistency, not size, which is why flagged series are then ranked by volume impact.</p>`,
+    tip: 'Point out that TS flags consistency, not size, which is why you rank by volume impact.' },
   { q: 'What is collaborative demand planning, and what is sell-out data used for?',
-    a: 'Working the forecast with partners — key customers, distributors, retailers — and internal functions, sharing forecasts and signals rather than only orders. <strong>Sell-out</strong> (the customer’s sales to end consumers, e.g. POS) is the closest signal to true demand; <strong>sell-in</strong> (our shipments to the customer) differs from it by the change in channel inventory. Comparing sell-in, sell-out and the customer’s own forecast (often received by EDI) — a triangulation — reveals channel stock building up or running down before it hits orders. The o9 Guide lists Collaborative Demand Planning, Sell Out Planning and EDI Triangulation as capabilities without documenting their mechanics.',
+    a: `<p><strong>Working the forecast with partners (key customers, distributors, retailers) and internal functions, sharing forecasts and signals rather than only orders. Sell-out data, the customer's sales to end consumers such as point-of-sale, is the closest signal to true demand; comparing it with sell-in and the customer's own forecast shows channel stock building up or running down before it hits orders.</strong></p>
+<ul>
+<li><strong>Sell-in:</strong> our shipments to the customer.</li>
+<li><strong>Sell-out:</strong> the customer's sales to consumers.</li>
+<li><strong>The identity:</strong> sell-in − sell-out = change in channel inventory.</li>
+<li><strong>Triangulation:</strong> compare sell-in, sell-out and the customer's forecast (often received by EDI).</li>
+<li><strong>In o9 (DP Product Guide):</strong> Collaborative Demand Planning, Sell Out Planning and EDI Triangulation are listed as capabilities, without their mechanics.</li>
+</ul>
+<p><strong>Example (this module):</strong> the retailer took <strong>196</strong> more units than it sold, so its stock rose to <strong>496</strong>, about <strong>4.9</strong> weeks of cover at a recent sell-out of <strong>101</strong> a week. Its own forecast for the next four weeks runs <strong>36%</strong> above consumer demand. Triangulation says: expect orders to fall while the stock is worked off, whatever the customer's forecast says. Forecast sell-out, then derive sell-in from it and the target stock.</p>
+<p><strong>Key takeaway:</strong> sell-in − sell-out = change in channel inventory; that identity is the core of any sell-out argument.</p>`,
     tip: 'Give the identity: sell-in − sell-out = change in channel inventory. It is the core of any sell-out argument.' },
 ];
 

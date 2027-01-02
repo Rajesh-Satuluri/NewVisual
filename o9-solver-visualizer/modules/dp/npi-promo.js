@@ -141,16 +141,74 @@ export function FACTS(run = getRun()) {
 
 export const IQ = [
   { q: 'How do you forecast a product with no sales history?',
-    a: 'With a <strong>like-item (analog) forecast</strong>: pick an existing item whose launch behaved the way you expect this one to — same category, price band, channel, attributes — and borrow its <strong>shape</strong> (the launch curve, normalised). Take the <strong>level</strong> from the launch plan or an attribute-based estimate (e.g. what similar items sold per store). Then, as actuals arrive, <strong>re-anchor</strong> the level to them (scale = actuals so far ÷ curve so far) while keeping the shape. Hand over to the statistical forecast once there is enough history for it — at least a season or two for a seasonal model. In the tool, the engine itself can only run naïve on E-KIT’s first year, and the like-item curve from the right analog beats it on the months still to come.',
+    a: `<p><strong>With a like-item (analog) forecast: borrow the launch curve of an existing item that should behave the same way, take the level from the launch plan, re-anchor the level to actuals as they arrive, and hand over to the statistical forecast once there is enough history.</strong></p>
+<ol>
+<li><strong>Pick the analog:</strong> same category, price band, channel and attributes, and a similar launch pattern. This is the critical judgment.</li>
+<li><strong>Borrow the shape:</strong> the analog's launch curve, normalised.</li>
+<li><strong>Set the level:</strong> before launch, from the launch plan or an attribute-based estimate (units per store × stores).</li>
+<li><strong>Re-anchor:</strong> after k months, scale = Σ actual ÷ Σ curve over those months; keep the shape.</li>
+<li><strong>Hand over:</strong> once the item has enough history for the statistical rules (a full season for seasonal models).</li>
+</ol>
+<p><strong>Example (this module, E-KIT @ DC-SOUTH launched Jan Y3; WMAPE on the 9 months after the first 3):</strong></p>
+<table>
+<tr><th>Forecast</th><th>WMAPE</th></tr>
+<tr><td>Like-item: the same kit's launch at DC-NORTH</td><td>10.4%</td></tr>
+<tr><td>Like-item: CITY-BIKE first year</td><td>27.2%</td></tr>
+<tr><td>Like-item: E-BIKE first year</td><td>31.4%</td></tr>
+<tr><td>Engine's naïve, no analog</td><td>41.7%</td></tr>
+<tr><td>Like-item: HELMET first year (same family, flat)</td><td>52.9%</td></tr>
+</table>
+<p>The right analog beats no analog by a wide margin; a wrong one, even from the same product family, is worse than none. Before any actuals, a launch plan of 50 a month with the right shape is <strong>69%</strong> too high over the year: the shape was right, the plan optimistic.</p>
+<p><strong>Key takeaway:</strong> shape from the analog, level from the plan, re-anchor with actuals, hand over to stat.</p>`,
     tip: 'Shape from the analog, level from the plan, re-anchor with actuals, hand over to stat. Mention that choosing the analog is the critical judgment.' },
   { q: 'Why does a naïve or smoothing model do badly in a launch ramp?',
-    a: 'Because a ramp is <strong>not a level</strong>. Naïve and single exponential smoothing forecast a flat line at the latest level; during adoption demand keeps climbing, so they <strong>under-forecast systematically</strong> — negative bias that only goes away once the ramp flattens. A trend model would extrapolate the early slope forever and over-forecast once saturation sets in. A launch curve from an analog encodes the saturation shape that neither can learn from a few points.',
-    tip: 'Name the failure as bias, not noise — and contrast it with the trend model’s opposite failure.' },
+    a: `<p><strong>Because a ramp is not a level. Naïve and single exponential smoothing forecast a flat line at the latest level; during adoption demand keeps climbing, so they under-forecast every month, a bias that only disappears once the ramp flattens.</strong></p>
+<ul>
+<li><strong>Naïve and SES:</strong> flat line; systematic under-forecast while demand rises.</li>
+<li><strong>A trend model:</strong> the opposite failure. Fitted on the steep early months, it extrapolates that slope and over-forecasts once saturation sets in.</li>
+<li><strong>A launch curve:</strong> from an analog, it carries the saturation shape that neither can learn from a few points.</li>
+</ul>
+<p><strong>Example (this module, E-KIT @ DC-SOUTH):</strong></p>
+<table>
+<tr><th>Naïve after</th><th>WMAPE</th><th>Bias</th></tr>
+<tr><td>3 months of actuals</td><td>41.7%</td><td>−41.7%</td></tr>
+<tr><td>6 months of actuals</td><td>20.4%</td><td>−20.4%</td></tr>
+</table>
+<p>WMAPE equals the absolute bias: every miss is an under-forecast. With 12 months of history, the engine's best fit is still naïve, flat at the last month (<strong>42</strong>).</p>
+<p><strong>Key takeaway:</strong> name the failure as bias, not noise, and contrast it with the trend model's opposite failure.</p>`,
+    tip: 'Name the failure as bias, not noise, and contrast it with the trend model\'s opposite failure.' },
   { q: 'How do you forecast a promotion, and what goes wrong if you do it badly?',
-    a: 'Split demand into a <strong>baseline</strong> and a <strong>lift</strong>. The baseline is forecast on history with promo months explained (not deleted) by a driver; the lift comes from a causal model or from past events of the same type, depth and mechanic, applied to the <em>planned</em> calendar — the driver values must be known for the future. Then check the side effects: <strong>pre-buy and post-promo dip</strong> (demand borrowed from neighbouring weeks), <strong>cannibalisation</strong> of sister items, and <strong>halo</strong> on complements. Failure modes: treating past promo spikes as outliers (lift lost), or leaving them in an unaware baseline (phantom spikes forecast at the wrong time).',
+    a: `<p><strong>Split demand into a baseline and a lift. The baseline is forecast on history with past promotion months explained by a driver, not deleted; the lift comes from a causal model or from past events of the same type and depth, applied to the planned promotion calendar. Then check pre-buy, the post-promotion dip and cannibalisation.</strong></p>
+<ul>
+<li><strong>Baseline:</strong> history with promotions kept and explained by a promotion driver.</li>
+<li><strong>Lift:</strong> causal coefficients or past similar events, applied to the planned calendar. The driver values must be known for the future.</li>
+<li><strong>Side effects:</strong> pre-buy and post-promotion dip (demand borrowed from neighbouring periods), cannibalisation of sister items, halo on complements.</li>
+</ul>
+<p><strong>What goes wrong:</strong></p>
+<ul>
+<li><strong>Spikes treated as outliers:</strong> the lift is lost and the next promotion is under-forecast.</li>
+<li><strong>Spikes left in a baseline that does not know the calendar:</strong> phantom spikes are forecast at the wrong time.</li>
+</ul>
+<p><strong>Example (this module, KIDS-BIKE @ DC-NORTH, the engine's causal model):</strong> a promotion month adds <strong>+47.9</strong> units, and price moves demand by <strong>−0.65</strong> units per $. With the Y4 calendar (Apr Y4 and Oct Y4 at $20 off) the model adds <strong>60.8</strong> units in each promotion month, <strong>122</strong> over the year on a baseline of <strong>1,005</strong>; at $40 off it would add <strong>147</strong>.</p>
+<p><strong>Key takeaway:</strong> baseline + lift, known future drivers, and net incremental volume after pre-buy, dip and cannibalisation.</p>`,
     tip: 'Baseline + lift, known future drivers, and net incremental volume after pre-buy, dip and cannibalisation.' },
   { q: 'What is deal (opportunity-based) forecasting, and where does it fit with the statistical forecast?',
-    a: 'For lumpy B2B demand — large orders that are known to sales before they ship — the forecast is built from the <strong>opportunity pipeline</strong>: each deal’s quantity × win probability, placed in its expected month. It must be reconciled with the statistical forecast so the same volume is not counted twice: either the stat baseline excludes deal-driven history, or deals above a size threshold replace part of it. Track accuracy and the cycle-over-cycle change of the pipeline. The o9 Guide lists deal forecasting for CTO and non-CTO products, win-probability updates and deal forecast accuracy, without documenting them.',
+    a: `<p><strong>For lumpy B2B demand, large orders that sales knows about before they ship, the forecast is built from the opportunity pipeline: each deal's quantity × win probability, placed in its expected month. It must be reconciled with the statistical forecast so the same volume is not counted twice.</strong></p>
+<ul>
+<li><strong>Expected value:</strong> quantity × win probability, in the expected month.</li>
+<li><strong>No double counting:</strong> either the statistical baseline excludes deal-driven history, or deals above a size threshold replace part of it.</li>
+<li><strong>Track:</strong> deal forecast accuracy, and how much the pipeline changes from cycle to cycle.</li>
+<li><strong>In o9 (DP Product Guide):</strong> the Deal Forecasting block lists deal-based forecasting for CTO (configure-to-order) and non-CTO products, updating opportunity win probability, enriching risks and upsides, and deal forecast accuracy, by name only.</li>
+</ul>
+<p><strong>Example (this module's three deals):</strong></p>
+<table>
+<tr><th>Deal (invented)</th><th>Quantity × win probability</th><th>Months ahead</th></tr>
+<tr><td>University campus order</td><td>80 × 0.9 = 72</td><td>+1</td></tr>
+<tr><td>City fleet renewal</td><td>300 × 0.6 = 180</td><td>+2</td></tr>
+<tr><td>Corporate wellness scheme</td><td>120 × 0.3 = 36</td><td>+3</td></tr>
+</table>
+<p>Expected deal volume is <strong>288</strong> units over the period. The large, likely deals dominate; the unlikely one adds little expected volume but is a real upside to plan for.</p>
+<p><strong>Key takeaway:</strong> expected value = quantity × probability, and say how you avoid double counting with the baseline.</p>`,
     tip: 'Expected value = qty × probability, and say how you avoid double-counting with the baseline.' },
 ];
 
